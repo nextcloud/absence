@@ -1313,6 +1313,13 @@ refused.
   deletes each of them for good when it holds only such events, those in the trash
   bin included; a calendar with events of the person's own keeps them and loses only
   the leave. An empty one goes only when it still has the name `Absence`.
+  The kept ones are finished by the `MoveOwnEventsOutOfOldCalendars` repair step on
+  every upgrade: the person's own events move, unchanged and without new
+  invitations, to their default calendar (`dav`/`defaultCalendar`, or `personal`),
+  and the calendar is deleted once empty. An event the target already has, by uid or
+  name, stays, and so does everything without a target; the calendar is then
+  renamed "Absence (your own events)". A default calendar pointing at the old one
+  goes back to `personal`. Without the dav app the step waits for the next upgrade.
 
 ---
 
