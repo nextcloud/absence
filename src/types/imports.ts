@@ -7,7 +7,7 @@ import type { ContractPeriod, ContractPeriodData } from './employees.ts'
 import type { HolidayDescription } from './holidays.ts'
 
 /**
- * Body of the three JSON imports: POST /api/holidays/import, /api/import/leave
+ * Body of the three JSON imports: POST /ocs/v2.php/apps/absence/api/v1/holidays/import, /api/import/leave
  * and /ocs/v2.php/apps/absence/api/v1/employees/json. `json` is the list as text, so the server can name
  * the line of a mistake.
  */
@@ -20,7 +20,7 @@ export interface JsonImportData {
 	dryRun?: boolean
 }
 
-/** One entry of the list POST /api/holidays/import takes. */
+/** One entry of the list POST /ocs/v2.php/apps/absence/api/v1/holidays/import takes. */
 export interface HolidayImportEntry {
 	date: string
 	region: string
@@ -29,7 +29,7 @@ export interface HolidayImportEntry {
 }
 
 /**
- * POST /api/holidays/import (HR only), from HolidayService::plan(): what would
+ * POST /ocs/v2.php/apps/absence/api/v1/holidays/import (HR only), from HolidayService::plan(): what would
  * be added with dryRun, what was added without. An invalid entry fails the
  * whole import with a 422 that names up to 20 of them, one per line.
  */

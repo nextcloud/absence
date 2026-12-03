@@ -11,6 +11,7 @@ namespace OCA\Absence\Service;
 use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -21,6 +22,9 @@ use Psr\Log\LoggerInterface;
 /**
  * The in-app settings page (§12): HR and admins read and change the app
  * settings, only admins change the HR group.
+ *
+ * @psalm-import-type AbsenceEmployeesPreview from ResponseDefinitions
+ * @psalm-import-type AbsenceSettings from ResponseDefinitions
  */
 class SettingsService {
 	/** Names listed per side of an employees-group change preview */
@@ -41,7 +45,7 @@ class SettingsService {
 	}
 
 	/**
-	 * @return array{values: array<string,mixed>, groups: list<array{id: string, displayName: string}>, employeesCount: ?int}
+	 * @return AbsenceSettings
 	 * @throws ForbiddenException
 	 */
 	public function get(string $actorUid): array {
@@ -63,7 +67,7 @@ class SettingsService {
 
 	/**
 	 * @param array<string,mixed> $values setting key => new value
-	 * @return array{values: array<string,mixed>, groups: list<array{id: string, displayName: string}>, employeesCount: ?int}
+	 * @return AbsenceSettings
 	 * @throws ForbiddenException
 	 * @throws ValidationException
 	 */
@@ -114,7 +118,7 @@ class SettingsService {
 	 * one that already has it, and makes it the setting (§12). Admins only:
 	 * creating groups is theirs.
 	 *
-	 * @return array{values: array<string,mixed>, groups: list<array{id: string, displayName: string}>, employeesCount: ?int}
+	 * @return AbsenceSettings
 	 * @throws ForbiddenException
 	 * @throws ValidationException
 	 */
@@ -142,7 +146,7 @@ class SettingsService {
 	 * Who would stop and who would start counting as an employee if the
 	 * employees group became $group.
 	 *
-	 * @return array{leaving: array{count: int, names: string[]}, joining: array{count: int, names: string[]}}
+	 * @return AbsenceEmployeesPreview
 	 * @throws ForbiddenException
 	 * @throws ValidationException
 	 */
@@ -161,7 +165,7 @@ class SettingsService {
 
 	/**
 	 * @param string[] $uids
-	 * @return array{count: int, names: string[]}
+	 * @return array{count: int, names: list<string>}
 	 */
 	private function summarize(array $uids): array {
 		sort($uids);

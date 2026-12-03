@@ -12,19 +12,25 @@ use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\PermissionService;
-use OCP\AppFramework\Controller;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
 
-class LeaveTypeController extends Controller {
+/**
+ * @psalm-import-type AbsenceError from ResponseDefinitions
+ * @psalm-import-type AbsenceLeaveType from ResponseDefinitions
+ */
+class LeaveTypeController extends OCSController {
 	use ApiControllerTrait;
 
 	// Must stay within the column lengths in Version1000Date20260710000000.
@@ -45,6 +51,22 @@ class LeaveTypeController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
+	/**
+	 * The leave types
+	 *
+	 * Confidential types are left out for anyone but HR.
+	 *
+	 * @param bool $onlyEnabled Only the enabled ones
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceLeaveType>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The leave types
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	public function index(bool $onlyEnabled = false): DataResponse {
 		// Confidential categories (§5.7) are withheld from non-HR viewers — the
@@ -55,6 +77,32 @@ class LeaveTypeController extends Controller {
 		));
 	}
 
+	/**
+	 * Add a leave type (HR)
+	 *
+	 * A new type is always enabled.
+	 *
+	 * @param string $key A unique key
+	 * @param string $label The name
+	 * @param string $color A hex color such as `#0082c9`
+	 * @param string $icon An emoji
+	 * @param bool $countsAgainstBalance Whether the days count against a balance
+	 * @param bool $requiresApproval Whether a manager decides
+	 * @param bool $requiresNote Whether a reason is required
+	 * @param bool $requiresReplacement Whether a replacement is required
+	 * @param bool $employeeRequestable Whether employees ask for it themselves, rather than HR recording it
+	 * @param bool $hrOnly Whether the type is confidential, only visible to HR
+	 * @param int $sortOrder Where it is listed
+	 * @return DataResponse<Http::STATUS_OK, AbsenceLeaveType, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The leave type as stored
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function create(string $key, string $label, string $color = '#0082c9', string $icon = '🌴', bool $countsAgainstBalance = false, bool $requiresApproval = true, bool $requiresNote = false, bool $requiresReplacement = false, bool $employeeRequestable = true, bool $hrOnly = false, int $sortOrder = 0): DataResponse {
@@ -92,6 +140,33 @@ class LeaveTypeController extends Controller {
 		});
 	}
 
+	/**
+	 * Change a leave type (HR)
+	 *
+	 * The key cannot change; a field left out stays as it is.
+	 *
+	 * @param int $id The leave type
+	 * @param ?string $label The name
+	 * @param ?string $color A hex color such as `#0082c9`
+	 * @param ?string $icon An emoji
+	 * @param ?bool $countsAgainstBalance Whether the days count against a balance
+	 * @param ?bool $requiresApproval Whether a manager decides
+	 * @param ?bool $requiresNote Whether a reason is required
+	 * @param ?bool $requiresReplacement Whether a replacement is required
+	 * @param ?bool $employeeRequestable Whether employees ask for it themselves, rather than HR recording it
+	 * @param ?bool $hrOnly Whether the type is confidential, only visible to HR
+	 * @param ?bool $enabled Whether it can be chosen
+	 * @param ?int $sortOrder Where it is listed
+	 * @return DataResponse<Http::STATUS_OK, AbsenceLeaveType, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The leave type as stored
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function update(int $id, ?string $label = null, ?string $color = null, ?string $icon = null, ?bool $countsAgainstBalance = null, ?bool $requiresApproval = null, ?bool $requiresNote = null, ?bool $requiresReplacement = null, ?bool $employeeRequestable = null, ?bool $hrOnly = null, ?bool $enabled = null, ?int $sortOrder = null): DataResponse {
@@ -188,6 +263,22 @@ class LeaveTypeController extends Controller {
 		}
 	}
 
+	/**
+	 * Disable a leave type (HR)
+	 *
+	 * Leave already recorded keeps it.
+	 *
+	 * @param int $id The leave type
+	 * @return DataResponse<Http::STATUS_OK, AbsenceLeaveType, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The leave type as stored
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function destroy(int $id): DataResponse {

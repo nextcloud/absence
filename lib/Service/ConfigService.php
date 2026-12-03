@@ -10,6 +10,7 @@ namespace OCA\Absence\Service;
 
 use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\Config\IUserConfig;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
@@ -19,6 +20,8 @@ use OCP\IL10N;
  * Typed access to the app's admin settings (§12) and per-user personal settings.
  * Keys, types and defaults are declared once in the config lexicon
  * ({@see ConfigLexicon}); this service adds domain-level value validation.
+ *
+ * @psalm-import-type AbsenceSettingsValues from ResponseDefinitions
  */
 class ConfigService {
 	public const APP_ID = 'absence';
@@ -165,7 +168,7 @@ class ConfigService {
 	/**
 	 * The whole admin config as a plain array for the settings UI / SPA bootstrap.
 	 *
-	 * @return array<string,mixed>
+	 * @return AbsenceSettingsValues
 	 */
 	public function getAdminConfig(): array {
 		return [
