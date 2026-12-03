@@ -483,16 +483,17 @@ class NotificationService {
 	}
 
 	/**
-	 * Tells an employee and HR that the employee's manager changed (§2.1), and
-	 * who changed it. The notification carries uids only; the names are read
-	 * when it is shown. Nobody is told about their own change.
+	 * Tells the employee, their new managers and their former ones that the
+	 * employee's manager changed (§2.1), and who changed it. Not HR: the change
+	 * is in the person's history, where HR looks. The notification carries uids
+	 * only; the names are read when it is shown. Nobody is told about their own
+	 * change.
 	 *
 	 * @param list<string> $before
 	 * @param list<string> $after
-	 * @param string[] $hrUids
 	 */
-	public function notifyManagerChanged(string $employeeUid, array $before, array $after, string $actorUid, array $hrUids): void {
-		foreach (array_unique([$employeeUid, ...$hrUids]) as $uid) {
+	public function notifyManagerChanged(string $employeeUid, array $before, array $after, string $actorUid): void {
+		foreach (array_unique([$employeeUid, ...$after, ...$before]) as $uid) {
 			if ($uid === $actorUid || $this->userManager->get($uid)?->isEnabled() !== true) {
 				continue;
 			}

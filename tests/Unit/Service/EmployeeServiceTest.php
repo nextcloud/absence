@@ -17,7 +17,6 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\NotificationService;
-use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
@@ -58,8 +57,6 @@ class EmployeeServiceTest extends TestCase {
 		$this->directory = $this->createMock(EmployeeDirectory::class);
 		$this->directory->method('isEmployee')->willReturnCallback(static fn (string $uid): bool => $uid !== 'guest');
 		$this->notifications = $this->createMock(NotificationService::class);
-		$permission = $this->createMock(PermissionService::class);
-		$permission->method('getHrUids')->willReturn(['hr1', 'hr2']);
 
 		$this->service = new EmployeeService(
 			$this->createMock(EmploymentMapper::class),
@@ -72,14 +69,13 @@ class EmployeeServiceTest extends TestCase {
 			$dispatcher,
 			$this->notifications,
 			$this->createMock(HolidayService::class),
-			$permission,
 			$this->createMock(IL10N::class),
 		);
 	}
 
-	public function testAChangeBySomeoneIsKeptAuditedAndToldToTheEmployeeAndHr(): void {
+	public function testAChangeBySomeoneIsKeptAuditedAndTold(): void {
 		$this->notifications->expects(self::once())->method('notifyManagerChanged')
-			->with('emp', ['boss'], ['carol'], 'carol', ['hr1', 'hr2']);
+			->with('emp', ['boss'], ['carol'], 'carol');
 
 		$this->service->recordManagerChange('emp', ['boss'], ['carol'], 'carol');
 

@@ -49,7 +49,6 @@ class EmployeeService {
 		private IEventDispatcher $dispatcher,
 		private NotificationService $notifications,
 		private HolidayService $holidays,
-		private PermissionService $permission,
 		private IL10N $l,
 	) {
 	}
@@ -225,8 +224,9 @@ class EmployeeService {
 	/**
 	 * Keeps a change of someone's managers (§2.1) in their history and the admin
 	 * audit log. A change a signed-in person made is also told to the employee
-	 * and HR; one without, from occ, a background job or an account sync, is
-	 * only kept, so that a first sync does not notify HR of every employee.
+	 * and their former and new managers; one without, from occ, a background job
+	 * or an account sync, is only kept, so that a first sync does not notify
+	 * every manager of every employee.
 	 *
 	 * @param array<array-key, mixed> $before the configured manager uids
 	 * @param array<array-key, mixed> $after
@@ -242,7 +242,7 @@ class EmployeeService {
 			'Manager of %s changed from "%s" to "%s" by %s', [$uid, implode(',', $before), implode(',', $after), $actor ?? 'system'],
 		));
 		if ($actor !== null) {
-			$this->notifications->notifyManagerChanged($uid, $before, $after, $actor, $this->permission->getHrUids());
+			$this->notifications->notifyManagerChanged($uid, $before, $after, $actor);
 		}
 	}
 

@@ -355,4 +355,28 @@ class NotifierTest extends TestCase {
 		self::assertSame('Admin changed it from nobody to Carol, Boss.', $this->parsedMessage);
 		self::assertSame('https://cloud.example/apps/absence/#/profile/emp', $this->link);
 	}
+
+	public function testTheNewManagerReadsThatTheEmployeeNowReportsToThem(): void {
+		$this->prepare(NotificationService::SUBJECT_MANAGER_CHANGED, [
+			'employee' => 'emp',
+			'actor' => 'admin',
+			'before' => ['boss'],
+			'after' => ['carol'],
+		], 'carol');
+
+		self::assertSame('Emp now reports to you', $this->parsedSubject);
+		self::assertSame('https://cloud.example/apps/absence/#/profile/emp', $this->link);
+	}
+
+	public function testTheFormerManagerReadsThatTheEmployeeNoLongerReportsToThemAndOpensTheirTeam(): void {
+		$this->prepare(NotificationService::SUBJECT_MANAGER_CHANGED, [
+			'employee' => 'emp',
+			'actor' => 'admin',
+			'before' => ['boss'],
+			'after' => ['carol'],
+		], 'boss');
+
+		self::assertSame('Emp no longer reports to you', $this->parsedSubject);
+		self::assertSame('https://cloud.example/apps/absence/#/team', $this->link);
+	}
 }

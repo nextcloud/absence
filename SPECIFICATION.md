@@ -1326,12 +1326,14 @@ All four channels are required.
 - **Carry-over about to expire** (→ the employee, §6.2): how many carried-over
   days expire and on which date, as a notification and an email that link to My
   leave. It names no leave type and carries no buttons.
-- **Manager changed** (→ the employee and HR, never the person who made the change,
-  §2.1): only for a change a signed-in user made. A notification without email and
-  without buttons: "Your manager was changed" for the employee, "The manager of
-  {name} was changed" for HR, and "{actor} changed it from {before} to {after}." It
-  stores uids only, and the names are read when it is shown. It links to the
-  employee's profile, where the change is in the history.
+- **Manager changed** (→ the employee, their new managers and their former ones,
+  never the person who made the change, §2.1; not HR, who find it in the person's
+  history): only for a change a signed-in user made. A notification without email
+  and without buttons: "Your manager was changed" for the employee, "{name} now
+  reports to you" for a new manager, "{name} no longer reports to you" for a former
+  one, and "{actor} changed it from {before} to {after}." It stores uids only, and
+  the names are read when it is shown. It links to the employee's profile, where the
+  change is in the history, and a former manager to their team.
 - **Actionable where the recipient owes an answer.** The four notifications that ask
   for a decision — new request, escalation, reminder, withdrawal — carry three
   buttons: **Approve**, **Decline** and **Review**.

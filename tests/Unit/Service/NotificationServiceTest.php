@@ -667,13 +667,13 @@ class NotificationServiceTest extends TestCase {
 		$this->service->notifyCarryOverExpiring('robin', 3.0, '2032-03-31');
 	}
 
-	public function testAManagerChangeIsToldToTheEmployeeAndHrButNotToWhoeverMadeIt(): void {
-		$this->withUsers('emp', 'hr1', 'hr2', 'hr3-disabled', 'carol');
+	public function testAManagerChangeIsToldToTheEmployeeAndTheirManagersButNotToWhoeverMadeIt(): void {
+		$this->withUsers('emp', 'boss', 'carol', 'dave-disabled', 'hr2');
 		$this->mailer->expects(self::never())->method('send');
 
-		$this->service->notifyManagerChanged('emp', ['boss'], ['carol'], 'hr2', ['hr1', 'hr2', 'hr3-disabled', 'emp']);
+		$this->service->notifyManagerChanged('emp', ['boss', 'hr2'], ['carol', 'dave-disabled'], 'hr2');
 
-		self::assertSame(['emp', 'hr1'], $this->recipients);
-		self::assertSame(['employee' => 'emp', 'actor' => 'hr2', 'before' => ['boss'], 'after' => ['carol']], $this->pushed[0]);
+		self::assertSame(['emp', 'carol', 'boss'], $this->recipients);
+		self::assertSame(['employee' => 'emp', 'actor' => 'hr2', 'before' => ['boss', 'hr2'], 'after' => ['carol', 'dave-disabled']], $this->pushed[0]);
 	}
 }
