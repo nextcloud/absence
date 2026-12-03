@@ -8,20 +8,25 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Controller;
 
+use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\HolidayService;
-use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
 use OCP\IL10N;
 use OCP\IRequest;
 use Psr\Log\LoggerInterface;
 
 /**
  * Events for the in-app who's-off calendar / timeline (§8, §15.2).
+ *
+ * @psalm-import-type AbsenceCalendar from ResponseDefinitions
+ * @psalm-import-type AbsenceError from ResponseDefinitions
  */
-class CalendarController extends Controller {
+class CalendarController extends OCSController {
 	use ApiControllerTrait;
 
 	public function __construct(
@@ -36,6 +41,24 @@ class CalendarController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
+	/**
+	 * The absences for the who's-off calendar
+	 *
+	 * With the public holidays of the people in them, by uid (§8, §15.2).
+	 *
+	 * @param string $from The first day, `YYYY-MM-DD`
+	 * @param string $to The last day, `YYYY-MM-DD`
+	 * @param 'team'|'company' $scope The caller's team, or everyone (HR only)
+	 * @return DataResponse<Http::STATUS_OK, AbsenceCalendar, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The absences and holidays
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function index(string $from, string $to, string $scope = 'team'): DataResponse {
@@ -45,9 +68,11 @@ class CalendarController extends Controller {
 			// The people on show are the ones with an absence: their own public
 			// holidays are shaded on their row (§15.2).
 			$shown = array_values(array_unique(array_column($coverage['events'], 'employeeUid')));
+			$holidays = $this->holidays->forPeople($shown, $from, $to);
 			return [
 				'events' => $coverage['events'],
-				'holidays' => $this->holidays->forPeople($shown, $from, $to),
+				// an object in JSON also when nobody has any
+				'holidays' => $holidays === [] ? new \stdClass() : $holidays,
 			];
 		});
 	}

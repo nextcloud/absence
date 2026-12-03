@@ -57,30 +57,7 @@ import type {
 } from '../types/index.ts'
 
 import axios from '@nextcloud/axios'
-import { generateOcsUrl, generateUrl } from '@nextcloud/router'
-
-/**
- * @param path the path below the app's root, with its leading slash
- */
-function url(path: string): string {
-	return generateUrl('/apps/absence' + path)
-}
-
-/**
- * @param path the endpoint
- * @param params the query
- */
-async function get<T>(path: string, params?: object): Promise<T> {
-	return (await axios.get<T>(url(path), { params })).data
-}
-
-/**
- * @param path the endpoint
- * @param body the JSON body, or a form
- */
-async function post<T>(path: string, body?: object): Promise<T> {
-	return (await axios.post<T>(url(path), body)).data
-}
+import { generateOcsUrl } from '@nextcloud/router'
 
 /** The envelope every OCS answer comes in */
 interface OcsResponse<T> {
@@ -184,11 +161,11 @@ export default {
 	// Who changed an entitlement, which figure, from what to what, and why.
 	entitlementHistory: (id: number) => ocsGet<EntitlementEvent[]>(`/entitlements/${id}/history`),
 	// Past leave as approved, HR-recorded leave; with dryRun only the review.
-	importLeave: (json: string, dryRun: boolean) => post<LeaveImportResult>('/api/import/leave', { json, dryRun }),
+	importLeave: (json: string, dryRun: boolean) => ocsPost<LeaveImportResult>('/import/leave', { json, dryRun }),
 
 	// Coverage & calendar
-	getCoverage: (from: string, to: string, scope: CoverageScope) => get<Coverage>('/api/coverage', { from, to, scope }),
-	getCalendar: (from: string, to: string, scope: CoverageScope) => get<CalendarResponse>('/api/calendar', { from, to, scope }),
+	getCoverage: (from: string, to: string, scope: CoverageScope) => ocsGet<Coverage>('/coverage', { from, to, scope }),
+	getCalendar: (from: string, to: string, scope: CoverageScope) => ocsGet<CalendarResponse>('/calendar', { from, to, scope }),
 
 	// Reference data
 	listLeaveTypes: (onlyEnabled: boolean) => ocsGet<LeaveType[]>('/leave-types', { onlyEnabled }),
@@ -228,24 +205,24 @@ export default {
 	listGroups: () => ocsGet<Group[]>('/groups'),
 
 	// Reports & export
-	reportBalances: (year: number, group?: string | null) => get<EmployeeBalanceRow[]>('/api/reports/balances', { year, group }),
-	reportTrends: (from: string, to: string) => get<Trends>('/api/reports/trends', { from, to }),
+	reportBalances: (year: number, group?: string | null) => ocsGet<EmployeeBalanceRow[]>('/reports/balances', { year, group }),
+	reportTrends: (from: string, to: string) => ocsGet<Trends>('/reports/trends', { from, to }),
 	// `typeId` overrides which leave type is counted; omitted, the server falls
 	// back to the type keyed "sick".
-	reportSickLeave: (year: number, group?: string | null, typeId?: number | null) => get<SickLeaveReport>('/api/reports/sick-leave', { year, group, typeId }),
-	reportInsights: (year: number) => get<Insights>('/api/reports/insights', { year }),
+	reportSickLeave: (year: number, group?: string | null, typeId?: number | null) => ocsGet<SickLeaveReport>('/reports/sick-leave', { year, group, typeId }),
+	reportInsights: (year: number) => ocsGet<Insights>('/reports/insights', { year }),
 	exportRequestsUrl: (from: string, to: string, group?: string | null) => {
 		const query = new URLSearchParams({ from, to })
 		if (group) {
 			query.set('group', group)
 		}
-		return url('/api/export/requests?' + query.toString())
+		return ocsUrl('/export/requests?' + query.toString())
 	},
 	exportBalancesUrl: (year: number, group?: string | null) => {
 		const query = new URLSearchParams({ year: String(year) })
 		if (group) {
 			query.set('group', group)
 		}
-		return url('/api/export/balances?' + query.toString())
+		return ocsUrl('/export/balances?' + query.toString())
 	},
 }

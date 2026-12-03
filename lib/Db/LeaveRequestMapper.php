@@ -582,7 +582,7 @@ class LeaveRequestMapper extends QBMapper {
 	/**
 	 * All requests overlapping a range across the whole instance (HR reporting).
 	 *
-	 * @return LeaveRequest[]
+	 * @return list<LeaveRequest>
 	 */
 	public function findAllInRange(string $start, string $end): array {
 		$qb = $this->db->getQueryBuilder();

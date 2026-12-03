@@ -1627,10 +1627,10 @@ each controller method declares its answers per status (`@return DataResponse<�
 shapes in `lib/ResponseDefinitions.php`), `composer run openapi` writes the file, and
 the `openapi` workflow fails a pull request whose file is stale. Every domain error
 answers `{message}` with its status (400, 403, 404, 409, 422) and anything unexpected
-500. The areas move from app routes to OCS one at a time; until then the remaining
-ones stay app routes under `/apps/absence/api`. Below, `/api/v1/…` paths are OCS
-routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
-`/apps/absence`.
+500. Below, `/api/v1/…` paths are below `/ocs/v2.php/apps/absence`. Only the page
+itself stays an app route. The attachment download and the CSV exports are OCS
+routes too, opened as plain links: they need no CSRF token and the session
+cookie is enough.
 
 **Attachments (§3.8)**
 - `GET  /api/v1/requests/{id}/attachments`: list (HR + employee only; [] for the others who see the request).
@@ -1685,14 +1685,14 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
   deltas ("+2 for the wedding", later "−2, booked in error") and must cancel to
   nothing — treating the second as an absolute set is what made 25 → +2 → 27 → −2
   land on 23 instead of back on 25. Sending both is refused rather than guessed at.
-- `POST /api/import/leave` (`json`, `dryRun`): HR only, the leave import (§6.5).
+- `POST /api/v1/import/leave` (`json`, `dryRun`): HR only, the leave import (§6.5).
 - `GET  /api/v1/entitlements/{id}/history`: HR only: who changed which figure on an
   entitlement, from what to what, and the note they gave. One row per figure per
   save, so a single adjustment reads on its own rather than having to be diffed
   out of a blob.
 
 **Coverage & calendar**
-- `GET  /api/coverage?from&to&scope=team|company` — overlaps + conflict count (§8).
+- `GET  /api/v1/coverage?from&to&scope=team|company`: overlaps + conflict count (§8).
 - `GET  /api/v1/employees/teammates?uid`: the replacement picker's suggestions (§5.1):
   `[{uid, displayName}]`. `uid` defaults to the caller; only HR may name somebody else.
 - `GET  /api/v1/employees/{uid}/away?from&to`: `{away: bool|null}`, whether that employee
@@ -1700,7 +1700,7 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
   and teammates count leave in force or asked for; other employees, while the team
   calendar is shared and the app set up, leave in force only. `null` otherwise, and
   for a uid that is no employee.
-- `GET  /api/calendar?from&to&scope` — events for the in-app calendar/timeline, and
+- `GET  /api/v1/calendar?from&to&scope`: events for the in-app calendar/timeline, and
   the public holidays of the people in them (`holidays`, by uid).
 
 **Reference data**
@@ -1718,16 +1718,16 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
   `GET /api/v1/holidays/regions` the codes that have holidays; both are open to everyone.
 
 **HR reporting**
-- `GET  /api/reports/balances` — balances report (filters).
-- `GET  /api/reports/trends` — aggregated stats for charts.
-- `GET  /api/reports/sick-leave`: sick-leave overview, every employee sorted by days
+- `GET  /api/v1/reports/balances`: balances report (filters).
+- `GET  /api/v1/reports/trends`: aggregated stats for charts.
+- `GET  /api/v1/reports/sick-leave`: sick-leave overview, every employee sorted by days
   lost (the view shows no rank numbers). Counts the leave type keyed `sick` by
   default; `typeId` counts another type instead, which the *Sick leave* view exposes
   as a type picker labelled *Leave type counted*, starting on the type keyed `sick`. The response carries
   the types it aggregated, so the page can name what it is counting rather than
   implying "sickness" is a fixed concept — and can say so plainly when an instance has
   no matching type instead of showing a table of zeroes.
-- `GET  /api/export/requests.csv|.xlsx`, `GET /api/export/balances.csv|.xlsx`.
+- `GET  /api/v1/export/requests?from&to&group`, `GET /api/v1/export/balances?year&group`: CSV files.
 
 **Settings (§12, HR and admins)**
 - `GET  /api/v1/settings`: current values, the group list, and the employees-group member count.

@@ -8,16 +8,22 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Controller;
 
+use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\CoverageService;
-use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
 use OCP\IL10N;
 use OCP\IRequest;
 use Psr\Log\LoggerInterface;
 
-class CoverageController extends Controller {
+/**
+ * @psalm-import-type AbsenceCoverage from ResponseDefinitions
+ * @psalm-import-type AbsenceError from ResponseDefinitions
+ */
+class CoverageController extends OCSController {
 	use ApiControllerTrait;
 
 	public function __construct(
@@ -31,6 +37,24 @@ class CoverageController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
+	/**
+	 * Who is off in a range, and how many at once
+	 *
+	 * Overlaps and the conflict with the configured threshold (§8).
+	 *
+	 * @param string $from The first day, `YYYY-MM-DD`
+	 * @param string $to The last day, `YYYY-MM-DD`
+	 * @param 'team'|'company' $scope The caller's team, or everyone (HR only)
+	 * @return DataResponse<Http::STATUS_OK, AbsenceCoverage, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The coverage
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function index(string $from, string $to, string $scope = 'team'): DataResponse {

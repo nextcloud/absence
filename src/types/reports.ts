@@ -15,7 +15,7 @@ export interface TrendsByType {
 	days: number
 }
 
-/** GET /api/reports/trends (HR only), from ReportService::trends(). */
+/** GET /ocs/v2.php/apps/absence/api/v1/reports/trends (HR only), from ReportService::trends(). */
 export interface Trends {
 	/** Approved working days per 'YYYY-MM', by start month; months without any are left out. */
 	byMonth: JsonMap<number>
@@ -51,7 +51,7 @@ export interface SickLeaveTotals {
 	episodes: number
 }
 
-/** GET /api/reports/sick-leave (HR only), from ReportService::sickLeaveReport(). */
+/** GET /ocs/v2.php/apps/absence/api/v1/reports/sick-leave (HR only), from ReportService::sickLeaveReport(). */
 export interface SickLeaveReport {
 	year: number
 	/** Empty when no type matches, so there is nothing to report on. */
@@ -60,20 +60,20 @@ export interface SickLeaveReport {
 	totals: SickLeaveTotals
 }
 
-/** Query of GET /api/reports/balances and the CSV at GET /api/export/balances. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/reports/balances and the CSV at GET /ocs/v2.php/apps/absence/api/v1/export/balances. */
 export interface BalancesReportParams {
 	year?: number | null
 	/** Gid to restrict the report to. */
 	group?: string | null
 }
 
-/** Query of GET /api/reports/trends. Both 'YYYY-MM-DD'. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/reports/trends. Both 'YYYY-MM-DD'. */
 export interface TrendsParams {
 	from: string
 	to: string
 }
 
-/** Query of GET /api/reports/sick-leave. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/reports/sick-leave. */
 export interface SickLeaveParams {
 	year?: number | null
 	group?: string | null
@@ -81,12 +81,12 @@ export interface SickLeaveParams {
 	typeId?: number | null
 }
 
-/** Query of GET /api/reports/insights. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/reports/insights. */
 export interface InsightsParams {
 	year?: number | null
 }
 
-/** Query of the CSV at GET /api/export/requests. Dates are 'YYYY-MM-DD'. */
+/** Query of the CSV at GET /ocs/v2.php/apps/absence/api/v1/export/requests. Dates are 'YYYY-MM-DD'. */
 export interface RequestsExportParams {
 	from: string
 	to: string
@@ -113,7 +113,8 @@ export interface ApprovalHealth {
 	perManager: ManagerApprovalStats[]
 }
 
-export interface SickLeaveRow {
+/** An employee among the most sick days of the Insights tab. */
+export interface InsightsSickLeaveRow {
 	employeeUid: string
 	name: string
 	/** Separate sick leave absences in the year. */
@@ -161,12 +162,12 @@ export interface Liability {
 	perTeam: TeamLiability[]
 }
 
-/** GET /api/reports/insights (HR only), from InsightsService::getInsights(). */
+/** GET /ocs/v2.php/apps/absence/api/v1/reports/insights (HR only), from InsightsService::getInsights(). */
 export interface Insights {
 	year: number
 	approval: ApprovalHealth
 	/** Most days first, top 10. */
-	sickLeave: SickLeaveRow[]
+	sickLeave: InsightsSickLeaveRow[]
 	utilization: Utilization
 	liability: Liability
 }

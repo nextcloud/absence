@@ -23,7 +23,7 @@ export interface CoverageEvent {
 	end: string
 }
 
-/** GET /api/coverage, from CoverageService::getCoverage(). */
+/** GET /ocs/v2.php/apps/absence/api/v1/coverage, from CoverageService::getCoverage(). */
 export interface Coverage {
 	events: CoverageEvent[]
 	/** Approved absences per 'YYYY-MM-DD'; days without any are left out. */
@@ -40,7 +40,7 @@ export interface RequestCoverage extends Coverage {
 	projectedPeak: number
 }
 
-/** Query of GET /api/coverage and GET /api/calendar. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/coverage and GET /ocs/v2.php/apps/absence/api/v1/calendar. */
 export interface CoverageParams {
 	/** 'YYYY-MM-DD'. */
 	from: string
@@ -56,7 +56,7 @@ export interface PersonHoliday {
 	label: string
 }
 
-/** GET /api/calendar. */
+/** GET /ocs/v2.php/apps/absence/api/v1/calendar. */
 export interface CalendarResponse {
 	events: CoverageEvent[]
 	/** By uid, for the people in the events who have any in the range. */

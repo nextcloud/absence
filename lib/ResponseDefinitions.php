@@ -544,6 +544,67 @@ namespace OCA\Absence;
  *     leaving: array{count: int, names: list<string>},
  *     joining: array{count: int, names: list<string>},
  * }
+ *
+ * @psalm-type AbsenceCoverage = array{
+ *     events: list<AbsenceCoverageEvent>,
+ *     byDate: array<string, int>|\stdClass,
+ *     maxConcurrent: int,
+ *     threshold: int,
+ *     conflict: bool,
+ * }
+ *
+ * @psalm-type AbsenceCalendar = array{
+ *     events: list<AbsenceCoverageEvent>,
+ *     holidays: array<string, list<array{date: string, label: string}>>|\stdClass,
+ * }
+ *
+ * @psalm-type AbsenceTrends = array{
+ *     byMonth: array<string, float>|\stdClass,
+ *     byType: list<array{typeId: int, typeLabel: string, typeColor: string, typeIcon: string, days: float}>,
+ *     total: float,
+ * }
+ *
+ * @psalm-type AbsenceSickLeaveReport = array{
+ *     year: int,
+ *     types: list<array{id: int, key: string, label: string, color: string, icon: string}>,
+ *     rows: list<array{employeeUid: string, displayName: string, days: float, episodes: int, longestEpisode: float, lastDate: ?string}>,
+ *     totals: array{employees: int, affected: int, days: float, episodes: int},
+ * }
+ *
+ * @psalm-type AbsenceUtilizationRate = array{used: float, entitlement: float, rate: float}
+ *
+ * @psalm-type AbsenceInsights = array{
+ *     year: int,
+ *     approval: array{
+ *         decided: int,
+ *         medianHours: ?float,
+ *         p95Hours: ?float,
+ *         escalationRate: float,
+ *         escalatedCount: int,
+ *         needingDecision: int,
+ *         perManager: list<array{managerUid: string, name: string, decided: int, escalated: int, medianHours: ?float}>,
+ *     },
+ *     sickLeave: list<array{employeeUid: string, name: string, absences: int, days: float}>,
+ *     utilization: array{
+ *         company: AbsenceUtilizationRate,
+ *         perTeam: list<array{name: string, used: float, entitlement: float, rate: float}>,
+ *         neglected: list<array{employeeUid: string, name: string, lastLeaveDate: ?string, daysSince: ?int}>,
+ *     },
+ *     liability: array{
+ *         outstanding: float,
+ *         carryOverExposure: float,
+ *         expiryDate: ?string,
+ *         perTeam: list<array{name: string, outstanding: float, carryOverExposure: float}>,
+ *     },
+ * }
+ *
+ * @psalm-type AbsenceLeaveImport = array{
+ *     entries: int,
+ *     days: float,
+ *     skipped: int,
+ *     people: list<array{uid: string, name: string, entries: int, days: float, skipped: int}>,
+ *     errors: list<array{entry: int, user: string, message: string}>,
+ * }
  */
 class ResponseDefinitions {
 }
