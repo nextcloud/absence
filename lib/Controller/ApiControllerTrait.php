@@ -17,7 +17,12 @@ use OCP\AppFramework\Http\DataResponse;
  */
 trait ApiControllerTrait {
 	/**
-	 * @param \Closure():mixed $fn
+	 * Runs the action and answers with what it returns, or with the message of
+	 * the domain error it throws.
+	 *
+	 * @template T
+	 * @param \Closure(): T $fn
+	 * @return DataResponse<Http::STATUS_OK, T, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 */
 	protected function handle(\Closure $fn): DataResponse {
 		try {

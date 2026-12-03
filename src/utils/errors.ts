@@ -13,10 +13,12 @@ import { isAxiosError } from '@nextcloud/axios'
  * @return '' when the server sent none, or the request never got an answer
  */
 export function serverMessage(error: unknown): string {
-	if (!isAxiosError<Partial<ApiError> | undefined>(error)) {
+	if (!isAxiosError<(Partial<ApiError> & { ocs?: { data?: Partial<ApiError> } }) | undefined>(error)) {
 		return ''
 	}
-	const message = error.response?.data?.message
+	// OCS routes wrap it in their envelope
+	const data = error.response?.data
+	const message = data?.ocs?.data?.message ?? data?.message
 	return typeof message === 'string' ? message : ''
 }
 

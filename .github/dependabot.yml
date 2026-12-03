@@ -7,6 +7,7 @@ updates:
     - "/"
     - "/vendor-bin/csfixer"
     - "/vendor-bin/phpunit"
+    - "/vendor-bin/openapi-extractor"
     - "/vendor-bin/psalm"
   schedule:
     interval: weekly

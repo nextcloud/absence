@@ -9,19 +9,26 @@ declare(strict_types=1);
 namespace OCA\Absence\Controller;
 
 use OCA\Absence\ConfigLexicon;
+use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PersonalDefaultsService;
 use OCA\Absence\Service\SessionService;
-use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
 use OCP\IL10N;
 use OCP\IRequest;
 use Psr\Log\LoggerInterface;
 
-class ConfigController extends Controller {
+/**
+ * @psalm-import-type AbsenceError from ResponseDefinitions
+ * @psalm-import-type AbsencePersonalSettings from ResponseDefinitions
+ * @psalm-import-type AbsenceSession from ResponseDefinitions
+ */
+class ConfigController extends OCSController {
 	use ApiControllerTrait;
 
 	public function __construct(
@@ -38,23 +45,57 @@ class ConfigController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
-	/** Who-am-I payload for the SPA. */
+	/**
+	 * Who the current user is to the app: their roles, settings and counters
+	 *
+	 * @return DataResponse<Http::STATUS_OK, AbsenceSession, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: Who the user is
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	public function session(): DataResponse {
 		return $this->handle(fn () => $this->sessionService->getSessionInfo());
 	}
 
-	/** The current user's working weekdays and region code for the prefill. */
+	/**
+	 * The current user's working weekdays and region code for the prefill
+	 *
+	 * @return DataResponse<Http::STATUS_OK, AbsencePersonalSettings, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The settings
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	public function personal(): DataResponse {
 		return $this->handle(fn () => $this->personalDefaults->resolve((string)$this->userId));
 	}
 
 	/**
-	 * Save the current user's holiday region code (country and region). The
-	 * change goes to their history.
+	 * Save the current user's holiday region code
 	 *
-	 * @param array<string,mixed> $values
+	 * The country and the region; the change goes to their history.
+	 *
+	 * @param array<string, mixed> $values `holiday_country` and `holiday_region`; other keys are ignored
+	 * @return DataResponse<Http::STATUS_OK, AbsencePersonalSettings, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The settings after the change
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]

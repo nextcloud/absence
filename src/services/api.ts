@@ -57,7 +57,7 @@ import type {
 } from '../types/index.ts'
 
 import axios from '@nextcloud/axios'
-import { generateUrl } from '@nextcloud/router'
+import { generateOcsUrl, generateUrl } from '@nextcloud/router'
 
 /**
  * @param path the path below the app's root, with its leading slash
@@ -97,6 +97,34 @@ async function remove<T>(path: string): Promise<T> {
 	return (await axios.delete<T>(url(path))).data
 }
 
+/** The envelope every OCS answer comes in */
+interface OcsResponse<T> {
+	ocs: { data: T }
+}
+
+/**
+ * @param path the path below the app's OCS API, with its leading slash
+ */
+function ocsUrl(path: string): string {
+	return generateOcsUrl('/apps/absence/api/v1' + path)
+}
+
+/**
+ * @param path the OCS endpoint
+ * @param params the query
+ */
+async function ocsGet<T>(path: string, params?: object): Promise<T> {
+	return (await axios.get<OcsResponse<T>>(ocsUrl(path), { params })).data.ocs.data
+}
+
+/**
+ * @param path the OCS endpoint
+ * @param body the JSON body
+ */
+async function ocsPut<T>(path: string, body: object): Promise<T> {
+	return (await axios.put<OcsResponse<T>>(ocsUrl(path), body)).data.ocs.data
+}
+
 /**
  * @param uid a user id, which may hold a slash
  */
@@ -106,8 +134,8 @@ function user(uid: string): string {
 
 export default {
 	// Session & config
-	getSession: () => get<SessionInfo>('/api/session'),
-	updatePersonalConfig: (values: PersonalConfigValues) => put<PersonalConfig>('/api/personal/config', { values }),
+	getSession: () => ocsGet<SessionInfo>('/session'),
+	updatePersonalConfig: (values: PersonalConfigValues) => ocsPut<PersonalConfig>('/personal/config', { values }),
 
 	// Profiles (§6.4): the person, their manager and HR read, HR edits the contract
 	getProfile: (uid: string) => get<Profile>(`/api/profiles/${user(uid)}`),

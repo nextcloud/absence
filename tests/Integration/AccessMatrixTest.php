@@ -513,9 +513,12 @@ class AccessMatrixTest extends TestCase {
 	 */
 	private function call(string $role, string $name, array $params): Response {
 		$route = null;
-		foreach ((require __DIR__ . '/../../appinfo/routes.php')['routes'] as $candidate) {
-			if ($candidate['name'] === $name) {
-				$route = $candidate;
+		$file = require __DIR__ . '/../../appinfo/routes.php';
+		foreach (['routes' => '/index.php/apps/absence', 'ocs' => '/ocs/v2.php/apps/absence'] as $kind => $prefix) {
+			foreach ($file[$kind] ?? [] as $candidate) {
+				if ($candidate['name'] === $name) {
+					$route = $candidate + ['prefix' => $prefix];
+				}
 			}
 		}
 		self::assertNotNull($route, $name);
@@ -530,7 +533,7 @@ class AccessMatrixTest extends TestCase {
 		$request = new Request([
 			'server' => [
 				'REQUEST_METHOD' => $verb,
-				'REQUEST_URI' => '/index.php/apps/absence' . $route['url'],
+				'REQUEST_URI' => $route['prefix'] . $route['url'],
 				'SCRIPT_NAME' => '/index.php',
 				'HTTP_ACCEPT' => 'application/json',
 				'HTTP_OCS_APIREQUEST' => 'true',

@@ -5,7 +5,7 @@
 
 import type { LeaveType } from './leaveTypes.ts'
 
-/** The signed-in user, from SessionService::getSessionInfo(): GET /api/session and the 'session' initial state. */
+/** The signed-in user, from SessionService::getSessionInfo(): GET /ocs/v2.php/apps/absence/api/v1/session and the 'session' initial state. */
 export interface Session {
 	uid: string
 	displayName: string
@@ -49,7 +49,7 @@ export interface AnonymousSession extends Partial<Omit<Session, 'uid'>> {
 export type SessionInfo = Session | AnonymousSession
 
 /**
- * GET and PUT /api/personal/config, from PersonalDefaultsService::resolve():
+ * GET and PUT /ocs/v2.php/apps/absence/api/v1/personal/config, from PersonalDefaultsService::resolve():
  * what the request form prefills from.
  */
 export interface PersonalConfig {
@@ -71,7 +71,7 @@ export interface PersonalConfigValues {
 	holiday_region?: string
 }
 
-/** Body of PUT /api/personal/config. */
+/** Body of PUT /ocs/v2.php/apps/absence/api/v1/personal/config. */
 export interface PersonalConfigUpdateData {
 	values: PersonalConfigValues
 }
