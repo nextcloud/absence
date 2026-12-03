@@ -1329,8 +1329,10 @@ activity entry from it, as all of them lead to a page they cannot open.
   new request (→ manager), decision made (→ employee), escalation (→ HR),
   reminder (→ manager), withdrawal request (→ the manager who can decide it and is not away today, else
   HR; one the manager leaves unanswered for the escalation window reaches HR once), **comment added**
-  (→ the employee and their manager, plus HR once the request has been escalated;
-  never back to the comment's own author), **replacement assigned**
+  (→ the employee and their manager, plus HR once the request has been escalated:
+  the HR members who took it up by deciding or commenting, all of HR while nobody
+  has; on a confidential absence HR only, by the same rule; never back to the
+  comment's own author), **replacement assigned**
   (→ replacement, on approval) and **replacement cancelled** (→ replacement, when
   approved leave is cancelled) — §5.1, and **absence recorded by HR** (→ the
   employee's line manager, dates only, no leave type and no reason; §5.6). These are pushed (a standard NC notification is

@@ -798,6 +798,25 @@ class RequestServiceTest extends TestCase {
 		$this->service->addComment('emp', 5, 'Any news on this?');
 	}
 
+	public function testOnceSomebodyInHrTookAnEscalatedRequestUpOnlyTheyHearOfComments(): void {
+		$request = $this->pendingOwnRequest();
+		$request->setManagerUid('boss');
+		$request->setEscalated(true);
+		$this->managerResolver->method('getManagerUid')->with('emp')->willReturn('boss');
+		$this->requestMapper->method('find')->with(5)->willReturn($request);
+		$this->permission->method('canView')->willReturn(true);
+		$this->permission->method('getHrUids')->willReturn(['hr1', 'hr2', 'hr3']);
+		$this->commentMapper->method('insert')->willReturnArgument(0);
+		$asked = new RequestComment();
+		$asked->setAuthorUid('hr2');
+		$this->commentMapper->method('findForRequest')->willReturn([$asked]);
+
+		$this->notifications->expects(self::once())->method('notifyComment')
+			->with($request, self::anything(), ['emp', 'boss', 'hr2']);
+
+		$this->service->addComment('emp', 5, 'Here is the certificate.');
+	}
+
 	public function testDecliningAWithdrawalPassesTheReasonToTheEmployee(): void {
 		// The reason is recorded as a comment, not in decision_comment, so unless it
 		// travels with the notification the employee is told "declined" and nothing more.

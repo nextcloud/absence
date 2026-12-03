@@ -1428,13 +1428,27 @@ class RequestService {
 		// hides comments from the employee and manager, so their content must not be
 		// pushed out by notification/email either. Only HR hears about it.
 		if ($this->permission->isHrOnlyRequest($request)) {
-			return array_values(array_unique(array_filter($this->permission->getHrUids())));
+			return $this->involvedHr($request);
 		}
 		$recipients = [$request->getEmployeeUid(), (string)$this->managerResolver->getManagerUid($request->getEmployeeUid())];
 		if ($request->getEscalated()) {
-			$recipients = [...$recipients, ...$this->permission->getHrUids()];
+			$recipients = [...$recipients, ...$this->involvedHr($request)];
 		}
 		return array_values(array_unique(array_filter($recipients)));
+	}
+
+	/**
+	 * The HR members who took the request up, by deciding it or commenting on it;
+	 * all of HR while nobody has, as somebody still has to.
+	 *
+	 * @return list<string>
+	 */
+	private function involvedHr(LeaveRequest $request): array {
+		$hr = array_values(array_unique(array_filter($this->permission->getHrUids())));
+		$involved = array_map(static fn (RequestComment $comment): string => $comment->getAuthorUid(), $this->commentMapper->findForRequest((int)$request->getId()));
+		$involved[] = (string)$request->getDecidedBy();
+		$taken = array_values(array_intersect($hr, $involved));
+		return $taken === [] ? $hr : $taken;
 	}
 
 	// --------------------------------------------------------------- helpers ----
