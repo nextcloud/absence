@@ -1750,6 +1750,13 @@ not HTTP:
 - **`getContracts($userIds)`** returns each person's start date and working pattern
   (§6.4): the dated periods of weekdays and contract percentage, oldest first. The end
   date is left out.
+- **`getAvailability($userIds, $from, $to)`** answers, for each active employee and each
+  day of the range (at most 366 days), whether they are expected at work: a working day
+  of their contract, not a public holiday of their region, no approved leave. Nothing
+  about why: no leave type, reason, percentage or pending request. It replaces
+  `getAbsencesForUsers()`, `getAbsencesForEveryone()` and `getContracts()`, which are
+  deprecated and go before 1.0.0, so the stable contract tells other apps availability
+  only.
 - **The type follows the shared-calendar visibility (§8, §12):** the type key and label
   are only set when the admin chose `reveal` and the type is not `hr_only` (§5.7).
   Otherwise both are null, in the provider's answers and in the change event alike, and

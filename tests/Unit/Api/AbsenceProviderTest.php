@@ -15,6 +15,7 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PersonalDefaultsService;
@@ -38,7 +39,7 @@ class AbsenceProviderTest extends TestCase {
 		]);
 		$this->personalDefaults = $this->createMock(PersonalDefaultsService::class);
 		$this->config = $this->createMock(ConfigService::class);
-		$this->provider = new AbsenceProvider($this->requestMapper, $leaveTypeMapper, $this->personalDefaults, $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config);
+		$this->provider = new AbsenceProvider($this->requestMapper, $leaveTypeMapper, $this->personalDefaults, $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class));
 	}
 
 	private function visibility(string $visibility): void {
