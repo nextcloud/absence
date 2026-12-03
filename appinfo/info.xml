@@ -83,6 +83,7 @@ properly. Every rule and design decision is documented in the
 	<background-jobs>
 		<job>OCA\Absence\BackgroundJob\EscalationJob</job>
 		<job>OCA\Absence\BackgroundJob\ReminderJob</job>
+		<job>OCA\Absence\BackgroundJob\EscalationDigestJob</job>
 		<job>OCA\Absence\BackgroundJob\YearRolloverJob</job>
 		<job>OCA\Absence\BackgroundJob\CommentMailJob</job>
 		<job>OCA\Absence\BackgroundJob\EncryptAttachmentsJob</job>

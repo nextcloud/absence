@@ -83,8 +83,55 @@ class NotificationService {
 				'requestId' => $request->getId(),
 			]);
 		}
+		// In-app at once; the email waits for the daily digest of everything that
+		// waits for HR ({@see \OCA\Absence\BackgroundJob\EscalationDigestJob}),
+		// so a team of several HR members does not get one mail each per request.
 		foreach ($hrUids as $uid) {
-			$this->send($uid, self::SUBJECT_ESCALATION, $request, true, $request->getReason(), $request->getEmployeeUid(), $notice);
+			$this->send($uid, self::SUBJECT_ESCALATION, $request, true, $request->getReason(), $request->getEmployeeUid(), $notice, email: false);
+		}
+	}
+
+	/**
+	 * One email listing the requests that wait for HR, oldest first, instead of
+	 * one email per escalation. Who and when only, like the notification's
+	 * subject: the reasons are in the app.
+	 *
+	 * @param list<LeaveRequest> $requests
+	 */
+	public function sendEscalationDigest(string $recipientUid, array $requests): void {
+		$user = $this->userManager->get($recipientUid);
+		if ($requests === [] || $user === null || !$this->canReceive($recipientUid)) {
+			return;
+		}
+		$email = $user->getEMailAddress();
+		if (!$email) {
+			return;
+		}
+		try {
+			$l = $this->l10nFactory->get(ConfigService::APP_ID, $this->l10nFactory->getUserLanguage($user));
+			$heading = $l->n('%n leave request waits for HR', '%n leave requests wait for HR', count($requests));
+			$template = $this->mailer->createEMailTemplate('absence.escalation_digest');
+			$template->setSubject($heading);
+			$template->addHeader();
+			$template->addHeading($heading);
+			foreach ($requests as $request) {
+				$line = $this->displayName($l, $request->getEmployeeUid()) . ': ' . $request->getStartDate() . ' – ' . $request->getEndDate();
+				if ($this->notice->warningFor($request) !== null) {
+					$line .= ' · ' . $l->t('short notice');
+				}
+				$template->addBodyListItem($line);
+			}
+			$template->addBodyButton(
+				$l->t('Open Absence'),
+				$this->urlGenerator->linkToRouteAbsolute('absence.page.index') . '#/approvals',
+			);
+			$template->addFooter();
+			$message = $this->mailer->createMessage();
+			$message->setTo([$email => $user->getDisplayName()]);
+			$message->useTemplate($template);
+			$this->mailer->send($message);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Absence: email failed', ['exception' => $e]);
 		}
 	}
 
@@ -220,7 +267,7 @@ class NotificationService {
 	 *
 	 * On a confidential request (§5.7) only HR gets $note and its author, as in the app.
 	 */
-	private function send(string $recipientUid, string $subject, LeaveRequest $request, bool $actionable, #[\SensitiveParameter] ?string $note = null, ?string $noteAuthorUid = null, ?array $notice = null): void {
+	private function send(string $recipientUid, string $subject, LeaveRequest $request, bool $actionable, #[\SensitiveParameter] ?string $note = null, ?string $noteAuthorUid = null, ?array $notice = null, bool $email = true): void {
 		if (!$this->canReceive($recipientUid)) {
 			return;
 		}
@@ -230,7 +277,9 @@ class NotificationService {
 		}
 		$note = trim((string)$note);
 		$this->sendNotification($recipientUid, $subject, $request, $actionable, $note, $noteAuthorUid, $notice);
-		$this->sendEmail($recipientUid, $subject, $request, $note !== '' ? [['author' => $noteAuthorUid, 'text' => $note]] : [], $notice);
+		if ($email) {
+			$this->sendEmail($recipientUid, $subject, $request, $note !== '' ? [['author' => $noteAuthorUid, 'text' => $note]] : [], $notice);
+		}
 	}
 
 	/** @param ?array{days:int,noticePeriod:int} $notice */

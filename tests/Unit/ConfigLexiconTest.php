@@ -57,6 +57,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_NOTICE_PERIOD,
 			ConfigLexicon::KEY_REMINDER_CUTOFF,
 			ConfigLexicon::KEY_WITHDRAWAL_CUTOFF,
+			ConfigLexicon::KEY_ESCALATION_DIGEST_DAY,
 			ConfigLexicon::KEY_REMINDER_LEAD,
 			ConfigLexicon::KEY_SHARED_VISIBILITY,
 		];
