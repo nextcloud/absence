@@ -60,6 +60,11 @@ class ReminderJob extends TimedJob {
 			$this->logger->error('Absence: carry-over reminder failed', ['app' => 'absence', 'exception' => $e]);
 		}
 
+		try {
+			$this->handOverWithdrawals();
+		} catch (\Throwable $e) {
+			$this->logger->error('Absence: withdrawal hand-over failed', ['app' => 'absence', 'exception' => $e]);
+		}
 		$window = max(1, $this->config->getEscalationWindowDays());
 		$lead = max(0, $this->config->getReminderLeadDays());
 		$reminderThreshold = max(1, $window - $lead);
@@ -107,6 +112,44 @@ class ReminderJob extends TimedJob {
 				$this->notifications->notifyReminder($request, $managerUid);
 			} catch (\Throwable $e) {
 				$this->logger->error('Absence: failed to send reminder', ['app' => 'absence', 'request' => $request->getId(), 'exception' => $e]);
+			}
+		}
+	}
+
+	/**
+	 * A withdrawal goes to the manager first (§5.3). One the manager left
+	 * unanswered for the escalation window is handed to HR, once: the band of
+	 * withdrawals that crossed the window since the last run, like the reminders.
+	 * Withdrawals that went to HR straight away (no manager, a manager who cannot
+	 * decide it or was away that day) are not handed over again.
+	 */
+	private function handOverWithdrawals(): void {
+		$today = $this->clock->serverNow()->setTime(0, 0);
+		if ((int)$today->format('N') > 5) {
+			return;
+		}
+		$before = $this->subtractWorkingDays($today, max(1, $this->config->getEscalationWindowDays()));
+		$last = $this->appConfig->getValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_WITHDRAWAL_CUTOFF);
+		if ($last >= $before->getTimestamp()) {
+			return;
+		}
+		$after = $last === 0
+			? $this->subtractWorkingDays($before, 1)
+			: max($before->setTimestamp($last), $before->modify('-' . self::MAX_CATCH_UP_DAYS . ' days'));
+		$withdrawals = $this->requestMapper->findWithdrawalsPendingBetween($after, $before);
+		$this->appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_WITHDRAWAL_CUTOFF, $before->getTimestamp());
+		foreach ($withdrawals as $request) {
+			$managerUid = $this->managerResolver->getManagerUid($request->getEmployeeUid());
+			$day = \DateTimeImmutable::createFromInterface($request->getUpdatedAt() ?? $today)->setTimezone($today->getTimezone())->format('Y-m-d');
+			if ($managerUid === null
+				|| !$this->permission->canDecide($managerUid, $request)
+				|| $this->requestMapper->hasApprovedAbsenceCovering($managerUid, $day, $day)) {
+				continue;
+			}
+			try {
+				$this->notifications->notifyWithdrawal($request, array_values(array_diff($this->permission->getHrUids(), [$request->getEmployeeUid()])));
+			} catch (\Throwable $e) {
+				$this->logger->error('Absence: failed to hand a withdrawal to HR', ['app' => 'absence', 'request' => $request->getId(), 'exception' => $e]);
 			}
 		}
 	}

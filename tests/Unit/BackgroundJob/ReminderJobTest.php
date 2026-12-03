@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Tests\Unit\BackgroundJob;
 
 use OCA\Absence\BackgroundJob\ReminderJob;
+use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Service\CarryOverReminderService;
@@ -31,12 +32,18 @@ use Psr\Log\LoggerInterface;
 class ReminderJobTest extends TestCase {
 	private ReminderJob $job;
 	private \DateTimeImmutable $now;
+	/** @var array<string,int> */
+	private array $otherCutoffs = [];
 	private int $storedCutoff = 0;
 	/** @var LeaveRequest[] */
 	private array $pending = [];
 	/** @var int[] ids of the reminded requests, in order */
 	private array $reminded = [];
 	private CarryOverReminderService&MockObject $carryOverReminder;
+	/** @var list<LeaveRequest> withdrawals awaiting a decision */
+	private array $withdrawals = [];
+	/** @var list<array{int, list<string>}> withdrawals handed over, with whom to */
+	private array $handedOver = [];
 	/** @var int[] ids of the requests the manager may not decide */
 	private array $undecidable = [];
 
@@ -54,7 +61,17 @@ class ReminderJobTest extends TestCase {
 			)),
 		);
 
+		$mapper->method('findWithdrawalsPendingBetween')->willReturnCallback(
+			fn (\DateTimeInterface $after, \DateTimeInterface $before): array => array_values(array_filter(
+				$this->withdrawals,
+				static fn (LeaveRequest $request): bool => $request->getUpdatedAt() >= $after && $request->getUpdatedAt() < $before,
+			)),
+		);
+
 		$notifications = $this->createMock(NotificationService::class);
+		$notifications->method('notifyWithdrawal')->willReturnCallback(function (LeaveRequest $request, array $to): void {
+			$this->handedOver[] = [$request->getId(), $to];
+		});
 		$notifications->method('notifyReminder')->willReturnCallback(function (LeaveRequest $request): void {
 			$this->reminded[] = $request->getId();
 		});
@@ -64,9 +81,14 @@ class ReminderJobTest extends TestCase {
 		$config->method('getReminderLeadDays')->willReturn(1);
 
 		$appConfig = $this->createMock(IAppConfig::class);
-		$appConfig->method('getValueInt')->willReturnCallback(fn (): int => $this->storedCutoff);
+		// The reminder cut-off; the withdrawal hand-over keeps its own
+		$appConfig->method('getValueInt')->willReturnCallback(fn (string $app, string $key): int => $key === ConfigLexicon::KEY_REMINDER_CUTOFF ? $this->storedCutoff : ($this->otherCutoffs[$key] ?? 0));
 		$appConfig->method('setValueInt')->willReturnCallback(function (string $app, string $key, int $value): bool {
-			$this->storedCutoff = $value;
+			if ($key === ConfigLexicon::KEY_REMINDER_CUTOFF) {
+				$this->storedCutoff = $value;
+			} else {
+				$this->otherCutoffs[$key] = $value;
+			}
 			return true;
 		});
 
@@ -74,6 +96,7 @@ class ReminderJobTest extends TestCase {
 		$managers->method('getManagerUid')->willReturn('itest-manager');
 
 		$permission = $this->createMock(PermissionService::class);
+		$permission->method('getHrUids')->willReturn(['itest-hr', 'itest-employee']);
 		$permission->method('canDecide')->willReturnCallback(
 			fn (string $uid, LeaveRequest $request): bool => !in_array($request->getId(), $this->undecidable, true),
 		);
@@ -191,6 +214,23 @@ class ReminderJobTest extends TestCase {
 		$request->setStatus(LeaveRequest::STATUS_PENDING);
 		$request->setCreatedAt(new \DateTime($day . ' 10:00:00', new \DateTimeZone('UTC')));
 		$this->pending[] = $request;
+	}
+
+	public function testAnUnansweredWithdrawalIsHandedToHrOnce(): void {
+		$withdrawal = new LeaveRequest();
+		$withdrawal->setId(9);
+		$withdrawal->setEmployeeUid('itest-employee');
+		$withdrawal->setStatus(LeaveRequest::STATUS_WITHDRAWAL_PENDING);
+		$withdrawal->setUpdatedAt(new \DateTime('2026-03-05 10:00:00', new \DateTimeZone('UTC')));
+		$this->withdrawals = [$withdrawal];
+
+		// The window is three working days: not yet on Monday, on Tuesday, not again after
+		$this->runOn('2026-03-09');
+		self::assertSame([], $this->handedOver);
+		$this->runOn('2026-03-10');
+		$this->runOn('2026-03-11');
+
+		self::assertSame([[9, ['itest-hr']]], $this->handedOver);
 	}
 
 	private function runOn(string $day): void {

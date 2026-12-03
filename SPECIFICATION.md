@@ -1316,7 +1316,8 @@ All four channels are required.
 
 - **Nextcloud notifications:** implement `OCP\Notification\INotifier`. Events:
   new request (→ manager), decision made (→ employee), escalation (→ HR),
-  reminder (→ manager), withdrawal request (→ manager/HR), **comment added**
+  reminder (→ manager), withdrawal request (→ the manager who can decide it and is not away today, else
+  HR; one the manager leaves unanswered for the escalation window reaches HR once), **comment added**
   (→ the employee and their manager, plus HR once the request has been escalated;
   never back to the comment's own author), **replacement assigned**
   (→ replacement, on approval) and **replacement cancelled** (→ replacement, when
