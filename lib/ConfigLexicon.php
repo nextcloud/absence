@@ -48,6 +48,7 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_LAST_ROLLOVER_YEAR = 'last_rollover_year';
 	public const KEY_REMINDER_CUTOFF = 'reminder_cutoff';
 	public const KEY_WITHDRAWAL_CUTOFF = 'withdrawal_cutoff';
+	public const KEY_ESCALATION_DIGEST_DAY = 'escalation_digest_day';
 	public const KEY_CARRYOVER_REMINDER_YEAR = 'carryover_reminder_year';
 
 	// The holiday region code each person sets for themselves (§7.2).
@@ -107,6 +108,8 @@ class ConfigLexicon implements ILexicon {
 				'Internal marker: creation time (Unix time) up to which the reminder job has reminded pending requests', lazy: true),
 			new Entry(self::KEY_WITHDRAWAL_CUTOFF, ValueType::INT, 0,
 				'Internal marker: withdrawal time (Unix time) up to which the reminder job has handed unanswered withdrawals to HR', lazy: true),
+			new Entry(self::KEY_ESCALATION_DIGEST_DAY, ValueType::STRING, '',
+				'Internal marker: last day (YYYY-MM-DD, server time) the daily digest of requests waiting for HR was sent', lazy: true),
 			new Entry(self::KEY_CARRYOVER_REMINDER_YEAR, ValueType::INT, 0,
 				'Internal marker: last year whose carry-over expiry reminder was sent', lazy: true),
 		];

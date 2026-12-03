@@ -1370,6 +1370,12 @@ activity entry from it, as all of them lead to a page they cannot open.
 - **Email:** via `OCP\Mail\IMailer` with templated messages
   (`OCP\Mail\IEMailTemplate`) for each of the above events. Respect the user's
   configured email + language.
+  - **Escalations are mailed once a day.** An escalation notifies HR at once in the
+    app, but sends no email of its own: `EscalationDigestJob` mails every HR member,
+    on the first run of a weekday from 07:00 server time, one list of the requests
+    that wait for HR, oldest first, without their own. Who and when only, with
+    "short notice" where it applies; the reasons are in the app. Nobody gets an
+    empty list.
   - **Comment e-mails are batched.** The notification of a comment goes out right
     away; its e-mail is queued (§3.6). Once nobody has commented on the request for
     10 minutes, each recipient gets one mail with all the comments they have not been

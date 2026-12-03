@@ -559,8 +559,9 @@ class NotificationServiceTest extends TestCase {
 
 	public function testAnEscalationIsNotSentToThePersonItIsAbout(): void {
 		// An HR member cannot decide their own request, so they are not asked to.
+		// The email waits for the daily digest.
 		$this->withUsers('emp', 'hr1');
-		$this->mailer->expects(self::once())->method('send');
+		$this->mailer->expects(self::never())->method('send');
 
 		$this->service->notifyEscalation($this->request(), ['emp', 'hr1']);
 
@@ -641,7 +642,19 @@ class NotificationServiceTest extends TestCase {
 
 		self::assertSame('Itest written note.', $this->pushed[0]['note']);
 		self::assertSame('emp', $this->pushed[0]['noteAuthor']);
-		self::assertSame([['Itest written note.', 'Emp wrote:']], $this->emailNotes);
+	}
+
+	public function testTheDigestListsWhoWaitsForHrAndWhenWithoutWhatWasWritten(): void {
+		$this->withUsers('emp', 'hr1');
+		$request = $this->request();
+		$request->setReason('Itest written note.');
+		$this->mailer->expects(self::once())->method('send');
+
+		$this->service->sendEscalationDigest('hr1', [$request]);
+
+		// Who and when, not the reason
+		self::assertSame('1 leave request waits for HR', $this->emailSubject);
+		self::assertSame([['Emp: 2026-02-10 – 2026-02-12', '']], $this->emailNotes);
 	}
 
 	public function testAMailThatFailsLogsATraceWithoutTheComment(): void {
