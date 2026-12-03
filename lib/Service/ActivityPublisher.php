@@ -10,6 +10,8 @@ namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCP\Activity\IManager;
+use OCP\App\IAppManager;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -30,6 +32,8 @@ class ActivityPublisher {
 	public function __construct(
 		private IManager $activityManager,
 		private LoggerInterface $logger,
+		private IUserManager $userManager,
+		private IAppManager $appManager,
 	) {
 	}
 
@@ -38,7 +42,12 @@ class ActivityPublisher {
 	 * @param array<string,mixed> $params
 	 */
 	public function publish(string $subject, #[\SensitiveParameter] array $params, array $affectedUsers, ?LeaveRequest $request = null): void {
-		$affectedUsers = array_values(array_unique(array_filter($affectedUsers)));
+		// Only people with the app: its entries, and the activity emails made from
+		// them, would lead others to a page they cannot open.
+		$affectedUsers = array_values(array_filter(
+			array_unique(array_filter($affectedUsers)),
+			fn (string $uid): bool => ($user = $this->userManager->get($uid)) !== null && $this->appManager->isEnabledForUser(ConfigService::APP_ID, $user),
+		));
 		if ($affectedUsers === []) {
 			return;
 		}

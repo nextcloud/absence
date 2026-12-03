@@ -16,6 +16,7 @@ use OCA\Absence\Service\NoticeService;
 use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Tests\Unit\TraceArgumentsTrait;
+use OCP\App\IAppManager;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -66,12 +67,18 @@ class NotificationServiceTest extends TestCase {
 	private array $emailButtons = [];
 	/** The setting that lets emails quote what people wrote. */
 	private bool $quoteText = true;
+	private IAppManager&MockObject $appManager;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->notificationManager = $this->createMock(INotificationManager::class);
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		// Everyone has the app but the accounts whose uid ends in `-noapp`
+		$this->appManager = $this->createMock(IAppManager::class);
+		$this->appManager->method('isEnabledForUser')->willReturnCallback(
+			static fn (string $app, ?IUser $user): bool => $user !== null && !str_ends_with($user->getUID(), '-noapp'),
+		);
 		$urlGenerator = $this->createMock(IURLGenerator::class);
 		$urlGenerator->method('linkToRouteAbsolute')->willReturn('https://cloud.example.com/apps/absence/');
 		$l10nFactory = $this->createMock(IFactory::class);
@@ -164,12 +171,14 @@ class NotificationServiceTest extends TestCase {
 			$commentMails,
 			$permission,
 			$config,
+			$this->appManager,
 		);
 	}
 
 	/**
 	 * Everyone named here exists, has mail configured and has a display name.
-	 * A uid ending in `-disabled` is a disabled account.
+	 * A uid ending in `-disabled` is a disabled account, one ending in `-noapp`
+	 * an account the app is not enabled for.
 	 */
 	private function withUsers(string ...$uids): void {
 		$this->userManager->method('get')->willReturnCallback(
@@ -178,6 +187,7 @@ class NotificationServiceTest extends TestCase {
 					return null;
 				}
 				$user = $this->createMock(IUser::class);
+				$user->method('getUID')->willReturn($uid);
 				$user->method('isEnabled')->willReturn(!str_ends_with($uid, '-disabled'));
 				$user->method('getEMailAddress')->willReturn($uid . '@example.com');
 				$user->method('getDisplayName')->willReturn(ucfirst($uid));
@@ -266,6 +276,7 @@ class NotificationServiceTest extends TestCase {
 			$this->createMock(CommentMailMapper::class),
 			$this->createMock(PermissionService::class),
 			$this->createMock(ConfigService::class),
+			$this->appManager,
 		);
 	}
 
@@ -371,6 +382,18 @@ class NotificationServiceTest extends TestCase {
 		$this->mailer->expects(self::never())->method('send');
 
 		$this->service->notifyNewRequest($this->request(), 'boss-disabled');
+
+		self::assertSame([], $this->pushed);
+	}
+
+	public function testSomebodyWithoutTheAppIsNeitherNotifiedNorMailed(): void {
+		$this->withUsers('emp', 'boss-noapp', 'robin-noapp', 'carol-noapp');
+		$this->mailer->expects(self::never())->method('send');
+
+		$this->service->notifyNewRequest($this->request(), 'boss-noapp');
+		$this->service->notifyCarryOverExpiring('robin-noapp', 3.0, '2032-03-31');
+		$this->service->notifyMissingRegion('carol-noapp');
+		$this->service->notifyManagerChanged('carol-noapp', [], ['boss'], 'hr');
 
 		self::assertSame([], $this->pushed);
 	}

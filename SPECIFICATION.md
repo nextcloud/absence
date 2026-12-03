@@ -1320,6 +1320,11 @@ refused.
 
 All four channels are required.
 
+**Who can be told anything:** an existing, enabled account for which the app is
+enabled. An admin can restrict the app to some groups, for example while it is
+introduced team by team; nobody outside them gets a notification, an email or an
+activity entry from it, as all of them lead to a page they cannot open.
+
 - **Nextcloud notifications:** implement `OCP\Notification\INotifier`. Events:
   new request (→ manager), decision made (→ employee), escalation (→ HR),
   reminder (→ manager), withdrawal request (→ the manager who can decide it and is not away today, else

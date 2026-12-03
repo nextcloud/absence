@@ -11,6 +11,7 @@ namespace OCA\Absence\Service;
 use OCA\Absence\Db\CommentMailMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\RequestComment;
+use OCP\App\IAppManager;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -63,6 +64,7 @@ class NotificationService {
 		private CommentMailMapper $commentMails,
 		private PermissionService $permission,
 		private ConfigService $config,
+		private IAppManager $appManager,
 	) {
 	}
 
@@ -137,8 +139,7 @@ class NotificationService {
 		$authorUid = $comment->getAuthorUid();
 		$queued = [];
 		foreach (array_unique(array_filter($recipientUids)) as $uid) {
-			// A disabled account cannot act on any of this.
-			if ($uid === $authorUid || $this->userManager->get($uid)?->isEnabled() === false) {
+			if ($uid === $authorUid || !$this->canReceive($uid)) {
 				continue;
 			}
 			$this->sendNotification($uid, self::SUBJECT_COMMENT, $request, false, trim($comment->getBody()), $authorUid, null);
@@ -157,7 +158,7 @@ class NotificationService {
 	 * @param list<RequestComment> $comments oldest first
 	 */
 	public function sendCommentMail(LeaveRequest $request, string $recipientUid, #[\SensitiveParameter] array $comments): void {
-		if ($comments === [] || $this->userManager->get($recipientUid)?->isEnabled() === false) {
+		if ($comments === [] || !$this->canReceive($recipientUid)) {
 			return;
 		}
 		$notes = array_map(static fn (RequestComment $comment): array => [
@@ -194,6 +195,18 @@ class NotificationService {
 	}
 
 	/**
+	 * Whether somebody can be told anything by this app: an existing, enabled
+	 * account for which the app is enabled. An admin can restrict the app to
+	 * some groups, for example while it is introduced team by team; everyone
+	 * else must not get its notifications or emails, which lead to a page they
+	 * cannot open.
+	 */
+	private function canReceive(string $uid): bool {
+		$user = $this->userManager->get($uid);
+		return $user !== null && $user->isEnabled() && $this->appManager->isEnabledForUser(ConfigService::APP_ID, $user);
+	}
+
+	/**
 	 * @param ?string $note free text written by a person that the recipient would
 	 *                      otherwise only find by opening the request: the
 	 *                      applicant's reason, a decision comment, or a comment
@@ -208,8 +221,7 @@ class NotificationService {
 	 * On a confidential request (§5.7) only HR gets $note and its author, as in the app.
 	 */
 	private function send(string $recipientUid, string $subject, LeaveRequest $request, bool $actionable, #[\SensitiveParameter] ?string $note = null, ?string $noteAuthorUid = null, ?array $notice = null): void {
-		// A disabled account cannot act on any of this.
-		if ($this->userManager->get($recipientUid)?->isEnabled() === false) {
+		if (!$this->canReceive($recipientUid)) {
 			return;
 		}
 		if ($this->permission->isHrOnlyRequest($request) && !$this->permission->isHr($recipientUid)) {
@@ -401,6 +413,9 @@ class NotificationService {
 	 * one of its regions).
 	 */
 	public function notifyMissingRegion(string $uid, string $code = '', ?string $example = null): void {
+		if (!$this->canReceive($uid)) {
+			return;
+		}
 		try {
 			$notification = $this->notificationManager->createNotification();
 			$notification->setApp(ConfigService::APP_ID)
@@ -436,11 +451,10 @@ class NotificationService {
 	 * @param string $expiryDate 'YYYY-MM-DD'
 	 */
 	public function notifyCarryOverExpiring(string $uid, float $days, string $expiryDate): void {
-		$user = $this->userManager->get($uid);
-		// A disabled account cannot act on any of this.
-		if ($user?->isEnabled() === false) {
+		if (!$this->canReceive($uid)) {
 			return;
 		}
+		$user = $this->userManager->get($uid);
 		try {
 			$notification = $this->notificationManager->createNotification();
 			$notification->setApp(ConfigService::APP_ID)
@@ -494,7 +508,7 @@ class NotificationService {
 	 */
 	public function notifyManagerChanged(string $employeeUid, array $before, array $after, string $actorUid): void {
 		foreach (array_unique([$employeeUid, ...$after, ...$before]) as $uid) {
-			if ($uid === $actorUid || $this->userManager->get($uid)?->isEnabled() !== true) {
+			if ($uid === $actorUid || !$this->canReceive($uid)) {
 				continue;
 			}
 			try {
