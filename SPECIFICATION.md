@@ -1620,8 +1620,15 @@ or when the browser cannot parse the stored link.
 RESTful controllers under `lib/Controller/`, routes in `appinfo/routes.php`, all
 guarded by the appropriate middleware/attribute-based access checks
 (`#[NoAdminRequired]` for employee endpoints; explicit HR/manager checks in a shared
-`PermissionService`). Use OCS or app routes consistently (app routes recommended for
-the SPA). All list endpoints paginate and accept filters.
+`PermissionService`). All list endpoints paginate and accept filters.
+
+The API is OCS under `/ocs/v2.php/apps/absence/api/v1`, described in `openapi.json`:
+each controller method declares its answers per status (`@return DataResponse<…>`,
+shapes in `lib/ResponseDefinitions.php`), `composer run openapi` writes the file, and
+the `openapi` workflow fails a pull request whose file is stale. Every domain error
+answers `{message}` with its status (400, 403, 404, 409, 422) and anything unexpected
+500. The areas move from app routes to OCS one at a time; until then the remaining
+ones stay app routes under `/apps/absence/api`.
 
 **Attachments (§3.8)**
 - `GET  /api/requests/{id}/attachments`: list (HR + employee only; [] for the others who see the request).
