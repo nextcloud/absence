@@ -80,9 +80,6 @@ return [
 		['name' => 'export#balances', 'url' => '/api/export/balances', 'verb' => 'GET'],
 
 		// Bootstrap: who am I / config for the SPA
-		['name' => 'config#session', 'url' => '/api/session', 'verb' => 'GET'],
-		['name' => 'config#personal', 'url' => '/api/personal/config', 'verb' => 'GET'],
-		['name' => 'config#updatePersonal', 'url' => '/api/personal/config', 'verb' => 'PUT'],
 
 		// Profiles (§6.4): the person, their manager and HR read, HR edits the contract
 		['name' => 'profile#show', 'url' => '/api/profiles/{uid}', 'verb' => 'GET'],
@@ -92,5 +89,10 @@ return [
 		['name' => 'settings#update', 'url' => '/api/settings', 'verb' => 'PUT'],
 		['name' => 'settings#employeesPreview', 'url' => '/api/settings/employees-preview', 'verb' => 'GET'],
 		['name' => 'settings#createGroup', 'url' => '/api/settings/groups/{kind}', 'verb' => 'POST'],
+	],
+	'ocs' => [
+		['name' => 'config#session', 'url' => '/api/v1/session', 'verb' => 'GET'],
+		['name' => 'config#personal', 'url' => '/api/v1/personal/config', 'verb' => 'GET'],
+		['name' => 'config#updatePersonal', 'url' => '/api/v1/personal/config', 'verb' => 'PUT'],
 	],
 ];

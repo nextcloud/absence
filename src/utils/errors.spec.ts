@@ -25,6 +25,10 @@ describe('serverMessage', () => {
 		expect(serverMessage(failed({ message: 'The end is before the start' }))).toBe('The end is before the start')
 	})
 
+	it('reads the message out of the OCS envelope', () => {
+		expect(serverMessage(failed({ ocs: { meta: { status: 'failure' }, data: { message: 'Not a region code' } } }))).toBe('Not a region code')
+	})
+
 	it('is empty for an answer without a message', () => {
 		expect(serverMessage(failed({}))).toBe('')
 		expect(serverMessage(failed('<html>Bad gateway</html>'))).toBe('')
