@@ -670,8 +670,13 @@ class RequestService {
 		$start = $this->normaliseDate((string)($data['startDate'] ?? ''));
 		$end = $this->normaliseDate((string)($data['endDate'] ?? ''));
 		$this->validateRange($actorUid, $start, $end, $type, (string)($data['reason'] ?? ''));
-		// Not demanded when HR is recording for somebody else — see resolveReplacement().
-		$replacementUid = $this->resolveReplacement($employeeUid, $type, $data['replacementUid'] ?? null, required: !$onBehalf);
+		// HR adding leave that is already over corrects the record (§5.6): only HR
+		// may enter it at all (validateRange()), it is booked straight through, and
+		// nobody is asked or pinged about days that are gone, HR's own included.
+		$correction = $isHr && $end < $this->clock->userToday();
+		// Not demanded when HR is recording for somebody else, nor for a correction —
+		// see resolveReplacement().
+		$replacementUid = $this->resolveReplacement($employeeUid, $type, $data['replacementUid'] ?? null, required: !$onBehalf && !$correction);
 
 		// The employee enters the number of working days; the manager verifies it (§7).
 		$workingDays = $this->normaliseWorkingDays($data['workingDays'] ?? null);
@@ -686,7 +691,7 @@ class RequestService {
 		// The overlap check only means anything if nothing else can insert for this
 		// employee between it and the insert below.
 		$request = $this->withEmployeeLock($employeeUid, fn (): LeaveRequest => $this->atomic(function () use (
-			$actorUid, $employeeUid, $onBehalf, $type, $start, $end, $workingDays, $replacementUid, $managerUid, $now, $data, $disability,
+			$actorUid, $employeeUid, $onBehalf, $correction, $type, $start, $end, $workingDays, $replacementUid, $managerUid, $now, $data, $disability,
 		): LeaveRequest {
 			$this->assertNoOverlap($employeeUid, $start, $end);
 
@@ -703,9 +708,10 @@ class RequestService {
 			$request->setCreatedAt($now);
 			$request->setUpdatedAt($now);
 
-			// Non-requestable types, auto-approve types, and any HR-recorded leave are
-			// booked straight to APPROVED with no approval workflow (§4.1, §5.6).
-			$recordedDirectly = !$type->getEmployeeRequestable() || !$type->getRequiresApproval() || $onBehalf;
+			// Non-requestable types, auto-approve types, any HR-recorded leave and HR's
+			// corrections of the past are booked straight to APPROVED with no approval
+			// workflow (§4.1, §5.6).
+			$recordedDirectly = !$type->getEmployeeRequestable() || !$type->getRequiresApproval() || $onBehalf || $correction;
 			if ($recordedDirectly) {
 				$request->setStatus(LeaveRequest::STATUS_APPROVED);
 				$request->setDecidedBy($actorUid);
@@ -730,10 +736,14 @@ class RequestService {
 
 		// Side effects by resulting status. After the commit — see the class docblock.
 		if ($request->getStatus() === LeaveRequest::STATUS_APPROVED) {
-			$this->notifications->notifyReplacementAssigned($request);
+			// A correction of the past pings nobody: there is no replacement to brief
+			// and no manager who could still act on it
+			if (!$correction) {
+				$this->notifications->notifyReplacementAssigned($request);
+			}
 			// HR recorded it for somebody else (§5.6): their line manager was never
 			// asked, so tell them. Not when the manager is the one who recorded it.
-			if ($onBehalf && $managerUid !== null && $managerUid !== $actorUid) {
+			if ($onBehalf && !$correction && $managerUid !== null && $managerUid !== $actorUid) {
 				$this->notifications->notifyAbsenceRecorded($request, $managerUid);
 			}
 			$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($request), [$employeeUid, $actorUid], $request);
