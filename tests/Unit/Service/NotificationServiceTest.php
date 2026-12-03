@@ -393,7 +393,7 @@ class NotificationServiceTest extends TestCase {
 		$this->service->notifyNewRequest($this->request(), 'boss-noapp');
 		$this->service->notifyCarryOverExpiring('robin-noapp', 3.0, '2032-03-31');
 		$this->service->notifyMissingRegion('carol-noapp');
-		$this->service->notifyManagerChanged('carol-noapp', [], ['boss'], 'hr', []);
+		$this->service->notifyManagerChanged('carol-noapp', [], ['boss'], 'hr');
 
 		self::assertSame([], $this->pushed);
 	}
