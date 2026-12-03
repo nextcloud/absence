@@ -1165,8 +1165,8 @@ class RequestService {
 				$request->setUpdatedAt($this->clock->now());
 				return $this->requestMapper->update($request);
 			}, $this->db));
-			$recipients = array_filter([$this->managerResolver->getManagerUid($request->getEmployeeUid()), ...$this->permission->getHrUids()]);
-			$this->notifications->notifyWithdrawal($request, array_values($recipients));
+			$recipients = $this->withdrawalDeciders($request);
+			$this->notifications->notifyWithdrawal($request, $recipients);
 			$this->activity->publish(ActivityPublisher::SUBJECT_WITHDRAWAL, $this->activityParams($request), [$request->getEmployeeUid(), ...$recipients], $request);
 			$this->audit('withdrawal_requested', $request, ['actor' => $actorUid]);
 			return $request;
@@ -1650,6 +1650,22 @@ class RequestService {
 			throw new ValidationException($this->l->t('Invalid date: %s', [$date]));
 		}
 		return $date;
+	}
+
+	/**
+	 * Who is asked to decide a withdrawal (§5.3): the manager, like for a new
+	 * request, when they can decide it and are not away today; otherwise HR,
+	 * never the employee themselves. An unanswered one reaches HR later
+	 * ({@see \OCA\Absence\BackgroundJob\ReminderJob}).
+	 *
+	 * @return list<string>
+	 */
+	public function withdrawalDeciders(LeaveRequest $request): array {
+		$managerUid = $this->managerResolver->getManagerUid($request->getEmployeeUid());
+		if ($managerUid !== null && $this->permission->canDecide($managerUid, $request) && !$this->managerCurrentlyAway($managerUid)) {
+			return [$managerUid];
+		}
+		return array_values(array_diff($this->permission->getHrUids(), [$request->getEmployeeUid()]));
 	}
 
 	/**

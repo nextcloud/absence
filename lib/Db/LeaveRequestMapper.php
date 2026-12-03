@@ -341,6 +341,22 @@ class LeaveRequestMapper extends QBMapper {
 	}
 
 	/**
+	 * Withdrawals still awaiting a decision, asked for in [$after, $before): the
+	 * request was last changed when the employee withdrew it.
+	 *
+	 * @return LeaveRequest[]
+	 */
+	public function findWithdrawalsPendingBetween(\DateTimeInterface $after, \DateTimeInterface $before): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('status', $qb->createNamedParameter(LeaveRequest::STATUS_WITHDRAWAL_PENDING)))
+			->andWhere($qb->expr()->lt('updated_at', $qb->createNamedParameter($this->asStoredTimestamp($before), IQueryBuilder::PARAM_STR)))
+			->andWhere($qb->expr()->gte('updated_at', $qb->createNamedParameter($this->asStoredTimestamp($after), IQueryBuilder::PARAM_STR)));
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Requests for a set of employees overlapping a range, restricted to statuses.
 	 * Used for coverage / who's-off calendar.
 	 *

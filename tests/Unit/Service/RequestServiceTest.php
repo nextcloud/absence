@@ -47,6 +47,7 @@ use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Lock\ILockingProvider;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -1539,6 +1540,28 @@ class RequestServiceTest extends TestCase {
 
 		$this->expectException(ConflictException::class);
 		$this->service->cancel('emp', 5);
+	}
+
+	/**
+	 * @return iterable<string, array{?string, bool, bool, list<string>}>
+	 */
+	public static function withdrawalDeciderCases(): iterable {
+		yield 'the manager, who can decide and is here' => ['mgr', true, false, ['mgr']];
+		yield 'HR without a manager' => [null, true, false, ['hr1', 'hr2']];
+		yield 'HR when the manager cannot decide it' => ['mgr', false, false, ['hr1', 'hr2']];
+		yield 'HR while the manager is away' => ['mgr', true, true, ['hr1', 'hr2']];
+	}
+
+	/** @param list<string> $expected */
+	#[DataProvider('withdrawalDeciderCases')]
+	public function testAWithdrawalGoesToTheManagerFirst(?string $manager, bool $canDecide, bool $away, array $expected): void {
+		$request = $this->pendingOwnRequest();
+		$this->managerResolver->method('getManagerUid')->willReturn($manager);
+		$this->permission->method('canDecide')->willReturn($canDecide);
+		$this->permission->method('getHrUids')->willReturn(['hr1', 'emp', 'hr2']);
+		$this->requestMapper->method('hasApprovedAbsenceCovering')->willReturn($away);
+
+		self::assertSame($expected, $this->service->withdrawalDeciders($request));
 	}
 
 	public function testAskingToWithdrawLeaveCancelledInTheMeantimeIsAConflict(): void {
