@@ -126,6 +126,21 @@ async function ocsPut<T>(path: string, body: object): Promise<T> {
 }
 
 /**
+ * @param path the OCS endpoint
+ * @param body the JSON body, or a form
+ */
+async function ocsPost<T>(path: string, body?: object): Promise<T> {
+	return (await axios.post<OcsResponse<T>>(ocsUrl(path), body)).data.ocs.data
+}
+
+/**
+ * @param path the OCS endpoint
+ */
+async function ocsDelete<T>(path: string): Promise<T> {
+	return (await axios.delete<OcsResponse<T>>(ocsUrl(path))).data.ocs.data
+}
+
+/**
  * @param uid a user id, which may hold a slash
  */
 function user(uid: string): string {
@@ -149,24 +164,24 @@ export default {
 	previewEmployeesGroup: (group: string) => get<EmployeesPreview>('/api/settings/employees-preview', { group }),
 
 	// Requests
-	listRequests: (params?: RequestListParams) => get<LeaveRequest[]>('/api/requests', params),
-	getRequest: (id: number) => get<LeaveRequestDetail>(`/api/requests/${id}`),
-	createRequest: (data: RequestCreateData) => post<LeaveRequestRecord>('/api/requests', data),
-	updateRequest: (id: number, data: RequestUpdateData) => put<LeaveRequest>(`/api/requests/${id}`, data),
-	cancelRequest: (id: number) => post<LeaveRequest>(`/api/requests/${id}/cancel`),
+	listRequests: (params?: RequestListParams) => ocsGet<LeaveRequest[]>('/requests', params),
+	getRequest: (id: number) => ocsGet<LeaveRequestDetail>(`/requests/${id}`),
+	createRequest: (data: RequestCreateData) => ocsPost<LeaveRequestRecord>('/requests', data),
+	updateRequest: (id: number, data: RequestUpdateData) => ocsPut<LeaveRequest>(`/requests/${id}`, data),
+	cancelRequest: (id: number) => ocsPost<LeaveRequest>(`/requests/${id}/cancel`),
 	// `updatedAt` is the request as the decider saw it: the server answers 409 if it changed since
-	approveRequest: (id: number, comment: string | null | undefined, updatedAt: string | null) => post<LeaveRequest>(`/api/requests/${id}/approve`, { comment, updatedAt }),
-	rejectRequest: (id: number, comment: string, updatedAt: string | null) => post<LeaveRequest>(`/api/requests/${id}/reject`, { comment, updatedAt }),
-	addComment: (id: number, body: string) => post<RequestCommentRecord>(`/api/requests/${id}/comments`, { body }),
+	approveRequest: (id: number, comment: string | null | undefined, updatedAt: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/approve`, { comment, updatedAt }),
+	rejectRequest: (id: number, comment: string, updatedAt: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/reject`, { comment, updatedAt }),
+	addComment: (id: number, body: string) => ocsPost<RequestCommentRecord>(`/requests/${id}/comments`, { body }),
 
 	// Attachments (doctor's notes etc.): HR and the employee only
 	uploadAttachment: (id: number, file: File) => {
 		const form = new FormData()
 		form.append('file', file)
-		return post<Attachment>(`/api/requests/${id}/attachments`, form)
+		return ocsPost<Attachment>(`/requests/${id}/attachments`, form)
 	},
-	deleteAttachment: (id: number) => remove<AttachmentDeleted>(`/api/attachments/${id}`),
-	attachmentUrl: (id: number) => url(`/api/attachments/${id}`),
+	deleteAttachment: (id: number) => ocsDelete<AttachmentDeleted>(`/attachments/${id}`),
+	attachmentUrl: (id: number) => ocsUrl(`/attachments/${id}`),
 
 	// Balances & entitlements
 	getMyBalance: (year?: number) => get<EmployeeBalance>('/api/balance', { year }),

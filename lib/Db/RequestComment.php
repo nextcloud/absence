@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Db;
 
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -21,6 +22,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setConfidential(bool $confidential)
  * @method \DateTime getCreatedAt()
  * @method void setCreatedAt(\DateTime $createdAt)
+ *
+ * @psalm-import-type AbsenceRequestCommentRecord from ResponseDefinitions
  */
 class RequestComment extends Entity implements \JsonSerializable {
 	protected int $requestId = 0;
@@ -36,6 +39,9 @@ class RequestComment extends Entity implements \JsonSerializable {
 		$this->addType('createdAt', 'datetime');
 	}
 
+	/**
+	 * @return AbsenceRequestCommentRecord
+	 */
 	#[\Override]
 	public function jsonSerialize(): array {
 		return [

@@ -18,7 +18,7 @@ export type RequestScope = 'mine' | 'reports' | 'approvals' | 'hr'
 
 /**
  * A request as stored, from LeaveRequest::jsonSerialize(). This is what
- * POST /api/requests answers with: no display names, nothing withheld.
+ * POST /ocs/v2.php/apps/absence/api/v1/requests answers with: no display names, nothing withheld.
  * Dates are 'YYYY-MM-DD', timestamps ISO 8601.
  */
 export interface LeaveRequestRecord {
@@ -76,7 +76,7 @@ export interface RequestDecision {
 	othersOff: string[]
 }
 
-/** A comment as stored, from RequestComment::jsonSerialize(): the answer of POST /api/requests/{id}/comments. */
+/** A comment as stored, from RequestComment::jsonSerialize(): the answer of POST /ocs/v2.php/apps/absence/api/v1/requests/{id}/comments. */
 export interface RequestCommentRecord {
 	id: number
 	requestId: number
@@ -119,7 +119,7 @@ export interface RequestEvent {
 	createdAt: string | null
 }
 
-/** From Attachment::jsonSerialize(). The file itself is at GET /api/attachments/{id}. */
+/** From Attachment::jsonSerialize(). The file itself is at GET /ocs/v2.php/apps/absence/api/v1/attachments/{id}. */
 export interface Attachment {
 	id: number
 	requestId: number
@@ -132,7 +132,7 @@ export interface Attachment {
 	createdAt: string | null
 }
 
-/** Answer of DELETE /api/attachments/{id}. */
+/** Answer of DELETE /ocs/v2.php/apps/absence/api/v1/attachments/{id}. */
 export interface AttachmentDeleted {
 	deleted: true
 }
@@ -155,11 +155,11 @@ export interface ShortNotice {
 }
 
 /**
- * GET /api/requests/{id}, from RequestService::getDetail(). For a confidential
+ * GET /ocs/v2.php/apps/absence/api/v1/requests/{id}, from RequestService::getDetail(). For a confidential
  * request seen by anyone but HR, comments, history and attachments are empty,
- * the can* flags are false and the three optional keys are absent.
+ * the can* flags are false, balance and shortNotice are null and coverage is absent.
  */
-export interface LeaveRequestDetail extends LeaveRequest {
+export interface LeaveRequestDetail extends Omit<LeaveRequest, 'decision'> {
 	comments: RequestComment[]
 	history: RequestEvent[]
 	canDecide: boolean
@@ -167,15 +167,15 @@ export interface LeaveRequestDetail extends LeaveRequest {
 	/** Empty for anyone but HR and the employee. */
 	attachments: Attachment[]
 	canAttach: boolean
-	/** Present when the viewer may see the employee's balance; null for a type without a ceiling. */
-	balance?: RequestBalance | null
+	/** Null when the viewer may not see the employee's balance, or for a type without a ceiling. */
+	balance: RequestBalance | null
 	/** Present when the viewer may decide. */
 	coverage?: RequestCoverage
-	/** Present when the viewer may decide; null when there is nothing to warn about. */
-	shortNotice?: ShortNotice | null
+	/** Null when the viewer may not decide, or when there is nothing to warn about. */
+	shortNotice: ShortNotice | null
 }
 
-/** Query of GET /api/requests. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/requests. */
 export interface RequestListParams {
 	scope?: RequestScope
 	/** One status, or several separated by commas. */
@@ -193,7 +193,7 @@ export interface RequestListParams {
 	decision?: boolean
 }
 
-/** Body of POST /api/requests. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/requests. */
 export interface RequestCreateData {
 	typeId: number
 	startDate: string
@@ -207,25 +207,25 @@ export interface RequestCreateData {
 }
 
 /**
- * Body of PUT /api/requests/{id}. Omitted or null fields are left unchanged;
+ * Body of PUT /ocs/v2.php/apps/absence/api/v1/requests/{id}. Omitted or null fields are left unchanged;
  * send '' to clear reason or replacementUid.
  */
 export type RequestUpdateData = Partial<Omit<RequestCreateData, 'employeeUid'>>
 
-/** Body of POST /api/requests/{id}/approve. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/requests/{id}/approve. */
 export interface RequestApproveData {
 	comment?: string | null
 	/** The request's updatedAt as the decider saw it, required: the server answers 409 if it changed since. */
 	updatedAt: string | null
 }
 
-/** Body of POST /api/requests/{id}/reject: the comment is required. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/requests/{id}/reject: the comment is required. */
 export interface RequestRejectData {
 	comment: string
 	updatedAt: string | null
 }
 
-/** Body of POST /api/requests/{id}/comments. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/requests/{id}/comments. */
 export interface RequestCommentData {
 	body: string
 }

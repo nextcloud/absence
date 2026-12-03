@@ -62,7 +62,7 @@ class LeaveRequestMapper extends QBMapper {
 	 * filter that is set but empty matches nothing.
 	 *
 	 * @param array{status?:list<string>,typeId?:int,from?:string,to?:string,employeeUid?:string,employeeUids?:string[]} $filters
-	 * @return LeaveRequest[]
+	 * @return list<LeaveRequest>
 	 */
 	public function findFiltered(array $filters, ?int $limit = null, ?int $offset = null): array {
 		$qb = $this->db->getQueryBuilder();

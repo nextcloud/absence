@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Db;
 
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -47,6 +48,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCreatedAt(\DateTime $createdAt)
  * @method \DateTime getUpdatedAt()
  * @method void setUpdatedAt(\DateTime $updatedAt)
+ *
+ * @psalm-import-type AbsenceRequestRecord from ResponseDefinitions
  */
 class LeaveRequest extends Entity implements \JsonSerializable {
 	// Status enum values (see spec §4)
@@ -106,6 +109,9 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 		$this->addType('updatedAt', 'datetime');
 	}
 
+	/**
+	 * @return AbsenceRequestRecord
+	 */
 	#[\Override]
 	public function jsonSerialize(): array {
 		return [

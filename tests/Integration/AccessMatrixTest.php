@@ -25,6 +25,7 @@ use OCA\Absence\Service\AttachmentService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\HolidayService;
 use OCP\AppFramework\Http\Attribute\Route;
+use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IAppConfig;
@@ -343,7 +344,7 @@ class AccessMatrixTest extends TestCase {
 			$response = $this->call($role, $name, $params);
 			$got[$role] = $response->getStatus();
 			if ($lists && $response->getStatus() === 200) {
-				$got[$role] = $response->getData() === [] ? 'empty' : 'listed';
+				$got[$role] = $this->data($response) === [] ? 'empty' : 'listed';
 			}
 		}
 
@@ -387,7 +388,7 @@ class AccessMatrixTest extends TestCase {
 				$users->get(self::PREFIX . $role)->setManagerUids([]);
 			}
 			self::assertSame(200, $response->getStatus(), $role);
-			$got[$role] = array_column($response->getData()['events'], 'requestId');
+			$got[$role] = array_column($this->data($response)['events'], 'requestId');
 		}
 
 		self::assertSame([self::OUTSIDER => [], self::COLLEAGUE => [$this->ids['{request}']]], $got);
@@ -404,7 +405,7 @@ class AccessMatrixTest extends TestCase {
 			$staff->addUser($hr);
 		}
 
-		self::assertSame([$this->ids['{request}']], array_column($response->getData()['events'], 'requestId'));
+		self::assertSame([$this->ids['{request}']], array_column($this->data($response)['events'], 'requestId'));
 	}
 
 	/** @return array<string, array{string, array<string,mixed>}> */
@@ -446,7 +447,7 @@ class AccessMatrixTest extends TestCase {
 		$response = $this->call(self::HR, $name, $params);
 
 		self::assertSame(422, $response->getStatus());
-		self::assertNotSame('', $response->getData()['message'] ?? '');
+		self::assertNotSame('', $this->data($response)['message'] ?? '');
 	}
 
 	public function testOnlyEmployeesAndHrEditHolidaysWhenEveryoneMay(): void {
@@ -465,7 +466,7 @@ class AccessMatrixTest extends TestCase {
 		// Who added it is for the employees and HR
 		$authors = [];
 		foreach ([self::COLLEAGUE, self::OUTSIDER] as $role) {
-			$added = $this->call($role, 'holiday#history', [])->getData()[0];
+			$added = $this->data($this->call($role, 'holiday#history', []))[0];
 			$authors[$role] = [$added['action'], $added['actorUid']];
 		}
 		self::assertSame([
@@ -496,13 +497,24 @@ class AccessMatrixTest extends TestCase {
 		$unknown = $this->ids['{request}'] + 1000;
 		$answer = function (string $role, int $id) use ($name): array {
 			$response = $this->call($role, $name, ['id' => $id, 'body' => 'itest']);
-			return [$response->getStatus(), $response->getData()['message'] ?? null];
+			return [$response->getStatus(), $this->data($response)['message'] ?? null];
 		};
 
 		self::assertSame([404, 'Request not found'], $answer(self::COLLEAGUE, $unknown));
 		self::assertSame($answer(self::COLLEAGUE, $unknown), $answer(self::COLLEAGUE, $this->ids['{request}']));
 		self::assertSame([404, 'Request not found'], $answer(self::HR, $unknown));
 		self::assertSame(200, $this->call(self::HR, $name, ['id' => $this->ids['{request}'], 'body' => 'itest'])->getStatus());
+	}
+
+	/**
+	 * What a route answered: an app route its data, an OCS route the data in
+	 * its envelope.
+	 */
+	private function data(Response $response): mixed {
+		if ($response instanceof JSONResponse) {
+			return $response->getData();
+		}
+		return json_decode($response->render(), true)['ocs']['data'] ?? null;
 	}
 
 	/**
@@ -514,10 +526,11 @@ class AccessMatrixTest extends TestCase {
 	private function call(string $role, string $name, array $params): Response {
 		$route = null;
 		$file = require __DIR__ . '/../../appinfo/routes.php';
-		foreach (['routes' => '/index.php/apps/absence', 'ocs' => '/ocs/v2.php/apps/absence'] as $kind => $prefix) {
+		// The OCS middleware reads the version of its envelope off the script
+		foreach (['routes' => '/index.php', 'ocs' => '/ocs/v2.php'] as $kind => $script) {
 			foreach ($file[$kind] ?? [] as $candidate) {
 				if ($candidate['name'] === $name) {
-					$route = $candidate + ['prefix' => $prefix];
+					$route = $candidate + ['script' => $script];
 				}
 			}
 		}
@@ -533,8 +546,8 @@ class AccessMatrixTest extends TestCase {
 		$request = new Request([
 			'server' => [
 				'REQUEST_METHOD' => $verb,
-				'REQUEST_URI' => $route['prefix'] . $route['url'],
-				'SCRIPT_NAME' => '/index.php',
+				'REQUEST_URI' => $route['script'] . '/apps/absence' . $route['url'],
+				'SCRIPT_NAME' => $route['script'],
 				'HTTP_ACCEPT' => 'application/json',
 				'HTTP_OCS_APIREQUEST' => 'true',
 			],
