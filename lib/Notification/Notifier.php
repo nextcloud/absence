@@ -219,8 +219,11 @@ class Notifier implements INotifier {
 	}
 
 	/**
-	 * The employee reads that their manager changed, HR whose manager changed;
-	 * both read who changed it, from whom to whom.
+	 * The employee reads that their manager changed, the new manager that the
+	 * employee now reports to them, the former one that they no longer do (and
+	 * lands on their team, as the profile may be closed to them by now). Older
+	 * notifications HR got read whose manager changed. All read who changed it,
+	 * from whom to whom.
 	 */
 	private function prepareManagerChange(INotification $notification, IL10N $l): INotification {
 		$params = $notification->getSubjectParameters();
@@ -228,17 +231,26 @@ class Notifier implements INotifier {
 		if ($employeeUid === '') {
 			throw new UnknownNotificationException('Incomplete manager change');
 		}
-		$own = $notification->getUser() === $employeeUid;
-		return $notification->setParsedSubject($own
-			? $l->t('Your manager was changed')
-			: $l->t('The manager of %s was changed', [$this->displayName($l, $employeeUid)]))
+		$user = $notification->getUser();
+		$own = $user === $employeeUid;
+		$name = $this->displayName($l, $employeeUid);
+		$isNew = in_array($user, (array)($params['after'] ?? []), true);
+		$isFormer = !$isNew && in_array($user, (array)($params['before'] ?? []), true);
+		$subject = match (true) {
+			$own => $l->t('Your manager was changed'),
+			$isNew => $l->t('%s now reports to you', [$name]),
+			$isFormer => $l->t('%s no longer reports to you', [$name]),
+			default => $l->t('The manager of %s was changed', [$name]),
+		};
+		$link = $isFormer ? '#/team' : '#/profile' . ($own ? '' : '/' . rawurlencode($employeeUid));
+		return $notification->setParsedSubject($subject)
 			->setParsedMessage($l->t('%1$s changed it from %2$s to %3$s.', [
 				$this->displayName($l, (string)($params['actor'] ?? '')),
 				$this->names($l, $params['before'] ?? []),
 				$this->names($l, $params['after'] ?? []),
 			]))
 			->setIcon($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(ConfigService::APP_ID, 'app-dark.svg')))
-			->setLink($this->urlGenerator->linkToRouteAbsolute('absence.page.index') . '#/profile' . ($own ? '' : '/' . rawurlencode($employeeUid)));
+			->setLink($this->urlGenerator->linkToRouteAbsolute('absence.page.index') . $link);
 	}
 
 	private function names(IL10N $l, mixed $uids): string {

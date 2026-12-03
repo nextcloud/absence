@@ -59,7 +59,7 @@ class ManagerChangeHistoryTest extends TestCase {
 		parent::tearDown();
 	}
 
-	public function testAChangeBySomeoneIsInTheHistoryAndToldToTheEmployeeAndHr(): void {
+	public function testAChangeBySomeoneIsInTheHistoryAndToldToTheEmployeeAndTheFormerManager(): void {
 		$users = Server::get(IUserManager::class);
 		Server::get(IUserSession::class)->setUser($users->get(self::SUBADMIN));
 
@@ -68,7 +68,8 @@ class ManagerChangeHistoryTest extends TestCase {
 		$latest = Server::get(EmployeeService::class)->history(self::EMPLOYEE)[0];
 		self::assertSame(['manager', self::SUBADMIN, [self::FORMER], [self::SUBADMIN]], [$latest['field'], $latest['actor'], $latest['before'], $latest['after']]);
 		$told = array_filter(RecordingNotifications::$sent, static fn (INotification $n): bool => $n->getSubject() === NotificationService::SUBJECT_MANAGER_CHANGED);
-		self::assertEqualsCanonicalizing([self::EMPLOYEE, self::HR], array_map(static fn (INotification $n): string => $n->getUser(), $told));
+		// The new manager made the change, so the employee and the former manager are told; HR is not
+		self::assertEqualsCanonicalizing([self::EMPLOYEE, self::FORMER], array_map(static fn (INotification $n): string => $n->getUser(), $told));
 	}
 
 	public function testAChangeWithoutASessionIsInTheHistoryOnly(): void {
