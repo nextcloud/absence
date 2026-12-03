@@ -7,6 +7,28 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-beta.7 – 2026-12-03
+
+> [!IMPORTANT]
+> Fewer notifications and emails. Nobody the app is not enabled for hears from
+> it any more. HR gets one email a day listing what waits for them instead of
+> one per escalated request, withdrawals and manager changes go to the managers
+> rather than the whole HR team, and leave HR enters for days already over is
+> recorded without notifying anyone.
+
+### Added
+* feat(profile): link HR to the person's leave by @skjnldsv in [#288](https://github.com/nextcloud/absence/pull/288)
+* feat(notifications): one daily email of what waits for HR by @skjnldsv in [#294](https://github.com/nextcloud/absence/pull/294)
+
+### Changed
+* fix(notifications): a withdrawal goes to the manager first by @skjnldsv in [#291](https://github.com/nextcloud/absence/pull/291)
+* fix(notifications): tell the managers about a manager change, not HR by @skjnldsv in [#292](https://github.com/nextcloud/absence/pull/292)
+* fix(notifications): comments reach the HR members who took the request up by @skjnldsv in [#293](https://github.com/nextcloud/absence/pull/293)
+
+### Fixed
+* fix(requests): HR entering past leave records it, pinging nobody by @skjnldsv in [#289](https://github.com/nextcloud/absence/pull/289)
+* fix(notifications): only tell people who have the app by @skjnldsv in [#290](https://github.com/nextcloud/absence/pull/290)
+
 ## 1.0.0-beta.6 – 2026-11-26
 
 > [!IMPORTANT]
