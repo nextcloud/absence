@@ -238,6 +238,11 @@ class EmployeeDirectory {
 		return isset($this->disabledUids()[$uid]);
 	}
 
+	/** Reads the disabled accounts again on the next question, after one changed */
+	public function forgetDisabled(): void {
+		$this->disabled = null;
+	}
+
 	/**
 	 * {@see filter()}, without the disabled accounts.
 	 *

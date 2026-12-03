@@ -14,6 +14,7 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PersonalDefaultsService;
@@ -26,11 +27,13 @@ class AbsenceProvider implements IAbsenceProvider {
 		private HolidayService $holidays,
 		private EmployeeService $employees,
 		private ConfigService $config,
+		private EmployeeDirectory $directory,
 	) {
 	}
 
 	/** Oracle refuses more than 1000 values in an IN () list */
 	private const CHUNK = 1000;
+	private const MAX_AVAILABILITY_DAYS = 366;
 
 	#[\Override]
 	public function getAbsencesForUsers(array $userIds, string $from, string $to, bool $includePending = false): array {
@@ -84,6 +87,81 @@ class AbsenceProvider implements IAbsenceProvider {
 			$contracts[$userId] = ['start' => $contract['start'], 'periods' => $contract['periods']];
 		}
 		return $contracts;
+	}
+
+	#[\Override]
+	public function getAvailability(array $userIds, string $from, string $to): array {
+		self::assertAvailabilityRange($from, $to);
+		$userIds = $this->directory->filterActive(array_values(array_unique($userIds)));
+		if ($userIds === []) {
+			return [];
+		}
+		$this->employees->preload($userIds);
+		$regions = $this->config->getRegionCodes();
+		/** @var array<string, array<string, true>> $holidays region code => days off */
+		$holidays = [];
+		/** @var array<string, array<string, true>> $leave user => days of approved leave */
+		$leave = [];
+		foreach (array_chunk($userIds, self::CHUNK) as $chunk) {
+			foreach ($this->requestMapper->findForEmployeesInRange($chunk, $from, $to, LeaveRequest::USED_STATUSES) as $request) {
+				foreach (self::days(max($from, substr($request->getStartDate(), 0, 10)), min($to, substr($request->getEndDate(), 0, 10))) as $day) {
+					$leave[$request->getEmployeeUid()][$day] = true;
+				}
+			}
+		}
+		$availability = [];
+		foreach ($userIds as $userId) {
+			$contract = $this->employees->getContract($userId);
+			$code = $regions[$userId] ?? '';
+			$holidays[$code] ??= array_fill_keys(array_map(
+				static fn (Holiday $holiday): string => $holiday->getDate(),
+				$this->holidays->forRegions($code === '' ? [] : [$code], $from, $to),
+			), true);
+			foreach (self::days($from, $to) as $day) {
+				$availability[$userId][$day] = self::worksOn($contract, $day)
+					&& !isset($holidays[$code][$day])
+					&& !isset($leave[$userId][$day]);
+			}
+		}
+		return $availability;
+	}
+
+	/**
+	 * @param array{start: ?string, end: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>} $contract
+	 */
+	private static function worksOn(array $contract, string $day): bool {
+		if ($contract['start'] === null || $day < $contract['start'] || ($contract['end'] !== null && $day > $contract['end'])) {
+			return false;
+		}
+		$current = null;
+		foreach ($contract['periods'] as $period) {
+			if ($period['from'] <= $day) {
+				$current = $period;
+			}
+		}
+		return $current !== null && in_array((int)(new \DateTimeImmutable($day))->format('N'), $current['weekdays'], true);
+	}
+
+	private static function assertAvailabilityRange(string $from, string $to): void {
+		$first = \DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+		$last = \DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+		if ($first === false || $last === false || $first->format('Y-m-d') !== $from || $last->format('Y-m-d') !== $to) {
+			throw new \InvalidArgumentException('Days are Y-m-d dates');
+		}
+		if ($first > $last || $first->diff($last)->days >= self::MAX_AVAILABILITY_DAYS) {
+			throw new \InvalidArgumentException('From must not be after to, and the range is at most ' . self::MAX_AVAILABILITY_DAYS . ' days');
+		}
+	}
+
+	/**
+	 * @return list<string> every day of [$from, $to], Y-m-d
+	 */
+	private static function days(string $from, string $to): array {
+		$days = [];
+		for ($day = new \DateTimeImmutable($from); $day->format('Y-m-d') <= $to; $day = $day->modify('+1 day')) {
+			$days[] = $day->format('Y-m-d');
+		}
+		return $days;
 	}
 
 	/**

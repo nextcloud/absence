@@ -33,6 +33,7 @@ interface IAbsenceProvider {
 	 * @param bool $includePending also return requests still waiting for a decision
 	 * @return list<Absence>
 	 * @since 1.0.0
+	 * @deprecated 1.0.0 Use {@see getAvailability()}: whether someone works on a day, without the leave or the contract behind it. To be removed before 1.0.0.
 	 */
 	public function getAbsencesForUsers(array $userIds, string $from, string $to, bool $includePending = false): array;
 
@@ -43,6 +44,7 @@ interface IAbsenceProvider {
 	 * @param bool $includePending also return requests still waiting for a decision
 	 * @return list<Absence>
 	 * @since 1.0.0
+	 * @deprecated 1.0.0 Use {@see getAvailability()}: whether someone works on a day, without the leave or the contract behind it. To be removed before 1.0.0.
 	 */
 	public function getAbsencesForEveryone(string $from, string $to, bool $includePending = false): array;
 
@@ -82,6 +84,24 @@ interface IAbsenceProvider {
 	 * @param list<string> $userIds
 	 * @return array<string, array{start: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>}> by user, periods oldest first; null start and no periods while HR has entered none
 	 * @since 1.0.0
+	 * @deprecated 1.0.0 Use {@see getAvailability()}: whether someone works on a day, without the leave or the contract behind it. To be removed before 1.0.0.
 	 */
 	public function getContracts(array $userIds): array;
+
+	/**
+	 * For each person and each day of [$from, $to] (Y-m-d, both included): true
+	 * when they are expected at work, false when it is not a working day of their
+	 * contract, a public holiday of their region (§7.2), or a day of approved leave.
+	 *
+	 * Nothing about why: no leave type, reason or percentage, and leave still
+	 * waiting for a decision does not count. Before the contract starts and after
+	 * it ends nobody is expected. People who are no active employees (§2.2) are
+	 * left out of the result.
+	 *
+	 * @param list<string> $userIds
+	 * @return array<string, array<string, bool>> by user, then by day
+	 * @throws \InvalidArgumentException for a day that is no Y-m-d date, $from after $to, or more than 366 days
+	 * @since 1.0.0
+	 */
+	public function getAvailability(array $userIds, string $from, string $to): array;
 }
