@@ -148,7 +148,8 @@ class ManagerChangeTest extends TestCase {
 		$service->cancel(self::EMPLOYEE, $approved->getId());
 
 		self::assertSame([self::CURRENT], $this->recipients(NotificationService::SUBJECT_COMMENT, $pending));
-		self::assertEqualsCanonicalizing([self::CURRENT, self::HR], $this->recipients(NotificationService::SUBJECT_WITHDRAWAL, $approved));
+		// The withdrawal goes to the manager first, HR only if they do not answer
+		self::assertSame([self::CURRENT], $this->recipients(NotificationService::SUBJECT_WITHDRAWAL, $approved));
 	}
 
 	public function testAnEditedRequestIsSentToTheNewManager(): void {
