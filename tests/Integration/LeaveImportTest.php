@@ -408,9 +408,11 @@ class LeaveImportTest extends TestCase {
 		self::assertSame([], $this->changeEvents, 'no change event');
 
 		// The spies do see a normal HR booking, so the silence above is the import's.
+		// One ahead: HR entering leave that is already over pings nobody either.
 		$sickId = self::typeId('sick');
+		$ahead = (new \DateTimeImmutable('+30 days'))->format('Y-m-d');
 		Server::get(RequestService::class)->create(self::HR, [
-			'typeId' => $sickId, 'employeeUid' => self::SAM, 'startDate' => '2025-09-01', 'endDate' => '2025-09-01',
+			'typeId' => $sickId, 'employeeUid' => self::SAM, 'startDate' => $ahead, 'endDate' => $ahead,
 			'workingDays' => 1, 'replacementUid' => self::ROBIN,
 		]);
 		self::assertNotSame([], SpyNotificationApp::$received);

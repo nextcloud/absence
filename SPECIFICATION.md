@@ -686,6 +686,12 @@ employees — sick leave is the canonical example (`employee_requestable = false
   change its type to one that employees request: the edit keeps the record
   `APPROVED`, and nobody decides their own leave (§5.5). The API answers 403,
   and somebody else from HR can make that change.
+- **Leave that is already over.** Only HR may enter leave that ended before today
+  (an employee is told they cannot request leave entirely in the past). It is a
+  correction of the record, not a request: it is booked `APPROVED` at once, of any
+  type and for anybody, HR's own included, needs no replacement, and sends no
+  notification or email to anyone (no HR team, no manager, no replacement). It
+  shows in the activity stream and the request history like any record.
 - **Correcting a record.** HR reaches individual records through the **Absences**
   view (§15.2) — or by selecting one in *Who's off* / the *Sick leave* drilldown — and
   edits or cancels it from the standard detail sidebar. There is **no delete**: a wrong

@@ -18,9 +18,11 @@ use OCA\Absence\Db\RequestEventMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\RequestService;
+use OCA\Absence\Tests\Integration\Fixtures\RecordingNotifications;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\IUserManager;
+use OCP\Notification\INotification;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
@@ -116,6 +118,38 @@ class HrOwnLeaveTest extends TestCase {
 
 		self::assertSame($this->requested->getId(), $changed->getTypeId());
 		self::assertSame(LeaveRequest::STATUS_APPROVED, $changed->getStatus());
+	}
+
+	public function testHrEnteringTheirOwnPastLeaveCorrectsTheRecordAndPingsNobody(): void {
+		RecordingNotifications::register();
+		$past = $this->service->create(self::HR, [
+			'typeId' => $this->requested->getId(),
+			'startDate' => '2026-01-05',
+			'endDate' => '2026-01-09',
+			'workingDays' => 5,
+		]);
+
+		self::assertSame(LeaveRequest::STATUS_APPROVED, $past->getStatus());
+		self::assertSame(self::HR, $past->getDecidedBy());
+		self::assertSame(0, $this->notificationsFor(self::OTHER_HR));
+	}
+
+	public function testHrStillAsksAnotherHrMemberForTheirOwnLeaveAhead(): void {
+		RecordingNotifications::register();
+		$ahead = $this->service->create(self::HR, [
+			'typeId' => $this->requested->getId(),
+			'startDate' => '2027-06-07',
+			'endDate' => '2027-06-07',
+			'workingDays' => 1,
+			'replacementUid' => self::EMPLOYEE,
+		]);
+
+		self::assertNotSame(LeaveRequest::STATUS_APPROVED, $ahead->getStatus());
+		self::assertGreaterThan(0, $this->notificationsFor(self::OTHER_HR));
+	}
+
+	private function notificationsFor(string $uid): int {
+		return count(array_filter(RecordingNotifications::$sent, static fn (INotification $n): bool => $n->getUser() === $uid));
 	}
 
 	/** An absence of the recorded type that the first HR member books for $employeeUid. */
