@@ -25,6 +25,7 @@ use OCA\Absence\Tests\Integration\Fixtures\RecordingNotifications;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IAppConfig;
+use OCP\App\IAppManager;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IURLGenerator;
@@ -95,7 +96,7 @@ class CommentMailTest extends TestCase {
 		});
 		$this->notifications = new NotificationService(Server::get(INotificationManager::class), $mailer, $users,
 			Server::get(IURLGenerator::class), Server::get(IFactory::class), Server::get(NoticeService::class),
-			Server::get(LoggerInterface::class), Server::get(CommentMailMapper::class), Server::get(PermissionService::class), Server::get(ConfigService::class));
+			Server::get(LoggerInterface::class), Server::get(CommentMailMapper::class), Server::get(PermissionService::class), Server::get(ConfigService::class), Server::get(IAppManager::class));
 	}
 
 	protected function tearDown(): void {
