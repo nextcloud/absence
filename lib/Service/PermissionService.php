@@ -99,8 +99,9 @@ class PermissionService {
 	 * balance included. Their absence changes no number: confidential types never
 	 * count against a balance.
 	 *
-	 * @param list<array<string,mixed>> $rows
-	 * @return list<array<string,mixed>>
+	 * @template T of array{typeId: int, ...}
+	 * @param list<T> $rows
+	 * @return list<T>
 	 */
 	public function filterVisibleBalanceRows(string $viewerUid, array $rows): array {
 		if ($this->isHr($viewerUid)) {

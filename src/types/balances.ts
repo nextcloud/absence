@@ -33,13 +33,13 @@ export interface BalanceRow {
 	carryOverExpiryDate: string | null
 }
 
-/** GET /api/balance and GET /api/employees/{uid}/balance. */
+/** GET /ocs/v2.php/apps/absence/api/v1/balance and GET /ocs/v2.php/apps/absence/api/v1/employees/{uid}/balance. */
 export interface EmployeeBalance {
 	employeeUid: string
 	balances: BalanceRow[]
 }
 
-/** A row of GET /api/team/balances (the caller's direct reports) and GET /api/reports/balances (HR). */
+/** A row of GET /ocs/v2.php/apps/absence/api/v1/team/balances (the caller's direct reports) and GET /api/reports/balances (HR). */
 export interface EmployeeBalanceRow extends BalanceRow {
 	employeeUid: string
 	displayName: string
@@ -76,25 +76,25 @@ export interface EntitlementEventRecord {
 	createdAt: string | null
 }
 
-/** One entry of GET /api/entitlements/{id}/history (HR only). */
+/** One entry of GET /ocs/v2.php/apps/absence/api/v1/entitlements/{id}/history (HR only). */
 export interface EntitlementEvent extends EntitlementEventRecord {
 	/** Null when actorUid is null or 'system'; "Deleted account" when no account has the uid. */
 	actorName: string | null
 }
 
-/** Query of GET /api/balance, /api/team/balances and /api/employees/{uid}/balance. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/balance, /ocs/v2.php/apps/absence/api/v1/team/balances and /ocs/v2.php/apps/absence/api/v1/employees/{uid}/balance. */
 export interface BalanceParams {
 	/** Without it: the current year, plus for the single-employee endpoints every year with entitlements or leave. */
 	year?: number | null
 }
 
-/** Query of GET /api/entitlements (HR only). */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/entitlements (HR only). */
 export interface EntitlementListParams {
 	employeeUid: string
 	year?: number | null
 }
 
-/** Body of PUT /api/entitlements/{id}. Null or omitted fields are left unchanged; adjustmentDelta adds to the manual adjustment. */
+/** Body of PUT /ocs/v2.php/apps/absence/api/v1/entitlements/{id}. Null or omitted fields are left unchanged; adjustmentDelta adds to the manual adjustment. */
 export interface EntitlementUpdateData {
 	baseDays?: number | null
 	carryOverDays?: number | null
@@ -103,14 +103,14 @@ export interface EntitlementUpdateData {
 	adjustmentNote?: string | null
 }
 
-/** Body of POST /api/entitlements. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/entitlements. */
 export interface EntitlementCreateData extends EntitlementUpdateData {
 	employeeUid: string
 	year: number
 	typeId: number
 }
 
-/** Body of POST /api/entitlements/bulk. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/entitlements/bulk. */
 export interface EntitlementBulkData {
 	year: number
 	typeId: number
@@ -118,7 +118,7 @@ export interface EntitlementBulkData {
 	group?: string | null
 }
 
-/** Answer of POST /api/entitlements/bulk. */
+/** Answer of POST /ocs/v2.php/apps/absence/api/v1/entitlements/bulk. */
 export interface EntitlementBulkResult {
 	/** Number of employees whose entitlement was set. */
 	affected: number
@@ -126,7 +126,7 @@ export interface EntitlementBulkResult {
 	ownSkipped: boolean
 }
 
-/** GET /api/entitlements/pro-rata: what the contract would give for a year. */
+/** GET /ocs/v2.php/apps/absence/api/v1/entitlements/pro-rata: what the contract would give for a year. */
 export interface ProRataSuggestion {
 	/** The suggested base, rounded up to the next whole day. */
 	days: number

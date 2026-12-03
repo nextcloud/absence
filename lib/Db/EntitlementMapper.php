@@ -58,7 +58,7 @@ class EntitlementMapper extends QBMapper {
 	}
 
 	/**
-	 * @return Entitlement[]
+	 * @return list<Entitlement>
 	 */
 	public function findForEmployee(string $employeeUid, ?int $year = null): array {
 		$qb = $this->db->getQueryBuilder();

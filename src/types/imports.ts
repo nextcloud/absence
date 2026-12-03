@@ -8,7 +8,7 @@ import type { HolidayDescription } from './holidays.ts'
 
 /**
  * Body of the three JSON imports: POST /api/holidays/import, /api/import/leave
- * and /api/employees/json. `json` is the list as text, so the server can name
+ * and /ocs/v2.php/apps/absence/api/v1/employees/json. `json` is the list as text, so the server can name
  * the line of a mistake.
  */
 export interface JsonImportData {
@@ -85,8 +85,8 @@ export interface LeaveImportResult {
 }
 
 /**
- * One employee in the list GET /api/employees/json exports and
- * POST /api/employees/json takes (EmployeeJsonService, psalm type Entry).
+ * One employee in the list GET /ocs/v2.php/apps/absence/api/v1/employees/json exports and
+ * POST /ocs/v2.php/apps/absence/api/v1/employees/json takes (EmployeeJsonService, psalm type Entry).
  */
 export interface EmployeeJsonEntry {
 	/** Uid. */
@@ -103,7 +103,7 @@ export interface EmployeeJsonEntry {
 	vacation: Record<string, number>
 }
 
-/** GET /api/employees/json (HR only). */
+/** GET /ocs/v2.php/apps/absence/api/v1/employees/json (HR only). */
 export interface EmployeesJsonExport {
 	/** The list of EmployeeJsonEntry as formatted text, ready to edit. */
 	json: string
@@ -158,7 +158,7 @@ export interface EmployeeJsonProblem {
 }
 
 /**
- * POST /api/employees/json (HR only), from EmployeeJsonService (psalm type
+ * POST /ocs/v2.php/apps/absence/api/v1/employees/json (HR only), from EmployeeJsonService (psalm type
  * Plan): what would change with dryRun, what changed without. With dryRun a
  * wrong entry empties `changes` and fills `errors`; without it the server
  * answers 422 instead, so `errors` is then always empty.

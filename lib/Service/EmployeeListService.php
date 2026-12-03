@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\App\IAppManager;
 use OCP\IGroupManager;
 use OCP\IUserManager;
@@ -22,6 +23,8 @@ use OCP\IUserManager;
  *
  * @psalm-import-type Contract from EmployeeService
  * @psalm-import-type Period from EmployeeService
+ * @psalm-import-type AbsenceEmployeeList from ResponseDefinitions
+ * @psalm-import-type AbsenceEmployeeRow from ResponseDefinitions
  */
 class EmployeeListService {
 	public const MISSING_REGION = 'region';
@@ -49,7 +52,7 @@ class EmployeeListService {
 	}
 
 	/**
-	 * @return array{year: int, employeesGroup: string, employeesGroupName: string, contacts: bool, rows: list<array<string, mixed>>}
+	 * @return AbsenceEmployeeList
 	 * @throws ValidationException
 	 */
 	public function list(?int $year): array {
@@ -67,7 +70,7 @@ class EmployeeListService {
 
 	/**
 	 * @param list<string> $uids
-	 * @return list<array<string, mixed>>
+	 * @return list<AbsenceEmployeeRow>
 	 */
 	public function rows(array $uids, int $year): array {
 		if ($uids === []) {

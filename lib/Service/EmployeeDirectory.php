@@ -247,7 +247,7 @@ class EmployeeDirectory {
 	 * {@see filter()}, without the disabled accounts.
 	 *
 	 * @param string[] $uids
-	 * @return string[]
+	 * @return list<string>
 	 */
 	public function filterActive(array $uids): array {
 		return $this->withoutDisabled($this->filter($uids));
@@ -255,7 +255,7 @@ class EmployeeDirectory {
 
 	/**
 	 * @param string[] $uids
-	 * @return string[]
+	 * @return list<string>
 	 */
 	private function withoutDisabled(array $uids): array {
 		$disabled = $this->disabledUids();

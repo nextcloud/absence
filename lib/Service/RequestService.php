@@ -379,7 +379,8 @@ class RequestService {
 	private function balanceFor(LeaveRequest $request): ?array {
 		$year = (int)substr($request->getStartDate(), 0, 4);
 		foreach ($this->balances->getBalance($request->getEmployeeUid(), $year)['balances'] as $row) {
-			if ($row['typeId'] !== $request->getTypeId() || $row['entitlement'] === null) {
+			// The three are null together, for a type without a ceiling
+			if ($row['typeId'] !== $request->getTypeId() || $row['entitlement'] === null || $row['remaining'] === null || $row['available'] === null) {
 				continue;
 			}
 			return [

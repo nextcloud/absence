@@ -9,20 +9,30 @@ declare(strict_types=1);
 namespace OCA\Absence\Controller;
 
 use OCA\Absence\Db\EntitlementEvent;
+use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\ProRataService;
-use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
-class EntitlementController extends Controller {
+/**
+ * @psalm-import-type AbsenceEntitlement from ResponseDefinitions
+ * @psalm-import-type AbsenceEntitlementBulkResult from ResponseDefinitions
+ * @psalm-import-type AbsenceEntitlementEvent from ResponseDefinitions
+ * @psalm-import-type AbsenceEntitlementsOnDefault from ResponseDefinitions
+ * @psalm-import-type AbsenceError from ResponseDefinitions
+ * @psalm-import-type AbsenceProRata from ResponseDefinitions
+ */
+class EntitlementController extends OCSController {
 	use ApiControllerTrait;
 
 	public function __construct(
@@ -40,6 +50,21 @@ class EntitlementController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
+	/**
+	 * An employee's stored entitlements (HR)
+	 *
+	 * @param string $employeeUid The employee
+	 * @param ?int $year Only this year
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceEntitlement>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The entitlements
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function index(string $employeeUid, ?int $year = null): DataResponse {
@@ -52,6 +77,30 @@ class EntitlementController extends Controller {
 		});
 	}
 
+	/**
+	 * Set an employee's entitlement for a year and leave type (HR)
+	 *
+	 * Creates it when there is none. A figure left out stays as it is; sending
+	 * both `manualAdjustment` and `adjustmentDelta` is refused.
+	 *
+	 * @param string $employeeUid The employee
+	 * @param int $year The year
+	 * @param int $typeId The leave type
+	 * @param ?float $baseDays The days the year gives
+	 * @param ?float $carryOverDays The days carried over from the year before
+	 * @param ?float $manualAdjustment Sets the manual adjustment
+	 * @param ?float $adjustmentDelta Adds to the manual adjustment
+	 * @param ?string $adjustmentNote Why the adjustment changed
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEntitlement, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The entitlement as stored
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function create(string $employeeUid, int $year, int $typeId, ?float $baseDays = null, ?float $carryOverDays = null, ?float $manualAdjustment = null, ?float $adjustmentDelta = null, #[\SensitiveParameter] ?string $adjustmentNote = null): DataResponse {
@@ -68,6 +117,28 @@ class EntitlementController extends Controller {
 		});
 	}
 
+	/**
+	 * Change a stored entitlement (HR)
+	 *
+	 * A figure left out stays as it is; sending both `manualAdjustment` and
+	 * `adjustmentDelta` is refused.
+	 *
+	 * @param int $id The entitlement
+	 * @param ?float $baseDays The days the year gives
+	 * @param ?float $carryOverDays The days carried over from the year before
+	 * @param ?float $manualAdjustment Sets the manual adjustment
+	 * @param ?float $adjustmentDelta Adds to the manual adjustment
+	 * @param ?string $adjustmentNote Why the adjustment changed
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEntitlement, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The entitlement as stored
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function update(int $id, ?float $baseDays = null, ?float $carryOverDays = null, ?float $manualAdjustment = null, ?float $adjustmentDelta = null, #[\SensitiveParameter] ?string $adjustmentNote = null): DataResponse {
@@ -85,8 +156,20 @@ class EntitlementController extends Controller {
 	}
 
 	/**
-	 * Who changed this entitlement, which figure, from what to what, and why (§6.1).
-	 * HR only, like every other entitlement endpoint.
+	 * Who changed an entitlement, which figure, from what to what, and why (HR)
+	 *
+	 * Oldest first, one entry per figure per save (§6.1).
+	 *
+	 * @param int $id The entitlement
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceEntitlementEvent>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The changes
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
@@ -111,8 +194,20 @@ class EntitlementController extends Controller {
 	}
 
 	/**
-	 * How many employees have this many days as base this year: the ones a
-	 * changed default can be handed on to (§6.1).
+	 * How many employees have this many days as base this year
+	 *
+	 * The ones a changed default can be handed on to (§6.1).
+	 *
+	 * @param float $days The base days
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEntitlementsOnDefault, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The year and the count
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
@@ -123,6 +218,24 @@ class EntitlementController extends Controller {
 		});
 	}
 
+	/**
+	 * Hand a changed default on to the employees who had the old one
+	 *
+	 * Somebody with a base of their own keeps it, and the caller's own entitlement
+	 * is left to somebody else from HR.
+	 *
+	 * @param float $from The old default
+	 * @param float $to The new default
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEntitlementBulkResult, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: How many changed
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
 	public function applyDefault(float $from, float $to): DataResponse {
@@ -133,8 +246,21 @@ class EntitlementController extends Controller {
 	}
 
 	/**
-	 * What the contract of this employee would give them for the year (§6.6),
-	 * for HR to take over or not.
+	 * What an employee's contract would give them for a year (HR)
+	 *
+	 * For HR to take over or not (§6.6).
+	 *
+	 * @param string $employeeUid The employee
+	 * @param int $year The year
+	 * @return DataResponse<Http::STATUS_OK, AbsenceProRata, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The suggestion
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
@@ -146,6 +272,23 @@ class EntitlementController extends Controller {
 		});
 	}
 
+	/**
+	 * Set the base days of every employee for a year and leave type (HR)
+	 *
+	 * @param int $year The year
+	 * @param int $typeId The leave type
+	 * @param float $baseDays The days the year gives
+	 * @param ?string $group Only the employees in this group
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEntitlementBulkResult, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: How many changed
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
 	public function bulk(int $year, int $typeId, float $baseDays, ?string $group = null): DataResponse {

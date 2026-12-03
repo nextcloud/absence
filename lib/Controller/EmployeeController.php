@@ -8,16 +8,18 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Controller;
 
+use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeJsonService;
 use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\RegionReminderService;
-use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
 use OCP\Collaboration\Collaborators\ISearch;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -26,7 +28,17 @@ use OCP\IUserManager;
 use OCP\Share\IShare;
 use Psr\Log\LoggerInterface;
 
-class EmployeeController extends Controller {
+/**
+ * @psalm-import-type AbsenceAway from ResponseDefinitions
+ * @psalm-import-type AbsenceEmployeeList from ResponseDefinitions
+ * @psalm-import-type AbsenceEmployeesJsonExport from ResponseDefinitions
+ * @psalm-import-type AbsenceEmployeesJsonPlan from ResponseDefinitions
+ * @psalm-import-type AbsenceError from ResponseDefinitions
+ * @psalm-import-type AbsenceGroup from ResponseDefinitions
+ * @psalm-import-type AbsenceRegionReminder from ResponseDefinitions
+ * @psalm-import-type AbsenceUserRef from ResponseDefinitions
+ */
+class EmployeeController extends OCSController {
 	use ApiControllerTrait;
 
 	public function __construct(
@@ -49,8 +61,20 @@ class EmployeeController extends Controller {
 	}
 
 	/**
-	 * HR's list of every employee with their region code, contract, manager and
-	 * the days of a year (§13).
+	 * HR's list of every employee
+	 *
+	 * With their region code, contract, manager and the days of a year (§13).
+	 *
+	 * @param ?int $year The year, the current one when left out
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEmployeeList, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The employees
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
@@ -62,8 +86,19 @@ class EmployeeController extends Controller {
 	}
 
 	/**
-	 * Everybody's region code, start and end date and contract as the JSON
-	 * HR edits and imports again (§6.5).
+	 * Everybody's region code, dates and contract as JSON (HR)
+	 *
+	 * The list HR edits and imports again (§6.5).
+	 *
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEmployeesJsonExport, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The list as text
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
@@ -76,7 +111,19 @@ class EmployeeController extends Controller {
 	}
 
 	/**
-	 * Checks an edited list and shows what would change, or writes it.
+	 * Check an edited employees list, or write it (HR)
+	 *
+	 * @param string $json The list as text
+	 * @param bool $dryRun Only say what would change
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEmployeesJsonPlan, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: What changes, or changed
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
@@ -98,8 +145,20 @@ class EmployeeController extends Controller {
 	}
 
 	/**
-	 * Reminds the employees without a holiday region code, or with $dryRun only
-	 * says who would be reminded (§7.2).
+	 * Remind the employees without a holiday region code (HR)
+	 *
+	 * With `dryRun` only says who would be reminded (§7.2).
+	 *
+	 * @param bool $dryRun Only say who
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRegionReminder, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: Who is, or was, reminded
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
@@ -111,27 +170,39 @@ class EmployeeController extends Controller {
 	}
 
 	/**
-	 * Employee autocomplete for the app's people pickers (record-on-behalf,
-	 * replacement, the HR absence filter).
+	 * Find employees for the people pickers
 	 *
 	 * This exists instead of calling core's `core/autocomplete/get` from the
-	 * client because "who is an employee" is a server-side rule: the client
-	 * cannot tell a guest account from a colleague, so a client-side filter
-	 * would be no filter at all (§2.2).
+	 * client because "who is an employee" is a server-side rule: the client cannot
+	 * tell a guest account from a colleague, so a client-side filter would be no
+	 * filter at all (§2.2).
 	 *
 	 * Results still come from the collaborator search, so the admin's user
-	 * enumeration settings continue to apply exactly as they do everywhere else
-	 * — with enumeration restricted, that search returns nothing and so does
-	 * this. Guests are then removed from whatever it did return.
+	 * enumeration settings continue to apply exactly as they do everywhere else:
+	 * with enumeration restricted, that search returns nothing and so does this.
+	 * Guests are then removed from whatever it did return.
 	 *
 	 * The one thing that search gets wrong here is *you*: it drops the searching
-	 * user from its own results ({@see \OC\Collaboration\Collaborators\UserPlugin}),
-	 * because it was built to answer "who can I share with" and nobody shares with
-	 * themselves. This picker asks a different question — "whose absence is this?" —
-	 * and there you are a valid answer. Without this, an HR member could not record
-	 * their own sick leave at all: the dialog refuses to submit until an employee is
-	 * chosen, and the only other route, "New request", offers just the
-	 * self-requestable types, which sick leave deliberately is not (§5.6).
+	 * user from its own results ({@see
+	 * \OC\Collaboration\Collaborators\UserPlugin}), because it was built to answer
+	 * "who can I share with" and nobody shares with themselves. This picker asks a
+	 * different question, "whose absence is this?", and there you are a valid
+	 * answer. Without this, an HR member could not record their own sick leave at
+	 * all: the dialog refuses to submit until an employee is chosen, and the only
+	 * other route, "New request", offers just the self-requestable types, which
+	 * sick leave deliberately is not (§5.6).
+	 *
+	 * @param string $search What was typed
+	 * @param int<1, 50> $limit How many
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceUserRef>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The employees found
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
@@ -183,8 +254,20 @@ class EmployeeController extends Controller {
 	}
 
 	/**
-	 * The teammates the replacement picker offers before anything is typed
-	 * (§5.1), the caller's own unless HR asks for an employee's.
+	 * The colleagues the replacement picker offers before anything is typed
+	 *
+	 * The caller's own, unless HR asks for an employee's (§5.1).
+	 *
+	 * @param ?string $uid The employee, the caller when left out
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceUserRef>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The teammates
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
@@ -193,8 +276,23 @@ class EmployeeController extends Controller {
 	}
 
 	/**
-	 * Whether a colleague is off on any of the given days, for the warning
-	 * under the replacement picker (§5.1). Null when the caller may not know.
+	 * Whether a colleague is off on any day of a range
+	 *
+	 * For the warning under the replacement picker (§5.1). Null when the caller
+	 * may not know.
+	 *
+	 * @param string $uid The colleague
+	 * @param string $from The first day, `YYYY-MM-DD`
+	 * @param string $to The last day, `YYYY-MM-DD`
+	 * @return DataResponse<Http::STATUS_OK, AbsenceAway, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: Whether they are away
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
@@ -234,11 +332,21 @@ class EmployeeController extends Controller {
 	}
 
 	/**
-	 * The instance's groups, for the HR report and export filters. HR-only: the
-	 * group list is organisational structure, which ordinary employees have no
-	 * reason to enumerate through this app.
+	 * The instance's groups (HR)
 	 *
-	 * @return DataResponse
+	 * For the HR report and export filters. HR-only: the group list is
+	 * organisational structure, which ordinary employees have no reason to
+	 * enumerate through this app.
+	 *
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceGroup>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The groups
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]

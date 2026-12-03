@@ -15,6 +15,7 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\DB\Exception;
 use OCP\IL10N;
@@ -22,6 +23,9 @@ use OCP\IL10N;
 /**
  * Computes leave balances from requests + entitlements (spec §3.4, §6). Balances
  * are always computed, never stored.
+ *
+ * @psalm-import-type AbsenceBalanceRow from ResponseDefinitions
+ * @psalm-import-type AbsenceEmployeeBalance from ResponseDefinitions
  */
 class BalanceService {
 	public function __construct(
@@ -123,7 +127,7 @@ class BalanceService {
 	 * Balance rows for an employee. When $year is null, returns the current year
 	 * plus any other year that has entitlements or activity.
 	 *
-	 * @return array{employeeUid:string,balances:list<array<string,mixed>>}
+	 * @return AbsenceEmployeeBalance
 	 */
 	public function getBalance(string $employeeUid, ?int $year = null): array {
 		// The netting rule for superseding edits (§5.3) only ever relates rows of
@@ -191,10 +195,10 @@ class BalanceService {
 	 * and null when no expiry is set, the date has passed, nothing was carried
 	 * over or taken leave already covers it.
 	 *
-	 * @param list<array<string,mixed>> $rows one employee's balance rows
+	 * @param list<AbsenceBalanceRow> $rows one employee's balance rows
 	 * @param ?array<string,array<int,float>> $usedByExpiry loaded on first need, kept between employees
 	 * @param ?string $onlyUid the employee to load the usage of, null to load everyone's in one query
-	 * @return list<array<string,mixed>>
+	 * @return list<AbsenceBalanceRow>
 	 */
 	private function withExpiringCarryOver(string $employeeUid, array $rows, ?array &$usedByExpiry, ?string $onlyUid): array {
 		// the expiry is run by a background job on the server's date
@@ -228,7 +232,7 @@ class BalanceService {
 	 * handful of rows.
 	 *
 	 * @param string[] $employeeUids
-	 * @return array<string,list<array<string,mixed>>> balance rows keyed by employee uid
+	 * @return array<string,list<AbsenceBalanceRow>> balance rows keyed by employee uid
 	 */
 	public function getBalancesForEmployees(array $employeeUids, int $year): array {
 		if ($employeeUids === []) {
@@ -330,7 +334,7 @@ class BalanceService {
 	 * @param array<int,array<int,array{used:float,pending:float}>> $usage
 	 * @param array<int,LeaveType> $types
 	 * @param array<int,array<int,Entitlement>> $entitlements [year][typeId]
-	 * @return list<array<string,mixed>>
+	 * @return list<AbsenceBalanceRow>
 	 */
 	private function assembleRows(string $employeeUid, ?int $year, array $usage, array $types, array $entitlements): array {
 		// Determine which years to report.
@@ -369,13 +373,11 @@ class BalanceService {
 	}
 
 	/**
-	 * @return array<string,mixed>
-	 */
-	/**
 	 * @param ?Entitlement $ent the stored entitlement, or null when none exists.
 	 *                          Passed in rather than looked up here so a batch
 	 *                          report can resolve every employee's rows from one
 	 *                          preloaded index instead of a query per row.
+	 * @return AbsenceBalanceRow
 	 */
 	private function buildRow(string $employeeUid, int $year, LeaveType $type, float $used, float $pending, ?Entitlement $ent): array {
 		$entitlement = null;

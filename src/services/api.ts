@@ -153,8 +153,8 @@ export default {
 	updatePersonalConfig: (values: PersonalConfigValues) => ocsPut<PersonalConfig>('/personal/config', { values }),
 
 	// Profiles (§6.4): the person, their manager and HR read, HR edits the contract
-	getProfile: (uid: string) => get<Profile>(`/api/profiles/${user(uid)}`),
-	updateContract: (uid: string, contract: ContractUpdateData) => put<Contract>(`/api/profiles/${user(uid)}/contract`, contract),
+	getProfile: (uid: string) => ocsGet<Profile>(`/profiles/${user(uid)}`),
+	updateContract: (uid: string, contract: ContractUpdateData) => ocsPut<Contract>(`/profiles/${user(uid)}/contract`, contract),
 	// App settings page (HR and admins)
 	getSettings: () => get<Settings>('/api/settings'),
 	updateSettings: (values: SettingsInput) => put<Settings>('/api/settings', { values }),
@@ -184,20 +184,20 @@ export default {
 	attachmentUrl: (id: number) => ocsUrl(`/attachments/${id}`),
 
 	// Balances & entitlements
-	getMyBalance: (year?: number) => get<EmployeeBalance>('/api/balance', { year }),
+	getMyBalance: (year?: number) => ocsGet<EmployeeBalance>('/balance', { year }),
 	// Balances of the caller's own direct reports (empty for non-managers).
-	getTeamBalances: (year: number) => get<EmployeeBalanceRow[]>('/api/team/balances', { year }),
-	getEmployeeBalance: (uid: string, year: number) => get<EmployeeBalance>(`/api/employees/${user(uid)}/balance`, { year }),
-	listEntitlements: (employeeUid: string, year: number) => get<Entitlement[]>('/api/entitlements', { employeeUid, year }),
-	createEntitlement: (data: EntitlementCreateData) => post<Entitlement>('/api/entitlements', data),
-	updateEntitlement: (id: number, data: EntitlementUpdateData) => put<Entitlement>(`/api/entitlements/${id}`, data),
+	getTeamBalances: (year: number) => ocsGet<EmployeeBalanceRow[]>('/team/balances', { year }),
+	getEmployeeBalance: (uid: string, year: number) => ocsGet<EmployeeBalance>(`/employees/${user(uid)}/balance`, { year }),
+	listEntitlements: (employeeUid: string, year: number) => ocsGet<Entitlement[]>('/entitlements', { employeeUid, year }),
+	createEntitlement: (data: EntitlementCreateData) => ocsPost<Entitlement>('/entitlements', data),
+	updateEntitlement: (id: number, data: EntitlementUpdateData) => ocsPut<Entitlement>(`/entitlements/${id}`, data),
 	// A changed default can be handed on to the people who had the old one this year.
-	entitlementsOnDefault: (days: number) => get<{ year: number, count: number }>('/api/entitlements/on-default', { days }),
-	applyDefaultEntitlement: (from: number, to: number) => post<EntitlementBulkResult>('/api/entitlements/apply-default', { from, to }),
+	entitlementsOnDefault: (days: number) => ocsGet<{ year: number, count: number }>('/entitlements/on-default', { days }),
+	applyDefaultEntitlement: (from: number, to: number) => ocsPost<EntitlementBulkResult>('/entitlements/apply-default', { from, to }),
 	// What the contract would give for the year, for HR to take over or not.
-	proRataEntitlement: (employeeUid: string, year: number) => get<ProRataSuggestion>('/api/entitlements/pro-rata', { employeeUid, year }),
+	proRataEntitlement: (employeeUid: string, year: number) => ocsGet<ProRataSuggestion>('/entitlements/pro-rata', { employeeUid, year }),
 	// Who changed an entitlement, which figure, from what to what, and why.
-	entitlementHistory: (id: number) => get<EntitlementEvent[]>(`/api/entitlements/${id}/history`),
+	entitlementHistory: (id: number) => ocsGet<EntitlementEvent[]>(`/entitlements/${id}/history`),
 	// Past leave as approved, HR-recorded leave; with dryRun only the review.
 	importLeave: (json: string, dryRun: boolean) => post<LeaveImportResult>('/api/import/leave', { json, dryRun }),
 
@@ -222,25 +222,25 @@ export default {
 	importHolidays: (json: string, dryRun: boolean) => post<HolidayImportResult>('/api/holidays/import', { json, dryRun }),
 
 	// HR's list of every employee with their contract, manager and days of a year
-	listEmployees: (year: number) => get<EmployeeList>('/api/employees', { year }),
+	listEmployees: (year: number) => ocsGet<EmployeeList>('/employees', { year }),
 	// Everybody's region code, dates and contract as JSON, checked (dryRun) or written
-	exportEmployeesJson: () => get<EmployeesJsonExport>('/api/employees/json'),
-	importEmployeesJson: (json: string, dryRun: boolean) => post<EmployeesJsonPlan>('/api/employees/json', { json, dryRun }),
+	exportEmployeesJson: () => ocsGet<EmployeesJsonExport>('/employees/json'),
+	importEmployeesJson: (json: string, dryRun: boolean) => ocsPost<EmployeesJsonPlan>('/employees/json', { json, dryRun }),
 	// HR reminds the people without a region code; dryRun only says who
-	remindMissingRegion: (dryRun: boolean) => post<RegionReminder>('/api/employees/remind', { dryRun }),
+	remindMissingRegion: (dryRun: boolean) => ocsPost<RegionReminder>('/employees/remind', { dryRun }),
 
 	// Employee search for the people pickers. Deliberately not core's autocomplete:
 	// only the server can tell a guest account from a colleague, and guests are not
 	// employees (§2.2). The endpoint wraps the same collaborator search, so the
 	// admin's user-enumeration settings still apply.
-	searchUsers: (search: string) => get<EmployeeSearchResult[]>('/api/employees/search', { search }),
+	searchUsers: (search: string) => ocsGet<EmployeeSearchResult[]>('/employees/search', { search }),
 	// The teammates the replacement picker offers before anything is typed: mine, or an employee's for HR.
-	teammates: (uid?: string) => get<UserRef[]>('/api/employees/teammates', uid ? { uid } : {}),
+	teammates: (uid?: string) => ocsGet<UserRef[]>('/employees/teammates', uid ? { uid } : {}),
 	// Whether a colleague is off on any day of the range, nothing more (§5.1).
-	isAway: (uid: string, from: string, to: string) => get<{ away: boolean | null }>(`/api/employees/${user(uid)}/away`, { from, to }),
+	isAway: (uid: string, from: string, to: string) => ocsGet<{ away: boolean | null }>(`/employees/${user(uid)}/away`, { from, to }),
 
 	// Group list for the HR report/export filters (HR-only endpoint).
-	listGroups: () => get<Group[]>('/api/groups'),
+	listGroups: () => ocsGet<Group[]>('/groups'),
 
 	// Reports & export
 	reportBalances: (year: number, group?: string | null) => get<EmployeeBalanceRow[]>('/api/reports/balances', { year, group }),

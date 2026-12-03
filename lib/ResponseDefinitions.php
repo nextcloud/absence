@@ -223,6 +223,212 @@ namespace OCA\Absence;
  *     coverage?: AbsenceRequestCoverage,
  *     shortNotice: ?AbsenceShortNotice,
  * }
+ *
+ * @psalm-type AbsenceUserRef = array{uid: string, displayName: string}
+ *
+ * @psalm-type AbsenceGroup = array{id: string, displayName: string}
+ *
+ * @psalm-type AbsenceAway = array{away: ?bool}
+ *
+ * @psalm-type AbsenceBalanceRow = array{
+ *     year: int,
+ *     typeId: int,
+ *     typeKey: string,
+ *     typeLabel: string,
+ *     typeColor: string,
+ *     typeIcon: string,
+ *     sortOrder: int,
+ *     countsAgainstBalance: bool,
+ *     entitlementId: ?int,
+ *     baseDays: float,
+ *     carryOverDays: float,
+ *     manualAdjustment: float,
+ *     entitlement: ?float,
+ *     used: float,
+ *     pending: float,
+ *     remaining: ?float,
+ *     available: ?float,
+ *     carryOverExpiring: float,
+ *     carryOverExpiryDate: ?string,
+ * }
+ *
+ * @psalm-type AbsenceEmployeeBalance = array{
+ *     employeeUid: string,
+ *     balances: list<AbsenceBalanceRow>,
+ * }
+ *
+ * @psalm-type AbsenceEmployeeBalanceRow = array{
+ *     year: int,
+ *     typeId: int,
+ *     typeKey: string,
+ *     typeLabel: string,
+ *     typeColor: string,
+ *     typeIcon: string,
+ *     sortOrder: int,
+ *     countsAgainstBalance: bool,
+ *     entitlementId: ?int,
+ *     baseDays: float,
+ *     carryOverDays: float,
+ *     manualAdjustment: float,
+ *     entitlement: ?float,
+ *     used: float,
+ *     pending: float,
+ *     remaining: ?float,
+ *     available: ?float,
+ *     carryOverExpiring: float,
+ *     carryOverExpiryDate: ?string,
+ *     employeeUid: string,
+ *     displayName: string,
+ * }
+ *
+ * @psalm-type AbsenceEntitlement = array{
+ *     id: int,
+ *     employeeUid: string,
+ *     year: int,
+ *     typeId: int,
+ *     baseDays: float,
+ *     carryOverDays: float,
+ *     manualAdjustment: float,
+ *     entitlement: float,
+ * }
+ *
+ * @psalm-type AbsenceEntitlementEvent = array{
+ *     id: int,
+ *     entitlementId: int,
+ *     employeeUid: string,
+ *     actorUid: ?string,
+ *     field: string,
+ *     oldValue: float,
+ *     newValue: float,
+ *     delta: float,
+ *     note: ?string,
+ *     createdAt: ?string,
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceEntitlementBulkResult = array{affected: int, ownSkipped: bool}
+ *
+ * @psalm-type AbsenceEntitlementsOnDefault = array{year: int, count: int}
+ *
+ * @psalm-type AbsenceProRata = array{
+ *     days: float,
+ *     fullDays: float,
+ *     months: int,
+ *     daysPerWeek: float,
+ * }
+ *
+ * @psalm-type AbsenceContractPeriod = array{
+ *     from: string,
+ *     weekdays: list<int>,
+ *     percent: ?int,
+ * }
+ *
+ * @psalm-type AbsenceContract = array{
+ *     start: ?string,
+ *     end: ?string,
+ *     periods: list<AbsenceContractPeriod>,
+ * }
+ *
+ * @psalm-type AbsenceProfileContractChange = array{
+ *     field: 'contract',
+ *     actor: ?string,
+ *     before: AbsenceContract,
+ *     after: AbsenceContract,
+ *     createdAt: string,
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceProfileRegionChange = array{
+ *     field: 'region',
+ *     actor: ?string,
+ *     before: string,
+ *     after: string,
+ *     createdAt: string,
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceProfileManagerChange = array{
+ *     field: 'manager',
+ *     actor: ?string,
+ *     before: list<AbsenceUserRef>,
+ *     after: list<AbsenceUserRef>,
+ *     createdAt: string,
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceProfile = array{
+ *     uid: string,
+ *     displayName: string,
+ *     self: bool,
+ *     canEditContract: bool,
+ *     manager: ?AbsenceUserRef,
+ *     timezone: string,
+ *     contacts: bool,
+ *     regionCode: string,
+ *     holidays: array{
+ *         year: int,
+ *         count: int,
+ *         upcoming: list<array{date: string, label: string}>,
+ *         remaining: int,
+ *     },
+ *     contract: AbsenceContract,
+ *     sick: ?array{year: int, days: float, times: int},
+ *     nextLeave: ?array{id: int, startDate: string, endDate: string, workingDays: float},
+ *     history: ?list<AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange>,
+ * }
+ *
+ * @psalm-type AbsenceEmployeeRow = array{
+ *     uid: string,
+ *     displayName: string,
+ *     regionCode: string,
+ *     regionIncomplete: bool,
+ *     disabled: bool,
+ *     contract: AbsenceContract,
+ *     current: ?AbsenceContractPeriod,
+ *     manager: ?AbsenceUserRef,
+ *     annual: ?AbsenceBalanceRow,
+ *     balances: list<AbsenceBalanceRow>,
+ *     sickDays: float,
+ *     missing: list<'region'|'contract'|'start'>,
+ *     partTime: bool,
+ *     startsOrLeaves: bool,
+ * }
+ *
+ * @psalm-type AbsenceEmployeeList = array{
+ *     year: int,
+ *     employeesGroup: string,
+ *     employeesGroupName: string,
+ *     contacts: bool,
+ *     rows: list<AbsenceEmployeeRow>,
+ * }
+ *
+ * @psalm-type AbsenceEmployeesJsonExport = array{json: string, count: int}
+ *
+ * @psalm-type AbsenceEmployeesJsonChange = array{
+ *     user: string,
+ *     name: string,
+ *     line: ?int,
+ *     fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<AbsenceContractPeriod>, after: list<AbsenceContractPeriod>}|array{field: 'vacation', year: int, before: float, after: float}>,
+ * }
+ *
+ * @psalm-type AbsenceEmployeesJsonPlan = array{
+ *     changes: list<AbsenceEmployeesJsonChange>,
+ *     unchanged: int,
+ *     errors: list<array{line: ?int, entry: ?int, message: string}>,
+ * }
+ *
+ * @psalm-type AbsenceRegionReminderPerson = array{
+ *     uid: string,
+ *     name: string,
+ *     code: string,
+ *     example: ?string,
+ *     remindedAt: ?string,
+ * }
+ *
+ * @psalm-type AbsenceRegionReminder = array{
+ *     send: list<AbsenceRegionReminderPerson>,
+ *     recent: list<AbsenceRegionReminderPerson>,
+ * }
  */
 class ResponseDefinitions {
 }

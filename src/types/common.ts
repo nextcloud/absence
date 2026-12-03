@@ -23,7 +23,7 @@ export interface UserRef {
 	displayName: string
 }
 
-/** A Nextcloud group: GET /api/groups (HR only) and the settings page. */
+/** A Nextcloud group: GET /ocs/v2.php/apps/absence/api/v1/groups (HR only) and the settings page. */
 export interface Group {
 	id: string
 	displayName: string

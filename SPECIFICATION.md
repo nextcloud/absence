@@ -1671,31 +1671,31 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
 - `POST /api/v1/requests/{id}/comments`: add comment.
 
 **Balances & entitlements**
-- `GET  /api/balance` — current user's balance (all years/types or filtered).
-- `GET  /api/team/balances` — balances of the caller's own direct reports (§13);
+- `GET  /api/v1/balance`: current user's balance (all years/types or filtered).
+- `GET  /api/v1/team/balances`: balances of the caller's own direct reports (§13);
   empty for a non-manager, never someone else's team.
-- `GET  /api/employees?year`: HR only, the employees list (§13).
-- `GET  /api/employees/json`, `POST /api/employees/json {json, dryRun}`: HR only,
+- `GET  /api/v1/employees?year`: HR only, the employees list (§13).
+- `GET  /api/v1/employees/json`, `POST /api/v1/employees/json {json, dryRun}`: HR only,
   everybody's region code, dates and contract as JSON, checked or written (§6.5).
-- `GET  /api/employees/{uid}/balance` — manager (reports) / HR only.
-- `GET  /api/entitlements` / `PUT /api/entitlements/{id}` — HR manage.
-- `POST /api/entitlements/bulk` — HR bulk set.
-- `PUT  /api/entitlements/{id}` — HR manage. **`adjustmentDelta` adds to** the stored
+- `GET  /api/v1/employees/{uid}/balance`: manager (reports) / HR only.
+- `GET  /api/v1/entitlements` / `PUT /api/v1/entitlements/{id}`: HR manage.
+- `POST /api/v1/entitlements/bulk`: HR bulk set.
+- `PUT  /api/v1/entitlements/{id}`: HR manage. **`adjustmentDelta` adds to** the stored
   manual adjustment; `manualAdjustment` **sets** it outright. Corrections are made as
   deltas ("+2 for the wedding", later "−2, booked in error") and must cancel to
   nothing — treating the second as an absolute set is what made 25 → +2 → 27 → −2
   land on 23 instead of back on 25. Sending both is refused rather than guessed at.
 - `POST /api/import/leave` (`json`, `dryRun`): HR only, the leave import (§6.5).
-- `GET  /api/entitlements/{id}/history` — HR only: who changed which figure on an
+- `GET  /api/v1/entitlements/{id}/history`: HR only: who changed which figure on an
   entitlement, from what to what, and the note they gave. One row per figure per
   save, so a single adjustment reads on its own rather than having to be diffed
   out of a blob.
 
 **Coverage & calendar**
 - `GET  /api/coverage?from&to&scope=team|company` — overlaps + conflict count (§8).
-- `GET  /api/employees/teammates?uid`: the replacement picker's suggestions (§5.1):
+- `GET  /api/v1/employees/teammates?uid`: the replacement picker's suggestions (§5.1):
   `[{uid, displayName}]`. `uid` defaults to the caller; only HR may name somebody else.
-- `GET  /api/employees/{uid}/away?from&to`: `{away: bool|null}`, whether that employee
+- `GET  /api/v1/employees/{uid}/away?from&to`: `{away: bool|null}`, whether that employee
   is off on any day of the range, at most 366 days (§5.1). Employees and HR only. HR
   and teammates count leave in force or asked for; other employees, while the team
   calendar is shared and the app set up, leave in force only. `null` otherwise, and
@@ -1705,7 +1705,7 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
 
 **Reference data**
 - `GET  /api/leave-types`.
-- `GET  /api/groups` — group ids + display names for the HR report/export filters
+- `GET  /api/v1/groups`: group ids + display names for the HR report/export filters
   (HR only).
 - HR/admin CRUD for leave types.
 - `GET /api/holidays?year&region` (everyone), `POST /api/holidays`,

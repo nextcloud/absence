@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Db;
 
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -27,6 +28,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCreatedAt(\DateTime $createdAt)
  * @method \DateTime getUpdatedAt()
  * @method void setUpdatedAt(\DateTime $updatedAt)
+ *
+ * @psalm-import-type AbsenceEntitlement from ResponseDefinitions
  */
 class Entitlement extends Entity implements \JsonSerializable {
 	protected string $employeeUid = '';
@@ -53,6 +56,9 @@ class Entitlement extends Entity implements \JsonSerializable {
 		return $this->baseDays + $this->carryOverDays + $this->manualAdjustment;
 	}
 
+	/**
+	 * @return AbsenceEntitlement
+	 */
 	#[\Override]
 	public function jsonSerialize(): array {
 		return [

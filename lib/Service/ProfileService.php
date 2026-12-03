@@ -16,6 +16,7 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\App\IAppManager;
 use OCP\Config\IUserConfig;
 use OCP\IL10N;
@@ -26,6 +27,13 @@ use OCP\IUserManager;
  * their region code and its holidays, their contract, sick days and next leave.
  * The person, their manager and HR may read it; only HR sees the history of
  * other people's changes.
+ *
+ * @psalm-import-type Contract from EmployeeService
+ * @psalm-import-type AbsenceProfile from ResponseDefinitions
+ * @psalm-import-type AbsenceProfileContractChange from ResponseDefinitions
+ * @psalm-import-type AbsenceProfileManagerChange from ResponseDefinitions
+ * @psalm-import-type AbsenceProfileRegionChange from ResponseDefinitions
+ * @psalm-import-type AbsenceUserRef from ResponseDefinitions
  */
 class ProfileService {
 	private const SICK_KEY = 'sick';
@@ -51,7 +59,7 @@ class ProfileService {
 	 * An account that does not exist is refused like someone else's profile, so
 	 * only HR, who may open them all, learns that there is none.
 	 *
-	 * @return array<string, mixed>
+	 * @return AbsenceProfile
 	 * @throws ForbiddenException|NotFoundException
 	 */
 	public function get(string $viewer, string $uid): array {
@@ -100,7 +108,7 @@ class ProfileService {
 	 * neither the next leave nor sick days, and there are no sick figures at
 	 * all when sick leave itself is confidential.
 	 *
-	 * @return array{sick: ?array{year: int, days: float, times: int}, nextLeave: ?array<string, mixed>}
+	 * @return array{sick: ?array{year: int, days: float, times: int}, nextLeave: ?array{id: int, startDate: string, endDate: string, workingDays: float}}
 	 */
 	private function leave(string $uid, int $year, string $today, bool $viewerIsHr): array {
 		$types = [];
@@ -146,25 +154,39 @@ class ProfileService {
 	 * The history with names for its uids. A manager change lists the managers
 	 * before and after as people; a deleted account among them has an empty uid.
 	 *
-	 * @return list<array<string, mixed>>
+	 * @return list<AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange>
 	 */
 	private function history(string $uid): array {
 		$names = [];
 		$name = function (string $uid) use (&$names): string {
 			return $names[$uid] ??= $this->displayName($uid);
 		};
+		/** @var \Closure(list<?string>): list<AbsenceUserRef> $people */
 		$people = fn (array $uids): array => array_map(fn (?string $uid): array => [
 			'uid' => $uid ?? '',
 			'displayName' => $uid === null ? $this->l->t('Deleted account') : $name($uid),
 		], $uids);
+		// psalm merges the shapes of a union, so each field is spelled out
 		return array_map(static function (array $change) use ($name, $people): array {
 			$actor = $change['actor'];
-			$change['actorName'] = $actor === null ? null : $name($actor);
+			$actorName = $actor === null ? null : $name($actor);
 			if ($change['field'] === EmployeeChange::MANAGER) {
-				$change['before'] = $people($change['before']);
-				$change['after'] = $people($change['after']);
+				/** @var array{field: 'manager', actor: ?string, before: list<?string>, after: list<?string>, createdAt: string} $change */
+				return [
+					'field' => $change['field'],
+					'actor' => $actor,
+					'before' => $people($change['before']),
+					'after' => $people($change['after']),
+					'createdAt' => $change['createdAt'],
+					'actorName' => $actorName,
+				];
 			}
-			return $change;
+			if ($change['field'] === EmployeeChange::REGION) {
+				/** @var array{field: 'region', actor: ?string, before: string, after: string, createdAt: string} $change */
+				return [...$change, 'actorName' => $actorName];
+			}
+			/** @var array{field: 'contract', actor: ?string, before: Contract, after: Contract, createdAt: string} $change */
+			return [...$change, 'actorName' => $actorName];
 		}, $this->employees->history($uid));
 	}
 
