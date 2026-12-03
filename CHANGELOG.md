@@ -7,6 +7,22 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-beta.8 – 2026-12-03
+
+> [!IMPORTANT]
+> The personal "Absence" calendar 1.0.12 left in people's accounts is gone after
+> the upgrade, also where they had created events in it themselves: those events
+> move to their default calendar. Other apps using the Absence API should switch
+> to `getAvailability()`: the methods returning absences and contracts are
+> deprecated and go before 1.0.0.
+
+### Added
+* feat(api): other apps ask whether someone works on a day by @skjnldsv in [#297](https://github.com/nextcloud/absence/pull/297)
+* feat(api): describe the API with OpenAPI, starting with the session by @skjnldsv in [#298](https://github.com/nextcloud/absence/pull/298)
+
+### Fixed
+* fix(calendar): move people's own events out of the 1.0.12 calendar by @skjnldsv in [#296](https://github.com/nextcloud/absence/pull/296)
+
 ## 1.0.0-beta.7 – 2026-12-03
 
 > [!IMPORTANT]
