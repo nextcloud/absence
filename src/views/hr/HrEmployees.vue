@@ -107,7 +107,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						<tr v-for="row in shown" :key="row.uid">
+						<tr v-for="row in shown" :key="row.uid" :class="{ 'employees__row--disabled': row.disabled }">
 							<td>
 								<router-link class="employees__name" :to="{ name: 'profile-of', params: { uid: row.uid } }">
 									<NcAvatar
@@ -118,11 +118,6 @@
 										hideStatus />
 									{{ row.displayName }}
 								</router-link>
-								<NcChip
-									v-if="row.disabled"
-									class="employees__left"
-									noClose
-									:text="t('absence', 'Account disabled')" />
 							</td>
 							<td>
 								<span v-if="row.regionCode" class="employees__cell">
@@ -163,7 +158,7 @@
 									variant="warning"
 									noClose
 									:text="t('absence', 'No start date')" />
-								<span v-if="row.contract.end" class="employees__muted">
+								<span v-if="row.contract.end" class="employees__muted employees__until">
 									{{ t('absence', 'until {date}', { date: formatDate(row.contract.end) }) }}
 								</span>
 							</td>
@@ -307,11 +302,12 @@ const FIRST_PAGE = 200
 /** Rows "Load more" adds */
 const PAGE = 50
 
+// Disabled accounts only show under their own filter: they are former employees, mostly
 const matches: Record<FilterId, (row: EmployeeRow) => boolean> = {
-	all: () => true,
-	missing: (row) => row.missing.length > 0,
-	partTime: (row) => row.partTime,
-	startsOrLeaves: (row) => row.startsOrLeaves,
+	all: (row) => !row.disabled,
+	missing: (row) => !row.disabled && row.missing.length > 0,
+	partTime: (row) => !row.disabled && row.partTime,
+	startsOrLeaves: (row) => !row.disabled && row.startsOrLeaves,
 	disabled: (row) => row.disabled,
 }
 
@@ -339,7 +335,7 @@ const withoutRegion = computed(() => rows.value.filter((row) => row.missing.incl
 const filters = computed<FilterOption[]>(() => {
 	const count = (test: (row: EmployeeRow) => boolean) => rows.value.filter(test).length
 	return [
-		{ id: 'all', label: n('absence', 'All {count}', 'All {count}', rows.value.length, { count: rows.value.length }) },
+		{ id: 'all', label: n('absence', 'All {count}', 'All {count}', count(matches.all), { count: count(matches.all) }) },
 		{ id: 'missing', label: `⚠️ ${n('absence', 'Missing data {count}', 'Missing data {count}', count(matches.missing), { count: count(matches.missing) })}` },
 		{ id: 'partTime', label: n('absence', 'Part-time {count}', 'Part-time {count}', count(matches.partTime), { count: count(matches.partTime) }) },
 		{ id: 'startsOrLeaves', label: n('absence', 'Starts or leaves in {year} {count}', 'Starts or leaves in {year} {count}', count(matches.startsOrLeaves), { year: year.value, count: count(matches.startsOrLeaves) }) },
@@ -474,9 +470,16 @@ async function onSaved(): Promise<void> {
 		vertical-align: middle;
 	}
 
-	&__left {
-		margin-inline-start: 8px;
-		vertical-align: middle;
+	&__until {
+		display: block;
+	}
+
+	&__row--disabled {
+		color: var(--color-text-maxcontrast);
+
+		:deep(.avatardiv) {
+			opacity: .5;
+		}
 	}
 
 	&__none {
