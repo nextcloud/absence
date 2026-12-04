@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\AttachmentMapper;
+use OCA\Absence\Db\CarryOverRuleMapper;
 use OCA\Absence\Db\CommentMailMapper;
 use OCA\Absence\Db\ContractPeriodMapper;
 use OCA\Absence\Db\EmployeeChangeMapper;
@@ -63,6 +64,7 @@ class RetentionService {
 		private EntitlementEventMapper $entitlementEventMapper,
 		private EmploymentMapper $employmentMapper,
 		private ContractPeriodMapper $periodMapper,
+		private CarryOverRuleMapper $carryOverRuleMapper,
 		private EmployeeChangeMapper $employeeChangeMapper,
 		private IDBConnection $db,
 		private IEventDispatcher $dispatcher,
@@ -205,6 +207,7 @@ class RetentionService {
 				$this->entitlementMapper->deleteForEmployee($uid);
 				$this->entitlementEventMapper->deleteForEmployee($uid);
 				$this->periodMapper->deleteForEmployee($uid);
+				$this->carryOverRuleMapper->deleteForEmployee($uid);
 				$this->employeeChangeMapper->deleteForEmployee($uid);
 			}, $this->db);
 			// The manager changes those notifications point to are gone.

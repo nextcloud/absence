@@ -38,6 +38,7 @@ class UserPurgeService {
 		'absence_attachments' => ['uploader_uid'],
 		'absence_employments' => ['employee_uid'],
 		'absence_periods' => ['employee_uid'],
+		'absence_carryover' => ['employee_uid'],
 		'absence_emp_history' => ['employee_uid', 'actor_uid'],
 		'absence_holidays' => ['created_by', 'updated_by'],
 		'absence_holiday_history' => ['actor_uid'],

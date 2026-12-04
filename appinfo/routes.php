@@ -55,9 +55,10 @@ return [
 		['name' => 'entitlement#proRata', 'url' => '/api/v1/entitlements/pro-rata', 'verb' => 'GET'],
 		['name' => 'entitlement#history', 'url' => '/api/v1/entitlements/{id}/history', 'verb' => 'GET'],
 
-		// Profiles (§6.4): the person, their manager and HR read, HR edits the contract
+		// Profiles (§6.4): the person, their manager and HR read, HR edits the contract and the carry-over rule (§6.2)
 		['name' => 'profile#show', 'url' => '/api/v1/profiles/{uid}', 'verb' => 'GET'],
 		['name' => 'profile#updateContract', 'url' => '/api/v1/profiles/{uid}/contract', 'verb' => 'PUT'],
+		['name' => 'profile#updateCarryOver', 'url' => '/api/v1/profiles/{uid}/carryover', 'verb' => 'PUT'],
 
 		// Reference data: leave types
 		['name' => 'leaveType#index', 'url' => '/api/v1/leave-types', 'verb' => 'GET'],

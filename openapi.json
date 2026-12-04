@@ -238,6 +238,88 @@
                     }
                 }
             },
+            "CarryOverOverride": {
+                "type": "object",
+                "required": [
+                    "policy",
+                    "cap",
+                    "expiry",
+                    "from"
+                ],
+                "properties": {
+                    "policy": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "capped",
+                            "unlimited"
+                        ]
+                    },
+                    "cap": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "expiry": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
+            "CarryOverRule": {
+                "type": "object",
+                "required": [
+                    "policy",
+                    "cap",
+                    "expiry"
+                ],
+                "properties": {
+                    "policy": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "capped",
+                            "unlimited"
+                        ]
+                    },
+                    "cap": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "expiry": {
+                        "type": "string"
+                    }
+                }
+            },
+            "CarryOverRuleOverride": {
+                "type": "object",
+                "required": [
+                    "policy",
+                    "cap",
+                    "expiry"
+                ],
+                "properties": {
+                    "policy": {
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "capped",
+                            "unlimited"
+                        ]
+                    },
+                    "cap": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "expiry": {
+                        "type": "string"
+                    }
+                }
+            },
             "Contract": {
                 "type": "object",
                 "required": [
@@ -713,6 +795,38 @@
                                         "after": {
                                             "type": "number",
                                             "format": "double"
+                                        }
+                                    }
+                                },
+                                {
+                                    "type": "object",
+                                    "required": [
+                                        "field",
+                                        "before",
+                                        "after"
+                                    ],
+                                    "properties": {
+                                        "field": {
+                                            "type": "string",
+                                            "enum": [
+                                                "carryOver"
+                                            ]
+                                        },
+                                        "before": {
+                                            "nullable": true,
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CarryOverRuleOverride"
+                                                }
+                                            ]
+                                        },
+                                        "after": {
+                                            "nullable": true,
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/components/schemas/CarryOverRuleOverride"
+                                                }
+                                            ]
                                         }
                                     }
                                 }
@@ -1750,6 +1864,7 @@
                     "sickAsOutOfOffice",
                     "holidays",
                     "contract",
+                    "carryOver",
                     "sick",
                     "nextLeave",
                     "history"
@@ -1832,6 +1947,9 @@
                     "contract": {
                         "$ref": "#/components/schemas/Contract"
                     },
+                    "carryOver": {
+                        "$ref": "#/components/schemas/ProfileCarryOver"
+                    },
                     "sick": {
                         "type": "object",
                         "nullable": true,
@@ -1894,9 +2012,83 @@
                                 },
                                 {
                                     "$ref": "#/components/schemas/ProfileManagerChange"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ProfileCarryOverChange"
                                 }
                             ]
                         }
+                    }
+                }
+            },
+            "ProfileCarryOver": {
+                "type": "object",
+                "required": [
+                    "override",
+                    "company",
+                    "nextRollover"
+                ],
+                "properties": {
+                    "override": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CarryOverOverride"
+                            }
+                        ]
+                    },
+                    "company": {
+                        "$ref": "#/components/schemas/CarryOverRule"
+                    },
+                    "nextRollover": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
+            "ProfileCarryOverChange": {
+                "type": "object",
+                "required": [
+                    "field",
+                    "actor",
+                    "before",
+                    "after",
+                    "createdAt",
+                    "actorName"
+                ],
+                "properties": {
+                    "field": {
+                        "type": "string",
+                        "enum": [
+                            "carryover"
+                        ]
+                    },
+                    "actor": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "before": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CarryOverOverride"
+                            }
+                        ]
+                    },
+                    "after": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CarryOverOverride"
+                            }
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "actorName": {
+                        "type": "string",
+                        "nullable": true
                     }
                 }
             },
@@ -13496,6 +13688,321 @@
                                                 },
                                                 "data": {
                                                     "$ref": "#/components/schemas/Contract"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "The request is not valid",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Error"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Not allowed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Error"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Error"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "In conflict with the current state",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Error"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "A value is not valid",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Error"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Something unexpected went wrong",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Error"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Current user is not logged in",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/ocs/v2.php/apps/absence/api/v1/profiles/{uid}/carryover": {
+            "put": {
+                "operationId": "profile-update-carry-over",
+                "summary": "Set or remove someone's own carry-over rule (HR)",
+                "description": "HR overrides the company carry-over setting for one employee, from the next year rollover on. Without a policy, the person follows the company setting again.",
+                "tags": [
+                    "profile"
+                ],
+                "security": [
+                    {
+                        "bearer_auth": []
+                    },
+                    {
+                        "basic_auth": []
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "policy": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "enum": [
+                                            "none",
+                                            "capped",
+                                            "unlimited"
+                                        ],
+                                        "description": "The rule; null for the company setting"
+                                    },
+                                    "cap": {
+                                        "type": "number",
+                                        "format": "double",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The most days carried over, for `capped`"
+                                    },
+                                    "expiry": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The day carried-over days expire, `MM-DD`, empty for never; not for `none`"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "uid",
+                        "in": "path",
+                        "description": "The employee",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "OCS-APIRequest",
+                        "in": "header",
+                        "description": "Required to be true for the API request to pass",
+                        "required": true,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The rule as stored, with the company setting",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/ProfileCarryOver"
                                                 }
                                             }
                                         }

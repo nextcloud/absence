@@ -86,7 +86,7 @@ class AbsenceMigrator implements IMigrator, ISizeEstimationMigrator {
 					$this->permission->filterVisibleTypes($uid, $this->leaveTypeMapper->findAll()),
 				),
 				'balances.json' => $this->permission->filterVisibleBalanceRows($uid, $balance['balances']),
-				'contract.json' => ['contract' => $profile['contract'], 'history' => $profile['history']],
+				'contract.json' => ['contract' => $profile['contract'], 'carryOver' => $profile['carryOver']['override'], 'history' => $profile['history']],
 				'settings.json' => $this->config->getPersonalConfig($uid),
 			];
 			foreach ($files as $name => $data) {

@@ -27,6 +27,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type AbsenceContract from ResponseDefinitions
  * @psalm-import-type AbsenceError from ResponseDefinitions
  * @psalm-import-type AbsenceProfile from ResponseDefinitions
+ * @psalm-import-type AbsenceProfileCarryOver from ResponseDefinitions
  */
 class ProfileController extends OCSController {
 	use ApiControllerTrait;
@@ -101,6 +102,43 @@ class ProfileController extends OCSController {
 				'employee' => $uid,
 			]);
 			return $contract;
+		});
+	}
+
+	/**
+	 * Set or remove someone's own carry-over rule (HR)
+	 *
+	 * HR overrides the company carry-over setting for one employee, from the next
+	 * year rollover on. Without a policy, the person follows the company setting again.
+	 *
+	 * @param string $uid The employee
+	 * @param 'none'|'capped'|'unlimited'|null $policy The rule; null for the company setting
+	 * @param ?float $cap The most days carried over, for `capped`
+	 * @param ?string $expiry The day carried-over days expire, `MM-DD`, empty for never; not for `none`
+	 * @return DataResponse<Http::STATUS_OK, AbsenceProfileCarryOver, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The rule as stored, with the company setting
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function updateCarryOver(string $uid, ?string $policy = null, ?float $cap = null, ?string $expiry = null): DataResponse {
+		return $this->handle(function () use ($uid, $policy, $cap, $expiry) {
+			$this->permission->assertHr((string)$this->userId);
+			$override = $policy === null ? null : ['policy' => $policy, 'cap' => $cap, 'expiry' => $expiry];
+			$saved = $this->employees->saveCarryOver($uid, $override, $this->userId);
+			$this->logger->info('Absence action: carryover_rule_changed', [
+				'app' => 'absence',
+				'action' => 'carryover_rule_changed',
+				'actor' => $this->userId,
+				'employee' => $uid,
+			]);
+			return $this->profiles->carryOver($saved);
 		});
 	}
 }

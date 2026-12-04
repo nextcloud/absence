@@ -24,6 +24,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Entitlement management for HR and the year-rollover / carry-over logic (§6).
+ *
+ * @psalm-import-type CarryOverRuleValues from ConfigService
  */
 class EntitlementService {
 	public function __construct(
@@ -348,7 +350,6 @@ class EntitlementService {
 	 *                                                    left alone because their carry-over was set by hand, rows that failed
 	 */
 	public function rollover(int $fromYear): array {
-		$policy = $this->config->getCarryOverPolicy();
 		$toYear = $fromYear + 1;
 
 		// [uid][typeId] => the base the new year continues: the prior year's, never
@@ -383,6 +384,7 @@ class EntitlementService {
 				continue;
 			}
 			$carriesOver = $this->balanceService->isEmployedIn($uid, $fromYear);
+			$rule = $this->balanceService->carryOverRule($uid, $toYear);
 			foreach ($perType as $typeId => $baseDays) {
 				// One employee whose rollover throws must not abort the others: log
 				// the row, carry on, and report it so the caller can retry the year.
@@ -392,7 +394,7 @@ class EntitlementService {
 						$result['skipped']++;
 						continue;
 					}
-					$carry = $carriesOver ? $this->carryOverFrom($balances[$uid] ?? [], $typeId, $policy) : 0.0;
+					$carry = $carriesOver ? $this->carryOverFrom($balances[$uid] ?? [], $typeId, $rule) : 0.0;
 					$now = $this->clock->now();
 					if ($next === null) {
 						$before = 0.0;
@@ -435,7 +437,7 @@ class EntitlementService {
 			'action' => 'carryover_rollover',
 			'fromYear' => $fromYear,
 			'toYear' => $toYear,
-			'policy' => $policy,
+			'policy' => $this->config->getCarryOverPolicy(),
 		] + $result);
 		$this->audit->record(
 			'Absence carry-over from %s to %s applied to %s entitlements', [(string)$fromYear, (string)$toYear, (string)$result['affected']],
@@ -445,9 +447,10 @@ class EntitlementService {
 
 	/**
 	 * @param list<array<string,mixed>> $balanceRows one employee's balance rows for the year
+	 * @param CarryOverRuleValues $rule
 	 */
-	private function carryOverFrom(array $balanceRows, int $typeId, string $policy): float {
-		if ($policy === ConfigService::CARRYOVER_NONE) {
+	private function carryOverFrom(array $balanceRows, int $typeId, array $rule): float {
+		if ($rule['policy'] === ConfigService::CARRYOVER_NONE) {
 			return 0.0;
 		}
 		$remaining = 0.0;
@@ -456,8 +459,8 @@ class EntitlementService {
 				$remaining = max(0.0, (float)$row['remaining']);
 			}
 		}
-		if ($policy === ConfigService::CARRYOVER_CAPPED) {
-			return min($remaining, $this->config->getCarryOverCap());
+		if ($rule['policy'] === ConfigService::CARRYOVER_CAPPED) {
+			return min($remaining, $rule['cap']);
 		}
 		return $remaining; // unlimited
 	}
@@ -472,30 +475,30 @@ class EntitlementService {
 	}
 
 	/**
-	 * Expire the carry-over that was not used by the configured expiry date (§6.2):
-	 * what remains is the part covered by leave starting on or before that date.
-	 * A later run finds nothing left to expire.
+	 * Expire the carry-over that was not used by its expiry date (§6.2), the
+	 * company's or the one of the person's own rule: what remains is the part
+	 * covered by leave starting on or before that date. A later run finds
+	 * nothing left to expire.
 	 *
 	 * @return int rows reduced
 	 */
 	public function expireCarryOver(int $year): int {
-		$expiryDate = $this->balanceService->carryOverExpiryDate($year);
-		if ($expiryDate === null) {
-			return 0;
-		}
-		// company policy, run from a background job: the server's today
-		if ($this->clock->serverToday() < $expiryDate) {
-			return 0;
-		}
-		$used = null;
+		// run from a background job: the server's today
+		$today = $this->clock->serverToday();
+		// [expiry date] => the days used by then, loaded once per date
+		$used = [];
 		$affected = 0;
 		foreach ($this->entitlementMapper->findForYear($year) as $ent) {
 			$carry = $ent->getCarryOverDays();
 			if ($carry <= 0.0) {
 				continue;
 			}
-			$used ??= $this->balanceService->usedDaysByCarryOverExpiry($year, $expiryDate);
-			$kept = $this->balanceService->carryOverKept($carry, $used[$ent->getEmployeeUid()][$ent->getTypeId()] ?? 0.0);
+			$expiryDate = $this->balanceService->carryOverExpiryDate($year, $ent->getEmployeeUid());
+			if ($expiryDate === null || $today < $expiryDate) {
+				continue;
+			}
+			$used[$expiryDate] ??= $this->balanceService->usedDaysByCarryOverExpiry($year, $expiryDate);
+			$kept = $this->balanceService->carryOverKept($carry, $used[$expiryDate][$ent->getEmployeeUid()][$ent->getTypeId()] ?? 0.0);
 			if ($carry - $kept < 0.001) {
 				continue;
 			}

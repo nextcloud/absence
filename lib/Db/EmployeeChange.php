@@ -11,8 +11,8 @@ namespace OCA\Absence\Db;
 use OCP\AppFramework\Db\Entity;
 
 /**
- * One change to someone's contract data, region code or manager, with its author
- * (§2.1, §6.4).
+ * One change to someone's contract data, carry-over rule, region code or manager,
+ * with its author (§2.1, §6.2, §6.4).
  *
  * @method string getEmployeeUid()
  * @method void setEmployeeUid(string $uid)
@@ -29,6 +29,7 @@ class EmployeeChange extends Entity {
 	public const CONTRACT = 'contract';
 	public const REGION = 'region';
 	public const MANAGER = 'manager';
+	public const CARRYOVER = 'carryover';
 
 	protected string $employeeUid = '';
 	protected ?string $actorUid = null;

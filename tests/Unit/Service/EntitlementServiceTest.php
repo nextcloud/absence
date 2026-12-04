@@ -55,6 +55,12 @@ class EntitlementServiceTest extends TestCase {
 		$this->balanceService = $this->createMock(BalanceService::class);
 		$this->balanceService->method('isEmployedIn')->willReturn(true);
 		$this->config = $this->createMock(ConfigService::class);
+		// nobody has a rule of their own: the company setting the tests configure
+		$this->balanceService->method('carryOverRule')->willReturnCallback(fn (): array => [
+			'policy' => ConfigService::carryOverPolicy($this->config->getCarryOverPolicy()),
+			'cap' => $this->config->getCarryOverCap(),
+			'expiry' => '',
+		]);
 		$this->eventMapper = $this->createMock(EntitlementEventMapper::class);
 		$this->eventMapper->method('insert')->willReturnArgument(0);
 		$this->logger = $this->createMock(LoggerInterface::class);

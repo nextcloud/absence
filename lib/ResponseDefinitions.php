@@ -359,6 +359,40 @@ namespace OCA\Absence;
  *     actorName: ?string,
  * }
  *
+ * @psalm-type AbsenceCarryOverRule = array{
+ *     policy: 'none'|'capped'|'unlimited',
+ *     cap: float,
+ *     expiry: string,
+ * }
+ *
+ * @psalm-type AbsenceCarryOverRuleOverride = array{
+ *     policy: 'none'|'capped'|'unlimited',
+ *     cap: ?float,
+ *     expiry: string,
+ * }
+ *
+ * @psalm-type AbsenceCarryOverOverride = array{
+ *     policy: 'none'|'capped'|'unlimited',
+ *     cap: ?float,
+ *     expiry: string,
+ *     from: int,
+ * }
+ *
+ * @psalm-type AbsenceProfileCarryOver = array{
+ *     override: ?AbsenceCarryOverOverride,
+ *     company: AbsenceCarryOverRule,
+ *     nextRollover: int,
+ * }
+ *
+ * @psalm-type AbsenceProfileCarryOverChange = array{
+ *     field: 'carryover',
+ *     actor: ?string,
+ *     before: ?AbsenceCarryOverOverride,
+ *     after: ?AbsenceCarryOverOverride,
+ *     createdAt: string,
+ *     actorName: ?string,
+ * }
+ *
  * @psalm-type AbsenceProfile = array{
  *     uid: string,
  *     displayName: string,
@@ -376,9 +410,10 @@ namespace OCA\Absence;
  *         remaining: int,
  *     },
  *     contract: AbsenceContract,
+ *     carryOver: AbsenceProfileCarryOver,
  *     sick: ?array{year: int, days: float, times: int},
  *     nextLeave: ?array{id: int, startDate: string, endDate: string, workingDays: float},
- *     history: ?list<AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange>,
+ *     history: ?list<AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange|AbsenceProfileCarryOverChange>,
  * }
  *
  * @psalm-type AbsenceEmployeeRow = array{
@@ -412,7 +447,7 @@ namespace OCA\Absence;
  *     user: string,
  *     name: string,
  *     line: ?int,
- *     fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<AbsenceContractPeriod>, after: list<AbsenceContractPeriod>}|array{field: 'vacation', year: int, before: float, after: float}>,
+ *     fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<AbsenceContractPeriod>, after: list<AbsenceContractPeriod>}|array{field: 'vacation', year: int, before: float, after: float}|array{field: 'carryOver', before: ?AbsenceCarryOverRuleOverride, after: ?AbsenceCarryOverRuleOverride}>,
  * }
  *
  * @psalm-type AbsenceEmployeesJsonPlan = array{

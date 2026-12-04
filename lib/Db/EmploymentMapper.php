@@ -18,7 +18,7 @@ use OCP\IDBConnection;
  */
 class EmploymentMapper extends QBMapper {
 	/** The tables that hold someone's data besides their employment */
-	private const DATA_TABLES = ['absence_requests', 'absence_entitlements', 'absence_ent_events', 'absence_periods', 'absence_emp_history'];
+	private const DATA_TABLES = ['absence_requests', 'absence_entitlements', 'absence_ent_events', 'absence_periods', 'absence_carryover', 'absence_emp_history'];
 
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, 'absence_employments', Employment::class);
@@ -37,7 +37,7 @@ class EmploymentMapper extends QBMapper {
 
 	/**
 	 * The employments whose end date lies before a day and whose person still
-	 * has leave, entitlements, contract periods or history, by id, the ones after
+	 * has leave, entitlements, contract periods, a carry-over rule or history, by id, the ones after
 	 * $afterId only. Never one without an end date.
 	 *
 	 * @return list<Employment>

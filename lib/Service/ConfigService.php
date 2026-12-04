@@ -22,6 +22,8 @@ use OCP\IL10N;
  * ({@see ConfigLexicon}); this service adds domain-level value validation.
  *
  * @psalm-import-type AbsenceSettingsValues from ResponseDefinitions
+ * @psalm-type CarryOverPolicy = 'none'|'capped'|'unlimited'
+ * @psalm-type CarryOverRuleValues = array{policy: CarryOverPolicy, cap: float, expiry: string}
  */
 class ConfigService {
 	public const APP_ID = 'absence';
@@ -102,6 +104,38 @@ class ConfigService {
 	/** @return string '' or 'MM-DD' expiry day within the new year. */
 	public function getCarryOverExpiry(): string {
 		return $this->appConfig->getValueString(self::APP_ID, ConfigLexicon::KEY_CARRYOVER_EXPIRY);
+	}
+
+	/**
+	 * The company carry-over setting (§6.2): what everybody follows whom HR gave
+	 * no rule of their own.
+	 *
+	 * @return CarryOverRuleValues
+	 */
+	public function getCarryOverRule(): array {
+		return [
+			'policy' => self::carryOverPolicy($this->getCarryOverPolicy()),
+			'cap' => $this->getCarryOverCap(),
+			'expiry' => $this->getCarryOverExpiry(),
+		];
+	}
+
+	/**
+	 * A stored carry-over policy; anything else reads as `capped`, the default.
+	 *
+	 * @return CarryOverPolicy
+	 */
+	public static function carryOverPolicy(string $policy): string {
+		return match ($policy) {
+			self::CARRYOVER_NONE => self::CARRYOVER_NONE,
+			self::CARRYOVER_UNLIMITED => self::CARRYOVER_UNLIMITED,
+			default => self::CARRYOVER_CAPPED,
+		};
+	}
+
+	/** The last year the rollover job carried days into (§6.2), 0 before the first. */
+	public function getLastRolloverYear(): int {
+		return $this->appConfig->getValueInt(self::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR);
 	}
 
 	public function getMaxConcurrentAbsences(): int {
