@@ -71,6 +71,7 @@ class ConfigLexiconTest extends TestCase {
 		$keys = array_keys($this->entriesByKey($this->lexicon->getUserConfigs()));
 		sort($keys);
 		$this->assertSame([
+			ConfigLexicon::KEY_CARRYOVER_REMINDED_YEAR,
 			ConfigLexicon::KEY_HOLIDAY_COUNTRY,
 			ConfigLexicon::KEY_HOLIDAY_REGION,
 			ConfigLexicon::KEY_REGION_REMINDED_AT,

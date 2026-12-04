@@ -529,7 +529,7 @@ class EmployeeService {
 		$change->setEmployeeUid($uid);
 		$change->setActorUid($actor);
 		$change->setField($field);
-		$change->setDetail(json_encode(['before' => $before, 'after' => $after], JSON_THROW_ON_ERROR));
+		$change->setDetail(json_encode(['before' => $before, 'after' => $after], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
 		$change->setCreatedAt($this->clock->now());
 		$this->history->insert($change);
 	}
