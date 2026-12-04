@@ -19,6 +19,8 @@ use OCP\IUserManager;
  * HR reporting: per-employee balances and company-wide trend aggregation (§13).
  *
  * @psalm-import-type AbsenceEmployeeBalanceRow from ResponseDefinitions
+ * @psalm-import-type AbsenceSickLeaveReport from ResponseDefinitions
+ * @psalm-import-type AbsenceTrends from ResponseDefinitions
  */
 class ReportService {
 	use DateRangeTrait;
@@ -84,7 +86,7 @@ class ReportService {
 	 * Company-wide trend aggregation for charts: approved working days per month and
 	 * per leave type across a date range.
 	 *
-	 * @return array{byMonth:array<string,float>,byType:list<array<string,mixed>>,total:float}
+	 * @return AbsenceTrends
 	 */
 	public function trends(string $from, string $to): array {
 		[$from, $to] = $this->assertValidRange($from, $to);
@@ -122,7 +124,8 @@ class ReportService {
 			];
 		}
 
-		return ['byMonth' => $byMonth, 'byType' => $byTypeList, 'total' => $total];
+		// an object in JSON also when there is no month
+		return ['byMonth' => $byMonth === [] ? new \stdClass() : $byMonth, 'byType' => $byTypeList, 'total' => $total];
 	}
 
 	/**
@@ -142,12 +145,7 @@ class ReportService {
 	 * @param int $year calendar year to report on
 	 * @param ?string $group restrict to a Nextcloud group
 	 * @param ?int $typeId count this leave type instead of the default
-	 * @return array{
-	 *     year: int,
-	 *     types: list<array{id:int,key:string,label:string,color:string,icon:string}>,
-	 *     rows: list<array<string,mixed>>,
-	 *     totals: array{employees:int,affected:int,days:float,episodes:int}
-	 * }
+	 * @return AbsenceSickLeaveReport
 	 */
 	public function sickLeaveReport(int $year, ?string $group = null, ?int $typeId = null): array {
 		$types = $this->sickLeaveTypes($typeId);

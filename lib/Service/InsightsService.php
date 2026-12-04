@@ -11,6 +11,7 @@ namespace OCA\Absence\Service;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\ResponseDefinitions;
 use OCP\IL10N;
 use OCP\IUserManager;
 
@@ -22,6 +23,10 @@ use OCP\IUserManager;
  *
  * Everything is HR-only and computed from data the app already stores; the
  * controller gates it with {@see PermissionService::assertHr()}.
+ *
+ * @psalm-import-type AbsenceBalanceRow from ResponseDefinitions
+ * @psalm-import-type AbsenceInsights from ResponseDefinitions
+ * @psalm-import-type AbsenceUtilizationRate from ResponseDefinitions
  */
 class InsightsService {
 	private const ANNUAL_KEY = 'annual';
@@ -44,7 +49,7 @@ class InsightsService {
 	}
 
 	/**
-	 * @return array<string,mixed>
+	 * @return AbsenceInsights
 	 */
 	public function getInsights(int $year): array {
 		$uids = $this->employees->listActiveInGroup(null);
@@ -75,7 +80,7 @@ class InsightsService {
 	 * a decision, so it would report an instant, meaningless turnaround.
 	 *
 	 * @param LeaveRequest[] $requests
-	 * @return array<string,mixed>
+	 * @return array{decided: int, medianHours: ?float, p95Hours: ?float, escalationRate: float, escalatedCount: int, needingDecision: int, perManager: list<array{managerUid: string, name: string, decided: int, escalated: int, medianHours: ?float}>}
 	 */
 	private function approvalHealth(array $requests): array {
 		$needsDecision = array_filter($requests, static fn (LeaveRequest $r): bool => $r->getManagerUid() !== null);
@@ -186,9 +191,9 @@ class InsightsService {
 	 * team-wide, plus a watchlist of people who have not been off in a while —
 	 * under-use is the burnout signal the headline reports miss.
 	 *
-	 * @param array<string,list<array<string,mixed>>> $balances
+	 * @param array<string,list<AbsenceBalanceRow>> $balances
 	 * @param list<array{managerUid:?string,name:string,uids:string[]}> $teams
-	 * @return array<string,mixed>
+	 * @return array{company: AbsenceUtilizationRate, perTeam: list<array{name: string, used: float, entitlement: float, rate: float}>, neglected: list<array{employeeUid: string, name: string, lastLeaveDate: ?string, daysSince: ?int}>}
 	 */
 	private function utilization(array $balances, array $teams): array {
 		$company = $this->utilizationFor(array_map(strval(...), array_keys($balances)), $balances);
@@ -210,8 +215,8 @@ class InsightsService {
 
 	/**
 	 * @param string[] $uids
-	 * @param array<string,list<array<string,mixed>>> $balances
-	 * @return array{used:float,entitlement:float,rate:float}
+	 * @param array<string,list<AbsenceBalanceRow>> $balances
+	 * @return AbsenceUtilizationRate
 	 */
 	private function utilizationFor(array $uids, array $balances): array {
 		$used = 0.0;
@@ -237,7 +242,7 @@ class InsightsService {
 	 * not count as a break — the point is rest, not being unwell.
 	 *
 	 * @param string[] $uids
-	 * @return list<array<string,mixed>>
+	 * @return list<array{employeeUid: string, name: string, lastLeaveDate: ?string, daysSince: ?int}>
 	 */
 	private function neglected(array $uids): array {
 		$uidSet = array_fill_keys($uids, true);
@@ -291,9 +296,9 @@ class InsightsService {
 	 * balance-sheet liability — plus the carry-over that will be lost at the
 	 * configured expiry date if it is not used first.
 	 *
-	 * @param array<string,list<array<string,mixed>>> $balances
+	 * @param array<string,list<AbsenceBalanceRow>> $balances
 	 * @param list<array{managerUid:?string,name:string,uids:string[]}> $teams
-	 * @return array<string,mixed>
+	 * @return array{outstanding: float, carryOverExposure: float, expiryDate: ?string, perTeam: list<array{name: string, outstanding: float, carryOverExposure: float}>}
 	 */
 	private function liability(array $balances, array $teams): array {
 		$company = $this->liabilityFor(array_map(strval(...), array_keys($balances)), $balances);
@@ -316,7 +321,7 @@ class InsightsService {
 
 	/**
 	 * @param string[] $uids
-	 * @param array<string,list<array<string,mixed>>> $balances
+	 * @param array<string,list<AbsenceBalanceRow>> $balances
 	 * @return array{outstanding:float,carryOverExposure:float,expiryDate:?string}
 	 */
 	private function liabilityFor(array $uids, array $balances): array {
@@ -372,8 +377,8 @@ class InsightsService {
 	}
 
 	/**
-	 * @param list<array<string,mixed>> $rows
-	 * @return array<string,mixed>|null
+	 * @param list<AbsenceBalanceRow> $rows
+	 * @return AbsenceBalanceRow|null
 	 */
 	private function annualRow(array $rows): ?array {
 		foreach ($rows as $row) {

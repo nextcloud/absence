@@ -233,4 +233,14 @@ class ReportServiceTest extends TestCase {
 
 		self::assertSame([], $this->service->teamBalances('emp', 2026));
 	}
+
+	public function testTrendsMonthsAreAnObjectInJsonAlsoWhenThereIsNone(): void {
+		$this->leaveTypeMapper->method('findAll')->willReturn([]);
+		$this->requestMapper->method('findAllInRange')->willReturn([]);
+
+		$trends = $this->service->trends('2026-01-01', '2026-12-31');
+
+		self::assertSame('{}', json_encode($trends['byMonth']));
+		self::assertSame(0.0, $trends['total']);
+	}
 }

@@ -39,7 +39,7 @@ export interface EmployeeBalance {
 	balances: BalanceRow[]
 }
 
-/** A row of GET /ocs/v2.php/apps/absence/api/v1/team/balances (the caller's direct reports) and GET /api/reports/balances (HR). */
+/** A row of GET /ocs/v2.php/apps/absence/api/v1/team/balances (the caller's direct reports) and GET /ocs/v2.php/apps/absence/api/v1/reports/balances (HR). */
 export interface EmployeeBalanceRow extends BalanceRow {
 	employeeUid: string
 	displayName: string

@@ -7,7 +7,7 @@ import type { ContractPeriod, ContractPeriodData } from './employees.ts'
 import type { HolidayDescription } from './holidays.ts'
 
 /**
- * Body of the three JSON imports: POST /ocs/v2.php/apps/absence/api/v1/holidays/import, /api/import/leave
+ * Body of the three JSON imports: POST /ocs/v2.php/apps/absence/api/v1/holidays/import, /ocs/v2.php/apps/absence/api/v1/import/leave
  * and /ocs/v2.php/apps/absence/api/v1/employees/json. `json` is the list as text, so the server can name
  * the line of a mistake.
  */
@@ -39,7 +39,7 @@ export interface HolidayImportResult {
 	existing: number
 }
 
-/** One entry of the list POST /api/import/leave takes. */
+/** One entry of the list POST /ocs/v2.php/apps/absence/api/v1/import/leave takes. */
 export interface LeaveImportEntry {
 	/** A uid or an e-mail address. */
 	user: string
@@ -71,7 +71,7 @@ export interface LeaveImportError {
 }
 
 /**
- * POST /api/import/leave (HR only), from LeaveImportService::preview(). With
+ * POST /ocs/v2.php/apps/absence/api/v1/import/leave (HR only), from LeaveImportService::preview(). With
  * dryRun `errors` lists every invalid entry; without it the server answers 422
  * while there is one, so `errors` is then always empty.
  */

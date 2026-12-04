@@ -10,21 +10,6 @@ return [
 	'routes' => [
 		// SPA entry (hash-based routing on the client, so a single entry suffices)
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
-
-		// Past leave (§6.5)
-		['name' => 'import#leave', 'url' => '/api/import/leave', 'verb' => 'POST'],
-
-		// Coverage & calendar
-		['name' => 'coverage#index', 'url' => '/api/coverage', 'verb' => 'GET'],
-		['name' => 'calendar#index', 'url' => '/api/calendar', 'verb' => 'GET'],
-
-		// HR reporting & export
-		['name' => 'report#balances', 'url' => '/api/reports/balances', 'verb' => 'GET'],
-		['name' => 'report#trends', 'url' => '/api/reports/trends', 'verb' => 'GET'],
-		['name' => 'report#sickLeave', 'url' => '/api/reports/sick-leave', 'verb' => 'GET'],
-		['name' => 'report#insights', 'url' => '/api/reports/insights', 'verb' => 'GET'],
-		['name' => 'export#requests', 'url' => '/api/export/requests', 'verb' => 'GET'],
-		['name' => 'export#balances', 'url' => '/api/export/balances', 'verb' => 'GET'],
 	],
 	'ocs' => [
 		['name' => 'config#session', 'url' => '/api/v1/session', 'verb' => 'GET'],
@@ -95,5 +80,20 @@ return [
 		['name' => 'settings#update', 'url' => '/api/v1/settings', 'verb' => 'PUT'],
 		['name' => 'settings#employeesPreview', 'url' => '/api/v1/settings/employees-preview', 'verb' => 'GET'],
 		['name' => 'settings#createGroup', 'url' => '/api/v1/settings/groups/{kind}', 'verb' => 'POST'],
+
+		// Past leave (§6.5)
+		['name' => 'import#leave', 'url' => '/api/v1/import/leave', 'verb' => 'POST'],
+
+		// Coverage & calendar
+		['name' => 'coverage#index', 'url' => '/api/v1/coverage', 'verb' => 'GET'],
+		['name' => 'calendar#index', 'url' => '/api/v1/calendar', 'verb' => 'GET'],
+
+		// HR reporting & export
+		['name' => 'report#balances', 'url' => '/api/v1/reports/balances', 'verb' => 'GET'],
+		['name' => 'report#trends', 'url' => '/api/v1/reports/trends', 'verb' => 'GET'],
+		['name' => 'report#sickLeave', 'url' => '/api/v1/reports/sick-leave', 'verb' => 'GET'],
+		['name' => 'report#insights', 'url' => '/api/v1/reports/insights', 'verb' => 'GET'],
+		['name' => 'export#requests', 'url' => '/api/v1/export/requests', 'verb' => 'GET'],
+		['name' => 'export#balances', 'url' => '/api/v1/export/balances', 'verb' => 'GET'],
 	],
 ];

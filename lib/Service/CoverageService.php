@@ -20,7 +20,7 @@ use OCP\IUserManager;
 /**
  * Team coverage / who's-off computation and conflict detection (spec §8).
  *
- * @psalm-import-type AbsenceCoverageEvent from ResponseDefinitions
+ * @psalm-import-type AbsenceCoverage from ResponseDefinitions
  * @psalm-import-type AbsenceRequestCoverage from ResponseDefinitions
  */
 class CoverageService {
@@ -92,7 +92,7 @@ class CoverageService {
 	 * timeline of sick colleagues used to read as a row of holidays.
 	 *
 	 * @param string[] $employeeUids
-	 * @return array{events: list<AbsenceCoverageEvent>, byDate: array<string, int>|\stdClass, maxConcurrent: int, threshold: int, conflict: bool}
+	 * @return AbsenceCoverage
 	 */
 	public function getCoverage(array $employeeUids, string $from, string $to, ?int $excludeRequestId = null, ?string $viewerUid = null): array {
 		[$from, $to] = $this->assertValidRange($from, $to);

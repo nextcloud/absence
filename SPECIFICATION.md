@@ -120,8 +120,8 @@ calendar forever, with an empty allowance and nothing to show.
   in HR (an admin, a guest) opening the app sees only "You are not in the employees
   group", with *Open the settings* for admins, and the Settings entry (§12). HR
   outside the group keeps its pages. The session carries `isEmployee` for this.
-  The server holds the same line: for such an account `GET /api/coverage` and
-  `GET /api/calendar` list no absences and `GET /api/employees/search` nobody,
+  The server holds the same line: for such an account `GET /api/v1/coverage` and
+  `GET /api/v1/calendar` list no absences and `GET /api/v1/employees/search` nobody,
   whatever its manager field says, and it cannot edit public holidays (§7.2).
 - **One definition, one place.** `EmployeeDirectory` is the only component that
   enumerates users; `ReportService`, `EntitlementService`, `CoverageService` and
@@ -148,7 +148,7 @@ calendar forever, with an empty allowance and nothing to show.
   caller and end up under a uid no list reads. An e-mail address is not taken
   for a uid here, only the import files accept one (§6.3, §6.5).
 - **Pickers.** The people pickers call the app's own
-  `GET /api/employees/search` rather than core's autocomplete, because only the
+  `GET /api/v1/employees/search` rather than core's autocomplete, because only the
   server can tell a guest from a colleague. That endpoint wraps the same
   collaborator search, so the admin's user-enumeration settings still apply
   exactly as elsewhere; guests are removed from what it returns. It does add one
@@ -506,16 +506,16 @@ HR** on an employee's behalf (§5.6) — employees don't self-record it.
 3. **Replacement (mandatory for `requires_replacement` types).** For annual, unpaid and
    special leave the employee **must** nominate a **replacement** — a colleague who
    covers for them. The UI is a **user picker over the whole organisation**
-   (`NcSelect` + `GET /api/employees/search`), excluding the employee themselves. Submit
+   (`NcSelect` + `GET /api/v1/employees/search`), excluding the employee themselves. Submit
    is blocked until one is chosen. Sick leave (HR-recorded) needs none.
 
    Before anything is typed the picker offers the **teammates** of the person whose
-   absence it is (`GET /api/employees/teammates`): the colleagues chosen as replacement
+   absence it is (`GET /api/v1/employees/teammates`): the colleagues chosen as replacement
    before come first, then who shares their manager, the manager, and their direct
    reports, by name. Employees only, never the person themselves, nobody twice.
    Anybody may ask for their own teammates, HR for any employee's (HR mode).
    Once a replacement and both dates are set, the dialog asks whether that colleague
-   is off on any of those days (`GET /api/employees/{uid}/away`, debounced like the
+   is off on any of those days (`GET /api/v1/employees/{uid}/away`, debounced like the
    coverage note) and if so warns "*{name} is off on some of these days.*" without
    saying which days or what leave. It counts only what the caller sees elsewhere:
    HR and the colleague's teammates as above are told of leave pending, escalated,
@@ -758,7 +758,7 @@ Rules, enforced server-side at every surface:
   re-opens as Sick leave + its category. Should no type keyed `sick` exist, the
   confidential types fall back to being listed directly.
 - **The type list itself is filtered**: non-HR clients never receive the
-  confidential types in `GET /api/leave-types` or the SPA bootstrap payload —
+  confidential types in `GET /api/v1/leave-types` or the SPA bootstrap payload —
   the names are the sensitive part.
 - **Decisions**: `canDecide()` is false for non-HR on confidential requests,
   categorically. `canView()` is deliberately *not* narrowed — the bare fact of
@@ -816,7 +816,7 @@ statutory entitlement for employees with a recognised disability. Rules:
     entitlement or a leave on record), so the past is not recalculated.
   - The Settings page then asks whether the employees whose base for the running
     year equals the old default get the new one too
-    (`GET /api/entitlements/on-default`, `POST /api/entitlements/apply-default`,
+    (`GET /api/v1/entitlements/on-default`, `POST /api/v1/entitlements/apply-default`,
     HR or admin). Somebody with another base keeps it. All or nothing, and
     recorded in each entitlement history.
 - Without a stored entitlement, the annual type stands for the default only in a
@@ -851,7 +851,7 @@ Past leave comes over from the shared calendar people used before, so that
 balances count it as used from day one. HR imports it from **HR → Absences →
 Import leave** (paste JSON or pick a `.json` file), or with
 `occ absence:import-leave <file.json> [--dry-run]`. Both run the same
-`LeaveImportService` behind `POST /api/import/leave` (`json`, `dryRun`), HR only.
+`LeaveImportService` behind `POST /api/v1/import/leave` (`json`, `dryRun`), HR only.
 
 The file is a JSON list of entries:
 
@@ -935,7 +935,7 @@ HR keeps, per employee, the start date, the end date once known, and the working
 pattern: the ISO weekdays someone works and their contract percentage, **from a date
 on** (`absence_employments`, `absence_periods`). A change of pattern is a new
 period with its own date, so the past keeps the pattern it had; someone can work 5 days
-at 70%. Only HR edits it (`PUT /api/profiles/{uid}/contract`, the whole contract at
+at 70%. Only HR edits it (`PUT /api/v1/profiles/{uid}/contract`, the whole contract at
 once); the person, their manager and HR read it. The start date and the working
 pattern are not confidential: every employee may know when someone started and their
 part time, and other apps get them through `getContracts()` (§14b). The end date stays
@@ -1005,7 +1005,7 @@ current data of every employee, *Download* saves the same text, and
   users, accounts that are not employees (guests, people outside the employees group,
   §2.2), the same person twice (also as uid and e-mail), invalid region codes or
   dates, an end before the start, and two periods starting on the same day.
-- *Review changes* (`POST /api/employees/json` with `dryRun`, or `--dry-run`) shows per
+- *Review changes* (`POST /api/v1/employees/json` with `dryRun`, or `--dry-run`) shows per
   employee each field that changes, now and after, plus how many stay the same. *Apply*
   writes the whole list in one transaction, or nothing while one entry is wrong
   ("Nothing was saved. Fix these N entries and review again.").
@@ -1019,7 +1019,7 @@ current data of every employee, *Download* saves the same text, and
 ### 6.6 Pro rata suggestion (HR)
 
 The entitlement editor suggests, for the annual type, what the contract (§6.4)
-would give for the year (`GET /api/entitlements/pro-rata?employeeUid&year`, HR
+would give for the year (`GET /api/v1/entitlements/pro-rata?employeeUid&year`, HR
 only, `ProRataService`):
 
 - The default entitlement (§12) is what a full year at full time gives.
@@ -1075,7 +1075,7 @@ To save typing, the request dialog **prefills** the working-days field with a
 client-side estimate: days in the picked range that fall on the user's working
 weekdays (from their contract, §6.4, or while HR has not entered one, from their
 Availability settings) minus the public holidays listed for the user's region code
-(§7.2). The estimate is served by `PersonalDefaultsService` + `/api/personal/config`.
+(§7.2). The estimate is served by `PersonalDefaultsService` + `/api/v1/personal/config`.
 The prefill stops as soon as the user edits the field. An existing request opens
 with its stored count and is counted again only once its dates change. For somebody
 else's absence (HR recording or editing) the estimate uses that person's contract
@@ -1132,7 +1132,7 @@ confirm dialog shows the notification people get ("Please set your holiday regio
 or "Please complete…" with one of their country's regions as an example, linking to the
 profile), who gets it and who is left out because they were reminded in the last 7 days
 (`region_reminded_at`). The notification goes away once the code is complete. The
-Employees list flags incomplete codes too. HR only (`POST /api/employees/remind`, `dryRun` says who without sending), and
+Employees list flags incomplete codes too. HR only (`POST /api/v1/employees/remind`, `dryRun` says who without sending), and
 each round goes to the admin audit log. Missing contracts and managers are HR's and the
 admins' to fill, so they remind nobody.
 
@@ -1442,7 +1442,7 @@ activity entry from it, as all of them lead to a page they cannot open.
 exist.** Anyone opening it sees "Absence isn't set up yet"; only admins and HR are
 told why, and get *Open the settings*, where a note says the same. For a group that
 is missing, admins get *Create the HR group* / *Create the employees group*
-(`POST /api/settings/groups/{hr|employees}`): it creates `hr` or `employees` (or takes
+(`POST /api/v1/settings/groups/{hr|employees}`): it creates `hr` or `employees` (or takes
 the existing one), chooses it and logs it to the audit log, without adding members.
 The first employees group opens the app at once; later changes go through the
 confirmation below. Neither setting can be emptied, and the session carries
@@ -1456,8 +1456,8 @@ focus to the section heading without changing the URL, and
 Administration settings section. HR
 members and Nextcloud admins can open it: admins need it without being in HR,
 because a fresh install has nobody in HR and someone has to pick the HR group.
-Everyone else gets 403 from its endpoints (`GET`/`PUT /api/settings`,
-`GET /api/settings/employees-preview`).
+Everyone else gets 403 from its endpoints (`GET`/`PUT /api/v1/settings`,
+`GET /api/v1/settings/employees-preview`).
 
 HR and admins may change everything **except the HR group, which only admins may
 change** (HR sees it read-only, "Only admins can change this."). The server checks
@@ -1493,7 +1493,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Leave types | Leave types | seeded (§3.2) | Add/edit/enable/disable, colors, flags. HR only, since the list includes the confidential types (§5.7). |
 
 **Changing the employees group** asks for confirmation first. The dialog shows, from
-`GET /api/settings/employees-preview?group=` (computed by `EmployeeDirectory`, the
+`GET /api/v1/settings/employees-preview?group=` (computed by `EmployeeDirectory`, the
 only component that enumerates employees), who leaves the list and who joins: counts
 plus the first few display names, "and N more". People leaving can no longer request
 leave and drop out of balances, reports and timelines, but their data is kept; people
@@ -1514,7 +1514,7 @@ preferences defer to the global Nextcloud notification settings.
 
 The HR area (visible only to HR-group members) provides:
 
-1. **Employees list** (`#/hr/employees`, `GET /api/employees?year`, HR-only):
+1. **Employees list** (`#/hr/employees`, `GET /api/v1/employees?year`, HR-only):
    everyone the directory counts as an employee (§2.2), one row each, with their
    region code (§7.2), working days and contract percentage of the period in force
    today (§6.4), start date and end date (both as the locale's date, the same
@@ -1534,7 +1534,7 @@ The HR area (visible only to HR-group members) provides:
    (contracts, balances, managers from the stored `settings/manager` preference,
    region codes and sick days are each read for everyone at once); enumerating the
    accounts is the user backend's own cost. The balances report below
-   (`GET /api/reports/balances`) stays for the CSV and Excel export. The usage sums are
+   (`GET /api/v1/reports/balances`) stays for the CSV and Excel export. The usage sums are
    aggregated by the database (`SUM(working_days)` grouped by employee, type and
    status for the report year), so the report scales with headcount, not with
    how many years of requests have accumulated; only the netting rule for
@@ -1556,7 +1556,7 @@ The HR area (visible only to HR-group members) provides:
 3. **Who's-off calendar (org-wide):** all absences, filterable by team/type, for
    planning.
 4. **Insights (diagnostic):** where the trends above describe what happened, the
-   Insights tab (`GET /api/reports/insights`, HR-gated) points at what to act on,
+   Insights tab (`GET /api/v1/reports/insights`, HR-gated) points at what to act on,
    for a chosen year:
    - **Approval health** — median and 95th-percentile time from request creation to
      decision, and a per-manager table (decisions, median, escalations). Only leave
@@ -1583,7 +1583,7 @@ The HR area (visible only to HR-group members) provides:
    employees of one Nextcloud group; an unknown group yields an empty export, never
    a silently widened one), for payroll/external HR. CSV via native PHP; XLSX via a
    bundled library (e.g. PhpSpreadsheet) or a documented CSV fallback if a
-   dependency is undesirable. The group pickers are fed by `GET /api/groups`
+   dependency is undesirable. The group pickers are fed by `GET /api/v1/groups`
    (HR-only), so ordinary employees cannot enumerate the instance's groups through
    this app.
    Both files identify the employee by display name, account id and e-mail address
@@ -1597,7 +1597,7 @@ The HR area (visible only to HR-group members) provides:
 Managers get a scoped version (their reports only) of the who's-off calendar — the
 Team timeline — and, below it, a **scoped balances table** of their direct reports
 (entitlement / used / pending / available for the current year). It is served by
-`GET /api/team/balances` (`balance#team`), which is not HR-gated: the manager
+`GET /api/v1/team/balances` (`balance#team`), which is not HR-gated: the manager
 relationship itself is the permission — the same rule (`canViewBalanceOf`) that
 already lets a manager read each report's balance one by one, and the request detail
 already shows it to whoever may decide. The endpoint is always scoped to the
@@ -1627,10 +1627,10 @@ each controller method declares its answers per status (`@return DataResponse<�
 shapes in `lib/ResponseDefinitions.php`), `composer run openapi` writes the file, and
 the `openapi` workflow fails a pull request whose file is stale. Every domain error
 answers `{message}` with its status (400, 403, 404, 409, 422) and anything unexpected
-500. The areas move from app routes to OCS one at a time; until then the remaining
-ones stay app routes under `/apps/absence/api`. Below, `/api/v1/…` paths are OCS
-routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
-`/apps/absence`.
+500. Below, `/api/v1/…` paths are below `/ocs/v2.php/apps/absence`. Only the page
+itself stays an app route. The attachment download and the CSV exports are OCS
+routes too, opened as plain links: they need no CSRF token and the session
+cookie is enough.
 
 **Attachments (§3.8)**
 - `GET  /api/v1/requests/{id}/attachments`: list (HR + employee only; [] for the others who see the request).
@@ -1685,14 +1685,14 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
   deltas ("+2 for the wedding", later "−2, booked in error") and must cancel to
   nothing — treating the second as an absolute set is what made 25 → +2 → 27 → −2
   land on 23 instead of back on 25. Sending both is refused rather than guessed at.
-- `POST /api/import/leave` (`json`, `dryRun`): HR only, the leave import (§6.5).
+- `POST /api/v1/import/leave` (`json`, `dryRun`): HR only, the leave import (§6.5).
 - `GET  /api/v1/entitlements/{id}/history`: HR only: who changed which figure on an
   entitlement, from what to what, and the note they gave. One row per figure per
   save, so a single adjustment reads on its own rather than having to be diffed
   out of a blob.
 
 **Coverage & calendar**
-- `GET  /api/coverage?from&to&scope=team|company` — overlaps + conflict count (§8).
+- `GET  /api/v1/coverage?from&to&scope=team|company`: overlaps + conflict count (§8).
 - `GET  /api/v1/employees/teammates?uid`: the replacement picker's suggestions (§5.1):
   `[{uid, displayName}]`. `uid` defaults to the caller; only HR may name somebody else.
 - `GET  /api/v1/employees/{uid}/away?from&to`: `{away: bool|null}`, whether that employee
@@ -1700,7 +1700,7 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
   and teammates count leave in force or asked for; other employees, while the team
   calendar is shared and the app set up, leave in force only. `null` otherwise, and
   for a uid that is no employee.
-- `GET  /api/calendar?from&to&scope` — events for the in-app calendar/timeline, and
+- `GET  /api/v1/calendar?from&to&scope`: events for the in-app calendar/timeline, and
   the public holidays of the people in them (`holidays`, by uid).
 
 **Reference data**
@@ -1718,16 +1718,16 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
   `GET /api/v1/holidays/regions` the codes that have holidays; both are open to everyone.
 
 **HR reporting**
-- `GET  /api/reports/balances` — balances report (filters).
-- `GET  /api/reports/trends` — aggregated stats for charts.
-- `GET  /api/reports/sick-leave`: sick-leave overview, every employee sorted by days
+- `GET  /api/v1/reports/balances`: balances report (filters).
+- `GET  /api/v1/reports/trends`: aggregated stats for charts.
+- `GET  /api/v1/reports/sick-leave`: sick-leave overview, every employee sorted by days
   lost (the view shows no rank numbers). Counts the leave type keyed `sick` by
   default; `typeId` counts another type instead, which the *Sick leave* view exposes
   as a type picker labelled *Leave type counted*, starting on the type keyed `sick`. The response carries
   the types it aggregated, so the page can name what it is counting rather than
   implying "sickness" is a fixed concept — and can say so plainly when an instance has
   no matching type instead of showing a table of zeroes.
-- `GET  /api/export/requests.csv|.xlsx`, `GET /api/export/balances.csv|.xlsx`.
+- `GET  /api/v1/export/requests?from&to&group`, `GET /api/v1/export/balances?year&group`: CSV files.
 
 **Settings (§12, HR and admins)**
 - `GET  /api/v1/settings`: current values, the group list, and the employees-group member count.
@@ -1983,7 +1983,7 @@ NcContent(app-name="absence")
   manager and HR" on one's own profile), sick days this year (HR only when sick
   leave is a confidential type, §5.7), and the history of
   changes (the person and HR only). The person, their manager and HR may open it
-  (`GET /api/profiles/{uid}`), the same rule as balances. An account that does not
+  (`GET /api/v1/profiles/{uid}`), the same rule as balances. An account that does not
   exist is refused with the same 403 as someone else's profile; only HR, who may open
   every profile, gets a 404. A refused profile is an `NcEmptyContent` with the person's
   name, "Only {name}, their manager and HR can see this profile." and a link back to the
@@ -2392,7 +2392,7 @@ Recorded during the build so the spec matches the code:
   stops with the old table intact.
 - **HR → Employees** (§13, §15.2): the *Balances* page became a list of every employee
   with their region code, contract, manager and the year's days, flagging missing data,
-  from one HR-only endpoint (`GET /api/employees`) that costs a fixed number of
+  from one HR-only endpoint (`GET /api/v1/employees`) that costs a fixed number of
   queries. The per-type balance rows and stat tiles went with the old table; each
   counting entitlement is still edited from the row's menu, and the balances export
   is the header's *Export* button.
@@ -2407,7 +2407,7 @@ Recorded during the build so the spec matches the code:
   completing the code takes the notification back.
 - **Settings moved into the app** (§12, §15.2): the declarative Administration →
   Absence form and its section are gone. A Settings page in the app navigation footer
-  (`SettingsService`, `/api/settings`) is open to HR and admins; only admins change
+  (`SettingsService`, `/api/v1/settings`) is open to HR and admins; only admins change
   the HR group. Changing the employees group previews who leaves and joins before it
   is confirmed. The setter now rejects malformed values (text or fractions for day
   counts, non-booleans for switches) instead of casting them. Leave types got their

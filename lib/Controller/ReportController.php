@@ -8,20 +8,29 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Controller;
 
+use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\InsightsService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\ReportService;
-use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
 use OCP\IL10N;
 use OCP\IRequest;
 use Psr\Log\LoggerInterface;
 
-class ReportController extends Controller {
+/**
+ * @psalm-import-type AbsenceEmployeeBalanceRow from ResponseDefinitions
+ * @psalm-import-type AbsenceError from ResponseDefinitions
+ * @psalm-import-type AbsenceInsights from ResponseDefinitions
+ * @psalm-import-type AbsenceSickLeaveReport from ResponseDefinitions
+ * @psalm-import-type AbsenceTrends from ResponseDefinitions
+ */
+class ReportController extends OCSController {
 	use ApiControllerTrait;
 
 	public function __construct(
@@ -40,8 +49,20 @@ class ReportController extends Controller {
 	}
 
 	/**
-	 * The HR Insights tab: approval health, most sick days, leave utilization and
-	 * outstanding liability. HR only — diagnostic data about named people.
+	 * The HR Insights: approval health, most sick days, leave utilization and outstanding liability (HR)
+	 *
+	 * HR only: diagnostic data about named people.
+	 *
+	 * @param ?int $year The year, the current one when left out
+	 * @return DataResponse<Http::STATUS_OK, AbsenceInsights, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The insights
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
@@ -54,6 +75,21 @@ class ReportController extends Controller {
 		});
 	}
 
+	/**
+	 * Everybody's balances (HR)
+	 *
+	 * @param ?int $year The year, the current one when left out
+	 * @param ?string $group Only the employees in this group
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceEmployeeBalanceRow>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: One row per employee and leave type
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function balances(?int $year = null, ?string $group = null): DataResponse {
@@ -66,9 +102,23 @@ class ReportController extends Controller {
 	}
 
 	/**
-	 * Sick-leave overview: every employee ranked by days lost. HR only — this is
-	 * health-adjacent data about named people, so unlike the coverage views it is
-	 * never visible to line managers.
+	 * The sick leave of every employee, most days first (HR)
+	 *
+	 * HR only: this is health-adjacent data about named people, so unlike the
+	 * coverage views it is never visible to line managers.
+	 *
+	 * @param ?int $year The year, the current one when left out
+	 * @param ?string $group Only the employees in this group
+	 * @param ?int $typeId Count this leave type instead of the one keyed `sick`
+	 * @return DataResponse<Http::STATUS_OK, AbsenceSickLeaveReport, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The report
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
@@ -81,6 +131,21 @@ class ReportController extends Controller {
 		});
 	}
 
+	/**
+	 * Approved leave per month and per leave type (HR)
+	 *
+	 * @param string $from The first day, `YYYY-MM-DD`
+	 * @param string $to The last day, `YYYY-MM-DD`
+	 * @return DataResponse<Http::STATUS_OK, AbsenceTrends, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The trends
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function trends(string $from, string $to): DataResponse {
