@@ -109,7 +109,7 @@ class ConfigLexicon implements ILexicon {
 			new Entry(self::KEY_WORKING_TIME_APPS, ValueType::STRING, '',
 				'Comma-separated ids of the apps that may read the working time percentage of employees; empty shares it with none', lazy: true),
 			new Entry(self::KEY_PRESENCE_SYNC, ValueType::BOOL, true,
-				'Set the user status of people on approved leave; off removes what the app set'),
+				'Set the user status and out-of-office of people on approved leave, and their working days in their working hours; off removes the statuses and out-of-office the app set'),
 			new Entry(self::KEY_LAST_ROLLOVER_YEAR, ValueType::INT, 0,
 				'Internal marker: last year already processed by the rollover job', lazy: true),
 			new Entry(self::KEY_REMINDER_CUTOFF, ValueType::INT, 0,

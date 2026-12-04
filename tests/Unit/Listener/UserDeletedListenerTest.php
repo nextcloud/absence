@@ -10,6 +10,7 @@ namespace OCA\Absence\Tests\Unit\Listener;
 
 use OCA\Absence\Db\PurgeRetryMapper;
 use OCA\Absence\Listener\UserDeletedListener;
+use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\UserPurgeService;
 use OCP\IUser;
 use OCP\User\Events\UserDeletedEvent;
@@ -47,6 +48,6 @@ class UserDeletedListenerTest extends TestCase {
 	private function handle(string $uid): void {
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn($uid);
-		(new UserDeletedListener($this->purge, $this->retries, $this->logger))->handle(new UserDeletedEvent($user));
+		(new UserDeletedListener($this->purge, $this->retries, $this->logger, $this->createMock(PresenceService::class)))->handle(new UserDeletedEvent($user));
 	}
 }

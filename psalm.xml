@@ -30,9 +30,12 @@
 				<referencedClass name="OCA\DAV\CalDAV\Integration\ExternalCalendar" />
 				<referencedClass name="OCA\DAV\CalDAV\Integration\ICalendarProvider" />
 				<referencedClass name="OCA\DAV\CalDAV\Schedule\Plugin" />
+				<referencedClass name="OCA\DAV\Db\Property" />
 				<referencedClass name="OCA\DAV\Db\PropertyMapper" />
+				<referencedClass name="OCA\DAV\Service\AbsenceService" />
 				<referencedClass name="OCA\UserStatus\Service\StatusService" />
 				<referencedClass name="Sabre\CalDAV\ICalendarObject" />
+				<referencedClass name="Sabre\VObject\Component" />
 				<referencedClass name="Sabre\VObject\Component\VCalendar" />
 				<referencedClass name="Sabre\VObject\Reader" />
 			</errorLevel>
@@ -47,6 +50,7 @@
 			<errorLevel type="suppress">
 				<referencedClass name="Doctrine\DBAL\Schema\Schema" />
 				<referencedClass name="Doctrine\DBAL\Schema\Table" />
+				<referencedClass name="Sabre\VObject\Component\VCalendar" />
 			</errorLevel>
 		</UndefinedDocblockClass>
 	</issueHandlers>

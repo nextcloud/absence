@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Listener;
 
 use OCA\Absence\Db\PurgeRetryMapper;
+use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\UserPurgeService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
@@ -26,6 +27,7 @@ class UserDeletedListener implements IEventListener {
 		private UserPurgeService $purge,
 		private PurgeRetryMapper $retries,
 		private LoggerInterface $logger,
+		private PresenceService $presence,
 	) {
 	}
 
@@ -35,6 +37,7 @@ class UserDeletedListener implements IEventListener {
 			return;
 		}
 		$uid = $event->getUser()->getUID();
+		$this->presence->forget($event->getUser());
 		try {
 			$this->purge->purge($uid);
 		} catch (\Throwable $e) {

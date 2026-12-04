@@ -18,6 +18,7 @@ use OCA\Absence\Listener\UserDeletedListener;
 use OCA\Absence\Service\AttachmentService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\NotificationService;
+use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Service\UserPurgeService;
 use OCA\Absence\Tests\Integration\Fixtures\RecordingNotifications;
@@ -153,7 +154,7 @@ class UserDeletedPurgeTest extends TestCase {
 	public function testAFailedPurgeIsRetriedByTheJob(): void {
 		$purge = $this->createMock(UserPurgeService::class);
 		$purge->method('purge')->willThrowException(new \RuntimeException('itest'));
-		$listener = new UserDeletedListener($purge, Server::get(PurgeRetryMapper::class), Server::get(LoggerInterface::class));
+		$listener = new UserDeletedListener($purge, Server::get(PurgeRetryMapper::class), Server::get(LoggerInterface::class), Server::get(PresenceService::class));
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn(self::GONE);
 		Server::get(IUserManager::class)->get(self::GONE)->delete();

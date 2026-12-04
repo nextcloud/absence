@@ -53,13 +53,17 @@ class ClockService {
 	 * somebody else or to nobody.
 	 */
 	public function todayFor(string $uid): string {
+		return $this->at($this->timeZoneFor($uid))->format('Y-m-d');
+	}
+
+	/** The timezone someone set, or the server's */
+	public function timeZoneFor(string $uid): \DateTimeZone {
 		$zone = $this->userConfig->getValueString($uid, 'core', 'timezone');
 		try {
-			$timeZone = $zone !== '' ? new \DateTimeZone($zone) : $this->dateTimeZone->getDefaultTimeZone();
+			return $zone !== '' ? new \DateTimeZone($zone) : $this->dateTimeZone->getDefaultTimeZone();
 		} catch (\Exception) {
-			$timeZone = $this->dateTimeZone->getDefaultTimeZone();
+			return $this->dateTimeZone->getDefaultTimeZone();
 		}
-		return $this->at($timeZone)->format('Y-m-d');
 	}
 
 	/** The calendar year the signed-in user is currently in. */

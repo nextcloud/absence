@@ -46,7 +46,7 @@ export interface SettingsValues {
 	former_employee_retention_years: number
 	/** Comma-separated ids of the apps that may read the working time percentage, sorted; '' for none. */
 	working_time_apps: string
-	/** Whether people on approved leave get a status that says so. */
+	/** Whether people on approved leave get a status and an out-of-office that say so, and their contract days in their working hours. */
 	presence_sync: boolean
 }
 
