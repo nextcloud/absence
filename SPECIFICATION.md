@@ -1423,12 +1423,13 @@ of the `user_status` app and the status *Do not disturb*:
   replaced nor reverted. While a call holds the backup, the next run tries again.
 - **Privacy:** on their own profile (§15.2) the person can switch on *Show "Out of
   office" instead of "Sick" as my status* (user config `sick_as_out_of_office`, off by
-  default). It applies at once, to the out-of-office below too.
+  default). It applies at once. The out-of-office below never says "Sick" either way.
 
 **Out-of-office.** The leave in force covering today, else the next one, is the
 person's out-of-office (the one of *Settings > Availability* that Mail, Talk and the
-user status follow): its first and last day, the short status *Vacations*, *Sick* or
-*Out of office* as above, and the message "I'm out of office until <last day>."
+user status follow): its first and last day, the short status *Vacations* for annual
+leave and *Out of office* for everything else, sick leave included (the automatic
+replies of Mail can carry it outside the company), and the message "I'm out of office until <last day>."
 followed by "Please contact <name> instead." when the leave has a replacement, who
 is also set as the replacement. Both are in the person's language, the date in their
 locale. Neither names the leave type. The day after the last, the next leave takes

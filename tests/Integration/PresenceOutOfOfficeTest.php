@@ -152,12 +152,13 @@ class PresenceOutOfOfficeTest extends TestCase {
 		self::assertSame($this->day(6), Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getLastDay());
 	}
 
-	public function testSickLeaveNeverNamesTheTypeAndFollowsThePrivacyChoice(): void {
+	public function testSickLeaveIsAPlainOutOfOfficeWhateverThePrivacyChoice(): void {
 		$this->leave('child_sick', 0, 1);
 		$this->presence()->reconcile(self::ROBIN);
 		$absence = Server::get(AbsenceService::class)->getAbsence(self::ROBIN);
-		self::assertSame('Sick', $absence?->getStatus());
+		self::assertSame('Out of office', $absence?->getStatus());
 		self::assertStringNotContainsStringIgnoringCase('child', $absence->getMessage());
+		self::assertStringNotContainsStringIgnoringCase('sick', $absence->getMessage());
 
 		Server::get(ConfigService::class)->setSickShownAsOutOfOffice(self::ROBIN, true);
 		$this->presence()->reconcile(self::ROBIN);
