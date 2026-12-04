@@ -129,7 +129,7 @@ class CalendarService {
 	}
 
 	/**
-	 * "Name · Not working" on the weekdays, Monday to Friday, a contract period
+	 * "Name · Non-working day" on the weekdays, Monday to Friday, a contract period
 	 * leaves out, repeating weekly from the period's first day to the day before
 	 * the next one, within the window. Not bounded by the contract end: that date
 	 * stays with the person, their manager and HR (§6.4).
@@ -163,7 +163,7 @@ class CalendarService {
 				$vcalendar = new VCalendar();
 				$vevent = $vcalendar->add('VEVENT', [
 					'UID' => $eventUid,
-					'SUMMARY' => $names[$uid] . ' · ' . $l->t('Not working'),
+					'SUMMARY' => $names[$uid] . ' · ' . $l->t('Non-working day'),
 					'TRANSP' => 'TRANSPARENT',
 					// Stable, so the ETag only changes with the period
 					'DTSTAMP' => new \DateTimeImmutable($period['from'], new \DateTimeZone('UTC')),

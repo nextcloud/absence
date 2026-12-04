@@ -210,7 +210,7 @@ class CalendarServiceTest extends TestCase {
 	}
 
 	public function testTheWeekdaysSomeoneDoesNotWorkRepeatWeeklyPerContractPeriod(): void {
-		$this->translations = ['Not working' => 'Nicht da'];
+		$this->translations = ['Non-working day' => 'Kein Arbeitstag'];
 		$this->requestMapper->method('findInForceBetween')->willReturn([]);
 		$this->periods = [
 			'alice' => [
@@ -230,7 +230,7 @@ class CalendarServiceTest extends TestCase {
 			['20260703', 'FREQ=WEEKLY;BYDAY=FR;UNTIL=20271231'],
 		], array_map(static fn ($event): array => [(string)$event->DTSTART, (string)$event->RRULE], $events));
 		foreach ($events as $event) {
-			self::assertSame('Alice Example · Nicht da', (string)$event->SUMMARY);
+			self::assertSame('Alice Example · Kein Arbeitstag', (string)$event->SUMMARY);
 			self::assertSame('TRANSPARENT', (string)$event->TRANSP);
 		}
 	}

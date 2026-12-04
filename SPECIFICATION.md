@@ -1287,7 +1287,7 @@ refused.
      "Name · Absent", or "Name · <type>" when the admin reveals the type (§12), never
      with a confidential type (§5.7), in the viewer's language. It also shows the
      weekdays, Monday to Friday, someone's contract period leaves out (§6.4), as
-     "Name · Not working": one all-day event per period, repeating weekly
+     "Name · Non-working day": one all-day event per period, repeating weekly
      (`RRULE:FREQ=WEEKLY;BYDAY=…`) from the period's first day in the window to the
      day before the next period, or the end of the window. The contract end date is
      not used, as it stays with the person, their manager and HR. Only the owner reads
