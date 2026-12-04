@@ -44,6 +44,7 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_LEAVE_RETENTION = 'leave_retention_years';
 	public const KEY_FORMER_EMPLOYEE_RETENTION = 'former_employee_retention_years';
 	public const KEY_WORKING_TIME_APPS = 'working_time_apps';
+	public const KEY_PRESENCE_SYNC = 'presence_sync';
 
 	// Internal state.
 	public const KEY_LAST_ROLLOVER_YEAR = 'last_rollover_year';
@@ -56,6 +57,8 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_HOLIDAY_COUNTRY = 'holiday_country';
 	public const KEY_HOLIDAY_REGION = 'holiday_region';
 	public const KEY_REGION_REMINDED_AT = 'region_reminded_at';
+	// Shown as out of office rather than sick during sick leave (§10.1).
+	public const KEY_SICK_AS_OUT_OF_OFFICE = 'sick_as_out_of_office';
 
 	#[\Override]
 	public function getStrictness(): Strictness {
@@ -105,6 +108,8 @@ class ConfigLexicon implements ILexicon {
 				'Full years after their contract end date that all Absence data of a former employee is deleted; 0 = never', lazy: true),
 			new Entry(self::KEY_WORKING_TIME_APPS, ValueType::STRING, '',
 				'Comma-separated ids of the apps that may read the working time percentage of employees; empty shares it with none', lazy: true),
+			new Entry(self::KEY_PRESENCE_SYNC, ValueType::BOOL, true,
+				'Set the user status and out-of-office of people on approved leave, and their working days in their working hours; off removes the statuses and out-of-office the app set'),
 			new Entry(self::KEY_LAST_ROLLOVER_YEAR, ValueType::INT, 0,
 				'Internal marker: last year already processed by the rollover job', lazy: true),
 			new Entry(self::KEY_REMINDER_CUTOFF, ValueType::INT, 0,
@@ -127,6 +132,8 @@ class ConfigLexicon implements ILexicon {
 				'Region/state code refining the public-holiday country'),
 			new Entry(self::KEY_REGION_REMINDED_AT, ValueType::INT, 0,
 				'When HR last reminded the person to set their region code (Unix time)', lazy: true),
+			new Entry(self::KEY_SICK_AS_OUT_OF_OFFICE, ValueType::BOOL, false,
+				'Show "Out of office" instead of "Sick" as the status during sick leave'),
 		];
 	}
 }

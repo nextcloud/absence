@@ -89,6 +89,8 @@ class ProfileService {
 			'timezone' => $this->userConfig->getValueString($uid, 'core', 'timezone'),
 			'contacts' => $this->appManager->isEnabledForUser('contacts'),
 			'regionCode' => $code,
+			// Their own choice, while the app sets statuses (§10.1)
+			'sickAsOutOfOffice' => $viewer === $uid && $this->config->isPresenceSyncEnabled() ? $this->config->isSickShownAsOutOfOffice($uid) : null,
 			'holidays' => [
 				'year' => $year,
 				'count' => count($holidays),

@@ -44,9 +44,10 @@ class PersonalDefaultsService {
 
 	/**
 	 * What the request-form prefill needs: the weekdays someone works today
-	 * (contract ?: Availability ?: Mon-Fri) and their region code.
+	 * (contract ?: Availability ?: Mon-Fri) and their region code. And whether
+	 * their status shows sick leave as out of office (§10.1).
 	 *
-	 * @return array{workWeekdays: string, holidayCountry: string, holidayRegion: string}
+	 * @return array{workWeekdays: string, holidayCountry: string, holidayRegion: string, sickAsOutOfOffice: bool}
 	 */
 	public function resolve(string $uid): array {
 		$stored = $this->appConfig->getPersonalConfig($uid);
@@ -57,6 +58,7 @@ class PersonalDefaultsService {
 			'workWeekdays' => $weekdays !== null ? implode(',', $weekdays) : ConfigService::DEFAULT_WORK_WEEKDAYS,
 			'holidayCountry' => $stored[ConfigLexicon::KEY_HOLIDAY_COUNTRY],
 			'holidayRegion' => $stored[ConfigLexicon::KEY_HOLIDAY_REGION],
+			'sickAsOutOfOffice' => $this->appConfig->isSickShownAsOutOfOffice($uid),
 		];
 	}
 

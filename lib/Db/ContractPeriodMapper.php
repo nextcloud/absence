@@ -43,6 +43,20 @@ class ContractPeriodMapper extends QBMapper {
 		return $this->findEntities($qb);
 	}
 
+	/**
+	 * Everybody with a working pattern
+	 *
+	 * @return list<string>
+	 */
+	public function findEmployeeUids(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('employee_uid')->from($this->getTableName());
+		$result = $qb->executeQuery();
+		$uids = array_map(strval(...), $result->fetchFirstColumn());
+		$result->closeCursor();
+		return $uids;
+	}
+
 	public function deleteForEmployee(string $uid): void {
 		$qb = $this->db->getQueryBuilder();
 		$qb->delete($this->getTableName())

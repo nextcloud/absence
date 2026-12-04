@@ -1686,7 +1686,8 @@
                 "required": [
                     "workWeekdays",
                     "holidayCountry",
-                    "holidayRegion"
+                    "holidayRegion",
+                    "sickAsOutOfOffice"
                 ],
                 "properties": {
                     "workWeekdays": {
@@ -1697,6 +1698,9 @@
                     },
                     "holidayRegion": {
                         "type": "string"
+                    },
+                    "sickAsOutOfOffice": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -1738,6 +1742,7 @@
                     "timezone",
                     "contacts",
                     "regionCode",
+                    "sickAsOutOfOffice",
                     "holidays",
                     "contract",
                     "sick",
@@ -1773,6 +1778,10 @@
                     },
                     "regionCode": {
                         "type": "string"
+                    },
+                    "sickAsOutOfOffice": {
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "holidays": {
                         "type": "object",
@@ -2861,7 +2870,8 @@
                     "hr_handbook_url",
                     "leave_retention_years",
                     "former_employee_retention_years",
-                    "working_time_apps"
+                    "working_time_apps",
+                    "presence_sync"
                 ],
                 "properties": {
                     "hr_group": {
@@ -2931,6 +2941,9 @@
                     },
                     "working_time_apps": {
                         "type": "string"
+                    },
+                    "presence_sync": {
+                        "type": "boolean"
                     }
                 }
             },
@@ -3694,8 +3707,8 @@
             },
             "put": {
                 "operationId": "config-update-personal",
-                "summary": "Save the current user's holiday region code",
-                "description": "The country and the region; the change goes to their history.",
+                "summary": "Save the current user's holiday region code and status privacy",
+                "description": "The country and the region; the change goes to their history. Whether their status shows sick leave as out of office.",
                 "tags": [
                     "config"
                 ],
@@ -3719,7 +3732,7 @@
                                 "properties": {
                                     "values": {
                                         "type": "object",
-                                        "description": "`holiday_country` and `holiday_region`; other keys are ignored",
+                                        "description": "`holiday_country`, `holiday_region` and `sick_as_out_of_office`; other keys are ignored",
                                         "additionalProperties": {
                                             "type": "object"
                                         }

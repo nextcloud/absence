@@ -61,6 +61,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_REMINDER_LEAD,
 			ConfigLexicon::KEY_SHARED_VISIBILITY,
 			ConfigLexicon::KEY_WORKING_TIME_APPS,
+			ConfigLexicon::KEY_PRESENCE_SYNC,
 		];
 		sort($expected);
 		$this->assertSame($expected, $keys);
@@ -73,6 +74,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_HOLIDAY_COUNTRY,
 			ConfigLexicon::KEY_HOLIDAY_REGION,
 			ConfigLexicon::KEY_REGION_REMINDED_AT,
+			ConfigLexicon::KEY_SICK_AS_OUT_OF_OFFICE,
 		], $keys);
 	}
 
@@ -102,6 +104,13 @@ class ConfigLexiconTest extends TestCase {
 		// E-mails keep quoting what people wrote until an admin turns it off.
 		$this->assertSame(ValueType::BOOL, $entries[ConfigLexicon::KEY_MAIL_QUOTE_TEXT]->getValueType());
 		$this->assertSame('1', $entries[ConfigLexicon::KEY_MAIL_QUOTE_TEXT]->getDefault(Preset::NONE));
+
+		// Leave shows in the status until an admin turns it off; sick shows as sick until the person chooses otherwise.
+		$this->assertSame(ValueType::BOOL, $entries[ConfigLexicon::KEY_PRESENCE_SYNC]->getValueType());
+		$this->assertSame('1', $entries[ConfigLexicon::KEY_PRESENCE_SYNC]->getDefault(Preset::NONE));
+		$sickAsOutOfOffice = $this->entriesByKey($this->lexicon->getUserConfigs())[ConfigLexicon::KEY_SICK_AS_OUT_OF_OFFICE];
+		$this->assertSame(ValueType::BOOL, $sickAsOutOfOffice->getValueType());
+		$this->assertSame('0', $sickAsOutOfOffice->getDefault(Preset::NONE));
 
 		// Nothing is deleted until somebody chooses a retention period.
 		foreach ([ConfigLexicon::KEY_LEAVE_RETENTION, ConfigLexicon::KEY_FORMER_EMPLOYEE_RETENTION] as $key) {

@@ -206,6 +206,26 @@
 				</div>
 			</section>
 
+			<section id="settings-status" class="settings">
+				<div class="settings__intro">
+					<h3 class="settings__title" tabindex="-1">
+						{{ t('absence', 'Status and out-of-office') }}
+						<SavedCheck :savedAt="savedAt.status" />
+					</h3>
+					<p>{{ t('absence', 'Approved leave sets each person\'s status from the first day to the last, in their time zone, and their out-of-office in Availability ahead of it, naming their replacement. Their own status comes back afterwards, and an out-of-office they set themselves is never replaced. The days they work by contract are switched on in their working hours. Sick leave shows as sick unless the person chooses "Out of office" on their profile.') }}</p>
+				</div>
+				<div class="settings__fields settings__fields--stacked">
+					<NcCheckboxRadioSwitch
+						type="switch"
+						:modelValue="form.presence_sync"
+						:disabled="saving"
+						@update:modelValue="(on: boolean) => save({ presence_sync: on })">
+						{{ t('absence', 'Set the status and out-of-office of people on leave') }}
+						<span class="settings__muted">{{ t('absence', '(off removes the statuses and out-of-office Absence set)') }}</span>
+					</NcCheckboxRadioSwitch>
+				</div>
+			</section>
+
 			<section id="settings-emails" class="settings">
 				<div class="settings__intro">
 					<h3 class="settings__title" tabindex="-1">
@@ -459,6 +479,7 @@ const SECTION_OF: Record<SettingsKey, Section> = {
 	caldav_shared: 'calendar',
 	shared_calendar_visibility: 'calendar',
 	mail_quote_text: 'emails',
+	presence_sync: 'status',
 	holidays_everyone_edits: 'holidays',
 	handbook_url: 'handbooks',
 	hr_handbook_url: 'handbooks',
@@ -517,6 +538,7 @@ const sections: SectionLink[] = [
 	{ id: 'vacation', label: t('absence', 'Vacation') },
 	{ id: 'approvals', label: t('absence', 'Approvals') },
 	{ id: 'calendar', label: t('absence', 'Calendar') },
+	{ id: 'status', label: t('absence', 'Status and out-of-office') },
 	{ id: 'emails', label: t('absence', 'Emails') },
 	{ id: 'holidays', label: t('absence', 'Public holidays') },
 	{ id: 'handbooks', label: t('absence', 'Handbooks') },

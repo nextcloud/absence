@@ -12,6 +12,7 @@ namespace OCA\Absence\Controller;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PermissionService;
+use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\ProfileService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -39,6 +40,7 @@ class ProfileController extends OCSController {
 		private PermissionService $permission,
 		private LoggerInterface $logger,
 		private IL10N $l,
+		private PresenceService $presence,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -90,6 +92,8 @@ class ProfileController extends OCSController {
 		return $this->handle(function () use ($uid, $start, $end, $periods) {
 			$this->permission->assertHr((string)$this->userId);
 			$contract = $this->employees->saveContract($uid, $start, $end, $periods, $this->userId);
+			// Their working hours follow the new working days
+			$this->presence->reconcile($uid);
 			$this->logger->info('Absence action: contract_changed', [
 				'app' => 'absence',
 				'action' => 'contract_changed',

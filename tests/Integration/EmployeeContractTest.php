@@ -22,9 +22,12 @@ use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\ProfileService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Service\SessionService;
+use OCA\DAV\CalDAV\Schedule\Plugin;
+use OCA\DAV\Db\PropertyMapper;
 use OCP\AppFramework\Http;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
@@ -67,6 +70,11 @@ class EmployeeContractTest extends TestCase {
 	protected function tearDown(): void {
 		foreach ([self::HR, self::EMPLOYEE, self::MANAGER, self::OTHER] as $uid) {
 			Server::get(IUserManager::class)->get($uid)?->delete();
+			// The working hours a saved contract switched (§10.1) outlive the account
+			$properties = Server::get(PropertyMapper::class);
+			foreach ($properties->findPropertyByPathAndName($uid, 'calendars/' . $uid . '/inbox', '{' . Plugin::NS_CALDAV . '}calendar-availability') as $property) {
+				$properties->delete($property);
+			}
 		}
 		$types = Server::get(LeaveTypeMapper::class);
 		foreach ($types->findAll() as $type) {
@@ -286,12 +294,12 @@ class EmployeeContractTest extends TestCase {
 	private function profileController(string $uid): ProfileController {
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
 		return new ProfileController('absence', Server::get(IRequest::class), $uid, Server::get(ProfileService::class), $this->service,
-			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'));
+			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(PresenceService::class));
 	}
 
 	private function configController(string $uid): ConfigController {
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
 		return new ConfigController('absence', Server::get(IRequest::class), $uid, Server::get(ConfigService::class),
-			Server::get(PersonalDefaultsService::class), $this->service, Server::get(SessionService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class));
+			Server::get(PersonalDefaultsService::class), $this->service, Server::get(SessionService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(PresenceService::class));
 	}
 }

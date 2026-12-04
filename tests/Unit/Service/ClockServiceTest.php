@@ -10,6 +10,7 @@ namespace OCA\Absence\Tests\Unit\Service;
 
 use OCA\Absence\Service\ClockService;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Config\IUserConfig;
 use OCP\IDateTimeZone;
 use PHPUnit\Framework\TestCase;
 
@@ -19,7 +20,8 @@ use PHPUnit\Framework\TestCase;
  * calendar day depending on who is asking.
  */
 class ClockServiceTest extends TestCase {
-	private function clock(int $timestamp, string $userZone, string $serverZone = 'UTC'): ClockService {
+	/** @param array<string, string> $zonesByUid the timezone each person set */
+	private function clock(int $timestamp, string $userZone, string $serverZone = 'UTC', array $zonesByUid = []): ClockService {
 		$time = $this->createMock(ITimeFactory::class);
 		$time->method('getTime')->willReturn($timestamp);
 
@@ -27,7 +29,12 @@ class ClockServiceTest extends TestCase {
 		$zones->method('getTimeZone')->willReturn(new \DateTimeZone($userZone));
 		$zones->method('getDefaultTimeZone')->willReturn(new \DateTimeZone($serverZone));
 
-		return new ClockService($time, $zones);
+		$userConfig = $this->createMock(IUserConfig::class);
+		$userConfig->method('getValueString')->willReturnCallback(
+			static fn (string $uid, string $app, string $key): string => $app === 'core' && $key === 'timezone' ? ($zonesByUid[$uid] ?? '') : '',
+		);
+
+		return new ClockService($time, $zones, $userConfig);
 	}
 
 	/** 2026-01-01 22:00 UTC — already the 2nd in Auckland (UTC+13). */
@@ -84,5 +91,13 @@ class ClockServiceTest extends TestCase {
 		self::assertSame(self::NEW_YEARS_EVENING_UTC, $clock->userNow()->getTimestamp());
 		self::assertSame(self::NEW_YEARS_EVENING_UTC, $clock->serverNow()->getTimestamp());
 		self::assertSame('Pacific/Auckland', $clock->userNow()->getTimezone()->getName());
+	}
+
+	public function testTodayForSomebodyUsesTheirOwnZoneNotTheSignedInUsers(): void {
+		$clock = $this->clock(self::NEW_YEARS_EVENING_UTC, 'America/Los_Angeles', 'UTC', ['robin' => 'Pacific/Auckland', 'kim' => 'Not/AZone']);
+
+		self::assertSame('2026-01-02', $clock->todayFor('robin'), 'already the 2nd in Auckland');
+		self::assertSame('2026-01-01', $clock->todayFor('sam'), 'no zone set: the server\'s');
+		self::assertSame('2026-01-01', $clock->todayFor('kim'), 'an unknown zone: the server\'s');
 	}
 }

@@ -177,6 +177,20 @@ class ConfigService {
 		return $ids;
 	}
 
+	/** Whether the status of people on approved leave is set (§10.1) */
+	public function isPresenceSyncEnabled(): bool {
+		return $this->appConfig->getValueBool(self::APP_ID, ConfigLexicon::KEY_PRESENCE_SYNC);
+	}
+
+	/** Whether the person is shown as out of office rather than sick during sick leave (§10.1) */
+	public function isSickShownAsOutOfOffice(string $uid): bool {
+		return $this->userConfig->getValueBool($uid, self::APP_ID, ConfigLexicon::KEY_SICK_AS_OUT_OF_OFFICE);
+	}
+
+	public function setSickShownAsOutOfOffice(string $uid, bool $on): void {
+		$this->userConfig->setValueBool($uid, self::APP_ID, ConfigLexicon::KEY_SICK_AS_OUT_OF_OFFICE, $on);
+	}
+
 	public function getHandbookUrl(): string {
 		return $this->appConfig->getValueString(self::APP_ID, ConfigLexicon::KEY_HANDBOOK_URL);
 	}
@@ -213,6 +227,7 @@ class ConfigService {
 			ConfigLexicon::KEY_LEAVE_RETENTION => $this->getLeaveRetentionYears(),
 			ConfigLexicon::KEY_FORMER_EMPLOYEE_RETENTION => $this->getFormerEmployeeRetentionYears(),
 			ConfigLexicon::KEY_WORKING_TIME_APPS => implode(',', $this->getWorkingTimeApps()),
+			ConfigLexicon::KEY_PRESENCE_SYNC => $this->isPresenceSyncEnabled(),
 		];
 	}
 
@@ -361,6 +376,7 @@ class ConfigService {
 			case ConfigLexicon::KEY_CALDAV_SHARED:
 			case ConfigLexicon::KEY_HOLIDAYS_EVERYONE:
 			case ConfigLexicon::KEY_MAIL_QUOTE_TEXT:
+			case ConfigLexicon::KEY_PRESENCE_SYNC:
 				if (!is_bool($value)) {
 					throw new ValidationException($this->l->t('This setting must be on or off.'));
 				}

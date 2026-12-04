@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Absence\Service;
+
+use OCA\Absence\Db\LeaveRequest;
+use OCA\DAV\Service\AbsenceService;
+use OCP\Config\IUserConfig;
+use OCP\IUser;
+use OCP\IUserManager;
+use OCP\L10N\IFactory;
+use OCP\User\IAvailabilityCoordinator;
+use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
+
+/**
+ * Sets the out-of-office of someone with approved leave (§10.1), the one of
+ * Settings > Availability that other apps answer and show from.
+ *
+ * Nextcloud keeps one out-of-office per person, written by the dav app's
+ * AbsenceService: there is no public API to write it. That service is fetched
+ * from the container when needed, so the app works on without the dav app.
+ *
+ * The app only ever changes or removes an out-of-office that is still exactly
+ * what it wrote, which it recognises by a signature of the fields. Once the
+ * person changes or removes it, it is theirs for the rest of that leave.
+ */
+class OutOfOfficeSync {
+	public function __construct(
+		private IAvailabilityCoordinator $coordinator,
+		private ContainerInterface $container,
+		private IUserManager $userManager,
+		private IUserConfig $userConfig,
+		private IFactory $l10nFactory,
+		private LoggerInterface $logger,
+	) {
+	}
+
+	/**
+	 * Brings the person's out-of-office in line with their leave.
+	 *
+	 * @param ?int $setFor the request the app set the out-of-office for
+	 * @param ?string $signature what the app wrote, null once it is not the app's
+	 * @param ?LeaveRequest $wanted the leave in effect today, else the next one
+	 * @param ?string $kind the leave's status ({@see UserStatusSync} message id)
+	 * @return array{0: ?int, 1: ?string} the request and signature the app holds now
+	 */
+	public function sync(IUser $user, string $today, ?int $setFor, ?string $signature, ?LeaveRequest $wanted, ?string $kind): array {
+		if (!$this->coordinator->isEnabled()) {
+			$this->logger->debug('Absence: out-of-office is switched off on this server', ['app' => 'absence']);
+			return [$setFor, $signature];
+		}
+		$service = $this->absenceService();
+		if ($service === null) {
+			return [$setFor, $signature];
+		}
+		$uid = $user->getUID();
+		$existing = $service->getAbsence($uid);
+		$current = $existing === null ? null : self::sign($existing->getFirstDay(), $existing->getLastDay(), $existing->getStatus(), $existing->getMessage(), $existing->getReplacementUserId());
+		$ours = $signature !== null && $current === $signature;
+
+		if ($wanted === null || $kind === null) {
+			if ($ours) {
+				$service->clearAbsence($user);
+				$this->coordinator->clearCache($uid);
+			}
+			return [null, null];
+		}
+
+		$requestId = (int)$wanted->getId();
+		[$status, $message, $replacement] = $this->texts($user, $wanted, $kind);
+		$wantedSignature = self::sign($wanted->getStartDate(), $wanted->getEndDate(), $status, $message, $replacement?->getUID());
+		if (!$ours) {
+			if ($setFor === $requestId) {
+				// The person changed or removed it during this leave
+				return [$setFor, null];
+			}
+			if ($existing !== null && $existing->getLastDay() >= $today) {
+				$this->logger->debug('Absence: the person set an out-of-office of their own, the leave is not added', ['app' => 'absence']);
+				return [null, null];
+			}
+		} elseif ($wantedSignature === $signature) {
+			return [$requestId, $signature];
+		}
+		$service->createOrUpdateAbsence($user, $wanted->getStartDate(), $wanted->getEndDate(), $status, $message, $replacement?->getUID(), $replacement?->getDisplayName());
+		$this->coordinator->clearCache($uid);
+		return [$requestId, $wantedSignature];
+	}
+
+	/**
+	 * The short status and the message, in the person's language. Neither names
+	 * the leave type.
+	 *
+	 * @return array{0: string, 1: string, 2: ?IUser} status, message, replacement
+	 */
+	private function texts(IUser $user, LeaveRequest $request, string $kind): array {
+		$lang = $this->l10nFactory->getUserLanguage($user);
+		$locale = $this->userConfig->getValueString($user->getUID(), 'core', 'locale');
+		$l = $this->l10nFactory->get(ConfigService::APP_ID, $lang, $locale !== '' ? $locale : null);
+		$status = match ($kind) {
+			UserStatusSync::VACATIONING => $l->t('Vacations'),
+			UserStatusSync::SICK_LEAVE => $l->t('Sick'),
+			default => $l->t('Out of office'),
+		};
+		$until = (string)$l->l('date', new \DateTime($request->getEndDate() . ' 12:00:00'), ['width' => 'long']);
+		$message = $l->t('I\'m out of office until %s.', [$until]);
+		$replacementUid = $request->getReplacementUid();
+		$replacement = $replacementUid !== null ? $this->userManager->get($replacementUid) : null;
+		if ($replacement !== null) {
+			$message .= ' ' . $l->t('Please contact %s instead.', [$replacement->getDisplayName()]);
+		}
+		return [$status, $message, $replacement];
+	}
+
+	private static function sign(string $firstDay, string $lastDay, string $status, string $message, ?string $replacementUid): string {
+		// The dav app stores no replacement as ''
+		return sha1(json_encode([$firstDay, $lastDay, $status, $message, (string)$replacementUid], JSON_THROW_ON_ERROR));
+	}
+
+	private function absenceService(): ?AbsenceService {
+		try {
+			return $this->container->get(AbsenceService::class);
+		} catch (\Throwable $e) {
+			$this->logger->info('Absence: the dav app is not available, the out-of-office is left as it is', ['app' => 'absence', 'exception' => $e]);
+			return null;
+		}
+	}
+}
