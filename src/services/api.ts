@@ -82,21 +82,6 @@ async function post<T>(path: string, body?: object): Promise<T> {
 	return (await axios.post<T>(url(path), body)).data
 }
 
-/**
- * @param path the endpoint
- * @param body the JSON body
- */
-async function put<T>(path: string, body: object): Promise<T> {
-	return (await axios.put<T>(url(path), body)).data
-}
-
-/**
- * @param path the endpoint
- */
-async function remove<T>(path: string): Promise<T> {
-	return (await axios.delete<T>(url(path))).data
-}
-
 /** The envelope every OCS answer comes in */
 interface OcsResponse<T> {
 	ocs: { data: T }
@@ -156,12 +141,12 @@ export default {
 	getProfile: (uid: string) => ocsGet<Profile>(`/profiles/${user(uid)}`),
 	updateContract: (uid: string, contract: ContractUpdateData) => ocsPut<Contract>(`/profiles/${user(uid)}/contract`, contract),
 	// App settings page (HR and admins)
-	getSettings: () => get<Settings>('/api/settings'),
-	updateSettings: (values: SettingsInput) => put<Settings>('/api/settings', { values }),
+	getSettings: () => ocsGet<Settings>('/settings'),
+	updateSettings: (values: SettingsInput) => ocsPut<Settings>('/settings', { values }),
 	// Creates the HR or employees group and chooses it, admins only.
-	createSettingsGroup: (kind: SettingsGroupKind) => post<Settings>(`/api/settings/groups/${kind}`),
+	createSettingsGroup: (kind: SettingsGroupKind) => ocsPost<Settings>(`/settings/groups/${kind}`),
 	// Who leaves and who joins the employees if the employees group becomes `group` ('' = everyone).
-	previewEmployeesGroup: (group: string) => get<EmployeesPreview>('/api/settings/employees-preview', { group }),
+	previewEmployeesGroup: (group: string) => ocsGet<EmployeesPreview>('/settings/employees-preview', { group }),
 
 	// Requests
 	listRequests: (params?: RequestListParams) => ocsGet<LeaveRequest[]>('/requests', params),
@@ -206,20 +191,20 @@ export default {
 	getCalendar: (from: string, to: string, scope: CoverageScope) => get<CalendarResponse>('/api/calendar', { from, to, scope }),
 
 	// Reference data
-	listLeaveTypes: (onlyEnabled: boolean) => get<LeaveType[]>('/api/leave-types', { onlyEnabled }),
-	createLeaveType: (data: LeaveTypeCreateData) => post<LeaveType>('/api/leave-types', data),
-	updateLeaveType: (id: number, data: LeaveTypeUpdateData) => put<LeaveType>(`/api/leave-types/${id}`, data),
+	listLeaveTypes: (onlyEnabled: boolean) => ocsGet<LeaveType[]>('/leave-types', { onlyEnabled }),
+	createLeaveType: (data: LeaveTypeCreateData) => ocsPost<LeaveType>('/leave-types', data),
+	updateLeaveType: (id: number, data: LeaveTypeUpdateData) => ocsPut<LeaveType>(`/leave-types/${id}`, data),
 
 	// Public holidays (§7.2): everyone reads, HR maintains
-	listHolidays: (year: number, region?: string | null) => get<Holiday[]>('/api/holidays', { year, region }),
-	createHoliday: (data: HolidayData) => post<HolidayRecord>('/api/holidays', data),
-	updateHoliday: (id: number, data: HolidayData) => put<HolidayRecord>(`/api/holidays/${id}`, data),
-	deleteHoliday: (id: number) => remove<EmptyResponse>(`/api/holidays/${id}`),
-	holidayHistory: () => get<HolidayChange[]>('/api/holidays/history'),
+	listHolidays: (year: number, region?: string | null) => ocsGet<Holiday[]>('/holidays', { year, region }),
+	createHoliday: (data: HolidayData) => ocsPost<HolidayRecord>('/holidays', data),
+	updateHoliday: (id: number, data: HolidayData) => ocsPut<HolidayRecord>(`/holidays/${id}`, data),
+	deleteHoliday: (id: number) => ocsDelete<EmptyResponse>(`/holidays/${id}`),
+	holidayHistory: () => ocsGet<HolidayChange[]>('/holidays/history'),
 	// The days a region code gets: its own, its country's and the everywhere ones
-	listApplyingHolidays: (code: string, from: string, to: string) => get<HolidayRecord[]>('/api/holidays/applying', { code, from, to }),
-	listHolidayRegions: () => get<HolidayRegions>('/api/holidays/regions'),
-	importHolidays: (json: string, dryRun: boolean) => post<HolidayImportResult>('/api/holidays/import', { json, dryRun }),
+	listApplyingHolidays: (code: string, from: string, to: string) => ocsGet<HolidayRecord[]>('/holidays/applying', { code, from, to }),
+	listHolidayRegions: () => ocsGet<HolidayRegions>('/holidays/regions'),
+	importHolidays: (json: string, dryRun: boolean) => ocsPost<HolidayImportResult>('/holidays/import', { json, dryRun }),
 
 	// HR's list of every employee with their contract, manager and days of a year
 	listEmployees: (year: number) => ocsGet<EmployeeList>('/employees', { year }),

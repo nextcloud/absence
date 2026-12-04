@@ -429,6 +429,121 @@ namespace OCA\Absence;
  *     send: list<AbsenceRegionReminderPerson>,
  *     recent: list<AbsenceRegionReminderPerson>,
  * }
+ *
+ * @psalm-type AbsenceLeaveType = array{
+ *     id: int,
+ *     key: string,
+ *     label: string,
+ *     color: string,
+ *     icon: string,
+ *     countsAgainstBalance: bool,
+ *     requiresApproval: bool,
+ *     requiresNote: bool,
+ *     requiresReplacement: bool,
+ *     employeeRequestable: bool,
+ *     hrOnly: bool,
+ *     enabled: bool,
+ *     sortOrder: int,
+ * }
+ *
+ * @psalm-type AbsenceHoliday = array{
+ *     id: int,
+ *     region: string,
+ *     date: string,
+ *     label: string,
+ *     recurring: bool,
+ *     createdBy: ?string,
+ *     updatedBy: ?string,
+ * }
+ *
+ * @psalm-type AbsenceHolidayListed = array{
+ *     id: int,
+ *     region: string,
+ *     date: string,
+ *     label: string,
+ *     recurring: bool,
+ *     createdBy: ?string,
+ *     updatedBy: ?string,
+ *     createdByName: ?string,
+ *     updatedByName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceHolidayDescription = array{
+ *     label: string,
+ *     date: string,
+ *     region: string,
+ *     recurring: bool,
+ * }
+ *
+ * @psalm-type AbsenceHolidayAddedChange = array{
+ *     action: 'added'|'deleted',
+ *     actorUid: ?string,
+ *     at: string,
+ *     detail: AbsenceHolidayDescription,
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceHolidayChangedChange = array{
+ *     action: 'changed',
+ *     actorUid: ?string,
+ *     at: string,
+ *     detail: array{before: AbsenceHolidayDescription, after: AbsenceHolidayDescription},
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceHolidayImportedChange = array{
+ *     action: 'imported',
+ *     actorUid: ?string,
+ *     at: string,
+ *     detail: array{count: int},
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceHolidayEditorsChange = array{
+ *     action: 'everyone_edits'|'hr_edits',
+ *     actorUid: ?string,
+ *     at: string,
+ *     detail: list<empty>,
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceHolidayImport = array{
+ *     new: list<AbsenceHolidayDescription>,
+ *     existing: int,
+ * }
+ *
+ * @psalm-type AbsenceSettingsValues = array{
+ *     hr_group: string,
+ *     employees_group: string,
+ *     default_entitlement: float,
+ *     escalation_window_days: int,
+ *     reminder_lead_days: int,
+ *     carryover_policy: string,
+ *     carryover_cap: float,
+ *     carryover_expiry: string,
+ *     max_concurrent_absences: int,
+ *     notice_period_days: int,
+ *     caldav_personal: bool,
+ *     caldav_shared: bool,
+ *     holidays_everyone_edits: bool,
+ *     shared_calendar_visibility: string,
+ *     mail_quote_text: bool,
+ *     handbook_url: string,
+ *     hr_handbook_url: string,
+ *     leave_retention_years: int,
+ *     former_employee_retention_years: int,
+ * }
+ *
+ * @psalm-type AbsenceSettings = array{
+ *     values: AbsenceSettingsValues,
+ *     groups: list<AbsenceGroup>,
+ *     employeesCount: ?int,
+ * }
+ *
+ * @psalm-type AbsenceEmployeesPreview = array{
+ *     leaving: array{count: int, names: list<string>},
+ *     joining: array{count: int, names: list<string>},
+ * }
  */
 class ResponseDefinitions {
 }

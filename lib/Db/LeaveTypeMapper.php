@@ -21,7 +21,7 @@ use OCP\IDBConnection;
  * per call site; every write drops the memo.
  */
 class LeaveTypeMapper extends QBMapper {
-	/** @var LeaveType[]|null all rows in display order, memoised per request */
+	/** @var list<LeaveType>|null all rows in display order, memoised per request */
 	private ?array $allCache = null;
 
 	public function __construct(IDBConnection $db) {
@@ -41,7 +41,7 @@ class LeaveTypeMapper extends QBMapper {
 	}
 
 	/**
-	 * @return LeaveType[]
+	 * @return list<LeaveType>
 	 */
 	public function findAll(bool $onlyEnabled = false): array {
 		if ($this->allCache === null) {

@@ -1704,18 +1704,18 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
   the public holidays of the people in them (`holidays`, by uid).
 
 **Reference data**
-- `GET  /api/leave-types`.
+- `GET  /api/v1/leave-types`.
 - `GET  /api/v1/groups`: group ids + display names for the HR report/export filters
   (HR only).
 - HR/admin CRUD for leave types.
-- `GET /api/holidays?year&region` (everyone), `POST /api/holidays`,
-  `PUT|DELETE /api/holidays/{id}` (HR, or every employee when allowed),
-  `POST /api/holidays/import {json, dryRun}` (HR) and `GET /api/holidays/history`
+- `GET /api/v1/holidays?year&region` (everyone), `POST /api/v1/holidays`,
+  `PUT|DELETE /api/v1/holidays/{id}` (HR, or every employee when allowed),
+  `POST /api/v1/holidays/import {json, dryRun}` (HR) and `GET /api/v1/holidays/history`
   (everyone): public holidays (§7.2). Who may edit is an app setting (§12).
   `createdBy`, `updatedBy`, `actorUid` and their names are null for an account that is
   neither an employee nor HR.
-  `GET /api/holidays/applying?code&from&to` returns the days a region code gets and
-  `GET /api/holidays/regions` the codes that have holidays; both are open to everyone.
+  `GET /api/v1/holidays/applying?code&from&to` returns the days a region code gets and
+  `GET /api/v1/holidays/regions` the codes that have holidays; both are open to everyone.
 
 **HR reporting**
 - `GET  /api/reports/balances` — balances report (filters).
@@ -1730,9 +1730,9 @@ routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
 - `GET  /api/export/requests.csv|.xlsx`, `GET /api/export/balances.csv|.xlsx`.
 
 **Settings (§12, HR and admins)**
-- `GET  /api/settings`: current values, the group list, and the employees-group member count.
-- `PUT  /api/settings`: `{ values: { key: value } }`; the HR group is admin-only.
-- `GET  /api/settings/employees-preview?group=`: who leaves and who joins if the employees group changes.
+- `GET  /api/v1/settings`: current values, the group list, and the employees-group member count.
+- `PUT  /api/v1/settings`: `{ values: { key: value } }`; the HR group is admin-only.
+- `GET  /api/v1/settings/employees-preview?group=`: who leaves and who joins if the employees group changes.
 
 On the read endpoints, `from` and `to` are real `YYYY-MM-DD` dates and `year` lies
 between 2000 and 2100. Anything else is a 422 with a message, before anything is read.

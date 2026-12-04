@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Db;
 
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -35,6 +36,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setEnabled(bool $enabled)
  * @method int getSortOrder()
  * @method void setSortOrder(int $sortOrder)
+ *
+ * @psalm-import-type AbsenceLeaveType from ResponseDefinitions
  */
 class LeaveType extends Entity implements \JsonSerializable {
 	protected string $key = '';
@@ -68,6 +71,9 @@ class LeaveType extends Entity implements \JsonSerializable {
 		$this->addType('sortOrder', 'integer');
 	}
 
+	/**
+	 * @return AbsenceLeaveType
+	 */
 	#[\Override]
 	public function jsonSerialize(): array {
 		return [

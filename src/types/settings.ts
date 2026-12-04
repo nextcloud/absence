@@ -57,7 +57,7 @@ export type SettingsInput = {
 }
 
 /**
- * GET and PUT /api/settings and POST /api/settings/groups/{kind}, from
+ * GET and PUT /ocs/v2.php/apps/absence/api/v1/settings and POST /ocs/v2.php/apps/absence/api/v1/settings/groups/{kind}, from
  * SettingsService::get(). HR and admins only.
  */
 export interface Settings {
@@ -69,7 +69,7 @@ export interface Settings {
 }
 
 /**
- * Body of PUT /api/settings: only the keys to change. Only admins may change
+ * Body of PUT /ocs/v2.php/apps/absence/api/v1/settings: only the keys to change. Only admins may change
  * hr_group. The server takes whole numbers and floats as numeric strings too,
  * but booleans must be booleans.
  */
@@ -77,10 +77,10 @@ export interface SettingsUpdateData {
 	values: SettingsInput
 }
 
-/** The {kind} of POST /api/settings/groups/{kind} (admins only): which group to create and choose. */
+/** The {kind} of POST /ocs/v2.php/apps/absence/api/v1/settings/groups/{kind} (admins only): which group to create and choose. */
 export type SettingsGroupKind = 'hr' | 'employees'
 
-/** Query of GET /api/settings/employees-preview. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/settings/employees-preview. */
 export interface EmployeesPreviewParams {
 	/** Gid of an existing group; the server answers 422 for '' or an unknown one. */
 	group: string
@@ -92,7 +92,7 @@ export interface EmployeesPreviewSide {
 	names: string[]
 }
 
-/** GET /api/settings/employees-preview: who leaves and who joins the employees if the group changed. */
+/** GET /ocs/v2.php/apps/absence/api/v1/settings/employees-preview: who leaves and who joins the employees if the group changed. */
 export interface EmployeesPreview {
 	leaving: EmployeesPreviewSide
 	joining: EmployeesPreviewSide

@@ -4,8 +4,8 @@
  */
 
 /**
- * A public holiday, from Holiday::jsonSerialize(): GET /api/holidays/applying
- * and the answers of POST and PUT /api/holidays. A recurring holiday is served
+ * A public holiday, from Holiday::jsonSerialize(): GET /ocs/v2.php/apps/absence/api/v1/holidays/applying
+ * and the answers of POST and PUT /ocs/v2.php/apps/absence/api/v1/holidays. A recurring holiday is served
  * once per year of the asked range, each time with that year's date and the
  * same id.
  */
@@ -24,13 +24,13 @@ export interface HolidayRecord {
 	updatedBy: string | null
 }
 
-/** A holiday in GET /api/holidays, with the names of who added and edited it. */
+/** A holiday in GET /ocs/v2.php/apps/absence/api/v1/holidays, with the names of who added and edited it. */
 export interface Holiday extends HolidayRecord {
 	createdByName: string | null
 	updatedByName: string | null
 }
 
-/** Query of GET /api/holidays. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/holidays. */
 export interface HolidayListParams {
 	/** 2000..2100. */
 	year: number
@@ -38,7 +38,7 @@ export interface HolidayListParams {
 	region?: string | null
 }
 
-/** Query of GET /api/holidays/applying: the days a region code gets (its own, its country's and the everywhere ones). */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/holidays/applying: the days a region code gets (its own, its country's and the everywhere ones). */
 export interface ApplyingHolidaysParams {
 	/** '' for only the everywhere days. */
 	code: string
@@ -47,10 +47,10 @@ export interface ApplyingHolidaysParams {
 	to: string
 }
 
-/** GET /api/holidays/regions: the region codes that have holidays, '*' included. */
+/** GET /ocs/v2.php/apps/absence/api/v1/holidays/regions: the region codes that have holidays, '*' included. */
 export type HolidayRegions = string[]
 
-/** Body of POST /api/holidays and PUT /api/holidays/{id}. An update replaces every field. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/holidays and PUT /ocs/v2.php/apps/absence/api/v1/holidays/{id}. An update replaces every field. */
 export interface HolidayData {
 	date: string
 	region: string
@@ -102,7 +102,7 @@ export interface HolidayEditorsChange extends HolidayChangeBase {
 	detail: []
 }
 
-/** One entry of GET /api/holidays/history, newest first (the last 200). */
+/** One entry of GET /ocs/v2.php/apps/absence/api/v1/holidays/history, newest first (the last 200). */
 export type HolidayChange = HolidayAddedChange | HolidayChangedChange | HolidayImportedChange | HolidayEditorsChange
 
 export type HolidayChangeAction = HolidayChange['action']

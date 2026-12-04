@@ -18,22 +18,6 @@ return [
 		['name' => 'coverage#index', 'url' => '/api/coverage', 'verb' => 'GET'],
 		['name' => 'calendar#index', 'url' => '/api/calendar', 'verb' => 'GET'],
 
-		// Reference data — leave types
-		['name' => 'leaveType#index', 'url' => '/api/leave-types', 'verb' => 'GET'],
-		['name' => 'leaveType#create', 'url' => '/api/leave-types', 'verb' => 'POST'],
-		['name' => 'leaveType#update', 'url' => '/api/leave-types/{id}', 'verb' => 'PUT'],
-		['name' => 'leaveType#destroy', 'url' => '/api/leave-types/{id}', 'verb' => 'DELETE'],
-
-		// Public holidays (§7.2): everyone reads, HR maintains
-		['name' => 'holiday#index', 'url' => '/api/holidays', 'verb' => 'GET'],
-		['name' => 'holiday#applying', 'url' => '/api/holidays/applying', 'verb' => 'GET'],
-		['name' => 'holiday#regions', 'url' => '/api/holidays/regions', 'verb' => 'GET'],
-		['name' => 'holiday#create', 'url' => '/api/holidays', 'verb' => 'POST'],
-		['name' => 'holiday#import', 'url' => '/api/holidays/import', 'verb' => 'POST'],
-		['name' => 'holiday#history', 'url' => '/api/holidays/history', 'verb' => 'GET'],
-		['name' => 'holiday#update', 'url' => '/api/holidays/{id}', 'verb' => 'PUT'],
-		['name' => 'holiday#destroy', 'url' => '/api/holidays/{id}', 'verb' => 'DELETE'],
-
 		// HR reporting & export
 		['name' => 'report#balances', 'url' => '/api/reports/balances', 'verb' => 'GET'],
 		['name' => 'report#trends', 'url' => '/api/reports/trends', 'verb' => 'GET'],
@@ -41,14 +25,6 @@ return [
 		['name' => 'report#insights', 'url' => '/api/reports/insights', 'verb' => 'GET'],
 		['name' => 'export#requests', 'url' => '/api/export/requests', 'verb' => 'GET'],
 		['name' => 'export#balances', 'url' => '/api/export/balances', 'verb' => 'GET'],
-
-		// Bootstrap: who am I / config for the SPA
-
-		// App settings page (§12), HR and admins
-		['name' => 'settings#show', 'url' => '/api/settings', 'verb' => 'GET'],
-		['name' => 'settings#update', 'url' => '/api/settings', 'verb' => 'PUT'],
-		['name' => 'settings#employeesPreview', 'url' => '/api/settings/employees-preview', 'verb' => 'GET'],
-		['name' => 'settings#createGroup', 'url' => '/api/settings/groups/{kind}', 'verb' => 'POST'],
 	],
 	'ocs' => [
 		['name' => 'config#session', 'url' => '/api/v1/session', 'verb' => 'GET'],
@@ -97,5 +73,27 @@ return [
 		// Profiles (§6.4): the person, their manager and HR read, HR edits the contract
 		['name' => 'profile#show', 'url' => '/api/v1/profiles/{uid}', 'verb' => 'GET'],
 		['name' => 'profile#updateContract', 'url' => '/api/v1/profiles/{uid}/contract', 'verb' => 'PUT'],
+
+		// Reference data: leave types
+		['name' => 'leaveType#index', 'url' => '/api/v1/leave-types', 'verb' => 'GET'],
+		['name' => 'leaveType#create', 'url' => '/api/v1/leave-types', 'verb' => 'POST'],
+		['name' => 'leaveType#update', 'url' => '/api/v1/leave-types/{id}', 'verb' => 'PUT'],
+		['name' => 'leaveType#destroy', 'url' => '/api/v1/leave-types/{id}', 'verb' => 'DELETE'],
+
+		// Public holidays (§7.2): everyone reads, HR maintains
+		['name' => 'holiday#index', 'url' => '/api/v1/holidays', 'verb' => 'GET'],
+		['name' => 'holiday#applying', 'url' => '/api/v1/holidays/applying', 'verb' => 'GET'],
+		['name' => 'holiday#regions', 'url' => '/api/v1/holidays/regions', 'verb' => 'GET'],
+		['name' => 'holiday#create', 'url' => '/api/v1/holidays', 'verb' => 'POST'],
+		['name' => 'holiday#import', 'url' => '/api/v1/holidays/import', 'verb' => 'POST'],
+		['name' => 'holiday#history', 'url' => '/api/v1/holidays/history', 'verb' => 'GET'],
+		['name' => 'holiday#update', 'url' => '/api/v1/holidays/{id}', 'verb' => 'PUT'],
+		['name' => 'holiday#destroy', 'url' => '/api/v1/holidays/{id}', 'verb' => 'DELETE'],
+
+		// App settings page (§12), HR and admins
+		['name' => 'settings#show', 'url' => '/api/v1/settings', 'verb' => 'GET'],
+		['name' => 'settings#update', 'url' => '/api/v1/settings', 'verb' => 'PUT'],
+		['name' => 'settings#employeesPreview', 'url' => '/api/v1/settings/employees-preview', 'verb' => 'GET'],
+		['name' => 'settings#createGroup', 'url' => '/api/v1/settings/groups/{kind}', 'verb' => 'POST'],
 	],
 ];

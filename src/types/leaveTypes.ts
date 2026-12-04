@@ -27,12 +27,12 @@ export interface LeaveType {
 	sortOrder: number
 }
 
-/** Query of GET /api/leave-types. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/leave-types. */
 export interface LeaveTypeListParams {
 	onlyEnabled?: boolean
 }
 
-/** Body of POST /api/leave-types (HR only). A new type is always enabled. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/leave-types (HR only). A new type is always enabled. */
 export interface LeaveTypeCreateData {
 	key: string
 	label: string
@@ -49,8 +49,8 @@ export interface LeaveTypeCreateData {
 }
 
 /**
- * Body of PUT /api/leave-types/{id} (HR only): the key cannot change, every
- * other field is optional. DELETE /api/leave-types/{id} disables the type and
+ * Body of PUT /ocs/v2.php/apps/absence/api/v1/leave-types/{id} (HR only): the key cannot change, every
+ * other field is optional. DELETE /ocs/v2.php/apps/absence/api/v1/leave-types/{id} disables the type and
  * answers with it.
  */
 export type LeaveTypeUpdateData = Partial<Omit<LeaveType, 'id' | 'key'>>

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Db;
 
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -28,6 +29,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setUpdatedBy(?string $updatedBy)
  * @method ?int getYear()
  * @method void setYear(?int $year)
+ *
+ * @psalm-import-type AbsenceHoliday from ResponseDefinitions
  */
 class Holiday extends Entity implements \JsonSerializable {
 	protected string $region = '';
@@ -48,6 +51,9 @@ class Holiday extends Entity implements \JsonSerializable {
 		$this->addType('updatedBy', 'string');
 	}
 
+	/**
+	 * @return AbsenceHoliday
+	 */
 	#[\Override]
 	public function jsonSerialize(): array {
 		return [

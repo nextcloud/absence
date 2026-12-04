@@ -80,8 +80,8 @@ class PermissionService {
 	 * never learns the confidential categories (§5.7), so neither the type list
 	 * API nor the SPA bootstrap can leak their names.
 	 *
-	 * @param \OCA\Absence\Db\LeaveType[] $types
-	 * @return \OCA\Absence\Db\LeaveType[]
+	 * @param list<\OCA\Absence\Db\LeaveType> $types
+	 * @return list<\OCA\Absence\Db\LeaveType>
 	 */
 	public function filterVisibleTypes(string $viewerUid, array $types): array {
 		if ($this->isHr($viewerUid)) {
