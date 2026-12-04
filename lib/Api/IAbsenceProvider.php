@@ -76,19 +76,6 @@ interface IAbsenceProvider {
 	public function getPublicHolidays(array $regionCodes, string $from, string $to): array;
 
 	/**
-	 * The contract HR keeps for these people (§6.4): their start date, and from
-	 * which day on they work which ISO weekdays (Monday = 1) at which percentage.
-	 * Every employee may know these. The end date is left out: it can tell that
-	 * someone leaves before it is announced.
-	 *
-	 * @param list<string> $userIds
-	 * @return array<string, array{start: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>}> by user, periods oldest first; null start and no periods while HR has entered none
-	 * @since 1.0.0
-	 * @deprecated 1.0.0 Use {@see getAvailability()}: whether someone works on a day, without the leave or the contract behind it, and {@see getWorkingTimeShares()} for the percentage. To be removed before 1.0.0.
-	 */
-	public function getContracts(array $userIds): array;
-
-	/**
 	 * For each person and each day of [$from, $to] (Y-m-d, both included): true
 	 * when they are expected at work, false when it is not a working day of their
 	 * contract, a public holiday of their region (§7.2), or a day of approved leave.

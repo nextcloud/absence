@@ -938,7 +938,8 @@ period with its own date, so the past keeps the pattern it had; someone can work
 at 70%. Only HR edits it (`PUT /api/v1/profiles/{uid}/contract`, the whole contract at
 once); the person, their manager and HR read it. The start date and the working
 pattern are not confidential: every employee may know when someone started and their
-part time, and other apps get them through `getContracts()` (§14b). The end date stays
+part time. Other apps learn who works on which day from `getAvailability()`, and the
+percentage from `getWorkingTimeShares()` where the settings allow it (§14b). The end date stays
 with the person, their manager and HR: it can tell that someone leaves before it is
 announced. Every change goes to the person's
 history (`absence_emp_history`, with the values before and after and the author)
@@ -1764,16 +1765,13 @@ not HTTP:
   app need not ask again.
 - **`getPublicHolidays($regionCodes, $from, $to)`** returns the public holidays
   (§7.2) for those region codes, recurring ones once per year in the range.
-- **`getContracts($userIds)`** returns each person's start date and working pattern
-  (§6.4): the dated periods of weekdays and contract percentage, oldest first. The end
-  date is left out.
 - **`getAvailability($userIds, $from, $to)`** answers, for each active employee and each
   day of the range (at most 366 days), whether they are expected at work: a working day
   of their contract, not a public holiday of their region, no approved leave. Nothing
   about why: no leave type, reason, percentage or pending request. It replaces
-  `getAbsencesForUsers()`, `getAbsencesForEveryone()` and `getContracts()`, which are
-  deprecated and go before 1.0.0, so the stable contract tells other apps availability
-  only.
+  `getAbsencesForUsers()` and `getAbsencesForEveryone()`, which are deprecated and go
+  before 1.0.0, so the stable contract tells other apps availability only.
+  `getContracts()`, deprecated in 1.0.0-beta.8, is gone.
 - **`getWorkingTimeShares($appId, $userIds)`** returns each person's working time
   percentage from each day on, oldest first, a period that only changes the weekdays
   left out, and `null` where HR entered none. Nothing else: no weekdays, start or end
