@@ -35,7 +35,8 @@ use Psr\Log\LoggerInterface;
  *
  * The app only ever changes or removes an out-of-office that is still exactly
  * what it wrote, which it recognises by a signature of the fields. Once the
- * person changes or removes it, it is theirs for the rest of that leave.
+ * person changes or removes it, it is theirs; one that has ended makes room
+ * for the leave again.
  */
 class OutOfOfficeSync {
 	public function __construct(
@@ -55,7 +56,7 @@ class OutOfOfficeSync {
 	 *
 	 * @param ?int $setFor the request the app set the out-of-office for
 	 * @param ?string $signature what the app wrote, null once it is not the app's
-	 * @param ?LeaveRequest $wanted the leave in effect today, else the next one
+	 * @param ?LeaveRequest $wanted the leave in effect today, else the next one, which is set from the day before it starts
 	 * @param ?string $kind the leave's status ({@see UserStatusSync} message id)
 	 * @return array{0: ?int, 1: ?string} the request and signature the app holds now
 	 */
@@ -73,7 +74,12 @@ class OutOfOfficeSync {
 		$current = $existing === null ? null : self::sign($existing->getFirstDay(), $existing->getLastDay(), $existing->getStatus(), $existing->getMessage(), $existing->getReplacementUserId());
 		$ours = $signature !== null && $current === $signature;
 
-		if ($wanted === null || $kind === null) {
+		// Nextcloud keeps one out-of-office per person: the leave takes it the day
+		// before it starts, not when it is approved, so that it stays free for
+		// what the person plans in between
+		$due = $wanted !== null && $kind !== null
+			&& $wanted->getStartDate() <= (new \DateTimeImmutable($today))->modify('+1 day')->format('Y-m-d');
+		if (!$due) {
 			if ($ours && !$this->clear($user)) {
 				return [$setFor, $signature];
 			}
@@ -83,17 +89,17 @@ class OutOfOfficeSync {
 		$requestId = (int)$wanted->getId();
 		[$status, $message, $replacement] = $this->texts($user, $wanted, $kind);
 		$wantedSignature = self::sign($wanted->getStartDate(), $wanted->getEndDate(), $status, $message, $replacement?->getUID());
-		if (!$ours) {
-			if ($setFor === $requestId) {
-				// The person changed or removed it during this leave
-				return [$setFor, null];
-			}
-			if ($existing !== null && $existing->getLastDay() >= $today) {
-				$this->logger->debug('Absence: the person set an out-of-office of their own, the leave is not added', ['app' => 'absence']);
-				return [null, null];
-			}
-		} elseif ($wantedSignature === $signature) {
+		if ($ours && $wantedSignature === $signature) {
 			return [$requestId, $signature];
+		}
+		if (!$ours && $existing === null && $setFor === $requestId) {
+			// The person removed it during this leave: it stays off
+			return [$setFor, null];
+		}
+		if (!$ours && $existing !== null && $existing->getLastDay() >= $today) {
+			// One of their own, or their changes to the app's, that has not ended
+			$this->logger->debug('Absence: the person set an out-of-office of their own, the leave is not added', ['app' => 'absence']);
+			return [$setFor === $requestId ? $setFor : null, null];
 		}
 		$service->createOrUpdateAbsence($user, $wanted->getStartDate(), $wanted->getEndDate(), $status, $message, $replacement?->getUID(), $replacement?->getDisplayName());
 		$this->coordinator->clearCache($uid);

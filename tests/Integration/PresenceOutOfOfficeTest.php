@@ -91,7 +91,7 @@ class PresenceOutOfOfficeTest extends TestCase {
 	}
 
 	public function testTheNextLeaveSetsTheOutOfOfficeWithTheReplacement(): void {
-		$request = $this->leave('annual', 3, 5, self::KIM);
+		$request = $this->leave('annual', 1, 5, self::KIM);
 
 		$this->presence()->reconcile(self::ROBIN);
 
@@ -142,7 +142,7 @@ class PresenceOutOfOfficeTest extends TestCase {
 	}
 
 	public function testMovedDatesMoveTheOutOfOffice(): void {
-		$request = $this->leave('annual', 2, 3);
+		$request = $this->leave('annual', 1, 3);
 		$this->presence()->reconcile(self::ROBIN);
 
 		$request->setEndDate($this->day(6));
@@ -164,6 +164,48 @@ class PresenceOutOfOfficeTest extends TestCase {
 		$this->presence()->reconcile(self::ROBIN);
 		self::assertSame('Out of office', Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getStatus());
 		Server::get(ConfigService::class)->setSickShownAsOutOfOffice(self::ROBIN, false);
+	}
+
+	public function testALeaveFurtherAheadLeavesTheOutOfOfficeFree(): void {
+		$request = $this->leave('annual', 2, 5);
+
+		$this->presence()->reconcile(self::ROBIN);
+		self::assertNull(Server::get(AbsenceService::class)->getAbsence(self::ROBIN), 'not before the day before it starts');
+
+		// Moved to start tomorrow, then away again
+		$request->setStartDate($this->day(1));
+		Server::get(LeaveRequestMapper::class)->update($request);
+		$this->presence()->reconcile(self::ROBIN);
+		self::assertSame('Vacations', Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getStatus());
+
+		$request->setStartDate($this->day(3));
+		Server::get(LeaveRequestMapper::class)->update($request);
+		$this->presence()->reconcile(self::ROBIN);
+		self::assertNull(Server::get(AbsenceService::class)->getAbsence(self::ROBIN));
+	}
+
+	public function testOnceTheirOwnHasEndedTheLeaveTakesTheOutOfOfficeBack(): void {
+		$this->leave('annual', 0, 5);
+		$this->presence()->reconcile(self::ROBIN);
+		$service = Server::get(AbsenceService::class);
+		// They used it for something else, which is over
+		$service->createOrUpdateAbsence($this->robin(), $this->day(-3), $this->day(-1), 'Conference', 'At a conference');
+
+		$this->presence()->reconcile(self::ROBIN);
+
+		self::assertSame('Vacations', $service->getAbsence(self::ROBIN)?->getStatus());
+	}
+
+	public function testAnOutOfOfficeTheyRemovedDuringTheLeaveStaysOff(): void {
+		$this->leave('annual', 0, 5);
+		$this->presence()->reconcile(self::ROBIN);
+		Server::get(AbsenceMapper::class)->deleteByUserId(self::ROBIN);
+		Server::get(\OCP\User\IAvailabilityCoordinator::class)->clearCache(self::ROBIN);
+
+		$this->presence()->reconcile(self::ROBIN);
+		$this->presence()->reconcile(self::ROBIN);
+
+		self::assertNull(Server::get(AbsenceService::class)->getAbsence(self::ROBIN));
 	}
 
 	public function testAnOutOfOfficeOfTheirOwnIsNeverReplaced(): void {

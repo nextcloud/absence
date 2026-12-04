@@ -1425,8 +1425,8 @@ of the `user_status` app and the status *Do not disturb*:
   office" instead of "Sick" as my status* (user config `sick_as_out_of_office`, off by
   default). It applies at once. The out-of-office below never says "Sick" either way.
 
-**Out-of-office.** The leave in force covering today, else the next one, is the
-person's out-of-office (the one of *Settings > Availability* that Mail, Talk and the
+**Out-of-office.** The leave in force covering today, else the one starting
+tomorrow, is the person's out-of-office (the one of *Settings > Availability* that Mail, Talk and the
 user status follow): its first and last day, the short status *Vacations* for annual
 leave and *Out of office* for everything else, sick leave included (the automatic
 replies of Mail can carry it outside the company), and the message "I'm out of office until <last day>."
@@ -1435,13 +1435,15 @@ is also set as the replacement. Both are in the person's language, the date in t
 locale. Neither names the leave type. The day after the last, the next leave takes
 its place, or it goes.
 
-- Nextcloud keeps one out-of-office per person. One the person set themselves that has
-  not ended is never replaced: the leave is then not added. One that has ended is
-  replaced.
+- Nextcloud keeps one out-of-office per person, so the leave takes it only from the
+  day before it starts, not when it is approved: until then it stays free for whatever
+  the person plans in between. One the person set themselves that has not ended is
+  never replaced: the leave is then not added. One that has ended is replaced.
 - The app recognises its own by a signature of what it wrote (`ooo_signature`). Once
-  the person changes or removes it, it is theirs for the rest of that leave
-  (`ooo_request` keeps which leave that was) and the app no longer touches it, not
-  even after the leave.
+  the person changes it, it is theirs and the app no longer touches it, not even after
+  the leave; once theirs has ended, the leave takes the out-of-office back. One they
+  removed during the leave stays off for that leave (`ooo_request` keeps which leave
+  that was).
 - There is no public API to write it: the app uses the dav app's `AbsenceService`
   from the container, the service behind the Availability settings. With the
   out-of-office hidden on the server (`IAvailabilityCoordinator::isEnabled()`) nothing
