@@ -1611,7 +1611,8 @@
                     "employeeRequestable",
                     "hrOnly",
                     "enabled",
-                    "sortOrder"
+                    "sortOrder",
+                    "parentKey"
                 ],
                 "properties": {
                     "id": {
@@ -1654,6 +1655,10 @@
                     "sortOrder": {
                         "type": "integer",
                         "format": "int64"
+                    },
+                    "parentKey": {
+                        "type": "string",
+                        "nullable": true
                     }
                 }
             },

@@ -10,6 +10,7 @@ namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\ResponseDefinitions;
 use OCP\IL10N;
@@ -24,9 +25,6 @@ use OCP\IUserManager;
  */
 class ReportService {
 	use DateRangeTrait;
-
-	/** Key of the leave type treated as sickness unless HR asks for another. */
-	private const SICK_LEAVE_KEY = 'sick';
 
 	public function __construct(
 		private BalanceService $balanceService,
@@ -243,7 +241,7 @@ class ReportService {
 		foreach ($this->leaveTypeMapper->findAll() as $type) {
 			$matches = $typeId !== null
 				? $type->getId() === $typeId
-				: $type->getKey() === self::SICK_LEAVE_KEY;
+				: $type->getKey() === LeaveType::SICK_KEY;
 			if ($matches) {
 				$types[] = [
 					'id' => $type->getId(),

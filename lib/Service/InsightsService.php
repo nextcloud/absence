@@ -10,6 +10,7 @@ namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\ResponseDefinitions;
 use OCP\IL10N;
@@ -30,7 +31,6 @@ use OCP\IUserManager;
  */
 class InsightsService {
 	private const ANNUAL_KEY = 'annual';
-	private const SICK_KEY = 'sick';
 	/** A person not off in this many days is surfaced as a well-being nudge. */
 	private const NEGLECTED_DAYS = 90;
 	/** How many rows the ranked lists return — enough to act on, not a data dump. */
@@ -395,7 +395,7 @@ class InsightsService {
 	private function sickTypeIds(): array {
 		$ids = [];
 		foreach ($this->leaveTypeMapper->findAll() as $type) {
-			if ($type->getKey() === self::SICK_KEY) {
+			if ($type->getKey() === LeaveType::SICK_KEY) {
 				$ids[] = $type->getId();
 			}
 		}

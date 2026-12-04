@@ -107,8 +107,8 @@ defineEmits<{
 
 const leaveTypesStore = useLeaveTypesStore()
 
-/** A leave type while it is edited: a new one has no id yet, and is enabled by the server */
-interface LeaveTypeForm extends Omit<LeaveType, 'id' | 'enabled'> {
+/** A leave type while it is edited: a new one has no id yet, and is enabled by the server, which also decides its parent */
+interface LeaveTypeForm extends Omit<LeaveType, 'id' | 'enabled' | 'parentKey'> {
 	id?: number
 	enabled?: boolean
 }

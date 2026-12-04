@@ -23,6 +23,7 @@ function type(id: number, enabled: boolean): LeaveType {
 		hrOnly: false,
 		enabled,
 		sortOrder: id,
+		parentKey: null,
 	}
 }
 const annual = type(1, true)

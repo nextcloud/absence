@@ -251,9 +251,28 @@ Configurable leave types. Seeded with defaults on install; HR/admin can add/edit
 | `special` | Special leave | false | true | false | true | true |
 
 The `hr_only` flag (§5.7) marks a type as confidential: recorded by HR and
-visible only to HR. Seeded confidential types: `maternity`, `work_prohibition`,
-`doctors_note`, `parental`, `child_sick` — added idempotently on update too (`SeedConfidentialLeaveTypes`),
+visible only to HR. Seeded confidential types, each under the parent HR picks it
+from in the Record absence dialog (§5.7):
+
+| key | label | parent |
+|-----|-------|--------|
+| `doctors_note` | Doctor's note | `sick` |
+| `child_sick` | Child sick leave | `sick` |
+| `work_prohibition` | Medical work prohibition | `sick` |
+| `maternity` | Maternity leave | `family` |
+| `parental` | Parental leave | `family` |
+| `caregiver` | Caregiver leave | `family` |
+
+`family` (*Family leave*, 👪) is the second parent and takes sick leave's flags:
+HR-recorded, no approval, no note, no replacement, not against the balance, and
+not `hr_only`, so others see "Family leave" where they would see "Sick leave".
+These seven are added idempotently on update too (`SeedConfidentialLeaveTypes`),
 so existing installations receive them without touching HR customisations.
+
+The parent is no column: `LeaveType::getParentKey()` maps the seeded keys above,
+any other `hr_only` type HR adds sits under `sick`, and a type that is not
+`hr_only` (or is `sick` or `family` itself) has none. The API sends it as
+`parentKey` on every type, so the client holds no list of its own.
 
 ### 3.3 Granularity
 
@@ -707,8 +726,8 @@ employees — sick leave is the canonical example (`employee_requestable = false
 ### 5.7 Confidential leave types (HR-only visibility)
 
 Some absence categories are nobody's business but HR's: **maternity leave**,
-**parental leave**, **child sick leave**, a **medical work prohibition**
-(Beschäftigungsverbot) and a **doctor's note** are seeded (§3.2), all flagged `hr_only`. HR can add, rename or disable such
+**parental leave**, **caregiver leave**, **child sick leave**, a **medical work
+prohibition** (Beschäftigungsverbot) and a **doctor's note** are seeded (§3.2), all flagged `hr_only`. HR can add, rename or disable such
 types like any other; the API refuses an `hr_only` type that is self-requestable
 (the invariant is what makes the visibility rules below coherent).
 
@@ -749,13 +768,19 @@ Rules, enforced server-side at every surface:
   the current type. HR can clear the reason in
   the edit that changes the type.
 - **Presentation:** in the Record absence dialog the confidential categories do
-  not appear as top-level leave types. HR picks **Sick leave** and a *Category*
-  sub-select appears — *General sick leave* (default), *Child sick leave*,
-  *Maternity leave*, *Parental leave*, *Medical work prohibition*, *Doctor's note*. The chosen category's type id is
+  not appear as top-level leave types. HR picks their parent (`parentKey`, §3.2)
+  and a *Category* sub-select appears: under **Sick leave** *General sick leave*
+  (default), *Medical work prohibition*, *Doctor's note*, *Child sick leave*;
+  under **Family leave** *General family leave* (default), *Maternity leave*,
+  *Parental leave*, *Caregiver leave*. The chosen category's type id is
   what gets stored, so everything downstream (statistics, sick-leave report,
-  exports, confidentiality) still works per type. Editing a confidential record
-  re-opens as Sick leave + its category. Should no type keyed `sick` exist, the
-  confidential types fall back to being listed directly.
+  exports, confidentiality) still works per type, and moving a type to another
+  parent changes no record. Editing a confidential record re-opens as its parent
+  + its category. Should the parent not exist or be disabled, its confidential
+  types fall back to being listed directly.
+- **Sick figures count the type keyed `sick` only**: the sick-leave report, the
+  sick days of the profile and the employees list, and the Insights ranking
+  leave out every category, under sick leave and under family leave alike.
 - **The type list itself is filtered**: non-HR clients never receive the
   confidential types in `GET /api/v1/leave-types` or the SPA bootstrap payload —
   the names are the sensitive part.
@@ -1832,7 +1857,7 @@ cookie is enough.
 - `GET  /api/v1/reports/trends`: aggregated stats for charts.
 - `GET  /api/v1/reports/sick-leave`: sick-leave overview, every employee sorted by days
   lost (the view shows no rank numbers). Counts the leave type keyed `sick` by
-  default; `typeId` counts another type instead, which the *Sick leave* view exposes
+  default, without its categories and without family leave (§5.7); `typeId` counts another type instead, which the *Sick leave* view exposes
   as a type picker labelled *Leave type counted*, starting on the type keyed `sick`. The response carries
   the types it aggregated, so the page can name what it is counting rather than
   implying "sickness" is a fixed concept — and can say so plainly when an instance has
@@ -2035,7 +2060,8 @@ NcContent(app-name="absence")
   for none, removes the stored one (`replacementUid: ''`).
 - **Record absence** (HR only) — the *same* dialog opened in **HR mode** from the HR
   nav: adds an **employee search** (`NcSelect` with user autocomplete) and offers *all*
-  enabled types (including sick), starting on **Sick leave** when that type is enabled;
+  enabled types (including sick), starting on **Sick leave** when that type is enabled,
+  with the confidential types as categories of sick or family leave (§5.7);
   the balance preview is hidden (it's another person's
   leave). The primary button reads **"Record absence"** (not "Send request": there is no
   request/approval flow). Submitting posts `employeeUid` and books the leave directly
@@ -2660,3 +2686,9 @@ Recorded during the build so the spec matches the code:
   whole instance on the Settings page. The out-of-office and the working hours have no
   public API to write them: the app uses the dav app's services. The confidential sick kinds show as *Out sick* like sick leave
   itself, unless the person switches their status to *Out of office* on their profile.
+- **Family leave** (§3.2, §5.7): every confidential type used to be a category of
+  sick leave, maternity and parental leave included. A seeded `family` type now
+  holds maternity, parental and the new caregiver leave; doctor's note, child sick
+  leave and the work prohibition stay under sick leave. Existing records keep their
+  type: only where the dialog lists them moved. Sick figures never counted the
+  categories, so they are unchanged.

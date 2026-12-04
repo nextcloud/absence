@@ -61,11 +61,11 @@
 				</NcSelect>
 			</div>
 
-			<div v-if="showSickCategories" class="dialog__field">
+			<div v-if="showCategories" class="dialog__field">
 				<label class="dialog__label">{{ t('absence', 'Category') }}</label>
 				<NcSelect
-					v-model="sickCategory"
-					:options="sickCategoryOptions"
+					v-model="category"
+					:options="categoryOptions"
 					label="label"
 					:clearable="false"
 					:aria-label-combobox="t('absence', 'Category')">
@@ -275,6 +275,7 @@ import { serverMessage } from '../utils/errors.ts'
 import { formatRegionCode, makeHolidayChecker } from '../utils/holidays.ts'
 import { missingYears } from '../utils/holidayYears.ts'
 import { latestOnly } from '../utils/latest.ts'
+import { categoriesOf, parentType, topLevelTypes } from '../utils/leaveTypeGroups.ts'
 import { formatNumber } from '../utils/locale.ts'
 import { namesAndMore, replacementSuggestions } from '../utils/people.ts'
 import { defaultLeaveType, estimateMismatch, isStoredRange, prefilledWorkingDays } from '../utils/prefill.ts'
@@ -297,8 +298,8 @@ const leaveTypesStore = useLeaveTypesStore()
 const sessionStore = useSessionStore()
 const requestsStore = useRequestsStore()
 
-/** An entry of the category picker under sick leave: a null id is plain sick leave */
-interface SickCategoryOption {
+/** An entry of the category picker under sick or family leave: a null id is the parent type itself */
+interface CategoryOption {
 	id: number | null
 	icon: string
 	label: string
@@ -306,7 +307,7 @@ interface SickCategoryOption {
 }
 
 const selectedType = ref<LeaveType | null>(null)
-const sickCategory = ref<SickCategoryOption | null>(null)
+const category = ref<CategoryOption | null>(null)
 const disability = ref(false)
 const startIso = ref<string | null>(null)
 const endIso = ref<string | null>(null)
@@ -366,9 +367,6 @@ const submitLabel = computed(() => {
 	return props.hrMode ? t('absence', 'Record absence') : t('absence', 'Send request')
 })
 
-/** The type keyed 'sick' that the confidential categories nest under. */
-const sickType = computed<LeaveType | null>(() => leaveTypesStore.enabledLeaveTypes.find((type) => type.key === 'sick' && type.enabled) || null)
-
 /** The enabled types, and the type of the request being edited even when it was disabled since. */
 const offeredTypes = computed<LeaveType[]>(() => offeredLeaveTypes(leaveTypesStore.enabledLeaveTypes, leaveTypesStore.leaveTypes, props.request))
 
@@ -377,23 +375,19 @@ const typeOptions = computed<LeaveType[]>(() => {
 	// HR correcting an existing record needs the same full list — otherwise the
 	// record's own type (sick) is missing from the picker it is preselected in.
 	if (props.hrMode || (isEdit.value && sessionStore.session.isHr)) {
-		// Confidential categories (hrOnly) are picked as a sub-option of sick
-		// leave, not as top-level types — unless no sick type exists to hang
-		// them off, in which case they stay listed directly.
-		return offeredTypes.value.filter((type) => !type.hrOnly || !sickType.value)
+		// Confidential categories are picked under sick or family leave, not
+		// as top-level types, unless their parent is not there to hang them off.
+		return topLevelTypes(offeredTypes.value)
 	}
 	return offeredLeaveTypes(leaveTypesStore.requestableLeaveTypes, leaveTypesStore.leaveTypes, props.request)
 })
 
-/** Confidential (HR-only) types — the server only sends these to HR. */
-const confidentialCategories = computed<LeaveType[]>(() => offeredTypes.value.filter((type) => type.hrOnly))
+/** The confidential (HR-only) types under the selected one: the server only sends these to HR. */
+const categories = computed<LeaveType[]>(() => selectedType.value ? categoriesOf(selectedType.value, offeredTypes.value) : [])
 
-const showSickCategories = computed<boolean>(() => {
+const showCategories = computed<boolean>(() => {
 	return (props.hrMode || (isEdit.value && sessionStore.session.isHr === true))
-		&& confidentialCategories.value.length > 0
-		&& selectedType.value !== null
-		&& sickType.value !== null
-		&& selectedType.value.id === sickType.value.id
+		&& categories.value.length > 0
 })
 
 /**
@@ -406,10 +400,17 @@ const showDisability = computed<boolean>(() => {
 		&& selectedType.value.key === 'annual'
 })
 
-const sickCategoryOptions = computed<[SickCategoryOption, ...SickCategoryOption[]]>(() => {
+const categoryOptions = computed<[CategoryOption, ...CategoryOption[]]>(() => {
+	const parent = selectedType.value
+	let general = parent ? parent.label : ''
+	if (parent?.key === 'sick') {
+		general = t('absence', 'General sick leave')
+	} else if (parent?.key === 'family') {
+		general = t('absence', 'General family leave')
+	}
 	return [
-		{ id: null, icon: sickType.value ? sickType.value.icon : '🤒', label: t('absence', 'General sick leave'), enabled: true },
-		...confidentialCategories.value.map((c) => ({ id: c.id, icon: c.icon, label: c.label, enabled: c.enabled })),
+		{ id: null, icon: parent ? parent.icon : '', label: general, enabled: true },
+		...categories.value.map((c) => ({ id: c.id, icon: c.icon, label: c.label, enabled: c.enabled })),
 	]
 })
 
@@ -657,12 +658,14 @@ const canSubmit = computed(() => {
 })
 
 watch(selectedType, () => {
-	// Leaving "Sick leave" abandons any picked confidential category;
-	// arriving on it starts from the explicit default, never an empty field.
-	if (!showSickCategories.value) {
-		sickCategory.value = null
-	} else if (!sickCategory.value) {
-		sickCategory.value = sickCategoryOptions.value[0]
+	// Leaving sick or family leave abandons any picked confidential category;
+	// arriving on one starts from the explicit default, never an empty field,
+	// and keeps the category a record being edited opened with.
+	const picked = category.value
+	if (!showCategories.value) {
+		category.value = null
+	} else if (!picked || picked.id === null || !categories.value.some((c) => c.id === picked.id)) {
+		category.value = categoryOptions.value[0]
 	}
 })
 
@@ -922,10 +925,11 @@ async function initFromProps() {
 	const request = props.request
 	if (request) {
 		const requestType = offeredTypes.value.find((x) => x.id === request.typeId) || null
-		if (requestType && requestType.hrOnly && sickType.value) {
-			// A confidential record edits as "Sick leave" + its category.
-			selectedType.value = sickType.value
-			sickCategory.value = { id: requestType.id, icon: requestType.icon, label: requestType.label, enabled: requestType.enabled }
+		const parent = requestType ? parentType(requestType, offeredTypes.value) : null
+		if (requestType && parent) {
+			// A confidential record edits as its parent (sick or family leave) + its category.
+			selectedType.value = parent
+			category.value = { id: requestType.id, icon: requestType.icon, label: requestType.label, enabled: requestType.enabled }
 		} else {
 			// A type this page does not know stays unpicked: preselecting another one would save it.
 			selectedType.value = requestType
@@ -1026,8 +1030,8 @@ async function submit() {
 	// Read before the request is sent: the dates stay editable while it runs
 	const rest = pendingRest.value
 	const form: RequestFormValues = {
-		typeId: (showSickCategories.value && sickCategory.value && sickCategory.value.id !== null)
-			? sickCategory.value.id
+		typeId: (showCategories.value && category.value && category.value.id !== null)
+			? category.value.id
 			: type.id,
 		startDate,
 		endDate,

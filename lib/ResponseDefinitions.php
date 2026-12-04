@@ -449,6 +449,7 @@ namespace OCA\Absence;
  *     hrOnly: bool,
  *     enabled: bool,
  *     sortOrder: int,
+ *     parentKey: ?string,
  * }
  *
  * @psalm-type AbsenceHoliday = array{
