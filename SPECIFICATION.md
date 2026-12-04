@@ -174,8 +174,9 @@ calendar forever, with an empty allowance and nothing to show.
   logs an error — failing closed would silently freeze leave booking for the whole
   company.
 - **Disabled accounts are people who left.** They stay employees for their records:
-  HR still sees them on the Employees page (marked *Account disabled*, with a
-  filter), can open, correct and record their leave, finds them in the people
+  HR still sees them on the Employees page under their own *Account disabled*
+  filter (the other filters and their counts leave them out, and their rows are
+  dimmed), can open, correct and record their leave, finds them in the people
   picker, and exports them with the requests. Nothing about the people working here
   now counts them: they are left out of Insights and every report (balances
   included), coverage, the team calendar, the pickers of everyone but HR, the
