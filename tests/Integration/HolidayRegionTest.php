@@ -88,7 +88,13 @@ class HolidayRegionTest extends TestCase {
 	public function testTheUpgradeRemovesEmptyValuesStoredBefore(): void {
 		Server::get(IUserConfig::class)->setValueString(self::UID, ConfigService::APP_ID, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'DE');
 		$db = Server::get(IDBConnection::class);
-		$db->insertIfNotExist('*PREFIX*preferences', ['userid' => self::UID, 'appid' => ConfigService::APP_ID, 'configkey' => ConfigLexicon::KEY_HOLIDAY_REGION, 'configvalue' => '']);
+		$qb = $db->getQueryBuilder();
+		$qb->insert('preferences')->values([
+			'userid' => $qb->createNamedParameter(self::UID),
+			'appid' => $qb->createNamedParameter(ConfigService::APP_ID),
+			'configkey' => $qb->createNamedParameter(ConfigLexicon::KEY_HOLIDAY_REGION),
+			'configvalue' => $qb->createNamedParameter(''),
+		])->executeStatement();
 
 		(new Version1025Date20261204090000($db))->postSchemaChange($this->createMock(IOutput::class), static fn () => null, []);
 		Server::get(IUserConfig::class)->clearCache(self::UID);
