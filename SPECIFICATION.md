@@ -1367,7 +1367,7 @@ refused.
      `TRANSP: TRANSPARENT` on every event): Sabre's free/busy lookup
      (`Schedule\Plugin::getFreeBusyForEmail()`) skips transparent calendars and the
      free/busy generator skips transparent events, so colleagues' leave never makes
-     anybody busy.
+     anybody busy. Its default colour is a darker shade of the personal calendar's, so the two read apart; each person can still pick their own.
 - **Cost:** one read of the team calendar costs a fixed number of queries: the leave
   in the window, the employees with their display names (one read of the employees
   group, `EmployeeDirectory::displayNames()`), their contracts and the leave types. Event ETags are a

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Tests\Unit\DAV;
 
+use OCA\Absence\DAV\PersonalCalendar;
 use OCA\Absence\DAV\TeamCalendar;
 use OCA\Absence\Service\CalendarService;
 use PHPUnit\Framework\TestCase;
@@ -58,6 +59,15 @@ class TeamCalendarTest extends TestCase {
 				self::addToAssertionCount(1);
 			}
 		}
+	}
+
+	public function testItsColourIsADarkerShadeOfThePersonalOne(): void {
+		$color = '{http://apple.com/ns/ical/}calendar-color';
+		$team = $this->calendar()->getProperties([$color])[$color];
+		$personal = (new PersonalCalendar(self::PRINCIPAL, 'alice', $this->createMock(CalendarService::class)))->getProperties([$color])[$color];
+		$lightness = static fn (string $hex): int => array_sum(array_map('hexdec', str_split(ltrim($hex, '#'), 2)));
+
+		self::assertLessThan($lightness($personal), $lightness($team));
 	}
 
 	public function testItNeverMakesItsOwnerBusy(): void {
