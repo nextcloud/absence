@@ -12,6 +12,7 @@ use OCA\Absence\Db\ContractPeriodMapper;
 use OCA\Absence\Db\EmployeeChange;
 use OCA\Absence\Db\EmployeeChangeMapper;
 use OCA\Absence\Db\EmploymentMapper;
+use OCA\Absence\Service\AuditLog;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
@@ -66,7 +67,7 @@ class EmployeeServiceTest extends TestCase {
 			$this->createMock(ConfigService::class),
 			$this->clockAtRealTime(),
 			$this->createMock(IDBConnection::class),
-			$dispatcher,
+			new AuditLog($this->createMock(IDBConnection::class), $dispatcher),
 			$this->notifications,
 			$this->createMock(HolidayService::class),
 			$this->createMock(IL10N::class),

@@ -18,6 +18,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\ActivityPublisher;
+use OCA\Absence\Service\AuditLog;
 use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
@@ -25,7 +26,6 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\EntitlementValidator;
-use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
@@ -117,7 +117,7 @@ class CarryOverTest extends TestCase {
 			Server::get(IDBConnection::class),
 			$l,
 			Server::get(LoggerInterface::class),
-			Server::get(IEventDispatcher::class),
+			Server::get(AuditLog::class),
 		);
 	}
 

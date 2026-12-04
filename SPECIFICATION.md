@@ -1438,6 +1438,11 @@ activity entry from it, as all of them lead to a page they cannot open.
   request/approve/reject, escalate, comment), attachments, entitlement changes,
   bulk-set, carry-over rollover/expiry, leave import (§6.5), leave-type and holiday
   changes, admin-config changes, manager changes (§2.1), and GDPR user-data purge.
+  An entry is written once its change is saved: inside a larger save, like the
+  employees JSON (§6.4) or the entitlement import (§6.3), entries wait for the
+  whole of it and are dropped when it is rolled back (`AuditLog`). One change
+  writes one entry: the holidays switch (§7.2) writes the holiday line, not the
+  generic setting line as well.
   - The trace of an exception the app logs carries the arguments of each call,
     unless PHP's `zend.exception_ignore_args` is on. The parameters that carry what
     people wrote (reasons, notes, comments, the leave import list, attachment file

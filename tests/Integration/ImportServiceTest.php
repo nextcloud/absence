@@ -12,7 +12,9 @@ use OCA\Absence\Command\ImportEntitlements;
 use OCA\Absence\Db\EntitlementEventMapper;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ImportService;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUserManager;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -79,6 +81,25 @@ class ImportServiceTest extends TestCase {
 		self::assertCount(1, $history);
 		self::assertSame(25.0, $history[0]->getNewValue());
 		self::assertNull($history[0]->getActorUid());
+	}
+
+	public function testAnImportRolledBackLeavesNothingInTheAuditLog(): void {
+		$plan = Server::get(ImportService::class)->plan("user,base_days,year\n" . self::UID . ',25,2025', 2025);
+		// A row that fails once the first one is saved, like a type deleted in between
+		$plan[] = ['uid' => 'itest-import-nobody'] + $plan[0];
+		$messages = [];
+		Server::get(IEventDispatcher::class)->addListener(CriticalActionPerformedEvent::class, static function (CriticalActionPerformedEvent $event) use (&$messages): void {
+			$messages[] = $event->getLogMessage();
+		});
+
+		try {
+			Server::get(ImportService::class)->apply($plan, null);
+			self::fail('The second row is refused');
+		} catch (ValidationException) {
+		}
+
+		self::assertSame([], Server::get(EntitlementEventMapper::class)->findForEmployee(self::UID));
+		self::assertSame([], $messages);
 	}
 
 	public function testARowWithMoreFieldsThanTheHeaderIsRefused(): void {

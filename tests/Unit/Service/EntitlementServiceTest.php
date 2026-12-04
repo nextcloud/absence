@@ -16,6 +16,7 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ActivityPublisher;
+use OCA\Absence\Service\AuditLog;
 use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
@@ -78,7 +79,7 @@ class EntitlementServiceTest extends TestCase {
 			$this->createMock(IDBConnection::class),
 			$this->l10nMock(),
 			$this->logger,
-			$this->dispatcher,
+			new AuditLog($this->createMock(IDBConnection::class), $this->dispatcher),
 		);
 	}
 

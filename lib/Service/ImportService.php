@@ -42,6 +42,7 @@ class ImportService {
 		private LeaveTypeMapper $leaveTypeMapper,
 		private EmployeeDirectory $employees,
 		private IDBConnection $db,
+		private AuditLog $audit,
 		private IUserManager $userManager,
 	) {
 	}
@@ -155,9 +156,11 @@ class ImportService {
 				$applied++;
 			}
 			$this->db->commit();
+			$this->audit->flush();
 			return $applied;
 		} catch (\Throwable $e) {
 			$this->db->rollBack();
+			$this->audit->discard();
 			throw $e;
 		}
 	}

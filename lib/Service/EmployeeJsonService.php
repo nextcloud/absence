@@ -56,6 +56,7 @@ class EmployeeJsonService {
 		private BalanceService $balances,
 		private IUserManager $userManager,
 		private IDBConnection $db,
+		private AuditLog $audit,
 		private IL10N $l,
 	) {
 	}
@@ -169,8 +170,10 @@ class EmployeeJsonService {
 			$this->db->commit();
 		} catch (\Throwable $e) {
 			$this->db->rollBack();
+			$this->audit->discard();
 			throw $e;
 		}
+		$this->audit->flush();
 		return $plan;
 	}
 

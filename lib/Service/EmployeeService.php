@@ -19,10 +19,8 @@ use OCA\Absence\Db\EmploymentMapper;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 
 /**
  * The contract data HR keeps per employee (§6.4): start and end date, and the
@@ -47,7 +45,7 @@ class EmployeeService {
 		private ConfigService $config,
 		private ClockService $clock,
 		private IDBConnection $db,
-		private IEventDispatcher $dispatcher,
+		private AuditLog $audit,
 		private NotificationService $notifications,
 		private HolidayService $holidays,
 		private IL10N $l,
@@ -176,9 +174,9 @@ class EmployeeService {
 			throw $e;
 		}
 		$this->contracts[$uid] = $after;
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+		$this->audit->record(
 			'Contract of %s changed by %s', [$uid, $actor ?? 'occ'],
-		));
+		);
 		return $after;
 	}
 
@@ -204,9 +202,9 @@ class EmployeeService {
 			ConfigLexicon::KEY_HOLIDAY_REGION => $region,
 		]);
 		$this->recordRegionChange($uid, $before, $code, $actor);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+		$this->audit->record(
 			'Region code of %s changed by %s', [$uid, $actor ?? 'occ'],
-		));
+		);
 	}
 
 	/**
@@ -239,9 +237,9 @@ class EmployeeService {
 			return;
 		}
 		$this->record($uid, EmployeeChange::MANAGER, $before, $after, $actor);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+		$this->audit->record(
 			'Manager of %s changed from "%s" to "%s" by %s', [$uid, implode(',', $before), implode(',', $after), $actor ?? 'system'],
-		));
+		);
 		if ($actor !== null) {
 			$this->notifications->notifyManagerChanged($uid, $before, $after, $actor);
 		}
