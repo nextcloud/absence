@@ -25,6 +25,10 @@ use Sabre\VObject\Component\VCalendar;
  * {@see teamEvents()}.
  */
 class CalendarService {
+	/** The weekdays someone can be marked as not working on: a weekend off is no news */
+	private const WORKWEEK = [1, 2, 3, 4, 5];
+	private const BYDAY = [1 => 'MO', 2 => 'TU', 3 => 'WE', 4 => 'TH', 5 => 'FR'];
+
 	public function __construct(
 		private ConfigService $config,
 		private LeaveRequestMapper $requestMapper,
@@ -34,6 +38,7 @@ class CalendarService {
 		private PermissionService $permission,
 		private EmployeeDirectory $employees,
 		private ClockService $clock,
+		private EmployeeService $contracts,
 	) {
 	}
 
@@ -94,8 +99,8 @@ class CalendarService {
 	/**
 	 * The events of the viewer's team calendar, by object name: one all-day
 	 * event per leave in force of an employee that overlaps the previous, the
-	 * current or the next year. They are transparent, so they never make the
-	 * viewer busy.
+	 * current or the next year, and a weekly one for the weekdays someone does
+	 * not work. They are transparent, so they never make the viewer busy.
 	 *
 	 * @return array<string, array{ics: string, lastModified: int|null}>
 	 */
@@ -108,7 +113,7 @@ class CalendarService {
 		$names = $this->employees->activeDisplayNames();
 		$l = $this->personalL10n($uid);
 		$reveal = $this->config->getSharedCalendarVisibility() === ConfigService::VISIBILITY_REVEAL;
-		$events = [];
+		$events = $this->daysOffEvents($names, ($year - 1) . '-01-01', ($year + 1) . '-12-31', $l);
 		foreach ($requests as $request) {
 			$name = $names[$request->getEmployeeUid()] ?? null;
 			if ($name === null) {
@@ -119,6 +124,55 @@ class CalendarService {
 				'ics' => $this->buildIcs($request, $eventUid, $this->teamTitle($request, $name, $l, $reveal), 'TRANSPARENT'),
 				'lastModified' => $request->getUpdatedAt()?->getTimestamp(),
 			];
+		}
+		return $events;
+	}
+
+	/**
+	 * "Name · Not working" on the weekdays, Monday to Friday, a contract period
+	 * leaves out, repeating weekly from the period's first day to the day before
+	 * the next one, within the window. Not bounded by the contract end: that date
+	 * stays with the person, their manager and HR (§6.4).
+	 *
+	 * @param array<string, string> $names the active employees, uid => display name
+	 * @return array<string, array{ics: string, lastModified: int|null}>
+	 */
+	private function daysOffEvents(array $names, string $windowStart, string $windowEnd, \OCP\IL10N $l): array {
+		$uids = array_map('strval', array_keys($names));
+		$this->contracts->preload($uids);
+		$events = [];
+		foreach ($uids as $uid) {
+			$periods = $this->contracts->getContract($uid)['periods'];
+			foreach ($periods as $i => $period) {
+				$off = array_values(array_diff(self::WORKWEEK, $period['weekdays']));
+				$first = max($period['from'], $windowStart);
+				$last = isset($periods[$i + 1])
+					? min((new \DateTimeImmutable($periods[$i + 1]['from']))->modify('-1 day')->format('Y-m-d'), $windowEnd)
+					: $windowEnd;
+				if ($off === []) {
+					continue;
+				}
+				$start = new \DateTimeImmutable($first);
+				while (!in_array((int)$start->format('N'), $off, true)) {
+					$start = $start->modify('+1 day');
+				}
+				if ($start->format('Y-m-d') > $last) {
+					continue;
+				}
+				$eventUid = 'absence-off-' . md5($uid . '/' . $period['from']);
+				$vcalendar = new VCalendar();
+				$vevent = $vcalendar->add('VEVENT', [
+					'UID' => $eventUid,
+					'SUMMARY' => $names[$uid] . ' · ' . $l->t('Not working'),
+					'TRANSP' => 'TRANSPARENT',
+					// Stable, so the ETag only changes with the period
+					'DTSTAMP' => new \DateTimeImmutable($period['from'], new \DateTimeZone('UTC')),
+				]);
+				$vevent->add('DTSTART', $start, ['VALUE' => 'DATE']);
+				$vevent->add('DTEND', $start->modify('+1 day'), ['VALUE' => 'DATE']);
+				$vevent->add('RRULE', 'FREQ=WEEKLY;BYDAY=' . implode(',', array_map(static fn (int $day): string => self::BYDAY[$day], $off)) . ';UNTIL=' . str_replace('-', '', $last));
+				$events[$eventUid . '.ics'] = ['ics' => $vcalendar->serialize(), 'lastModified' => null];
+			}
 		}
 		return $events;
 	}

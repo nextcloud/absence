@@ -16,6 +16,7 @@ use OCA\Absence\Service\CalendarService;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
+use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PermissionService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IL10N;
@@ -37,6 +38,8 @@ class CalendarServiceTest extends TestCase {
 	private PermissionService&MockObject $permission;
 	private EmployeeDirectory&MockObject $employees;
 	private ClockService&MockObject $clock;
+	/** @var array<string, list<array{from: string, weekdays: list<int>, percent: ?int}>> uid => contract periods */
+	private array $periods = [];
 	private IFactory&MockObject $l10nFactory;
 	/** @var array<string, string> translations of the viewer's language */
 	private array $translations = [];
@@ -83,6 +86,8 @@ class CalendarServiceTest extends TestCase {
 			$user->method('getUID')->willReturn($uid);
 			return $user;
 		});
+		$contracts = $this->createMock(EmployeeService::class);
+		$contracts->method('getContract')->willReturnCallback(fn (string $uid): array => ['start' => null, 'end' => '2026-09-30', 'periods' => $this->periods[$uid] ?? []]);
 		return new CalendarService(
 			$this->config,
 			$this->requestMapper,
@@ -92,6 +97,7 @@ class CalendarServiceTest extends TestCase {
 			$this->permission,
 			$this->employees,
 			$this->clock,
+			$contracts,
 		);
 	}
 
@@ -201,5 +207,41 @@ class CalendarServiceTest extends TestCase {
 
 		self::assertSame($expected, $service->hasTeamCalendar(self::VIEWER));
 		self::assertSame($expected ? ['absence-team-1.ics'] : [], array_keys($service->teamEvents(self::VIEWER)));
+	}
+
+	public function testTheWeekdaysSomeoneDoesNotWorkRepeatWeeklyPerContractPeriod(): void {
+		$this->translations = ['Not working' => 'Nicht da'];
+		$this->requestMapper->method('findInForceBetween')->willReturn([]);
+		$this->periods = [
+			'alice' => [
+				['from' => '2023-03-01', 'weekdays' => [1, 2, 3], 'percent' => 60],
+				['from' => '2024-02-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+				['from' => '2025-03-01', 'weekdays' => [1, 2, 3], 'percent' => 60],
+				['from' => '2026-07-01', 'weekdays' => [1, 2, 3, 4], 'percent' => 80],
+			],
+			'bob' => [['from' => '2020-01-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]],
+			'zoe' => [['from' => '2020-01-01', 'weekdays' => [1], 'percent' => 20]],
+		];
+
+		$events = array_values($this->teamEvents());
+
+		self::assertSame([
+			['20250306', 'FREQ=WEEKLY;BYDAY=TH,FR;UNTIL=20260630'],
+			['20260703', 'FREQ=WEEKLY;BYDAY=FR;UNTIL=20271231'],
+		], array_map(static fn ($event): array => [(string)$event->DTSTART, (string)$event->RRULE], $events));
+		foreach ($events as $event) {
+			self::assertSame('Alice Example · Nicht da', (string)$event->SUMMARY);
+			self::assertSame('TRANSPARENT', (string)$event->TRANSP);
+		}
+	}
+
+	public function testTheDaysOffDoNotTellWhenTheContractEnds(): void {
+		$this->requestMapper->method('findInForceBetween')->willReturn([]);
+		$this->periods = ['alice' => [['from' => '2026-01-05', 'weekdays' => [1, 2, 3, 4], 'percent' => 80]]];
+
+		$event = array_values($this->teamEvents())[0];
+
+		self::assertSame('FREQ=WEEKLY;BYDAY=FR;UNTIL=20271231', (string)$event->RRULE);
+		self::assertSame($event->serialize(), array_values($this->teamEvents())[0]->serialize());
 	}
 }

@@ -1285,7 +1285,12 @@ refused.
      of next year: the leave colleagues plan around, next year's bookings included,
      without the calendar becoming everybody's absence history. Titles read
      "Name · Absent", or "Name · <type>" when the admin reveals the type (§12), never
-     with a confidential type (§5.7), in the viewer's language. Only the owner reads
+     with a confidential type (§5.7), in the viewer's language. It also shows the
+     weekdays, Monday to Friday, someone's contract period leaves out (§6.4), as
+     "Name · Not working": one all-day event per period, repeating weekly
+     (`RRULE:FREQ=WEEKLY;BYDAY=…`) from the period's first day in the window to the
+     day before the next period, or the end of the window. The contract end date is
+     not used, as it stays with the person, their manager and HR. Only the owner reads
      it, not their calendar delegates: a delegate's access follows the owner's, and
      would show every colleague's leave to people who need not be employees or HR
      themselves. It is transparent (`schedule-calendar-transp: transparent`, and
@@ -1295,7 +1300,7 @@ refused.
      anybody busy.
 - **Cost:** one read of the team calendar costs a fixed number of queries: the leave
   in the window, the employees with their display names (one read of the employees
-  group, `EmployeeDirectory::displayNames()`) and the leave types. Event ETags are a
+  group, `EmployeeDirectory::displayNames()`), their contracts and the leave types. Event ETags are a
   hash of the event, which changes only with the leave, its title or the settings
   behind the title, and `getctag` is a hash of all of them.
 - **The stored team calendar of earlier versions** lived under
