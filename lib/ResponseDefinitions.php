@@ -417,6 +417,7 @@ namespace OCA\Absence;
  *     changes: list<AbsenceEmployeesJsonChange>,
  *     unchanged: int,
  *     errors: list<array{line: ?int, entry: ?int, message: string}>,
+ *     fingerprint: ?string,
  * }
  *
  * @psalm-type AbsenceRegionReminderPerson = array{

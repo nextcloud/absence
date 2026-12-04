@@ -187,7 +187,8 @@ export default {
 	listEmployees: (year: number) => ocsGet<EmployeeList>('/employees', { year }),
 	// Everybody's region code, dates and contract as JSON, checked (dryRun) or written
 	exportEmployeesJson: () => ocsGet<EmployeesJsonExport>('/employees/json'),
-	importEmployeesJson: (json: string, dryRun: boolean) => ocsPost<EmployeesJsonPlan>('/employees/json', { json, dryRun }),
+	// Applying sends the `fingerprint` of the review: the server answers 409 if the list or the data changed since
+	importEmployeesJson: (json: string, dryRun: boolean, fingerprint?: string) => ocsPost<EmployeesJsonPlan>('/employees/json', { json, dryRun, fingerprint }),
 	// HR reminds the people without a region code; dryRun only says who
 	remindMissingRegion: (dryRun: boolean) => ocsPost<RegionReminder>('/employees/remind', { dryRun }),
 
