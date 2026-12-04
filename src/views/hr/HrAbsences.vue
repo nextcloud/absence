@@ -92,7 +92,6 @@
 					:key="r.id"
 					:request="r"
 					:showEmployee="true"
-					:available="availableFor(r)"
 					:active="requestsStore.selectedId === r.id"
 					@select="requestsStore.select($event)" />
 			</TransitionGroup>
@@ -148,7 +147,6 @@ import api from '../../services/api.ts'
 import { useLeaveTypesStore } from '../../stores/leaveTypes.ts'
 import { useRequestsStore } from '../../stores/requests.ts'
 import { useSessionStore } from '../../stores/session.ts'
-import { availableByEmployeeAndType } from '../../utils/balances.ts'
 import { openRecordKey } from '../../utils/injectionKeys.ts'
 import { yearFromQuery } from '../../utils/numbers.ts'
 import { statusMeta } from '../../utils/status.ts'
@@ -192,7 +190,6 @@ const importing = ref(false)
 // Bumped on every reload; a fetch whose seq is stale on return is discarded.
 let reloadSeq = 0
 // employeeUid|typeId => available days, for the selected year.
-const balances = shallowRef<Record<string, number>>({})
 const rows = shallowRef<LeaveRequest[]>([])
 const hasMore = ref(false)
 const employee = shallowRef<UserRef | null>(presetEmployee)
@@ -313,7 +310,7 @@ async function onEmployeeSearch(search: string): Promise<void> {
 }
 
 /**
- * Loads the first page of the filtered list, then the balances.
+ * Loads the first page of the filtered list.
  */
 async function reload(): Promise<void> {
 	// Guard against overlapping reloads (rapid filter changes): a slow earlier
@@ -345,49 +342,6 @@ async function reload(): Promise<void> {
 			loading.value = false
 		}
 	}
-	if (seq === reloadSeq) {
-		await loadBalances()
-	}
-}
-
-/**
- * Remaining days per employee and leave type, indexed for the rows above.
- *
- * One batched report rather than a lookup per row — the server computes every
- * employee's balances in a fixed number of queries, which a request per
- * visible absence would not be.
- *
- * Only for a single reporting year: "available" is a per-year figure, so with
- * the filter on "All years" there is no one answer and the rows simply omit
- * it. Silent on failure — the list is still perfectly usable without it.
- */
-async function loadBalances(): Promise<void> {
-	balances.value = {}
-	if (year.value.value === null) {
-		return
-	}
-	const seq = reloadSeq
-	try {
-		const report = await api.reportBalances(year.value.value)
-		if (seq !== reloadSeq) {
-			return
-		}
-		balances.value = availableByEmployeeAndType(report)
-	} catch {
-		if (seq === reloadSeq) {
-			balances.value = {}
-		}
-	}
-}
-
-/**
- * The available days to show on a row, null when they are not known.
- *
- * @param request one absence row
- */
-function availableFor(request: LeaveRequest): number | null {
-	const value = balances.value[`${request.employeeUid}|${request.typeId}`]
-	return value === undefined ? null : value
 }
 
 /**
