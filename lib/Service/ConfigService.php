@@ -281,6 +281,11 @@ class ConfigService {
 			}
 		}
 		foreach ($values as $key => $value) {
+			if ($value === '') {
+				// Not stored as '': Oracle keeps it as NULL, which getValuesByUsers() refuses
+				$this->userConfig->deleteUserConfig($uid, self::APP_ID, $key);
+				continue;
+			}
 			$this->userConfig->setValueString($uid, self::APP_ID, $key, $value);
 		}
 	}

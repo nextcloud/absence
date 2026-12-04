@@ -13,12 +13,14 @@ use OCA\Absence\Api\IAbsenceProvider;
 use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Db\HolidayMapper;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\Migration\Version1025Date20261204090000;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\HolidayService;
 use OCP\Config\IUserConfig;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IUserManager;
+use OCP\Migration\IOutput;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
@@ -70,6 +72,35 @@ class HolidayRegionTest extends TestCase {
 
 		$this->expectException(ValidationException::class);
 		$config->setPersonalValue(self::UID, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'Germany');
+	}
+
+	public function testAnEmptyValueIsNotStored(): void {
+		$config = Server::get(ConfigService::class);
+		$config->setPersonalValues(self::UID, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'DE', ConfigLexicon::KEY_HOLIDAY_REGION => 'BY']);
+
+		// A country-only code empties the region, which Oracle would keep as NULL
+		$config->setPersonalValue(self::UID, ConfigLexicon::KEY_HOLIDAY_REGION, '');
+
+		self::assertFalse(Server::get(IUserConfig::class)->hasKey(self::UID, ConfigService::APP_ID, ConfigLexicon::KEY_HOLIDAY_REGION));
+		self::assertSame('DE', $config->getRegionCodes()[self::UID]);
+	}
+
+	public function testTheUpgradeRemovesEmptyValuesStoredBefore(): void {
+		Server::get(IUserConfig::class)->setValueString(self::UID, ConfigService::APP_ID, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'DE');
+		$db = Server::get(IDBConnection::class);
+		$qb = $db->getQueryBuilder();
+		$qb->insert('preferences')->values([
+			'userid' => $qb->createNamedParameter(self::UID),
+			'appid' => $qb->createNamedParameter(ConfigService::APP_ID),
+			'configkey' => $qb->createNamedParameter(ConfigLexicon::KEY_HOLIDAY_REGION),
+			'configvalue' => $qb->createNamedParameter(''),
+		])->executeStatement();
+
+		(new Version1025Date20261204090000($db))->postSchemaChange($this->createMock(IOutput::class), static fn () => null, []);
+		Server::get(IUserConfig::class)->clearCache(self::UID);
+
+		self::assertFalse(Server::get(IUserConfig::class)->hasKey(self::UID, ConfigService::APP_ID, ConfigLexicon::KEY_HOLIDAY_REGION));
+		self::assertSame('DE', Server::get(ConfigService::class)->getRegionCodes()[self::UID]);
 	}
 
 	public function testEachPersonGetsTheDaysOfTheirOwnCode(): void {
