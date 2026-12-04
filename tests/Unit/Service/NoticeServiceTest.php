@@ -13,6 +13,7 @@ use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\NoticeService;
 use OCP\IL10N;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -92,9 +93,7 @@ class NoticeServiceTest extends TestCase {
 		yield 'cancelled' => [LeaveRequest::STATUS_CANCELLED];
 	}
 
-	/**
-	 * @dataProvider decidedStatuses
-	 */
+	#[DataProvider('decidedStatuses')]
 	public function testSaysNothingOnceTheDecisionIsMade(string $status): void {
 		// Short notice is an input to a decision. Afterwards it is only a reproach on
 		// the record — and it would also flag sick leave and other auto-approved types
