@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\Api\AbsenceProvider;
+use OCA\Absence\Db\Attachment;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
@@ -22,6 +23,7 @@ use OCA\Absence\Exception\ConflictException;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -51,6 +53,16 @@ use Psr\Log\LoggerInterface;
  * External side effects (notifications, activity) deliberately happen
  * *after* the transaction commits: they are not rollback-able, so firing them
  * from inside would announce leave that the database then refused.
+ *
+ * @psalm-import-type AbsenceRequest from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestBalance from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestComment from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestCommentRecord from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestDecision from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestDetail from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestEvent from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestEventRecord from RequestEvent
+ * @psalm-import-type AbsenceRequestListItem from ResponseDefinitions
  */
 class RequestService {
 	use TTransactional {
@@ -269,7 +281,7 @@ class RequestService {
 	/**
 	 * Detailed view: request + comments + coverage (when the actor may decide).
 	 *
-	 * @return array<string,mixed>
+	 * @return AbsenceRequestDetail
 	 * @throws NotFoundException
 	 */
 	public function getDetail(string $actorUid, int $id): array {
@@ -279,32 +291,39 @@ class RequestService {
 		// could reveal it (reason, comments, the history with its type
 		// labels) belong to HR alone.
 		$viewerIsHr = $this->permission->isHr($actorUid);
-		if ($this->permission->isHrOnlyRequest($request) && !$viewerIsHr) {
-			$detail = $this->withheld($request->jsonSerialize());
-			$detail['disability'] = null;
-			$detail['comments'] = [];
-			$detail['history'] = [];
-			$detail['canDecide'] = false;
-			$detail['canModify'] = false;
-			$detail['attachments'] = [];
-			$detail['canAttach'] = false;
-			return $this->withDisplayNames($detail, $request);
+		$withheld = !$viewerIsHr && $this->permission->isHrOnlyRequest($request);
+		$data = $this->serialize($request, $viewerIsHr, $withheld);
+		if ($withheld) {
+			return [
+				...$data,
+				'comments' => [],
+				'history' => [],
+				'canDecide' => false,
+				'canModify' => false,
+				'attachments' => [],
+				'canAttach' => false,
+				'balance' => null,
+				'shortNotice' => null,
+			];
 		}
-		$detail = $request->jsonSerialize();
 		// What was written while the absence was confidential stays with HR,
 		// whatever its type is now (§5.7).
-		$detail['comments'] = array_map(
-			static fn (RequestComment $c) => $c->jsonSerialize(),
+		$comments = array_map(
+			static fn (RequestComment $c): array => $c->jsonSerialize(),
 			array_values(array_filter(
 				$this->commentMapper->findForRequest($id),
 				static fn (RequestComment $c): bool => $viewerIsHr || !$c->getConfidential(),
 			)),
 		);
-		$detail['history'] = array_map(
-			// Reasons, notes and comments in the history are for HR alone (§3.7)
-			static fn (RequestEvent $e): array => $viewerIsHr
-				? [...$e->jsonSerialize(), 'detail' => $e->getHrDetail() ?? $e->getDetail()]
-				: $e->jsonSerialize(),
+		$history = array_map(
+			static function (RequestEvent $e) use ($viewerIsHr): array {
+				$event = $e->jsonSerialize();
+				// Reasons, notes and comments in the history are for HR alone (§3.7)
+				if ($viewerIsHr) {
+					$event['detail'] = $e->getHrDetail() ?? $e->getDetail();
+				}
+				return $event;
+			},
 			array_values(array_filter(
 				$this->eventMapper->findForRequest($id),
 				// The disability flag and its changes are for HR alone (§5.8)
@@ -312,33 +331,35 @@ class RequestService {
 					|| ($e->getEventType() !== self::EVENT_DISABILITY && !$e->getConfidential()),
 			)),
 		);
-		$detail['canDecide'] = $this->permission->canDecide($actorUid, $request);
-		$detail['canModify'] = $this->permission->canModify($actorUid, $request);
-		// Attachments follow their own, narrower visibility (HR + the employee,
-		// §3.8) — the service returns [] for anyone else.
-		$detail['attachments'] = array_map(
-			static fn ($a) => $a->jsonSerialize(),
-			$this->attachments->listForRequest($actorUid, $id),
-		);
-		$detail['canAttach'] = $this->attachments->canAttach($actorUid, $request);
-		if (!$viewerIsHr) {
-			// The disability flag (§5.8) exists for HR eyes only.
-			$detail['disability'] = null;
-		}
-		$detail = $this->withAuthorNames($this->withDisplayNames($detail, $request));
-		// What this absence leaves the person with. Without it, seeing that somebody
-		// took three days says nothing about whether they have any left, and the only
-		// way to find out was to abandon the view for the Balances report and come
-		// back. Gated on canViewBalanceOf(), the same rule the balance endpoints use,
-		// so a colleague who may read the request still cannot read the allowance.
-		if ($this->permission->canViewBalanceOf($actorUid, $request->getEmployeeUid())) {
-			$detail['balance'] = $this->balanceFor($request);
-		}
-		if ($detail['canDecide']) {
-			$detail['coverage'] = $this->coverage->getRequestCoverage($request, $actorUid);
+		[$comments, $history] = $this->withAuthorNames($comments, $history);
+		$canDecide = $this->permission->canDecide($actorUid, $request);
+		$detail = [
+			...$data,
+			'comments' => $comments,
+			'history' => $history,
+			'canDecide' => $canDecide,
+			'canModify' => $this->permission->canModify($actorUid, $request),
+			// Attachments follow their own, narrower visibility (HR + the employee,
+			// §3.8): the service returns [] for anyone else.
+			'attachments' => array_map(
+				static fn (Attachment $a): array => $a->jsonSerialize(),
+				$this->attachments->listForRequest($actorUid, $id),
+			),
+			'canAttach' => $this->attachments->canAttach($actorUid, $request),
+			// What this absence leaves the person with. Without it, seeing that somebody
+			// took three days says nothing about whether they have any left, and the only
+			// way to find out was to abandon the view for the Balances report and come
+			// back. Gated on canViewBalanceOf(), the same rule the balance endpoints use,
+			// so a colleague who may read the request still cannot read the allowance.
+			'balance' => $this->permission->canViewBalanceOf($actorUid, $request->getEmployeeUid())
+				? $this->balanceFor($request)
+				: null,
 			// Only for someone who may decide, like the coverage summary: it is there to
 			// inform a decision, and the employee already knows how late they asked.
-			$detail['shortNotice'] = $this->notice->warningFor($request);
+			'shortNotice' => $canDecide ? $this->notice->warningFor($request) : null,
+		];
+		if ($canDecide) {
+			$detail['coverage'] = $this->coverage->getRequestCoverage($request, $actorUid);
 		}
 		return $detail;
 	}
@@ -353,7 +374,7 @@ class RequestService {
 	 * Null for a type with no ceiling to spend: unpaid and special leave count
 	 * against nothing, so "how many are left" has no answer to give.
 	 *
-	 * @return ?array<string,mixed>
+	 * @return ?AbsenceRequestBalance
 	 */
 	private function balanceFor(LeaveRequest $request): ?array {
 		$year = (int)substr($request->getStartDate(), 0, 4);
@@ -377,7 +398,8 @@ class RequestService {
 	 * Serialize a list of requests, resolving display names so the client can
 	 * name people instead of printing uids.
 	 *
-	 * @return array<int,array<string,mixed>>
+	 * @param array<string,mixed> $filters
+	 * @return list<AbsenceRequestListItem>
 	 */
 	public function listSerialized(string $actorUid, array $filters, ?int $limit, ?int $offset): array {
 		$viewerIsHr = $this->permission->isHr($actorUid);
@@ -386,18 +408,11 @@ class RequestService {
 		$decisions = empty($filters['decision']) ? [] : $this->decisionInfo($actorUid, $requests);
 		return array_map(
 			function (LeaveRequest $r) use ($viewerIsHr, $hrOnlyIds, $decisions): array {
-				$data = $r->jsonSerialize();
-				if (!$viewerIsHr && in_array($r->getTypeId(), $hrOnlyIds, true)) {
-					$data = $this->withheld($data);
-				}
-				if (!$viewerIsHr) {
-					// The disability flag (§5.8) exists for HR eyes only.
-					$data['disability'] = null;
-				}
+				$data = $this->serialize($r, $viewerIsHr, !$viewerIsHr && in_array($r->getTypeId(), $hrOnlyIds, true));
 				if (isset($decisions[$r->getId()])) {
 					$data['decision'] = $decisions[$r->getId()];
 				}
-				return $this->withDisplayNames($data, $r);
+				return $data;
 			},
 			$requests,
 		);
@@ -410,7 +425,7 @@ class RequestService {
 	 * for a decision. Balances and absences are read for the whole list at once.
 	 *
 	 * @param LeaveRequest[] $requests
-	 * @return array<int,array{waitingSince:?string,availableAfter:?float,othersOff:list<string>}> keyed by request id
+	 * @return array<int,AbsenceRequestDecision> keyed by request id
 	 */
 	private function decisionInfo(string $actorUid, array $requests): array {
 		$open = array_values(array_filter(
@@ -466,31 +481,30 @@ class RequestService {
 	}
 
 	/**
-	 * Reduce a serialized confidential request (§5.7) to the bare fact of the
+	 * A request as served to one viewer (§5.7/§5.8), with the display names of
+	 * the people on it, falling back to "Deleted account" when an account no
+	 * longer exists.
+	 *
+	 * A withheld (confidential) request is reduced to the bare fact of the
 	 * absence: dates and status stay (the calendar shows that much anyway); the
 	 * category, everything written about it and who decided or recorded it go.
-	 * The client renders a null type as a neutral "Absent".
+	 * The client renders a null type as a neutral "Absent". The disability flag
+	 * exists for HR eyes only.
 	 *
-	 * @param array<string,mixed> $data
-	 * @return array<string,mixed>
+	 * @param bool $withheld whether the viewer may not see what the request is about
+	 * @return AbsenceRequest
 	 */
-	private function withheld(#[\SensitiveParameter] array $data): array {
-		$data['typeId'] = null;
-		$data['disability'] = null;
-		$data['reason'] = null;
-		$data['decisionComment'] = null;
-		$data['decidedBy'] = null;
-		return $data;
-	}
-
-	/**
-	 * Add the display names for the people on a serialized request, falling back
-	 * to the uid when an account no longer exists.
-	 *
-	 * @param array<string,mixed> $data
-	 * @return array<string,mixed>
-	 */
-	private function withDisplayNames(#[\SensitiveParameter] array $data, LeaveRequest $request): array {
+	private function serialize(LeaveRequest $request, bool $viewerIsHr, bool $withheld): array {
+		$data = $request->jsonSerialize();
+		if ($withheld) {
+			$data['typeId'] = null;
+			$data['reason'] = null;
+			$data['decisionComment'] = null;
+			$data['decidedBy'] = null;
+		}
+		if (!$viewerIsHr) {
+			$data['disability'] = null;
+		}
 		// The employee's name is always attached: managers and HR spend most of
 		// their time in this app looking at *other people's* leave, and a raw uid
 		// is not who they are looking for.
@@ -498,8 +512,8 @@ class RequestService {
 		if ($request->getReplacementUid() !== null) {
 			$data['replacementName'] = $this->displayName($request->getReplacementUid());
 		}
-		if (($data['decidedBy'] ?? null) !== null) {
-			$data['decidedByName'] = $this->displayName((string)$data['decidedBy']);
+		if ($data['decidedBy'] !== null) {
+			$data['decidedByName'] = $this->displayName($data['decidedBy']);
 		}
 		return $data;
 	}
@@ -508,35 +522,37 @@ class RequestService {
 	 * Add the display names of the comment authors and of the people in the
 	 * history of a request detail. Each person is looked up once.
 	 *
-	 * @param array<string,mixed> $detail
-	 * @return array<string,mixed>
+	 * @param list<AbsenceRequestCommentRecord> $comments
+	 * @param list<AbsenceRequestEventRecord> $history
+	 * @return array{list<AbsenceRequestComment>, list<AbsenceRequestEvent>}
 	 */
-	private function withAuthorNames(#[\SensitiveParameter] array $detail): array {
+	private function withAuthorNames(#[\SensitiveParameter] array $comments, #[\SensitiveParameter] array $history): array {
 		$names = [];
 		// The escalation job's actor is no account, even where an account has its uid
 		$actors = array_filter(
-			array_column($detail['history'], 'actorUid'),
+			array_column($history, 'actorUid'),
 			static fn (?string $uid): bool => $uid !== null && $uid !== RequestEvent::ACTOR_SYSTEM,
 		);
-		foreach ([...array_column($detail['comments'], 'authorUid'), ...$actors] as $uid) {
+		foreach ([...array_column($comments, 'authorUid'), ...$actors] as $uid) {
 			$names[$uid] ??= $this->displayName($uid);
 		}
-		$detail['comments'] = array_map(
-			static fn (array $comment): array => [...$comment, 'authorName' => $names[$comment['authorUid']] ?? null],
-			$detail['comments'],
-		);
-		$detail['history'] = array_map(
-			fn (array $event): array => [...$event, 'actorName' => $this->actorName($event, $names)],
-			$detail['history'],
-		);
-		return $detail;
+		return [
+			array_map(
+				static fn (array $comment): array => [...$comment, 'authorName' => $names[$comment['authorUid']] ?? null],
+				$comments,
+			),
+			array_map(
+				fn (array $event): array => [...$event, 'actorName' => $this->actorName($event, $names)],
+				$history,
+			),
+		];
 	}
 
 	/**
 	 * Who made a history entry, by name. Null for the escalation job and for an
 	 * import from occ: neither is an account.
 	 *
-	 * @param array<string,mixed> $event
+	 * @param AbsenceRequestEventRecord $event
 	 * @param array<string,string> $names uid => display name
 	 */
 	private function actorName(array $event, array $names): ?string {
@@ -560,26 +576,18 @@ class RequestService {
 	 * request. The write endpoints (approve/reject/update/cancel) return their
 	 * result through this so a mutation response cannot leak what a read would not.
 	 *
-	 * @return array<string,mixed>
+	 * @return AbsenceRequest
 	 */
 	public function serializeForActor(string $actorUid, LeaveRequest $request): array {
-		$data = $request->jsonSerialize();
 		$viewerIsHr = $this->permission->isHr($actorUid);
-		if (!$viewerIsHr && $this->permission->isHrOnlyRequest($request)) {
-			$data = $this->withheld($data);
-		}
-		if (!$viewerIsHr) {
-			// The disability flag (§5.8) exists for HR eyes only.
-			$data['disability'] = null;
-		}
-		return $this->withDisplayNames($data, $request);
+		return $this->serialize($request, $viewerIsHr, !$viewerIsHr && $this->permission->isHrOnlyRequest($request));
 	}
 
 	/**
 	 * List requests scoped by role (own / reports / all for HR).
 	 *
 	 * @param array<string,mixed> $filters
-	 * @return LeaveRequest[]
+	 * @return list<LeaveRequest>
 	 */
 	public function list(string $actorUid, array $filters, ?int $limit, ?int $offset): array {
 		$scope = (string)($filters['scope'] ?? 'mine');

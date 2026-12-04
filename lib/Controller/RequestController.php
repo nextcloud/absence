@@ -10,16 +10,26 @@ namespace OCA\Absence\Controller;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Exception\AbsenceException;
+use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\RequestService;
-use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
 use OCP\IL10N;
 use OCP\IRequest;
 use Psr\Log\LoggerInterface;
 
-class RequestController extends Controller {
+/**
+ * @psalm-import-type AbsenceError from ResponseDefinitions
+ * @psalm-import-type AbsenceRequest from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestCommentRecord from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestDetail from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestListItem from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestRecord from ResponseDefinitions
+ */
+class RequestController extends OCSController {
 	use ApiControllerTrait;
 
 	private const MAX_LIMIT = 500;
@@ -35,6 +45,28 @@ class RequestController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
+	/**
+	 * List leave requests
+	 *
+	 * @param string $scope Whose requests: `mine`, `reports` or `approvals` (the caller's reports), or `hr` (everyone, HR only)
+	 * @param ?string $status One status, or several separated by commas
+	 * @param ?int $typeId Only this leave type
+	 * @param ?string $from Only requests that end on or after this day, `YYYY-MM-DD`
+	 * @param ?string $to Only requests that start on or before this day, `YYYY-MM-DD`
+	 * @param ?string $employeeUid Only this employee, with the scope `hr`
+	 * @param int<1, 500> $limit How many
+	 * @param int<0, max> $offset How many to skip
+	 * @param bool $decision Add the decision summary to the requests the caller may decide
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceRequestListItem>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The requests
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function index(
@@ -67,12 +99,47 @@ class RequestController extends Controller {
 		});
 	}
 
+	/**
+	 * One leave request with its comments, history and attachments
+	 *
+	 * @param int $id The request
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequestDetail, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The request
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function show(int $id): DataResponse {
 		return $this->handle(fn () => $this->service->getDetail((string)$this->userId, $id));
 	}
 
+	/**
+	 * Ask for leave, or record it for an employee (HR)
+	 *
+	 * @param int $typeId The leave type
+	 * @param string $startDate The first day, `YYYY-MM-DD`
+	 * @param string $endDate The last day, `YYYY-MM-DD`
+	 * @param ?float $workingDays The working days it takes, entered by hand
+	 * @param ?string $reason Why
+	 * @param ?string $employeeUid HR records the leave of this employee
+	 * @param ?string $replacementUid Who stands in
+	 * @param ?bool $disability Whether the leave is related to a disability (HR only)
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequestRecord, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The request as stored
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function create(int $typeId, string $startDate, string $endDate, ?float $workingDays = null, #[\SensitiveParameter] ?string $reason = null, ?string $employeeUid = null, ?string $replacementUid = null, ?bool $disability = null): DataResponse {
@@ -88,6 +155,29 @@ class RequestController extends Controller {
 		])->jsonSerialize());
 	}
 
+	/**
+	 * Edit a leave request
+	 *
+	 * A field left out stays as it is.
+	 *
+	 * @param int $id The request
+	 * @param ?int $typeId The leave type
+	 * @param ?string $startDate The first day, `YYYY-MM-DD`
+	 * @param ?string $endDate The last day, `YYYY-MM-DD`
+	 * @param ?string $reason Why; empty to remove it
+	 * @param ?float $workingDays The working days it takes
+	 * @param ?string $replacementUid Who stands in; empty to remove them
+	 * @param ?bool $disability Whether the leave is related to a disability (HR only)
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The request after the change
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function update(int $id, ?int $typeId = null, ?string $startDate = null, ?string $endDate = null, #[\SensitiveParameter] ?string $reason = null, ?float $workingDays = null, ?string $replacementUid = null, ?bool $disability = null): DataResponse {
@@ -110,24 +200,85 @@ class RequestController extends Controller {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->update((string)$this->userId, $id, $data)));
 	}
 
+	/**
+	 * Cancel a leave request, or ask to withdraw approved leave
+	 *
+	 * @param int $id The request
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The request after the change
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function cancel(int $id): DataResponse {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->cancel((string)$this->userId, $id)));
 	}
 
+	/**
+	 * Approve a leave request or a withdrawal
+	 *
+	 * @param int $id The request
+	 * @param ?string $comment A note for the employee
+	 * @param ?string $updatedAt The request's `updatedAt` as the decider saw it
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The request after the decision
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function approve(int $id, #[\SensitiveParameter] ?string $comment = null, ?string $updatedAt = null): DataResponse {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->approve((string)$this->userId, $id, $comment, $updatedAt)));
 	}
 
+	/**
+	 * Reject a leave request or a withdrawal
+	 *
+	 * @param int $id The request
+	 * @param string $comment Why, for the employee
+	 * @param ?string $updatedAt The request's `updatedAt` as the decider saw it
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The request after the decision
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function reject(int $id, #[\SensitiveParameter] string $comment, ?string $updatedAt = null): DataResponse {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->reject((string)$this->userId, $id, $comment, $updatedAt)));
 	}
 
+	/**
+	 * Comment on a leave request
+	 *
+	 * @param int $id The request
+	 * @param string $body The comment
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequestCommentRecord, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The comment as stored
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
 	public function addComment(int $id, #[\SensitiveParameter] string $body): DataResponse {

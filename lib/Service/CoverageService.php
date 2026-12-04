@@ -13,11 +13,15 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\IL10N;
 use OCP\IUserManager;
 
 /**
  * Team coverage / who's-off computation and conflict detection (spec §8).
+ *
+ * @psalm-import-type AbsenceCoverageEvent from ResponseDefinitions
+ * @psalm-import-type AbsenceRequestCoverage from ResponseDefinitions
  */
 class CoverageService {
 	use DateRangeTrait;
@@ -88,7 +92,7 @@ class CoverageService {
 	 * timeline of sick colleagues used to read as a row of holidays.
 	 *
 	 * @param string[] $employeeUids
-	 * @return array{events:list<array<string,mixed>>,byDate:array<string,int>,maxConcurrent:int,threshold:int,conflict:bool}
+	 * @return array{events: list<AbsenceCoverageEvent>, byDate: array<string, int>|\stdClass, maxConcurrent: int, threshold: int, conflict: bool}
 	 */
 	public function getCoverage(array $employeeUids, string $from, string $to, ?int $excludeRequestId = null, ?string $viewerUid = null): array {
 		[$from, $to] = $this->assertValidRange($from, $to);
@@ -140,7 +144,8 @@ class CoverageService {
 
 		return [
 			'events' => $events,
-			'byDate' => $byDate,
+			// an object in JSON also when no day has any
+			'byDate' => $byDate === [] ? new \stdClass() : $byDate,
 			'maxConcurrent' => $maxConcurrent,
 			'threshold' => $threshold,
 			'conflict' => $threshold > 0 && $maxConcurrent >= $threshold,
@@ -153,7 +158,7 @@ class CoverageService {
 	 * configured threshold. The team is the employee's current one, whoever was their
 	 * manager when they asked.
 	 *
-	 * @return array<string,mixed>
+	 * @return AbsenceRequestCoverage
 	 */
 	public function getRequestCoverage(LeaveRequest $request, ?string $viewerUid = null): array {
 		$others = $this->managerResolver->getPeers($request->getEmployeeUid());

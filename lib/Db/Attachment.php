@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Db;
 
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -25,6 +26,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCreatedAt(\DateTime $createdAt)
  * @method bool getEncrypted()
  * @method void setEncrypted(bool $encrypted)
+ *
+ * @psalm-import-type AbsenceAttachment from ResponseDefinitions
  */
 class Attachment extends Entity implements \JsonSerializable {
 	protected int $requestId = 0;
@@ -43,6 +46,9 @@ class Attachment extends Entity implements \JsonSerializable {
 		$this->addType('encrypted', 'boolean');
 	}
 
+	/**
+	 * @return AbsenceAttachment
+	 */
 	#[\Override]
 	public function jsonSerialize(): array {
 		return [

@@ -261,7 +261,21 @@ class RequestServiceTest extends TestCase {
 
 		$this->balances->expects(self::never())->method('getBalance');
 
-		self::assertArrayNotHasKey('balance', $this->service->getDetail('peer', 5));
+		self::assertNull($this->service->getDetail('peer', 5)['balance']);
+	}
+
+	public function testDetailHasNoShortNoticeNorCoverageForSomeoneWhoMayNotDecide(): void {
+		$request = $this->pendingOwnRequest();
+		$this->requestMapper->method('find')->with(5)->willReturn($request);
+		$this->permission->method('canView')->willReturn(true);
+		$this->permission->method('canDecide')->willReturn(false);
+		$this->commentMapper->method('findForRequest')->willReturn([]);
+		$this->eventMapper->method('findForRequest')->willReturn([]);
+
+		$detail = $this->service->getDetail('emp', 5);
+
+		self::assertNull($detail['shortNotice']);
+		self::assertArrayNotHasKey('coverage', $detail);
 	}
 
 	public function testDetailHasNoBalanceForLeaveThatCountsAgainstNothing(): void {

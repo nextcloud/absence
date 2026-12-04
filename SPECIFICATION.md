@@ -1628,26 +1628,28 @@ shapes in `lib/ResponseDefinitions.php`), `composer run openapi` writes the file
 the `openapi` workflow fails a pull request whose file is stale. Every domain error
 answers `{message}` with its status (400, 403, 404, 409, 422) and anything unexpected
 500. The areas move from app routes to OCS one at a time; until then the remaining
-ones stay app routes under `/apps/absence/api`.
+ones stay app routes under `/apps/absence/api`. Below, `/api/v1/…` paths are OCS
+routes below `/ocs/v2.php/apps/absence`, `/api/…` ones app routes below
+`/apps/absence`.
 
 **Attachments (§3.8)**
-- `GET  /api/requests/{id}/attachments`: list (HR + employee only; [] for the others who see the request).
-- `POST /api/requests/{id}/attachments` — multipart upload (field `file`).
-- `GET  /api/attachments/{id}` — download (plain link; permission is the gate).
-- `DELETE /api/attachments/{id}` — HR or the uploader.
+- `GET  /api/v1/requests/{id}/attachments`: list (HR + employee only; [] for the others who see the request).
+- `POST /api/v1/requests/{id}/attachments`: multipart upload (field `file`).
+- `GET  /api/v1/attachments/{id}`: download (plain link; permission is the gate).
+- `DELETE /api/v1/attachments/{id}`: HR or the uploader.
 - An attachment the caller may not see is a 404 "Attachment not found", like an
   unknown id, on download and delete. Only somebody who sees the file but may not
   remove it gets a 403 on delete.
 
 **Requests**
-- `GET  /api/requests` — list (scoped by role: own / reports / all-for-HR; filters: status (one, or several separated by commas), type, date range, employee, group).
+- `GET  /api/v1/requests`: list (scoped by role: own / reports / all-for-HR; filters: status (one, or several separated by commas), type, date range, employee, group).
   `limit` is kept within 1 to 500 and `offset` at 0 or more; an unknown `status` is a 400.
   With `decision=true`, each request the caller may decide and that waits for a decision
   carries `decision: { waitingSince, availableAfter, othersOff }` for the Approvals rows
   (§15.2). The balance follows `canViewBalanceOf` like the detail; balances and team
   absences are read for the whole page at once, not per row.
-- `POST /api/requests` — create (§5.1).
-- `GET  /api/requests/{id}` — detail (with comments, coverage summary, and the
+- `POST /api/v1/requests`: create (§5.1).
+- `GET  /api/v1/requests/{id}`: detail (with comments, coverage summary, and the
   employee's **balance** for that leave type in the year the leave starts — gated on
   `canViewBalanceOf`, so a colleague who may read the request still cannot read the
   allowance. Null for a type that counts against nothing. It is there because "took
@@ -1657,16 +1659,16 @@ ones stay app routes under `/apps/absence/api`.
   on every route of one request (detail, edit, cancel, decisions, comments and its
   attachment list and upload): ids are sequential and would otherwise tell how many
   requests exist. HR sees every request, so for HR a 404 means there is none.
-- `PUT  /api/requests/{id}` — edit (§5.3; behavior depends on current status).
+- `PUT  /api/v1/requests/{id}`: edit (§5.3; behavior depends on current status).
   A field left out stays as it is; an empty `replacementUid` removes the replacement.
-- `POST /api/requests/{id}/cancel` — cancel / request withdrawal.
-- `POST /api/requests/{id}/approve` — manager/HR approve (optional comment).
-- `POST /api/requests/{id}/reject` — manager/HR reject (comment required).
+- `POST /api/v1/requests/{id}/cancel`: cancel / request withdrawal.
+- `POST /api/v1/requests/{id}/approve`: manager/HR approve (optional comment).
+- `POST /api/v1/requests/{id}/reject`: manager/HR reject (comment required).
   Both require `updatedAt`, the value the decider last saw (422 without it): a
   request changed since is not decided (409). Every transition (edit, cancel, approve,
   reject) is decided on the request as it is inside the transaction, and is a
   409 when another change got there first.
-- `POST /api/requests/{id}/comments` — add comment.
+- `POST /api/v1/requests/{id}/comments`: add comment.
 
 **Balances & entitlements**
 - `GET  /api/balance` — current user's balance (all years/types or filtered).

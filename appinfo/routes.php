@@ -11,22 +11,6 @@ return [
 		// SPA entry (hash-based routing on the client, so a single entry suffices)
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
 
-		// Requests
-		['name' => 'request#index', 'url' => '/api/requests', 'verb' => 'GET'],
-		['name' => 'request#show', 'url' => '/api/requests/{id}', 'verb' => 'GET'],
-		['name' => 'request#create', 'url' => '/api/requests', 'verb' => 'POST'],
-		['name' => 'request#update', 'url' => '/api/requests/{id}', 'verb' => 'PUT'],
-		['name' => 'request#cancel', 'url' => '/api/requests/{id}/cancel', 'verb' => 'POST'],
-		['name' => 'request#approve', 'url' => '/api/requests/{id}/approve', 'verb' => 'POST'],
-		['name' => 'request#reject', 'url' => '/api/requests/{id}/reject', 'verb' => 'POST'],
-		['name' => 'request#addComment', 'url' => '/api/requests/{id}/comments', 'verb' => 'POST'],
-
-		// Attachments (doctor's notes etc., §3.8) — HR and the employee only
-		['name' => 'attachment#index', 'url' => '/api/requests/{id}/attachments', 'verb' => 'GET'],
-		['name' => 'attachment#create', 'url' => '/api/requests/{id}/attachments', 'verb' => 'POST'],
-		['name' => 'attachment#download', 'url' => '/api/attachments/{id}', 'verb' => 'GET'],
-		['name' => 'attachment#destroy', 'url' => '/api/attachments/{id}', 'verb' => 'DELETE'],
-
 		// People: HR's employees list, and the autocomplete for the employee / replacement pickers
 		['name' => 'employee#remind', 'url' => '/api/employees/remind', 'verb' => 'POST'],
 		['name' => 'employee#index', 'url' => '/api/employees', 'verb' => 'GET'],
@@ -94,5 +78,21 @@ return [
 		['name' => 'config#session', 'url' => '/api/v1/session', 'verb' => 'GET'],
 		['name' => 'config#personal', 'url' => '/api/v1/personal/config', 'verb' => 'GET'],
 		['name' => 'config#updatePersonal', 'url' => '/api/v1/personal/config', 'verb' => 'PUT'],
+
+		// Requests
+		['name' => 'request#index', 'url' => '/api/v1/requests', 'verb' => 'GET'],
+		['name' => 'request#show', 'url' => '/api/v1/requests/{id}', 'verb' => 'GET'],
+		['name' => 'request#create', 'url' => '/api/v1/requests', 'verb' => 'POST'],
+		['name' => 'request#update', 'url' => '/api/v1/requests/{id}', 'verb' => 'PUT'],
+		['name' => 'request#cancel', 'url' => '/api/v1/requests/{id}/cancel', 'verb' => 'POST'],
+		['name' => 'request#approve', 'url' => '/api/v1/requests/{id}/approve', 'verb' => 'POST'],
+		['name' => 'request#reject', 'url' => '/api/v1/requests/{id}/reject', 'verb' => 'POST'],
+		['name' => 'request#addComment', 'url' => '/api/v1/requests/{id}/comments', 'verb' => 'POST'],
+
+		// Attachments (doctor's notes etc., §3.8): HR and the employee only
+		['name' => 'attachment#index', 'url' => '/api/v1/requests/{id}/attachments', 'verb' => 'GET'],
+		['name' => 'attachment#create', 'url' => '/api/v1/requests/{id}/attachments', 'verb' => 'POST'],
+		['name' => 'attachment#download', 'url' => '/api/v1/attachments/{id}', 'verb' => 'GET'],
+		['name' => 'attachment#destroy', 'url' => '/api/v1/attachments/{id}', 'verb' => 'DELETE'],
 	],
 ];

@@ -260,6 +260,27 @@ class CoverageServiceTest extends TestCase {
 		self::assertSame(3, $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, 'viewer')['events'][0]['typeId']);
 	}
 
+	public function testTheDaysAreAnObjectInJsonAlsoWhenNobodyIsOff(): void {
+		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
+		$this->requestMapper->method('findForEmployeesInRange')->willReturn([]);
+
+		$result = $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, 'viewer');
+
+		self::assertSame('{}', json_encode($result['byDate']));
+		self::assertSame(0, $result['maxConcurrent']);
+	}
+
+	public function testTheDaysCountTheApprovedAbsences(): void {
+		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
+		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
+			$this->request(2, 'colleague'),
+		]);
+
+		$result = $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, 'viewer');
+
+		self::assertSame(['2026-01-10' => 1, '2026-01-11' => 1, '2026-01-12' => 1], $result['byDate']);
+	}
+
 	public function testRejectsInvalidRange(): void {
 		$this->expectException(ValidationException::class);
 		$this->service->getCoverage(['viewer'], '2026-13-99', '2026-01-31', null, 'viewer');

@@ -23,7 +23,7 @@ class RequestEventMapper extends QBMapper {
 	/**
 	 * The full chronological history for a request.
 	 *
-	 * @return RequestEvent[]
+	 * @return list<RequestEvent>
 	 */
 	public function findForRequest(int $requestId): array {
 		$qb = $this->db->getQueryBuilder();

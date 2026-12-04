@@ -73,7 +73,7 @@ class AttachmentService {
 	/**
 	 * The attachments an actor may see on a request; [] when they may see none.
 	 *
-	 * @return Attachment[]
+	 * @return list<Attachment>
 	 * @throws NotFoundException
 	 */
 	public function listForRequest(string $actorUid, int $requestId): array {

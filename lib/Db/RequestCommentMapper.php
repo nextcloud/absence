@@ -21,7 +21,7 @@ class RequestCommentMapper extends QBMapper {
 	}
 
 	/**
-	 * @return RequestComment[]
+	 * @return list<RequestComment>
 	 */
 	public function findForRequest(int $requestId): array {
 		$qb = $this->db->getQueryBuilder();

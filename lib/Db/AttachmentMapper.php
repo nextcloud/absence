@@ -33,7 +33,7 @@ class AttachmentMapper extends QBMapper {
 	}
 
 	/**
-	 * @return Attachment[]
+	 * @return list<Attachment>
 	 */
 	public function findForRequest(int $requestId): array {
 		$qb = $this->db->getQueryBuilder();

@@ -27,6 +27,15 @@ use OCP\AppFramework\Db\Entity;
  * @method void setConfidential(bool $confidential)
  * @method \DateTime getCreatedAt()
  * @method void setCreatedAt(\DateTime $createdAt)
+ *
+ * @psalm-type AbsenceRequestEventRecord = array{
+ *     id: int,
+ *     requestId: int,
+ *     actorUid: ?string,
+ *     eventType: string,
+ *     detail: ?string,
+ *     createdAt: ?string,
+ * }
  */
 class RequestEvent extends Entity implements \JsonSerializable {
 	/** Actor of the steps no person took: the escalation job. */
@@ -50,6 +59,9 @@ class RequestEvent extends Entity implements \JsonSerializable {
 		$this->addType('createdAt', 'datetime');
 	}
 
+	/**
+	 * @return AbsenceRequestEventRecord
+	 */
 	#[\Override]
 	public function jsonSerialize(): array {
 		return [
