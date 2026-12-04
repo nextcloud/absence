@@ -228,6 +228,8 @@ namespace OCA\Absence;
  *
  * @psalm-type AbsenceGroup = array{id: string, displayName: string}
  *
+ * @psalm-type AbsenceApp = array{id: string, name: string}
+ *
  * @psalm-type AbsenceAway = array{away: ?bool}
  *
  * @psalm-type AbsenceBalanceRow = array{
@@ -532,12 +534,14 @@ namespace OCA\Absence;
  *     hr_handbook_url: string,
  *     leave_retention_years: int,
  *     former_employee_retention_years: int,
+ *     working_time_apps: string,
  * }
  *
  * @psalm-type AbsenceSettings = array{
  *     values: AbsenceSettingsValues,
  *     groups: list<AbsenceGroup>,
  *     employeesCount: ?int,
+ *     apps: list<AbsenceApp>,
  * }
  *
  * @psalm-type AbsenceEmployeesPreview = array{

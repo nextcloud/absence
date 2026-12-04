@@ -43,6 +43,7 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_MAIL_QUOTE_TEXT = 'mail_quote_text';
 	public const KEY_LEAVE_RETENTION = 'leave_retention_years';
 	public const KEY_FORMER_EMPLOYEE_RETENTION = 'former_employee_retention_years';
+	public const KEY_WORKING_TIME_APPS = 'working_time_apps';
 
 	// Internal state.
 	public const KEY_LAST_ROLLOVER_YEAR = 'last_rollover_year';
@@ -102,6 +103,8 @@ class ConfigLexicon implements ILexicon {
 				'Full years after its end that a leave request is deleted, with its comments, history and attachments; 0 = never', lazy: true),
 			new Entry(self::KEY_FORMER_EMPLOYEE_RETENTION, ValueType::INT, 0,
 				'Full years after their contract end date that all Absence data of a former employee is deleted; 0 = never', lazy: true),
+			new Entry(self::KEY_WORKING_TIME_APPS, ValueType::STRING, '',
+				'Comma-separated ids of the apps that may read the working time percentage of employees; empty shares it with none', lazy: true),
 			new Entry(self::KEY_LAST_ROLLOVER_YEAR, ValueType::INT, 0,
 				'Internal marker: last year already processed by the rollover job', lazy: true),
 			new Entry(self::KEY_REMINDER_CUTOFF, ValueType::INT, 0,

@@ -44,6 +44,8 @@ export interface SettingsValues {
 	leave_retention_years: number
 	/** Full years after their contract end that a former employee's data is deleted, 0 for never. */
 	former_employee_retention_years: number
+	/** Comma-separated ids of the apps that may read the working time percentage, sorted; '' for none. */
+	working_time_apps: string
 }
 
 export type SettingsKey = keyof SettingsValues
@@ -66,6 +68,14 @@ export interface Settings {
 	groups: Group[]
 	/** Null while no employees group is configured. */
 	employeesCount: number | null
+	/** The enabled apps besides Absence, by name: the choices for working_time_apps. */
+	apps: OtherApp[]
+}
+
+/** An enabled app of the instance. */
+export interface OtherApp {
+	id: string
+	name: string
 }
 
 /**

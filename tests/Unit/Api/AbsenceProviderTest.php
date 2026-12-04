@@ -19,6 +19,8 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -26,6 +28,9 @@ class AbsenceProviderTest extends TestCase {
 	private LeaveRequestMapper&MockObject $requestMapper;
 	private PersonalDefaultsService&MockObject $personalDefaults;
 	private ConfigService&MockObject $config;
+	private EmployeeService&MockObject $employees;
+	private EmployeeDirectory&MockObject $directory;
+	private IEventDispatcher&MockObject $dispatcher;
 	private AbsenceProvider $provider;
 
 	protected function setUp(): void {
@@ -39,7 +44,10 @@ class AbsenceProviderTest extends TestCase {
 		]);
 		$this->personalDefaults = $this->createMock(PersonalDefaultsService::class);
 		$this->config = $this->createMock(ConfigService::class);
-		$this->provider = new AbsenceProvider($this->requestMapper, $leaveTypeMapper, $this->personalDefaults, $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class));
+		$this->employees = $this->createMock(EmployeeService::class);
+		$this->directory = $this->createMock(EmployeeDirectory::class);
+		$this->dispatcher = $this->createMock(IEventDispatcher::class);
+		$this->provider = new AbsenceProvider($this->requestMapper, $leaveTypeMapper, $this->personalDefaults, $this->createMock(HolidayService::class), $this->employees, $this->config, $this->directory, $this->dispatcher);
 	}
 
 	private function visibility(string $visibility): void {
@@ -187,5 +195,36 @@ class AbsenceProviderTest extends TestCase {
 		self::assertSame(Absence::STATUS_PENDING, AbsenceProvider::status(LeaveRequest::STATUS_PENDING));
 		self::assertSame(Absence::STATUS_CLOSED, AbsenceProvider::status(LeaveRequest::STATUS_REJECTED));
 		self::assertSame(Absence::STATUS_CLOSED, AbsenceProvider::status(LeaveRequest::STATUS_CANCELLED));
+	}
+
+	public function testWorkingTimeSharesTellThePercentageOnlyWhenItChanges(): void {
+		$this->config->method('getWorkingTimeApps')->willReturn(['supporttriage']);
+		$this->directory->method('filterActive')->willReturn(['robin', 'kim']);
+		$this->employees->method('getContract')->willReturnMap([
+			['robin', ['start' => '2024-03-01', 'end' => '2027-12-31', 'periods' => [
+				['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+				['from' => '2025-01-01', 'weekdays' => [1, 2, 3, 4], 'percent' => 100],
+				['from' => '2026-07-01', 'weekdays' => [1, 2, 3], 'percent' => 60],
+			]]],
+			['kim', ['start' => '2025-01-01', 'end' => null, 'periods' => [
+				['from' => '2025-01-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => null],
+			]]],
+		]);
+		$this->dispatcher->expects(self::once())->method('dispatchTyped')->with(self::callback(
+			static fn (CriticalActionPerformedEvent $event): bool => $event->getParameters() === ['robin, kim', 'supporttriage'],
+		));
+
+		self::assertSame([
+			'robin' => ['2024-03-01' => 100, '2026-07-01' => 60],
+			'kim' => ['2025-01-01' => null],
+		], $this->provider->getWorkingTimeShares('supporttriage', ['robin', 'kim', 'robin']));
+	}
+
+	public function testWorkingTimeSharesTellAnAppNotAllowedNothing(): void {
+		$this->config->method('getWorkingTimeApps')->willReturn(['supporttriage']);
+		$this->directory->expects(self::never())->method('filterActive');
+		$this->dispatcher->expects(self::never())->method('dispatchTyped');
+
+		self::assertSame([], $this->provider->getWorkingTimeShares('deck', ['robin']));
 	}
 }

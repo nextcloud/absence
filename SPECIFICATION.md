@@ -1465,7 +1465,7 @@ both rules and validates every value: day counts are integers from 0 to 365 (the
 concurrent-absences threshold up to 9999), day amounts are numbers from 0 to 9999.9
 (what the entitlement columns hold), switches are booleans, the policy and visibility
 are enums, the expiry is empty or a real `MM-DD` day (`02-29` counts, `02-30` does
-not), the retention periods are whole years from 0 to 30, and both groups must exist
+not), the apps are app ids (lowercase letters, digits and underscores), the retention periods are whole years from 0 to 30, and both groups must exist
 (the employees group may be empty). A number stored above its maximum is read as the
 maximum, and a negative retention period as 0 (never).
 Each change is logged as `admin_config_updated` with the changed keys.
@@ -1488,6 +1488,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Emails | Quote reasons and comments in emails | true | §11. Off: a mail says what happened and links to the request; notifications keep their preview. |
 | Public holidays | Everyone can add and edit public holidays | off | §7.2. Importing a whole list stays with HR. Each switch is also written to the holiday history. |
 | Handbooks | Handbook for everyone, Handbook for HR | empty | §13.1. An `http(s)://` link that parses and names a host, or a path on this server (`/` followed by anything but `/` or `\`); empty hides the entry. |
+| Other apps | Share the working time percentage with | none | App ids, sorted, chosen among the enabled apps (an app id typed or stored before the app was disabled stays). Only those apps get an answer from `getWorkingTimeShares()` (§14b). A switch HR can see and undo, not a lock: apps on the same server could read the tables. |
 | Retention | Delete leave after (years) | 0 (never) | Full years after a request's last day; its comments, history and attachments go with it (§9). Deleting is permanent, and the page says so. |
 | Retention | Delete former employees after (years) | 0 (never) | Full years after the contract end date; all their Absence data goes but the contract start and end dates (§9). Never anyone without an end date. |
 | Leave types | Leave types | seeded (§3.2) | Add/edit/enable/disable, colors, flags. HR only, since the list includes the confidential types (§5.7). |
@@ -1773,6 +1774,14 @@ not HTTP:
   `getAbsencesForUsers()`, `getAbsencesForEveryone()` and `getContracts()`, which are
   deprecated and go before 1.0.0, so the stable contract tells other apps availability
   only.
+- **`getWorkingTimeShares($appId, $userIds)`** returns each person's working time
+  percentage from each day on, oldest first, a period that only changes the weekdays
+  left out, and `null` where HR entered none. Nothing else: no weekdays, start or end
+  date, or leave. It answers the same people as `getAvailability()`, and only an app
+  listed in the settings (§12); any other gets an empty answer. Each read goes to the
+  admin audit log with the app and the people. It is for apps that share work by
+  working time, like shifts: 60% over three days and 100% over three days look the
+  same in the availability.
 - **The type follows the shared-calendar visibility (§8, §12):** the type key and label
   are only set when the admin chose `reveal` and the type is not `hr_only` (§5.7).
   Otherwise both are null, in the provider's answers and in the change event alike, and
