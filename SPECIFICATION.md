@@ -1445,6 +1445,12 @@ its place, or it goes.
   from the container, the service behind the Availability settings. With the
   out-of-office hidden on the server (`IAvailabilityCoordinator::isEnabled()`) nothing
   is set.
+- Removing it does not go through `AbsenceService::clearAbsence()`: on Nextcloud 34 to
+  36 that removes the start and end jobs of everybody's out-of-office
+  (`OutOfOfficeEventDispatcherJob`), and the apps that follow them (user status, Mail)
+  then miss the start or the end of other people's. The app deletes the row through the
+  dav app's `AbsenceMapper`, removes the two jobs of that out-of-office only and
+  dispatches `OutOfOfficeClearedEvent` itself.
 
 **Working hours.** The weekdays of the person's contract period in force today (§6.4)
 are the days switched on in their working hours (*Settings > Availability*, a

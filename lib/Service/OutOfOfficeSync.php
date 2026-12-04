@@ -9,11 +9,18 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\LeaveRequest;
+use OCA\DAV\BackgroundJob\OutOfOfficeEventDispatcherJob;
+use OCA\DAV\CalDAV\TimezoneService;
+use OCA\DAV\Db\AbsenceMapper;
 use OCA\DAV\Service\AbsenceService;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\BackgroundJob\IJobList;
 use OCP\Config\IUserConfig;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
+use OCP\User\Events\OutOfOfficeClearedEvent;
 use OCP\User\IAvailabilityCoordinator;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -37,6 +44,8 @@ class OutOfOfficeSync {
 		private IUserManager $userManager,
 		private IUserConfig $userConfig,
 		private IFactory $l10nFactory,
+		private IJobList $jobList,
+		private IEventDispatcher $dispatcher,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -65,9 +74,8 @@ class OutOfOfficeSync {
 		$ours = $signature !== null && $current === $signature;
 
 		if ($wanted === null || $kind === null) {
-			if ($ours) {
-				$service->clearAbsence($user);
-				$this->coordinator->clearCache($uid);
+			if ($ours && !$this->clear($user)) {
+				return [$setFor, $signature];
 			}
 			return [null, null];
 		}
@@ -120,6 +128,40 @@ class OutOfOfficeSync {
 	private static function sign(string $firstDay, string $lastDay, string $status, string $message, ?string $replacementUid): string {
 		// The dav app stores no replacement as ''
 		return sha1(json_encode([$firstDay, $lastDay, $status, $message, (string)$replacementUid], JSON_THROW_ON_ERROR));
+	}
+
+	/**
+	 * Removes the person's out-of-office as the dav app's AbsenceService does,
+	 * but only its own two start and end jobs: clearAbsence() of Nextcloud 34 to
+	 * 36 removes those jobs of everybody, and other people's out-of-office then
+	 * never starts or ends for the apps that listen.
+	 */
+	private function clear(IUser $user): bool {
+		try {
+			$mapper = $this->container->get(AbsenceMapper::class);
+			$zones = $this->container->get(TimezoneService::class);
+		} catch (\Throwable $e) {
+			$this->logger->info('Absence: the dav app is not available, the out-of-office is left as it is', ['app' => 'absence', 'exception' => $e]);
+			return false;
+		}
+		$uid = $user->getUID();
+		try {
+			$absence = $mapper->findByUserId($uid);
+		} catch (DoesNotExistException) {
+			return true;
+		}
+		$mapper->delete($absence);
+		/** @var class-string<\OCP\BackgroundJob\IJob> $job */
+		$job = OutOfOfficeEventDispatcherJob::class;
+		foreach ([OutOfOfficeEventDispatcherJob::EVENT_START, OutOfOfficeEventDispatcherJob::EVENT_END] as $event) {
+			// The argument AbsenceService scheduled them with
+			$this->jobList->remove($job, ['id' => $absence->getId(), 'event' => $event]);
+		}
+		$this->dispatcher->dispatchTyped(new OutOfOfficeClearedEvent(
+			$absence->toOutOufOfficeData($user, $zones->getUserTimezone($uid) ?? $zones->getDefaultTimezone()),
+		));
+		$this->coordinator->clearCache($uid);
+		return true;
 	}
 
 	private function absenceService(): ?AbsenceService {

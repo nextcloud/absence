@@ -18,10 +18,13 @@ use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PresenceService;
+use OCA\DAV\BackgroundJob\OutOfOfficeEventDispatcherJob;
 use OCA\DAV\CalDAV\Schedule\Plugin;
+use OCA\DAV\Db\AbsenceMapper;
 use OCA\DAV\Db\PropertyMapper;
 use OCA\DAV\Service\AbsenceService;
 use OCP\App\IAppManager;
+use OCP\BackgroundJob\IJobList;
 use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -109,6 +112,33 @@ class PresenceOutOfOfficeTest extends TestCase {
 		$this->presence()->reconcile(self::ROBIN);
 
 		self::assertNull(Server::get(AbsenceService::class)->getAbsence(self::ROBIN));
+	}
+
+	public function testRemovingTheOutOfOfficeLeavesTheJobsOfOtherPeopleAlone(): void {
+		$service = Server::get(AbsenceService::class);
+		$jobs = Server::get(IJobList::class);
+		$kim = Server::get(IUserManager::class)->get(self::KIM);
+		self::assertNotNull($kim);
+		$kims = $service->createOrUpdateAbsence($kim, $this->day(10), $this->day(12), 'Conference', 'At a conference');
+		$request = $this->leave('annual', 1, 2);
+		$this->presence()->reconcile(self::ROBIN);
+		$robins = Server::get(AbsenceMapper::class)->findByUserId(self::ROBIN);
+		$job = static fn (int $id, string $event): array => ['id' => $id, 'event' => $event];
+		self::assertTrue($jobs->has(OutOfOfficeEventDispatcherJob::class, $job($robins->getId(), 'start')));
+
+		$this->setStatus($request, LeaveRequest::STATUS_CANCELLED);
+		$this->presence()->reconcile(self::ROBIN);
+
+		try {
+			self::assertFalse($jobs->has(OutOfOfficeEventDispatcherJob::class, $job($robins->getId(), 'start')));
+			self::assertFalse($jobs->has(OutOfOfficeEventDispatcherJob::class, $job($robins->getId(), 'end')));
+			self::assertTrue($jobs->has(OutOfOfficeEventDispatcherJob::class, $job($kims->getId(), 'start')), 'the start of somebody else\'s out-of-office');
+			self::assertTrue($jobs->has(OutOfOfficeEventDispatcherJob::class, $job($kims->getId(), 'end')), 'the end of somebody else\'s out-of-office');
+		} finally {
+			Server::get(AbsenceMapper::class)->delete($kims);
+			$jobs->remove(OutOfOfficeEventDispatcherJob::class, $job($kims->getId(), 'start'));
+			$jobs->remove(OutOfOfficeEventDispatcherJob::class, $job($kims->getId(), 'end'));
+		}
 	}
 
 	public function testMovedDatesMoveTheOutOfOffice(): void {
