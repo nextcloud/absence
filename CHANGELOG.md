@@ -7,6 +7,28 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-beta.10 – 2026-12-04
+
+> [!IMPORTANT]
+> Approved leave now sets people's user status and their out-of-office in
+> Settings > Availability, with the replacement from the request, and their
+> contract's working days go into their working hours. A status or out-of-office
+> they set themselves is kept. Admins can switch this off on the Settings page.
+
+### Added
+* feat(types): family leave as a second parent of confidential types by @skjnldsv in [#320](https://github.com/nextcloud/absence/pull/320)
+* feat(profile): month calendar of the person's absences by @skjnldsv in [#321](https://github.com/nextcloud/absence/pull/321)
+* feat(carryover): let HR override the carry-over rule per employee by @skjnldsv in [#322](https://github.com/nextcloud/absence/pull/322)
+* feat(status): show approved leave in the user status and out-of-office by @skjnldsv in [#323](https://github.com/nextcloud/absence/pull/323)
+
+### Changed
+* feat(employees): keep disabled accounts under their own filter by @skjnldsv in [#324](https://github.com/nextcloud/absence/pull/324)
+
+### Fixed
+* fix(l10n): always say public holiday by @skjnldsv in [#318](https://github.com/nextcloud/absence/pull/318)
+* fix(hr): stop showing the current balance on every absence by @skjnldsv in [#319](https://github.com/nextcloud/absence/pull/319)
+* fix(calendar): call the personal calendar "My absences" by @skjnldsv in [#325](https://github.com/nextcloud/absence/pull/325)
+
 ## 1.0.0-beta.9 – 2026-12-04
 
 > [!IMPORTANT]
