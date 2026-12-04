@@ -18,10 +18,8 @@ use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
 use OCP\AppFramework\Db\DoesNotExistException;
-use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -42,7 +40,7 @@ class EntitlementService {
 		private IDBConnection $db,
 		private IL10N $l,
 		private LoggerInterface $logger,
-		private IEventDispatcher $dispatcher,
+		private AuditLog $audit,
 	) {
 	}
 
@@ -148,9 +146,9 @@ class EntitlementService {
 			'employee' => $ent->getEmployeeUid(),
 			'year' => $ent->getYear(),
 		]);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+		$this->audit->record(
 			'Absence entitlement %s updated by %s', [(string)$ent->getId(), $actorUid],
-		));
+		);
 		return $ent;
 	}
 
@@ -224,9 +222,9 @@ class EntitlementService {
 			'group' => $group,
 			'affected' => $count,
 		]);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+		$this->audit->record(
 			'Absence entitlements of leave type %s for %s set for %s people', [(string)$typeId, (string)$year, (string)$count],
-		));
+		);
 		return ['affected' => $count, 'ownSkipped' => $ownSkipped];
 	}
 
@@ -298,9 +296,9 @@ class EntitlementService {
 			'to' => $to,
 			'affected' => count($rows),
 		]);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+		$this->audit->record(
 			'Absence default entitlement change from %s to %s applied to %s people', [$this->days($from), $this->days($to), (string)count($rows)],
-		));
+		);
 		return ['affected' => count($rows), 'ownSkipped' => count($rows) < count($onDefault)];
 	}
 
@@ -439,9 +437,9 @@ class EntitlementService {
 			'toYear' => $toYear,
 			'policy' => $policy,
 		] + $result);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+		$this->audit->record(
 			'Absence carry-over from %s to %s applied to %s entitlements', [(string)$fromYear, (string)$toYear, (string)$result['affected']],
-		));
+		);
 		return $result;
 	}
 
@@ -518,9 +516,9 @@ class EntitlementService {
 				'year' => $year,
 				'affected' => $affected,
 			]);
-			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			$this->audit->record(
 				'Absence carry-over of %s expired on %s entitlements', [(string)$year, (string)$affected],
-			));
+			);
 		}
 		return $affected;
 	}

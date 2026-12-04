@@ -12,6 +12,7 @@ use OCA\Absence\Db\Entitlement;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\Service\AuditLog;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\EntitlementValidator;
@@ -60,6 +61,7 @@ class ImportServiceTest extends TestCase {
 			$leaveTypeMapper,
 			$employees,
 			$this->db,
+			$this->createMock(AuditLog::class),
 			$this->createMock(IUserManager::class),
 		);
 	}

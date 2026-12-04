@@ -103,7 +103,8 @@ class SettingsService {
 			// Through HolidayService, so the holiday history shows who switched it (§7.2).
 			$this->holidays->setEveryoneCanEdit($everyoneEditsHolidays, $actorUid);
 		}
-		foreach ($changed as $key => $value) {
+		// HolidayService writes its own line for the holidays switch
+		foreach (array_diff_key($changed, [ConfigLexicon::KEY_HOLIDAYS_EVERYONE => true]) as $key => $value) {
 			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
 				'Absence setting %s set to %s by %s', [$key, json_encode($value), $actorUid],
 			));

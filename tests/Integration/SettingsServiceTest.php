@@ -260,6 +260,17 @@ class SettingsServiceTest extends TestCase {
 		self::assertContains('Absence setting employees_group set to "' . self::GROUP_A . '" by ' . self::HR, $messages);
 	}
 
+	public function testTheHolidaysSwitchWritesOneAuditLine(): void {
+		$messages = [];
+		Server::get(IEventDispatcher::class)->addListener(CriticalActionPerformedEvent::class, static function (CriticalActionPerformedEvent $event) use (&$messages): void {
+			$messages[] = vsprintf($event->getLogMessage(), $event->getParameters());
+		});
+
+		$this->controller(self::HR)->update([ConfigLexicon::KEY_HOLIDAYS_EVERYONE => true]);
+
+		self::assertSame(['Everyone may edit public holidays, set by ' . self::HR], $messages);
+	}
+
 	public function testSavingUnchangedValuesLeavesNoTrace(): void {
 		Server::get(IAppConfig::class)->setValueString(ConfigService::APP_ID, ConfigLexicon::KEY_EMPLOYEES_GROUP, self::GROUP_A);
 		$messages = [];
