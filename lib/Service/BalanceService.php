@@ -26,6 +26,7 @@ use OCP\IL10N;
  *
  * @psalm-import-type AbsenceBalanceRow from ResponseDefinitions
  * @psalm-import-type AbsenceEmployeeBalance from ResponseDefinitions
+ * @psalm-import-type CarryOverRuleValues from ConfigService
  */
 class BalanceService {
 	public function __construct(
@@ -142,7 +143,7 @@ class BalanceService {
 			$entitlements[$ent->getYear()][$ent->getTypeId()] = $ent;
 		}
 
-		$usedByExpiry = null;
+		$usedByExpiry = [];
 		return [
 			'employeeUid' => $employeeUid,
 			'balances' => $this->withExpiringCarryOver(
@@ -155,11 +156,28 @@ class BalanceService {
 	}
 
 	/**
-	 * The date the carry-over held in $year expires on (§6.2), or null when HR
-	 * set no expiry.
+	 * The carry-over rule of someone for the rollover into $year and the expiry
+	 * of what it carried (§6.2): their own one, or the company setting.
+	 *
+	 * @return CarryOverRuleValues
 	 */
-	public function carryOverExpiryDate(int $year): ?string {
-		$expiry = $this->config->getCarryOverExpiry(); // 'MM-DD' or ''
+	public function carryOverRule(string $employeeUid, int $year): array {
+		$own = $this->employees->ownCarryOverIn($employeeUid, $year);
+		if ($own === null) {
+			return $this->config->getCarryOverRule();
+		}
+		return ['policy' => $own['policy'], 'cap' => $own['cap'] ?? 0.0, 'expiry' => $own['expiry']];
+	}
+
+	/**
+	 * The date the carry-over held in $year expires on (§6.2), or null when no
+	 * expiry is set. With $employeeUid, the date of their own rule if they have
+	 * one, otherwise the company's.
+	 */
+	public function carryOverExpiryDate(int $year, ?string $employeeUid = null): ?string {
+		// 'MM-DD' or ''
+		$own = $employeeUid === null ? null : $this->employees->ownCarryOverIn($employeeUid, $year);
+		$expiry = $own === null ? $this->config->getCarryOverExpiry() : $own['expiry'];
 		if ($expiry === '') {
 			return null;
 		}
@@ -196,14 +214,14 @@ class BalanceService {
 	 * over or taken leave already covers it.
 	 *
 	 * @param list<AbsenceBalanceRow> $rows one employee's balance rows
-	 * @param ?array<string,array<int,float>> $usedByExpiry loaded on first need, kept between employees
+	 * @param array<string,array<string,array<int,float>>> $usedByExpiry by expiry date, loaded on first need, kept between employees
 	 * @param ?string $onlyUid the employee to load the usage of, null to load everyone's in one query
 	 * @return list<AbsenceBalanceRow>
 	 */
-	private function withExpiringCarryOver(string $employeeUid, array $rows, ?array &$usedByExpiry, ?string $onlyUid): array {
+	private function withExpiringCarryOver(string $employeeUid, array $rows, array &$usedByExpiry, ?string $onlyUid): array {
 		// the expiry is run by a background job on the server's date
 		$year = $this->clock->serverYear();
-		$expiryDate = $this->carryOverExpiryDate($year);
+		$expiryDate = $this->carryOverExpiryDate($year, $employeeUid);
 		if ($expiryDate === null || $this->clock->serverToday() > $expiryDate) {
 			return $rows;
 		}
@@ -212,8 +230,8 @@ class BalanceService {
 			if ($row['year'] !== $year || $row['entitlementId'] === null || $row['carryOverDays'] <= 0.0) {
 				continue;
 			}
-			$usedByExpiry ??= $this->usedDaysByCarryOverExpiry($year, $expiryDate, $onlyUid);
-			$expiring = round($row['carryOverDays'] - $this->carryOverKept($row['carryOverDays'], $usedByExpiry[$employeeUid][$row['typeId']] ?? 0.0), 1);
+			$usedByExpiry[$expiryDate] ??= $this->usedDaysByCarryOverExpiry($year, $expiryDate, $onlyUid);
+			$expiring = round($row['carryOverDays'] - $this->carryOverKept($row['carryOverDays'], $usedByExpiry[$expiryDate][$employeeUid][$row['typeId']] ?? 0.0), 1);
 			if ($expiring > 0.0) {
 				$rows[$i]['carryOverExpiring'] = $expiring;
 				$rows[$i]['carryOverExpiryDate'] = $expiryDate;
@@ -248,7 +266,7 @@ class BalanceService {
 		}
 
 		$result = [];
-		$usedByExpiry = null;
+		$usedByExpiry = [];
 		foreach ($employeeUids as $uid) {
 			$result[$uid] = $this->withExpiringCarryOver(
 				$uid,

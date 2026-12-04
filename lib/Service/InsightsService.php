@@ -338,7 +338,11 @@ class InsightsService {
 			// What the expiry would remove today (§6.2), the same figure the
 			// person reads on their own balance. Nothing once the date has passed.
 			$carryOver += (float)($row['carryOverExpiring'] ?? 0.0);
-			$expiryDate ??= $row['carryOverExpiryDate'] ?? null;
+			// people with a rule of their own can have another date: the first one
+			$date = $row['carryOverExpiryDate'] ?? null;
+			if ($date !== null && ($expiryDate === null || $date < $expiryDate)) {
+				$expiryDate = $date;
+			}
 		}
 		return [
 			'outstanding' => round($outstanding, 1),

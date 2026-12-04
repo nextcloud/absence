@@ -59,6 +59,7 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_REGION_REMINDED_AT = 'region_reminded_at';
 	// Shown as out of office rather than sick during sick leave (§10.1).
 	public const KEY_SICK_AS_OUT_OF_OFFICE = 'sick_as_out_of_office';
+	public const KEY_CARRYOVER_REMINDED_YEAR = 'carryover_reminded_year';
 
 	#[\Override]
 	public function getStrictness(): Strictness {
@@ -119,7 +120,7 @@ class ConfigLexicon implements ILexicon {
 			new Entry(self::KEY_ESCALATION_DIGEST_DAY, ValueType::STRING, '',
 				'Internal marker: last day (YYYY-MM-DD, server time) the daily digest of requests waiting for HR was sent', lazy: true),
 			new Entry(self::KEY_CARRYOVER_REMINDER_YEAR, ValueType::INT, 0,
-				'Internal marker: last year whose carry-over expiry reminder was sent', lazy: true),
+				'Internal marker: last year whose carry-over expiry reminder was sent to those on the company setting', lazy: true),
 		];
 	}
 
@@ -134,6 +135,8 @@ class ConfigLexicon implements ILexicon {
 				'When HR last reminded the person to set their region code (Unix time)', lazy: true),
 			new Entry(self::KEY_SICK_AS_OUT_OF_OFFICE, ValueType::BOOL, false,
 				'Show "Out of office" instead of "Sick" as the status during sick leave'),
+			new Entry(self::KEY_CARRYOVER_REMINDED_YEAR, ValueType::INT, 0,
+				'Internal marker: last year the person was reminded of their carry-over expiring, for a carry-over rule of their own', lazy: true),
 		];
 	}
 }

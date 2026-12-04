@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\ConfigLexicon;
+use OCA\Absence\Db\CarryOverRule;
+use OCA\Absence\Db\CarryOverRuleMapper;
 use OCA\Absence\Db\ContractPeriod;
 use OCA\Absence\Db\ContractPeriodMapper;
 use OCA\Absence\Db\EmployeeChange;
@@ -23,23 +25,30 @@ use OCP\IDBConnection;
 use OCP\IL10N;
 
 /**
- * The contract data HR keeps per employee (§6.4): start and end date, and the
- * working weekdays and contract percentage from a date on. Every change is kept
- * in the employee's history and sent to the admin audit log, and so is every
- * change of their manager (§2.1).
+ * The contract data HR keeps per employee (§6.4): start and end date, the
+ * working weekdays and contract percentage from a date on, and their own
+ * carry-over rule if HR gave them one (§6.2). Every change is kept in the
+ * employee's history and sent to the admin audit log, and so is every change of
+ * their manager (§2.1).
  *
  * @psalm-type Period = array{from: string, weekdays: list<int>, percent: ?int}
  * @psalm-type Contract = array{start: ?string, end: ?string, periods: list<Period>}
- * @psalm-type Change = array{field: 'contract', actor: ?string, before: Contract, after: Contract, createdAt: string}|array{field: 'region', actor: ?string, before: string, after: string, createdAt: string}|array{field: 'manager', actor: ?string, before: list<?string>, after: list<?string>, createdAt: string}
+ * @psalm-import-type CarryOverPolicy from ConfigService
+ * @psalm-type CarryOverOverrideValues = array{policy: CarryOverPolicy, cap: ?float, expiry: string}
+ * @psalm-type CarryOverOverride = array{policy: CarryOverPolicy, cap: ?float, expiry: string, from: int}
+ * @psalm-type Change = array{field: 'contract', actor: ?string, before: Contract, after: Contract, createdAt: string}|array{field: 'region', actor: ?string, before: string, after: string, createdAt: string}|array{field: 'manager', actor: ?string, before: list<?string>, after: list<?string>, createdAt: string}|array{field: 'carryover', actor: ?string, before: ?CarryOverOverride, after: ?CarryOverOverride, createdAt: string}
  */
 class EmployeeService {
 	private const DATE = '/^\d{4}-\d{2}-\d{2}\z/';
 	/** @var array<string, Contract> */
 	private array $contracts = [];
+	/** @var ?array<string, list<CarryOverRule>> uid => rules, oldest first */
+	private ?array $carryOverRules = null;
 
 	public function __construct(
 		private EmploymentMapper $employments,
 		private ContractPeriodMapper $periods,
+		private CarryOverRuleMapper $carryOverRuleMapper,
 		private EmployeeChangeMapper $history,
 		private EmployeeDirectory $directory,
 		private ConfigService $config,
@@ -89,7 +98,8 @@ class EmployeeService {
 	 */
 	public function purge(string $uid): void {
 		unset($this->contracts[$uid]);
-		foreach (['absence_employments', 'absence_periods', 'absence_emp_history'] as $table) {
+		$this->carryOverRules = null;
+		foreach (['absence_employments', 'absence_periods', 'absence_carryover', 'absence_emp_history'] as $table) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete($table)->where($qb->expr()->eq('employee_uid', $qb->createNamedParameter($uid)))->executeStatement();
 		}
@@ -261,8 +271,175 @@ class EmployeeService {
 	}
 
 	/**
+	 * The carry-over rule HR set for someone that the rollover into $year and
+	 * the expiry of the days carried into $year follow (§6.2), or null while the
+	 * company setting applies.
+	 *
+	 * @return ?CarryOverOverrideValues
+	 */
+	public function ownCarryOverIn(string $uid, int $year): ?array {
+		$rule = $this->ruleIn($uid, $year);
+		$policy = $rule?->getPolicy();
+		if ($rule === null || $policy === null) {
+			return null;
+		}
+		return ['policy' => ConfigService::carryOverPolicy($policy), 'cap' => $rule->getCap(), 'expiry' => $rule->getExpiry() ?? ''];
+	}
+
+	/**
+	 * The people who follow a carry-over rule of their own in $year.
+	 *
+	 * @return list<string>
+	 */
+	public function withOwnCarryOverIn(int $year): array {
+		$uids = [];
+		foreach (array_keys($this->carryOverRules()) as $uid) {
+			if ($this->ruleIn((string)$uid, $year)?->getPolicy() !== null) {
+				$uids[] = (string)$uid;
+			}
+		}
+		return $uids;
+	}
+
+	/**
+	 * The carry-over rule HR set for someone, the one the next rollover will
+	 * follow; null when that is the company setting.
+	 *
+	 * @return ?CarryOverOverride
+	 */
+	public function carryOverOverride(string $uid): ?array {
+		$rules = $this->carryOverRules()[$uid] ?? [];
+		$latest = $rules === [] ? null : $rules[count($rules) - 1];
+		$policy = $latest?->getPolicy();
+		if ($latest === null || $policy === null) {
+			return null;
+		}
+		return ['policy' => ConfigService::carryOverPolicy($policy), 'cap' => $latest->getCap(), 'expiry' => $latest->getExpiry() ?? '', 'from' => $latest->getFromYear()];
+	}
+
+	/**
+	 * The year the next rollover carries days into: the current one until the
+	 * rollover job ran for it, then the next one.
+	 */
+	public function nextRolloverYear(): int {
+		return max($this->config->getLastRolloverYear() + 1, $this->clock->serverYear());
+	}
+
+	/**
+	 * Sets someone's own carry-over rule, or with null puts them back on the
+	 * company setting (§6.2). It applies from the next rollover on: the days
+	 * already carried over and their expiry keep the rule they were computed
+	 * with, so that rollover and expiry are never redone with another one.
+	 *
+	 * @param ?array<array-key, mixed> $override policy, cap and expiry
+	 * @return ?CarryOverOverride
+	 * @throws NotFoundException|ValidationException
+	 */
+	public function saveCarryOver(string $uid, ?array $override, ?string $actor): ?array {
+		$uid = $this->directory->canonicalUid($uid);
+		if ($uid === null || !$this->directory->isEmployee($uid)) {
+			throw new NotFoundException($this->l->t('Employee not found'));
+		}
+		$values = $override === null ? null : $this->validateCarryOver($override);
+		$before = $this->carryOverOverride($uid);
+		if ($values === ($before === null ? null : array_diff_key($before, ['from' => true]))) {
+			return $before;
+		}
+		$from = $this->nextRolloverYear();
+		$after = $values === null ? null : $values + ['from' => $from];
+
+		$this->db->beginTransaction();
+		try {
+			$rule = null;
+			foreach ($this->carryOverRuleMapper->findForEmployee($uid) as $stored) {
+				if ($stored->getFromYear() === $from) {
+					$rule = $stored;
+				}
+			}
+			if ($rule === null) {
+				$rule = new CarryOverRule();
+				$rule->setEmployeeUid($uid);
+				$rule->setFromYear($from);
+			}
+			$rule->setPolicy($values['policy'] ?? null);
+			$rule->setCap($values['cap'] ?? null);
+			$rule->setExpiry(($values['expiry'] ?? '') === '' ? null : $values['expiry']);
+			$rule->getId() === null ? $this->carryOverRuleMapper->insert($rule) : $this->carryOverRuleMapper->update($rule);
+			// On the company setting in every year again: no row is needed
+			$own = array_filter($this->carryOverRuleMapper->findForEmployee($uid), static fn (CarryOverRule $stored): bool => $stored->getPolicy() !== null);
+			if ($own === []) {
+				$this->carryOverRuleMapper->deleteForEmployee($uid);
+			}
+			$this->record($uid, EmployeeChange::CARRYOVER, $before, $after, $actor);
+			$this->db->commit();
+		} catch (\Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		} finally {
+			$this->carryOverRules = null;
+		}
+		$this->audit->record(
+			'Carry-over rule of %s changed by %s', [$uid, $actor ?? 'occ'],
+		);
+		return $after;
+	}
+
+	/**
+	 * Checks a carry-over rule as the company setting is checked (§12): the cap
+	 * only counts for `capped`, the expiry not for `none`.
+	 *
+	 * @param array<array-key, mixed> $override
+	 * @return CarryOverOverrideValues
+	 * @throws ValidationException
+	 */
+	public function validateCarryOver(array $override): array {
+		$policy = $override['policy'] ?? null;
+		$check = [ConfigLexicon::KEY_CARRYOVER_POLICY => $policy];
+		if ($policy === ConfigService::CARRYOVER_CAPPED) {
+			$check[ConfigLexicon::KEY_CARRYOVER_CAP] = $override['cap'] ?? null;
+		}
+		if ($policy !== ConfigService::CARRYOVER_NONE) {
+			$check[ConfigLexicon::KEY_CARRYOVER_EXPIRY] = $override['expiry'] ?? '';
+		}
+		$values = $this->config->normalizeAdminValues($check);
+		return [
+			'policy' => ConfigService::carryOverPolicy((string)$values[ConfigLexicon::KEY_CARRYOVER_POLICY]),
+			'cap' => isset($values[ConfigLexicon::KEY_CARRYOVER_CAP]) ? (float)$values[ConfigLexicon::KEY_CARRYOVER_CAP] : null,
+			'expiry' => (string)($values[ConfigLexicon::KEY_CARRYOVER_EXPIRY] ?? ''),
+		];
+	}
+
+	/**
+	 * Everybody's carry-over rules in one query: only the people HR gave a
+	 * rule of their own have rows, a few each.
+	 *
+	 * @return array<string, list<CarryOverRule>>
+	 */
+	private function carryOverRules(): array {
+		if ($this->carryOverRules === null) {
+			$this->carryOverRules = [];
+			foreach ($this->carryOverRuleMapper->findAll() as $rule) {
+				$this->carryOverRules[$rule->getEmployeeUid()][] = $rule;
+			}
+		}
+		return $this->carryOverRules;
+	}
+
+	private function ruleIn(string $uid, int $year): ?CarryOverRule {
+		$current = null;
+		foreach ($this->carryOverRules()[$uid] ?? [] as $rule) {
+			if ($rule->getFromYear() > $year) {
+				break;
+			}
+			$current = $rule;
+		}
+		return $current;
+	}
+
+	/**
 	 * The detail of a change is stored as JSON: its shape follows the field, a
-	 * contract, a region code or the manager uids (null for a deleted account).
+	 * contract, a region code, the manager uids (null for a deleted account) or a
+	 * carry-over rule (null for the company setting).
 	 *
 	 * @return list<Change>
 	 */
@@ -352,7 +529,7 @@ class EmployeeService {
 		$change->setEmployeeUid($uid);
 		$change->setActorUid($actor);
 		$change->setField($field);
-		$change->setDetail(json_encode(['before' => $before, 'after' => $after], JSON_THROW_ON_ERROR));
+		$change->setDetail(json_encode(['before' => $before, 'after' => $after], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
 		$change->setCreatedAt($this->clock->now());
 		$this->history->insert($change);
 	}

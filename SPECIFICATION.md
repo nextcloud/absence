@@ -924,6 +924,31 @@ becomes the request's reason.
   stays is the part covered by taken leave starting on or before the date. A day
   the month does not have that year is its last day: `02-29` expires on 28 February
   outside leap years.
+- **A rule of their own.** HR can override the whole company setting for one
+  employee on their profile (§15.2, `PUT /api/v1/profiles/{uid}/carryover`) or in the
+  employees JSON (§6.5): `none`, `unlimited`, or `capped` with its own number of
+  days, and for `capped` and `unlimited` its own expiry day (empty: never). The same
+  checks as the company setting apply (§12). It lasts until HR changes it or sets
+  the person back to *Use the company setting*. It applies **from the next
+  rollover on**: the year the next rollover carries into, this year until the
+  rollover job ran for it (`last_rollover_year`), next year after. Days already
+  carried over keep the rule they were carried with, so nothing is redone: not by
+  `occ absence:rollover` for an earlier year, and the expiry of this year's
+  carry-over keeps the date it had. The rules are kept in `absence_carryover`
+  (`employee_uid`, `from_year`, `policy` (null for the company setting), `cap`,
+  `expiry`), one row per year a rule starts in: the rule of year Y is the row with
+  the highest `from_year` up to Y, or the company setting without one. A change
+  writes the row of the next rollover's year; once no row holds a rule of the
+  person's own, the rows go. A separate table and not columns on the employment
+  row, because a change must not rewrite the rule the current year was carried
+  with. Every change goes to the person's history (field `carryover`, the rule
+  before and after with its `from` year, null for the company setting) and to the
+  admin audit log ("Carry-over rule of {uid} changed by {actor}"), like a contract
+  change (§6.4).
+- Everything that reads the rule for one person reads theirs: the rollover (the
+  rule of the year it carries into), the expiry and the `carryOverExpiring` figure
+  of the balances (the rule of the year the days are held in), the reminder below,
+  the leave liability (§13) and the profile.
 - The rollover creates the next year's `absence_entitlements` rows with the prior
   year's `base_days` (the configured default for employees without a row, annual
   type only) + computed `carry_over_days`. A carry-over somebody already set for
@@ -949,7 +974,9 @@ becomes the request's reason.
   until the expiry date, not after it, and it waits for the year rollover.
   Confidential types (§5.7) are left out of the count. Someone who gets
   carry-over after the reminder went out, or a date HR changes afterwards, gets
-  no second reminder that year.
+  no second reminder that year. People with a rule of their own are reminded
+  30 days before their own date and left out of the company's reminder; the year
+  they were reminded is kept per person (user config `carryover_reminded_year`).
 
 ---
 
@@ -967,7 +994,7 @@ percentage from `getWorkingTimeShares()` where the settings allow it (§14b). Th
 with the person, their manager and HR: it can tell that someone leaves before it is
 announced. Every change goes to the person's
 history (`absence_emp_history`, with the values before and after and the author)
-and to the admin audit log; the region code people set themselves (§7.2) and every
+and to the admin audit log, and so does a carry-over rule of their own (§6.2); the region code people set themselves (§7.2) and every
 change of their manager (§2.1) go to the same history. When an account is deleted,
 its uid in other people's manager changes becomes `null`, shown as a deleted account. The weekdays drive the working-days prefill (§7.1); the percentage is
 not used for leave yet.
@@ -988,7 +1015,7 @@ interns, countries and individual agreements differ again.
 ### 6.5 Employees as JSON (HR)
 
 HR keeps everybody's region code (§7.2), start and end date, contract periods
-(§6.4) and vacation days up to date in one go: *Edit as JSON* on the Employees page (§13) opens the
+(§6.4), carry-over rule (§6.2) and vacation days up to date in one go: *Edit as JSON* on the Employees page (§13) opens the
 current data of every employee, *Download* saves the same text, and
 `occ absence:export-employees` prints it. The list reads
 
@@ -1004,6 +1031,7 @@ current data of every employee, *Download* saves the same text, and
 			{ "from": "2024-03-01", "weekdays": [1, 2, 3, 4, 5], "percent": 100 },
 			{ "from": "2026-07-01", "weekdays": [1, 2, 3, 4], "percent": 80 }
 		],
+		"carryOver": { "policy": "capped", "cap": 10.0, "expiry": "06-30" },
 		"vacation": { "2026": 30, "2027": 24 }
 	}
 ]
@@ -1015,6 +1043,12 @@ current data of every employee, *Download* saves the same text, and
   periods, the whole contract as on the profile page. `region`, `start`, `end` and
   `contract` must all be there: `null` (or `[]` for the contract) empties them, so a
   forgotten key never wipes data. Employees not in the list are left alone.
+- `carryOver` is optional, so lists written before it import as they did: left out,
+  the person's rule stays as it is; `null` puts them on the company setting; an
+  object `{ "policy", "cap", "expiry" }` gives them a rule of their own, checked and
+  applied as on the profile (§6.2, from the next rollover on). `cap` counts for
+  `capped` only and `expiry` (`MM-DD`, `""` for never) not for `none`. The export
+  lists everybody's: `null`, or the rule the next rollover follows.
 - `vacation` is optional: the annual leave base days (§6.4) of each year it lists, from
   two years back to next year, in whole days. Years it leaves out keep their
   days. The export lists the current year (while HR set nothing, what the balance
@@ -1267,7 +1301,7 @@ Registered in `appinfo/info.xml` `<background-jobs>` and/or via `IJobList`, usin
      and notifications go with it.
    - **A former employee** goes once the set number of full years have passed since
      the contract end date (§6.4): all their requests as above, their entitlements and
-     the entitlement history, the contract periods and the employee history, with HR's
+     the entitlement history, the contract periods, a carry-over rule of their own and the employee history, with HR's
      notifications about their manager changes. The employment row stays with its start
      and end dates: without them someone still in the employees group would count as a
      current employee again, and the year rollover would give them the default days.
@@ -1612,7 +1646,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Vacation | Default annual entitlement (days) | 28 | The days of everyone HR hasn't set days for (§6.4). A change asks whether those on the old default follow (§6.1). |
 | Vacation | Carry-over policy | `capped` | `none` / `unlimited` / `capped`. |
 | Vacation | Carry-over cap (days) | 5 | Used when `capped`. |
-| Vacation | Carry-over expiry | none / `MM-DD` (e.g. `03-31`) | §6.2. |
+| Vacation | Carry-over expiry | none / `MM-DD` (e.g. `03-31`) | §6.2. HR can give one employee a rule of their own instead of these three settings (§6.2). |
 | Approvals | Escalation window | 3 working days | For EscalationJob (§5.4). |
 | Approvals | Reminder lead time | 1 day before escalation | For ReminderJob. |
 | Approvals | Max concurrent team absences | 2 | Conflict threshold (§8). |
@@ -1706,7 +1740,8 @@ The HR area (visible only to HR-group members) provides:
      (computed from a rolling one-year window), longest-neglected first.
    - **Leave liability** — accrued-but-untaken annual leave (Σ `remaining`) as a
      balance-sheet figure, company- and team-wide, plus the carry-over at risk
-     and the date it expires: the sum of what the expiry would remove today (§6.2),
+     and the date it expires (the first one, when a rule of someone's own, §6.2, has
+     another date): the sum of what the expiry would remove today (§6.2),
      the figure each person reads on their own balance. Nothing is at risk once
      the date has passed, or in a year other than the current one. Teams are
      grouped by the manager each employee reports to; those without a manager form
@@ -1810,8 +1845,12 @@ cookie is enough.
   empty for a non-manager, never someone else's team.
 - `GET  /api/v1/employees?year`: HR only, the employees list (§13).
 - `GET  /api/v1/employees/json`, `POST /api/v1/employees/json {json, dryRun, fingerprint}`: HR only,
-  everybody's region code, dates and contract as JSON, checked or written (§6.5).
+  everybody's region code, dates, contract and carry-over rule as JSON, checked or written (§6.5).
   Writing needs the `fingerprint` of the review, 409 when the data changed since.
+- `PUT  /api/v1/profiles/{uid}/carryover {policy, cap, expiry}`: HR only, someone's own
+  carry-over rule from the next rollover on, `policy: null` for the company setting
+  (§6.2). Answers the rule, the company setting and the year of the next rollover,
+  as `carryOver` on `GET /api/v1/profiles/{uid}`.
 - `GET  /api/v1/employees/{uid}/balance`: manager (reports) / HR only.
 - `GET  /api/v1/entitlements` / `PUT /api/v1/entitlements/{id}`: HR manage.
 - `POST /api/v1/entitlements/bulk`: HR bulk set.
@@ -2128,7 +2167,11 @@ NcContent(app-name="absence")
   of §10.1, the
   contract (§6.4: read-only, editable by HR; the "Since" line of today's working pattern is
   left out when it began on the start date, and the note says who sees it, "you, your
-  manager and HR" on one's own profile), sick days this year (HR only when sick
+  manager and HR" on one's own profile), the carry-over rule (§6.2: the person's own or
+  the company setting, read-only; HR edits it with *Use the company setting*, *No
+  carry-over*, *Up to a limit* or *Unlimited*, the limit and the expiry day under it with
+  the company's value as helper text, and a note on the year the change applies from),
+  sick days this year (HR only when sick
   leave is a confidential type, §5.7), and the history of
   changes (the person and HR only). The person, their manager and HR may open it
   (`GET /api/v1/profiles/{uid}`), the same rule as balances. An account that does not
@@ -2307,8 +2350,8 @@ under `prefers-reduced-motion: reduce`.
   `absence/`: `requests.json` (each request as its detail reads for them, with the
   comments, history and attachment list they see), the files of those attachments
   under `attachments/<id>/`, `balances.json` (this year and every year with
-  entitlements or leave), `contract.json` (employment, contract periods and their
-  history), `leave-types.json` (the types they may know) and `settings.json` (their
+  entitlements or leave), `contract.json` (employment, contract periods, their own
+  carry-over rule and the history), `leave-types.json` (the types they may know) and `settings.json` (their
   region code). What the API withholds from them stays out: the category and content of a
   confidential absence and its files (§5.7), the disability flag (§5.8) and the
   entitlement history. HR answers requests for that part. The import brings in
@@ -2700,3 +2743,9 @@ Recorded during the build so the spec matches the code:
   leave and the work prohibition stay under sick leave. Existing records keep their
   type: only where the dialog lists them moved. Sick figures never counted the
   categories, so they are unchanged.
+- **Carry-over per employee** (§6.2): one company carry-over setting applied to
+  everyone. HR can now give one person a rule of their own, kept per year it starts
+  in (`absence_carryover`, `Version1028…`), and the rollover, the expiry, the balance
+  figures, the reminder and the liability read each person's. The reminder keeps
+  the company's once-a-year marker for everyone else and a per-person one for those
+  with a rule of their own.

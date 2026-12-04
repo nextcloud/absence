@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { ContractPeriod, ContractPeriodData } from './employees.ts'
+import type { CarryOverRuleValues, ContractPeriod, ContractPeriodData } from './employees.ts'
 import type { HolidayDescription } from './holidays.ts'
 
 /**
@@ -137,10 +137,18 @@ export interface EmployeeJsonVacationChange {
 	after: number
 }
 
+/** The person's own carry-over rule, null for the company setting. */
+export interface EmployeeJsonCarryOverChange {
+	field: 'carryOver'
+	before: CarryOverRuleValues | null
+	after: CarryOverRuleValues | null
+}
+
 export type EmployeeJsonFieldChange = EmployeeJsonRegionChange
 	| EmployeeJsonDateChange
 	| EmployeeJsonContractChange
 	| EmployeeJsonVacationChange
+	| EmployeeJsonCarryOverChange
 
 export interface EmployeeJsonChange {
 	user: string

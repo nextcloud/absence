@@ -151,6 +151,81 @@ class EmployeeContractTest extends TestCase {
 		self::assertSame([1, 2, 3], $this->service->weekdaysOn(self::EMPLOYEE, '2026-01-01'));
 	}
 
+	public function testOnlyHrSetsACarryOverRule(): void {
+		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::MANAGER)->updateCarryOver(self::EMPLOYEE, 'unlimited')->getStatus());
+		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::EMPLOYEE)->updateCarryOver(self::EMPLOYEE, 'unlimited')->getStatus());
+		self::assertNull($this->service->carryOverOverride(self::EMPLOYEE));
+
+		$response = $this->profileController(self::HR)->updateCarryOver(self::EMPLOYEE, 'capped', 8.0, '06-30');
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		$rule = ['policy' => 'capped', 'cap' => 8.0, 'expiry' => '06-30', 'from' => $this->service->nextRolloverYear()];
+		self::assertSame(['override' => $rule, 'company' => Server::get(ConfigService::class)->getCarryOverRule(), 'nextRollover' => $rule['from']], $response->getData());
+		// on the profile for the person and their manager too
+		self::assertSame($rule, Server::get(ProfileService::class)->get(self::MANAGER, self::EMPLOYEE)['carryOver']['override']);
+		self::assertSame($rule, Server::get(ProfileService::class)->get(self::EMPLOYEE, self::EMPLOYEE)['carryOver']['override']);
+	}
+
+	/**
+	 * @param array<string, mixed> $rule
+	 */
+	#[DataProvider('invalidCarryOverRules')]
+	public function testInvalidCarryOverRulesAreRefused(array $rule): void {
+		$this->expectException(ValidationException::class);
+		$this->service->saveCarryOver(self::EMPLOYEE, $rule, self::HR);
+	}
+
+	/**
+	 * @return array<string, array{array<string, mixed>}>
+	 */
+	public static function invalidCarryOverRules(): array {
+		return [
+			'unknown policy' => [['policy' => 'sometimes']],
+			'a limit without days' => [['policy' => 'capped', 'expiry' => '']],
+			'negative days' => [['policy' => 'capped', 'cap' => -1, 'expiry' => '']],
+			'half days' => [['policy' => 'capped', 'cap' => 2.5, 'expiry' => '']],
+			'a day the year does not have' => [['policy' => 'unlimited', 'expiry' => '02-30']],
+			'not MM-DD' => [['policy' => 'unlimited', 'expiry' => '3-31']],
+		];
+	}
+
+	public function testCarryOverRuleChangesGoToTheHistory(): void {
+		$this->service->saveCarryOver(self::EMPLOYEE, ['policy' => 'unlimited', 'expiry' => ''], self::HR);
+		// The same rule again changes nothing
+		$this->service->saveCarryOver(self::EMPLOYEE, ['policy' => 'unlimited', 'expiry' => ''], self::HR);
+		$this->service->saveCarryOver(self::EMPLOYEE, null, self::HR);
+
+		$history = Server::get(ProfileService::class)->get(self::HR, self::EMPLOYEE)['history'];
+
+		// The manager set in setUp() is the oldest change
+		self::assertSame(['carryover', 'carryover', 'manager'], array_column($history, 'field'));
+		$unlimited = ['policy' => 'unlimited', 'cap' => null, 'expiry' => '', 'from' => $this->service->nextRolloverYear()];
+		self::assertSame([$unlimited, null], [$history[0]['before'], $history[0]['after']]);
+		self::assertSame([null, $unlimited], [$history[1]['before'], $history[1]['after']]);
+		self::assertSame([self::HR, self::HR], [$history[0]['actor'], $history[1]['actor']]);
+		self::assertNull($this->service->carryOverOverride(self::EMPLOYEE));
+	}
+
+	public function testAChangedRuleLeavesTheYearAlreadyCarriedItsRule(): void {
+		$appConfig = Server::get(IAppConfig::class);
+		$lastRollover = Server::get(ConfigService::class)->getLastRolloverYear();
+		$year = 2040;
+		try {
+			// before the rollover into $year, then after it
+			$appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, $year - 1);
+			$this->service->saveCarryOver(self::EMPLOYEE, ['policy' => 'unlimited', 'expiry' => '06-30'], self::HR);
+			$appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, $year);
+			$this->service->saveCarryOver(self::EMPLOYEE, ['policy' => 'none'], self::HR);
+		} finally {
+			$appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, $lastRollover);
+		}
+
+		self::assertNull($this->service->ownCarryOverIn(self::EMPLOYEE, $year - 1));
+		self::assertSame(['policy' => 'unlimited', 'cap' => null, 'expiry' => '06-30'], $this->service->ownCarryOverIn(self::EMPLOYEE, $year));
+		self::assertSame(['policy' => 'none', 'cap' => null, 'expiry' => ''], $this->service->ownCarryOverIn(self::EMPLOYEE, $year + 1));
+		self::assertSame([self::EMPLOYEE], array_values(array_intersect([self::EMPLOYEE], $this->service->withOwnCarryOverIn($year + 5))));
+	}
+
 	public function testTheProfileIsForThePersonTheirManagerAndHr(): void {
 		$profiles = Server::get(ProfileService::class);
 		$this->service->saveContract(self::EMPLOYEE, '2024-03-01', null, [['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4], 'percent' => 80]], self::HR);

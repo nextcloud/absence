@@ -10,6 +10,7 @@ namespace OCA\Absence\Tests\Unit\Service;
 
 use OCA\Absence\Db\Attachment;
 use OCA\Absence\Db\AttachmentMapper;
+use OCA\Absence\Db\CarryOverRuleMapper;
 use OCA\Absence\Db\CommentMailMapper;
 use OCA\Absence\Db\ContractPeriodMapper;
 use OCA\Absence\Db\EmployeeChangeMapper;
@@ -86,6 +87,7 @@ class RetentionServiceTest extends TestCase {
 			$this->entitlementEventMapper,
 			$this->employmentMapper,
 			$this->periodMapper,
+			$this->createMock(CarryOverRuleMapper::class),
 			$this->employeeChangeMapper,
 			$this->createMock(IDBConnection::class),
 			$this->dispatcher,

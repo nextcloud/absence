@@ -10,6 +10,7 @@ namespace OCA\Absence\Tests\Integration;
 
 use OC\AppFramework\DependencyInjection\DIContainer;
 use OCA\Absence\ConfigLexicon;
+use OCA\Absence\Db\CarryOverRuleMapper;
 use OCA\Absence\Db\Entitlement;
 use OCA\Absence\Db\EntitlementEvent;
 use OCA\Absence\Db\EntitlementEventMapper;
@@ -32,6 +33,7 @@ use OCP\IGroupManager;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -47,11 +49,13 @@ class CarryOverTest extends TestCase {
 
 	/** @var array<string,mixed> */
 	private array $snapshot = [];
+	private int $lastRollover = 0;
 	private int $annual = 0;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->snapshot = Server::get(ConfigService::class)->getAdminConfig();
+		$this->lastRollover = Server::get(ConfigService::class)->getLastRolloverYear();
 		$group = Server::get(IGroupManager::class)->createGroup(self::GROUP);
 		foreach ([self::WITH_ROW, self::ON_DEFAULT] as $uid) {
 			$group->addUser(Server::get(IUserManager::class)->createUser($uid, 'itest-' . bin2hex(random_bytes(8))));
@@ -81,8 +85,9 @@ class CarryOverTest extends TestCase {
 				default => $appConfig->setValueString(ConfigService::APP_ID, $key, (string)$value),
 			};
 		}
+		$appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, $this->lastRollover);
 		$db = Server::get(IDBConnection::class);
-		foreach (['absence_requests', 'absence_entitlements', 'absence_ent_events'] as $table) {
+		foreach (['absence_requests', 'absence_entitlements', 'absence_ent_events', 'absence_carryover', 'absence_emp_history'] as $table) {
 			foreach ([self::WITH_ROW, self::ON_DEFAULT] as $uid) {
 				$qb = $db->getQueryBuilder();
 				$qb->delete($table)->where($qb->expr()->eq('employee_uid', $qb->createNamedParameter($uid)))->executeStatement();
@@ -166,6 +171,18 @@ class CarryOverTest extends TestCase {
 
 	private function contract(string $uid, ?string $start, ?string $end): void {
 		$this->fresh(EmployeeService::class)->saveContract($uid, $start, $end, [], self::HR);
+	}
+
+	/**
+	 * HR gives someone a carry-over rule of their own, or takes it back with
+	 * null, after the rollover job last ran for $lastRollover: by default the
+	 * rule starts with the rollover into 2031, so it covers the one into 2032.
+	 *
+	 * @param ?array<string,mixed> $rule
+	 */
+	private function ownRule(string $uid, ?array $rule, int $lastRollover = 2030): void {
+		Server::get(IAppConfig::class)->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, $lastRollover);
+		$this->fresh(EmployeeService::class)->saveCarryOver($uid, $rule, self::HR);
 	}
 
 	private function annualEntitlement(string $uid, int $year): ?float {
@@ -296,5 +313,115 @@ class CarryOverTest extends TestCase {
 		self::assertSame([], Server::get(EntitlementMapper::class)->findForEmployee(self::WITH_ROW, 2032));
 		self::assertSame(0.0, $this->annualEntitlement(self::ON_DEFAULT, 2032));
 		self::assertSame(28.0, $this->annualEntitlement(self::ON_DEFAULT, 2031));
+	}
+
+	/**
+	 * 20 days left of 2031; the company carries up to 5 of them.
+	 *
+	 * @param ?array<string,mixed> $rule
+	 */
+	#[DataProvider('ownRules')]
+	public function testTheRolloverFollowsARuleOfTheirOwn(?array $rule, float $carried): void {
+		$this->entitlement(self::WITH_ROW, 2031, 20.0);
+		$this->entitlement(self::ON_DEFAULT, 2031, 20.0);
+		$this->ownRule(self::WITH_ROW, $rule);
+
+		self::assertSame(['affected' => 2, 'skipped' => 0, 'failed' => 0], $this->service()->rollover(2031));
+
+		self::assertSame($carried, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+		// everybody else keeps the company setting
+		self::assertSame(5.0, $this->stored(self::ON_DEFAULT, 2032)->getCarryOverDays());
+	}
+
+	/**
+	 * @return array<string, array{?array<string,mixed>, float}>
+	 */
+	public static function ownRules(): array {
+		return [
+			'none' => [['policy' => 'none'], 0.0],
+			'up to a limit of their own' => [['policy' => 'capped', 'cap' => 8, 'expiry' => '06-30'], 8.0],
+			'up to a limit above what is left' => [['policy' => 'capped', 'cap' => 25, 'expiry' => ''], 20.0],
+			'unlimited' => [['policy' => 'unlimited', 'expiry' => ''], 20.0],
+			'the company setting' => [null, 5.0],
+		];
+	}
+
+	public function testARuleSetAfterTheRolloverDoesNotRedoIt(): void {
+		$this->entitlement(self::WITH_ROW, 2031, 20.0);
+		// the job already carried into 2032: the rule starts with the rollover into 2033
+		$this->ownRule(self::WITH_ROW, ['policy' => 'unlimited', 'expiry' => ''], 2032);
+
+		// as occ absence:rollover 2031 recomputes it
+		$this->service()->rollover(2031);
+
+		self::assertSame(5.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+	}
+
+	public function testTakingTheRuleBackFollowsTheCompanySettingAgain(): void {
+		$this->entitlement(self::WITH_ROW, 2031, 20.0);
+		$this->ownRule(self::WITH_ROW, ['policy' => 'unlimited', 'expiry' => '06-30']);
+		$this->ownRule(self::WITH_ROW, null);
+
+		$this->service()->rollover(2031);
+
+		self::assertSame(5.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+		// never applied: nothing is left to keep
+		self::assertSame([], Server::get(CarryOverRuleMapper::class)->findForEmployee(self::WITH_ROW));
+	}
+
+	public function testCarryOverExpiresOnTheDateOfTheirOwnRule(): void {
+		$this->ownRule(self::WITH_ROW, ['policy' => 'capped', 'cap' => 5, 'expiry' => '06-30']);
+		$this->entitlement(self::WITH_ROW, 2032, 28.0, 5.0);
+		$this->entitlement(self::ON_DEFAULT, 2032, 28.0, 5.0);
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2032-05-04', 2.0);
+
+		// the company's 31 March has passed, their 30 June has not
+		self::assertSame(1, $this->service('2032-04-10')->expireCarryOver(2032));
+		self::assertSame(0.0, $this->stored(self::ON_DEFAULT, 2032)->getCarryOverDays());
+		self::assertSame(5.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+
+		// leave by their own date uses the carry-over up
+		self::assertSame(1, $this->service('2032-06-30')->expireCarryOver(2032));
+		self::assertSame(2.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+	}
+
+	public function testCarryOverOfTheirOwnRuleWithoutADateNeverExpires(): void {
+		$this->ownRule(self::WITH_ROW, ['policy' => 'unlimited', 'expiry' => '']);
+		$this->entitlement(self::WITH_ROW, 2032, 28.0, 5.0);
+
+		self::assertSame(0, $this->service('2032-12-31')->expireCarryOver(2032));
+		self::assertSame(5.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+	}
+
+	public function testTheBalanceSaysWhenTheirOwnCarryOverExpires(): void {
+		$this->ownRule(self::WITH_ROW, ['policy' => 'capped', 'cap' => 5, 'expiry' => '06-30']);
+		$this->entitlement(self::WITH_ROW, 2032, 28.0, 5.0);
+		$this->entitlement(self::ON_DEFAULT, 2032, 28.0, 5.0);
+
+		$clock = $this->createMock(ClockService::class);
+		$clock->method('serverToday')->willReturn('2032-03-10');
+		$clock->method('serverYear')->willReturn(2032);
+		$clock->method('userYear')->willReturn(2032);
+		$balances = new BalanceService(
+			Server::get(LeaveRequestMapper::class),
+			Server::get(EntitlementMapper::class),
+			Server::get(LeaveTypeMapper::class),
+			Server::get(ConfigService::class),
+			$clock,
+			$this->fresh(EmployeeService::class),
+			Server::get(IFactory::class)->get(ConfigService::APP_ID),
+		);
+
+		$rows = $balances->getBalancesForEmployees([self::WITH_ROW, self::ON_DEFAULT], 2032);
+
+		$expiring = [];
+		foreach ($rows as $uid => $balance) {
+			foreach ($balance as $row) {
+				if ($row['typeId'] === $this->annual) {
+					$expiring[$uid] = $row['carryOverExpiryDate'];
+				}
+			}
+		}
+		self::assertSame([self::WITH_ROW => '2032-06-30', self::ON_DEFAULT => '2032-03-31'], $expiring);
 	}
 }

@@ -18,10 +18,11 @@ use OCP\IL10N;
 use OCP\IUserManager;
 
 /**
- * Everybody's region code, start and end date, contract and vacation days as
- * one JSON list HR edits and imports again (§6.5). An entry replaces what it
- * names for that employee; employees not in the list are left alone, and so
- * are the years an entry's vacation days leave out. The import checks every
+ * Everybody's region code, start and end date, contract, carry-over rule and
+ * vacation days as one JSON list HR edits and imports again (§6.5). An entry
+ * replaces what it names for that employee; employees not in the list are left
+ * alone, and so are the years an entry's vacation days leave out and the
+ * carry-over rule of an entry without one. The import checks every
  * entry first and writes nothing while one is wrong, and every change goes
  * through {@see EmployeeService}, which keeps the history and the audit log.
  * The review hands out a fingerprint of what it compared, and the import
@@ -29,8 +30,11 @@ use OCP\IUserManager;
  *
  * @psalm-import-type Contract from EmployeeService
  * @psalm-import-type Period from EmployeeService
- * @psalm-type Entry = array{user: string, name: string, region: ?string, start: ?string, end: ?string, contract: list<Period>, vacation: array<int, float>}
- * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<Period>, after: list<Period>}|array{field: 'vacation', year: int, before: float, after: float}>}
+ * @psalm-import-type CarryOverOverrideValues from EmployeeService
+ * @psalm-type Entry = array{user: string, name: string, region: ?string, start: ?string, end: ?string, contract: list<Period>, carryOver: ?CarryOverOverrideValues, vacation: array<int, float>}
+ * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<Period>, after: list<Period>}|array{field: 'vacation', year: int, before: float, after: float}|array{field: 'carryOver', before: ?CarryOverOverrideValues, after: ?CarryOverOverrideValues}>}
+ * @psalm-type Wanted = array{region: string, contract: Contract, carryOver: CarryOverOverrideValues|null|false, vacation: array<int, float>}
+ * @psalm-type Write = array{contract: ?Contract, region: ?string, carryOver: CarryOverOverrideValues|null|false, vacation: array<int, float>}
  * @psalm-type Problem = array{line: ?int, entry: ?int, message: string}
  * @psalm-type Plan = array{changes: list<Change>, unchanged: int, errors: list<Problem>, fingerprint: ?string}
  */
@@ -87,6 +91,7 @@ class EmployeeJsonService {
 				'start' => $contract['start'],
 				'end' => $contract['end'],
 				'contract' => $contract['periods'],
+				'carryOver' => $this->carryOver($uid),
 				'vacation' => $days,
 			];
 		}
@@ -111,6 +116,11 @@ class EmployeeJsonService {
 						json_encode($period['from'], $flags), implode(', ', $period['weekdays']), json_encode($period['percent'], $flags),
 					), $value);
 					$lines[] = "\t\t\"contract\": " . ($periods === [] ? '[]' : "[\n" . implode(",\n", $periods) . "\n\t\t]");
+				} elseif ($key === 'carryOver' && is_array($value)) {
+					$lines[] = "\t\t\"carryOver\": " . sprintf(
+						'{ "policy": %s, "cap": %s, "expiry": %s }',
+						json_encode($value['policy'], $flags), json_encode($value['cap'], $flags), json_encode($value['expiry'], $flags),
+					);
 				} elseif ($key === 'vacation') {
 					$years = array_map(static fn (string $year, float $days): string => json_encode($year, $flags) . ': ' . json_encode($days, $flags), array_map('strval', array_keys($value)), $value);
 					$lines[] = "\t\t\"vacation\": " . ($years === [] ? '{}' : '{ ' . implode(', ', $years) . ' }');
@@ -162,6 +172,9 @@ class EmployeeJsonService {
 				}
 				if ($write['region'] !== null) {
 					$this->employees->saveRegion($uid, $write['region'], $actor);
+				}
+				if ($write['carryOver'] !== false) {
+					$this->employees->saveCarryOver($uid, $write['carryOver'], $actor);
 				}
 				foreach ($write['vacation'] as $year => $days) {
 					$this->entitlements->setForEmployee($actor, $uid, $year, $this->annualTypeId(), ['baseDays' => $days]);
@@ -229,7 +242,7 @@ class EmployeeJsonService {
 	}
 
 	/**
-	 * @return array{plan: Plan, writes: array<string, array{contract: ?Contract, region: ?string, vacation: array<int, float>}>}
+	 * @return array{plan: Plan, writes: array<string, Write>}
 	 */
 	private function check(string $json, ?string $actor): array {
 		if (strlen($json) > self::SIZE_LIMIT) {
@@ -271,7 +284,7 @@ class EmployeeJsonService {
 	 * Checks one entry and puts it in the stored form.
 	 *
 	 * @param array<string, int> $seen uid => entry number, of the entries before
-	 * @return array{0: string, 1: array{region: string, contract: Contract, vacation: array<int, float>}}
+	 * @return array{0: string, 1: Wanted}
 	 * @throws ValidationException
 	 */
 	private function read(mixed $entry, array $seen): array {
@@ -303,7 +316,7 @@ class EmployeeJsonService {
 
 	/**
 	 * @param array<array-key, mixed> $entry
-	 * @return array{region: string, contract: Contract, vacation: array<int, float>}
+	 * @return Wanted
 	 * @throws ValidationException
 	 */
 	private function readFields(array $entry): array {
@@ -340,8 +353,41 @@ class EmployeeJsonService {
 		return [
 			'region' => $region,
 			'contract' => $this->employees->validate($entry['start'], $entry['end'], $periods),
+			'carryOver' => $this->readCarryOver($entry),
 			'vacation' => $this->readVacation($entry['vacation'] ?? []),
 		];
+	}
+
+	/**
+	 * The carry-over rule, optional: false when the entry leaves it out, null
+	 * for the company setting.
+	 *
+	 * @param array<array-key, mixed> $entry
+	 * @return CarryOverOverrideValues|null|false
+	 * @throws ValidationException
+	 */
+	private function readCarryOver(array $entry): array|null|false {
+		if (!array_key_exists('carryOver', $entry)) {
+			return false;
+		}
+		$rule = $entry['carryOver'];
+		if ($rule === null) {
+			return null;
+		}
+		if (!is_array($rule) || array_is_list($rule)) {
+			throw new ValidationException($this->l->t('"carryOver" is null for the company setting, or a rule like {"policy": "capped", "cap": 10, "expiry": "03-31"}'));
+		}
+		return $this->employees->validateCarryOver($rule);
+	}
+
+	/**
+	 * Someone's own carry-over rule as the list holds it, null for the company setting.
+	 *
+	 * @return ?CarryOverOverrideValues
+	 */
+	private function carryOver(string $uid): ?array {
+		$override = $this->employees->carryOverOverride($uid);
+		return $override === null ? null : ['policy' => $override['policy'], 'cap' => $override['cap'], 'expiry' => $override['expiry']];
 	}
 
 	/**
@@ -371,8 +417,8 @@ class EmployeeJsonService {
 	}
 
 	/**
-	 * @param array<string, array{line: ?int, after: array{region: string, contract: Contract, vacation: array<int, float>}}> $wanted
-	 * @return array{plan: Plan, writes: array<string, array{contract: ?Contract, region: ?string, vacation: array<int, float>}>}
+	 * @param array<string, array{line: ?int, after: Wanted}> $wanted
+	 * @return array{plan: Plan, writes: array<string, Write>}
 	 */
 	private function compare(array $wanted, ?string $actor): array {
 		$uids = array_map('strval', array_keys($wanted));
@@ -402,6 +448,11 @@ class EmployeeJsonService {
 			if ($before['periods'] !== $after['contract']['periods']) {
 				$fields[] = ['field' => 'contract', 'before' => $before['periods'], 'after' => $after['contract']['periods']];
 			}
+			$carryOver = $this->carryOver($uid);
+			$carryOverChanges = $after['carryOver'] !== false && $after['carryOver'] !== $carryOver;
+			if ($carryOverChanges) {
+				$fields[] = ['field' => 'carryOver', 'before' => $carryOver, 'after' => $after['carryOver']];
+			}
 			$days = [];
 			$stored = [];
 			foreach ($after['vacation'] as $year => $wantedDays) {
@@ -413,7 +464,7 @@ class EmployeeJsonService {
 					$fields[] = ['field' => 'vacation', 'year' => $year, 'before' => $current, 'after' => $wantedDays];
 				}
 			}
-			$compared[] = [$uid, $region, $before, $stored, $after];
+			$compared[] = [$uid, $region, $before, $carryOver, $stored, $after];
 			// Nobody changes their own entitlement (§5.5)
 			if ($days !== [] && $uid === $actor) {
 				$errors[] = $this->problem($line, null, $this->l->t('%1$s: %2$s', [$this->displayName($uid), $this->l->t('somebody else from HR has to change your own vacation days')]));
@@ -427,6 +478,7 @@ class EmployeeJsonService {
 			$writes[$uid] = [
 				'contract' => $contractChanges ? $after['contract'] : null,
 				'region' => $region !== $after['region'] ? $after['region'] : null,
+				'carryOver' => $carryOverChanges ? $after['carryOver'] : false,
 				'vacation' => $days,
 			];
 		}
@@ -441,7 +493,7 @@ class EmployeeJsonService {
 
 	/**
 	 * @param list<Problem> $errors
-	 * @return array{plan: Plan, writes: array<string, array{contract: ?Contract, region: ?string, vacation: array<int, float>}>}
+	 * @return array{plan: Plan, writes: array<string, Write>}
 	 */
 	private function failed(array $errors): array {
 		return ['plan' => ['changes' => [], 'unchanged' => 0, 'errors' => $errors, 'fingerprint' => null], 'writes' => []];

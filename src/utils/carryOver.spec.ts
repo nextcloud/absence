@@ -8,9 +8,10 @@ vi.mock('@nextcloud/l10n', () => ({
 	getCanonicalLocale: () => 'en-GB',
 	n: (_app: string, singular: string, plural: string, count: number, vars: Record<string, string>) => (count === 1 ? singular : plural)
 		.replace(/\{(\w+)\}/g, (_match: string, key: string) => vars[key] ?? ''),
+	t: (_app: string, text: string, vars: Record<string, string> = {}) => text.replace(/\{(\w+)\}/g, (_match: string, key: string) => vars[key] ?? ''),
 }))
 
-const { carryOverExpiryNotice } = await import('./carryOver.ts')
+const { carryOverExpiryNotice, describeCarryOverRule } = await import('./carryOver.ts')
 
 describe('carryOverExpiryNotice', () => {
 	it('says how many days expire and when, in the account locale', () => {
@@ -34,5 +35,21 @@ describe('carryOverExpiryNotice', () => {
 		expect(carryOverExpiryNotice({ carryOverExpiring: 0, carryOverExpiryDate: null })).toBe('')
 		expect(carryOverExpiryNotice({ carryOverExpiring: 0, carryOverExpiryDate: '2032-03-31' })).toBe('')
 		expect(carryOverExpiryNotice({ carryOverExpiring: 2, carryOverExpiryDate: null })).toBe('')
+	})
+})
+
+describe('describeCarryOverRule', () => {
+	it('names the limit and the expiry day without a year', () => {
+		expect(describeCarryOverRule({ policy: 'capped', cap: 5, expiry: '03-31' })).toBe('Up to 5 days, expiring on 31 March')
+		expect(describeCarryOverRule({ policy: 'capped', cap: 1, expiry: '' })).toBe('Up to 1 day, kept all year')
+	})
+
+	it('reads 29 February as a day', () => {
+		expect(describeCarryOverRule({ policy: 'unlimited', cap: null, expiry: '02-29' })).toBe('All remaining days, expiring on 29 February')
+	})
+
+	it('leaves out limit and expiry where the policy has none', () => {
+		expect(describeCarryOverRule({ policy: 'unlimited', cap: null, expiry: '' })).toBe('All remaining days, kept all year')
+		expect(describeCarryOverRule({ policy: 'none', cap: 5, expiry: '03-31' })).toBe('No carry-over')
 	})
 })

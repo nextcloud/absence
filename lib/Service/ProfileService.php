@@ -25,12 +25,16 @@ use OCP\IUserManager;
 
 /**
  * Everything the profile page shows about someone (§15.2): who they report to,
- * their region code and its holidays, their contract, sick days and next leave.
+ * their region code and its holidays, their contract and carry-over rule, sick
+ * days and next leave.
  * The person, their manager and HR may read it; only HR sees the history of
  * other people's changes.
  *
+ * @psalm-import-type CarryOverOverride from EmployeeService
  * @psalm-import-type Contract from EmployeeService
  * @psalm-import-type AbsenceProfile from ResponseDefinitions
+ * @psalm-import-type AbsenceProfileCarryOver from ResponseDefinitions
+ * @psalm-import-type AbsenceProfileCarryOverChange from ResponseDefinitions
  * @psalm-import-type AbsenceProfileContractChange from ResponseDefinitions
  * @psalm-import-type AbsenceProfileManagerChange from ResponseDefinitions
  * @psalm-import-type AbsenceProfileRegionChange from ResponseDefinitions
@@ -99,8 +103,24 @@ class ProfileService {
 				'remaining' => count($upcoming),
 			],
 			'contract' => $this->employees->getContract($uid),
+			'carryOver' => $this->carryOver($this->employees->carryOverOverride($uid)),
 			...$this->leave($uid, $year, $today, $isHr),
 			'history' => $isHr || $viewer === $uid ? $this->history($uid) : null,
+		];
+	}
+
+	/**
+	 * The carry-over rule HR set for someone, next to the company setting it
+	 * replaces, and the year from which a change would apply (§6.2).
+	 *
+	 * @param ?CarryOverOverride $override
+	 * @return AbsenceProfileCarryOver
+	 */
+	public function carryOver(?array $override): array {
+		return [
+			'override' => $override,
+			'company' => $this->config->getCarryOverRule(),
+			'nextRollover' => $this->employees->nextRolloverYear(),
 		];
 	}
 
@@ -156,7 +176,7 @@ class ProfileService {
 	 * The history with names for its uids. A manager change lists the managers
 	 * before and after as people; a deleted account among them has an empty uid.
 	 *
-	 * @return list<AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange>
+	 * @return list<AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange|AbsenceProfileCarryOverChange>
 	 */
 	private function history(string $uid): array {
 		$names = [];
@@ -182,6 +202,10 @@ class ProfileService {
 					'createdAt' => $change['createdAt'],
 					'actorName' => $actorName,
 				];
+			}
+			if ($change['field'] === EmployeeChange::CARRYOVER) {
+				/** @var array{field: 'carryover', actor: ?string, before: ?CarryOverOverride, after: ?CarryOverOverride, createdAt: string} $change */
+				return [...$change, 'actorName' => $actorName];
 			}
 			if ($change['field'] === EmployeeChange::REGION) {
 				/** @var array{field: 'region', actor: ?string, before: string, after: string, createdAt: string} $change */

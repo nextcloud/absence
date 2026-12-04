@@ -6,6 +6,7 @@ import type {
 	Attachment,
 	AttachmentDeleted,
 	CalendarResponse,
+	CarryOverUpdateData,
 	Contract,
 	ContractUpdateData,
 	Coverage,
@@ -41,6 +42,7 @@ import type {
 	PersonalConfig,
 	PersonalConfigValues,
 	Profile,
+	ProfileCarryOver,
 	ProRataSuggestion,
 	RegionReminder,
 	RequestCommentRecord,
@@ -114,9 +116,11 @@ export default {
 	getSession: () => ocsGet<SessionInfo>('/session'),
 	updatePersonalConfig: (values: PersonalConfigValues) => ocsPut<PersonalConfig>('/personal/config', { values }),
 
-	// Profiles (§6.4): the person, their manager and HR read, HR edits the contract
+	// Profiles (§6.4): the person, their manager and HR read, HR edits the contract and the carry-over rule
 	getProfile: (uid: string) => ocsGet<Profile>(`/profiles/${user(uid)}`),
 	updateContract: (uid: string, contract: ContractUpdateData) => ocsPut<Contract>(`/profiles/${user(uid)}/contract`, contract),
+	// HR overrides the company carry-over setting for one person (§6.2); policy null goes back to it
+	updateCarryOver: (uid: string, rule: CarryOverUpdateData) => ocsPut<ProfileCarryOver>(`/profiles/${user(uid)}/carryover`, rule),
 	// App settings page (HR and admins)
 	getSettings: () => ocsGet<Settings>('/settings'),
 	updateSettings: (values: SettingsInput) => ocsPut<Settings>('/settings', { values }),

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Tests\Unit\Service;
 
+use OCA\Absence\Db\CarryOverRuleMapper;
 use OCA\Absence\Db\ContractPeriodMapper;
 use OCA\Absence\Db\EmployeeChange;
 use OCA\Absence\Db\EmployeeChangeMapper;
@@ -62,6 +63,7 @@ class EmployeeServiceTest extends TestCase {
 		$this->service = new EmployeeService(
 			$this->createMock(EmploymentMapper::class),
 			$this->createMock(ContractPeriodMapper::class),
+			$this->createMock(CarryOverRuleMapper::class),
 			$history,
 			$this->directory,
 			$this->createMock(ConfigService::class),

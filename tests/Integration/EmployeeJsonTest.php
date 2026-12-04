@@ -97,6 +97,7 @@ class EmployeeJsonTest extends TestCase {
 		$robin = $this->entry($entries, self::ROBIN);
 		self::assertSame(['user' => self::ROBIN, 'name' => 'Robin Sample', 'region' => 'DE-BY', 'start' => '2024-03-01', 'end' => null,
 			'contract' => [['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]],
+			'carryOver' => null,
 			'vacation' => [$this->year() => Server::get(ConfigService::class)->getDefaultEntitlement()]], $robin);
 		self::assertNull($this->entry($entries, self::SAM)['region']);
 
@@ -134,6 +135,40 @@ class EmployeeJsonTest extends TestCase {
 		$messages = array_map(static fn (CriticalActionPerformedEvent $e): array => [$e->getLogMessage(), $e->getParameters()], $this->audit);
 		self::assertContains(['Contract of %s changed by %s', [self::ROBIN, self::HR]], $messages);
 		self::assertContains(['Region code of %s changed by %s', [self::ROBIN, self::HR]], $messages);
+	}
+
+	public function testACarryOverRuleIsSetKeptAndTakenBack(): void {
+		$entry = ['user' => self::ROBIN, 'region' => 'DE-BY', 'start' => '2024-03-01', 'end' => null,
+			'contract' => [['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]]];
+		$rule = ['policy' => 'capped', 'cap' => 10.0, 'expiry' => '06-30'];
+		$exported = fn (): mixed => $this->entry($this->service->export(), self::ROBIN)['carryOver'];
+
+		$json = $this->json([[...$entry, 'carryOver' => ['policy' => 'capped', 'cap' => 10, 'expiry' => '06-30']]]);
+		self::assertSame([['field' => 'carryOver', 'before' => null, 'after' => $rule]], $this->service->plan($json)['changes'][0]['fields']);
+		$this->apply($json);
+		self::assertSame($rule, $exported());
+		self::assertSame([], $this->service->plan(EmployeeJsonService::format($this->service->export()))['changes']);
+
+		// An entry without it keeps the rule: lists from before it existed still import
+		$this->apply($this->json([$entry]));
+		self::assertSame($rule, $exported());
+
+		$this->apply($this->json([[...$entry, 'carryOver' => null]]));
+		self::assertNull($exported());
+		$history = array_slice(Server::get(EmployeeService::class)->history(self::ROBIN), 0, 2);
+		self::assertSame([['carryover', self::HR], ['carryover', self::HR]], array_map(static fn (array $change): array => [$change['field'], $change['actor']], $history));
+		self::assertSame([null, ['policy' => 'capped', 'cap' => 10.0, 'expiry' => '06-30']], [$history[0]['after'], array_diff_key($history[0]['before'] ?? [], ['from' => true])]);
+		$messages = array_map(static fn (CriticalActionPerformedEvent $e): array => [$e->getLogMessage(), $e->getParameters()], $this->audit);
+		self::assertContains(['Carry-over rule of %s changed by %s', [self::ROBIN, self::HR]], $messages);
+	}
+
+	public function testAWrongCarryOverRuleIsReported(): void {
+		$plan = $this->service->plan($this->json([
+			['user' => self::ROBIN, 'region' => 'DE-BY', 'start' => '2024-03-01', 'end' => null, 'contract' => [], 'carryOver' => ['policy' => 'capped', 'expiry' => '02-30']],
+		]));
+
+		self::assertCount(1, $plan['errors']);
+		self::assertStringStartsWith('Robin Sample: ', $plan['errors'][0]['message']);
 	}
 
 	public function testAnOversizedListIsRefusedBeforeReading(): void {

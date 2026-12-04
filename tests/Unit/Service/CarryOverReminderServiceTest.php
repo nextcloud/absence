@@ -14,7 +14,9 @@ use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\CarryOverReminderService;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\EmployeeDirectory;
+use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\NotificationService;
+use OCP\Config\IUserConfig;
 use OCP\IAppConfig;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -35,6 +37,10 @@ class CarryOverReminderServiceTest extends TestCase {
 	/** @var list<array{string,float,string}> */
 	private array $sent = [];
 	private bool $failFirst = false;
+	/** @var array<string,string> uid => the expiry date of a carry-over rule of their own */
+	private array $own = [];
+	/** @var array<string,int> uid => the year they were last reminded for their own rule */
+	private array $remindedYear = [];
 	private CarryOverReminderService $service;
 
 	protected function setUp(): void {
@@ -44,8 +50,20 @@ class CarryOverReminderServiceTest extends TestCase {
 			'kim' => [$this->row(1, 0.0)],
 		];
 		$this->balances = $this->createMock(BalanceService::class);
-		$this->balances->method('carryOverExpiryDate')->willReturnCallback(fn (): ?string => $this->expiryDate);
-		$this->balances->method('getBalancesForEmployees')->willReturnCallback(fn (): array => $this->rows);
+		$this->balances->method('carryOverExpiryDate')->willReturnCallback(
+			fn (int $year, ?string $uid = null): ?string => $uid !== null && isset($this->own[$uid]) ? $this->own[$uid] : $this->expiryDate,
+		);
+		$this->balances->method('getBalancesForEmployees')->willReturnCallback(fn (array $uids): array => array_intersect_key($this->rows, array_flip($uids)));
+
+		$employeeService = $this->createMock(EmployeeService::class);
+		$employeeService->method('withOwnCarryOverIn')->willReturnCallback(fn (): array => array_keys($this->own));
+
+		$userConfig = $this->createMock(IUserConfig::class);
+		$userConfig->method('getValuesByUsers')->willReturnCallback(fn (): array => $this->remindedYear);
+		$userConfig->method('setValueInt')->willReturnCallback(function (string $uid, string $app, string $key, int $value): bool {
+			$this->remindedYear[$uid] = $value;
+			return true;
+		});
 
 		$employees = $this->createMock(EmployeeDirectory::class);
 		$employees->method('listActive')->willReturnCallback(fn (): array => array_keys($this->rows));
@@ -76,17 +94,19 @@ class CarryOverReminderServiceTest extends TestCase {
 		$this->service = new CarryOverReminderService(
 			$this->balances,
 			$employees,
+			$employeeService,
 			$types,
 			$notifications,
 			$clock,
 			$appConfig,
+			$userConfig,
 			$this->createMock(LoggerInterface::class),
 		);
 	}
 
 	/** @return array<string,mixed> */
-	private function row(int $typeId, float $expiring): array {
-		return ['typeId' => $typeId, 'carryOverExpiring' => $expiring, 'carryOverExpiryDate' => $expiring > 0 ? '2032-03-31' : null];
+	private function row(int $typeId, float $expiring, string $date = '2032-03-31'): array {
+		return ['typeId' => $typeId, 'carryOverExpiring' => $expiring, 'carryOverExpiryDate' => $expiring > 0 ? $date : null];
 	}
 
 	private function runOn(string $day): int {
@@ -168,5 +188,31 @@ class CarryOverReminderServiceTest extends TestCase {
 
 		self::assertSame(1, $this->runOn('2032-03-01'));
 		self::assertSame([['sam', 2.0, '2032-03-31']], $this->sent);
+	}
+
+	public function testSomeoneWithADateOfTheirOwnIsRemindedAheadOfThatDate(): void {
+		$this->own = ['robin' => '2032-06-30'];
+		$this->rows = ['robin' => [$this->row(1, 3.0, '2032-06-30')], 'kim' => [$this->row(1, 2.0)]];
+
+		// the company reminder leaves Robin out
+		self::assertSame(1, $this->runOn('2032-03-01'));
+		self::assertSame([['kim', 2.0, '2032-03-31']], $this->sent);
+
+		// 30 days ahead
+		self::assertSame(0, $this->runOn('2032-05-30'));
+		self::assertSame(1, $this->runOn('2032-05-31'));
+		self::assertSame(['robin', 3.0, '2032-06-30'], $this->sent[1]);
+		// once a year
+		self::assertSame(0, $this->runOn('2032-06-02'));
+		self::assertSame(2032, $this->remindedYear['robin']);
+	}
+
+	public function testAnOwnDateIsRemindedWhenTheCompanySetsNone(): void {
+		$this->expiryDate = null;
+		$this->own = ['robin' => '2032-03-31'];
+		$this->rows = ['robin' => [$this->row(1, 3.0)], 'kim' => [$this->row(1, 0.0)]];
+
+		self::assertSame(1, $this->runOn('2032-03-15'));
+		self::assertSame([['robin', 3.0, '2032-03-31']], $this->sent);
 	}
 }
