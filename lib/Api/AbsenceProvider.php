@@ -81,18 +81,6 @@ class AbsenceProvider implements IAbsenceProvider {
 	}
 
 	#[\Override]
-	public function getContracts(array $userIds): array {
-		$userIds = array_values(array_unique($userIds));
-		$this->employees->preload($userIds);
-		$contracts = [];
-		foreach ($userIds as $userId) {
-			$contract = $this->employees->getContract($userId);
-			$contracts[$userId] = ['start' => $contract['start'], 'periods' => $contract['periods']];
-		}
-		return $contracts;
-	}
-
-	#[\Override]
 	public function getAvailability(array $userIds, string $from, string $to): array {
 		self::assertAvailabilityRange($from, $to);
 		$userIds = $this->directory->filterActive(array_values(array_unique($userIds)));
