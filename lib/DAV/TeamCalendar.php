@@ -20,7 +20,7 @@ use Sabre\CalDAV\Xml\Property\ScheduleCalendarTransp;
 class TeamCalendar extends LeaveCalendar {
 	private const TRANSP = '{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp';
 	/** A darker shade of the personal calendar's, so the two read apart */
-	private const COLOR = '#d95e4c';
+	private const COLOR = '#dc4c36';
 
 	public function __construct(
 		string $principalUri,
