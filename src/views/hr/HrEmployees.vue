@@ -118,11 +118,6 @@
 										hideStatus />
 									{{ row.displayName }}
 								</router-link>
-								<NcChip
-									v-if="row.disabled"
-									class="employees__left"
-									noClose
-									:text="t('absence', 'Account disabled')" />
 							</td>
 							<td>
 								<span v-if="row.regionCode" class="employees__cell">
@@ -477,11 +472,6 @@ async function onSaved(): Promise<void> {
 
 	&__who {
 		white-space: nowrap;
-	}
-
-	&__left {
-		margin-inline-start: 8px;
-		vertical-align: middle;
 	}
 
 	&__until {
