@@ -244,4 +244,11 @@ class CalendarServiceTest extends TestCase {
 		self::assertSame('FREQ=WEEKLY;BYDAY=FR;UNTIL=20271231', (string)$event->RRULE);
 		self::assertSame($event->serialize(), array_values($this->teamEvents())[0]->serialize());
 	}
+
+	public function testThePersonalCalendarIsCalledMyAbsencesInTheOwnersLanguage(): void {
+		$this->translations = ['My absences' => 'Meine Abwesenheiten'];
+
+		self::assertSame('Meine Abwesenheiten', $this->service()->personalCalendarName(self::VIEWER));
+		self::assertSame('My absences', $this->service()->personalCalendarName('alice'));
+	}
 }

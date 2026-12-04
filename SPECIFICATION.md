@@ -1281,7 +1281,7 @@ server); creating, changing, moving or deleting events and deleting the calendar
 refused.
 
 - **Two calendars (either can be switched off on the Settings page, §12):**
-  1. **Personal:** an "Absence" calendar in each employee's calendar home, with an
+  1. **Personal:** a "My absences" calendar in each employee's calendar home, with an
      all-day `VEVENT` (`TRANSP: OPAQUE`, so it counts as busy) per leave in force.
      The owner and their calendar delegates read it. It is offered for every user
      principal with leave in force, so free/busy lookups by colleagues see it, while
@@ -1591,7 +1591,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Approvals | Reminder lead time | 1 day before escalation | For ReminderJob. |
 | Approvals | Max concurrent team absences | 2 | Conflict threshold (§8). |
 | Approvals | Expected notice period | 14 calendar days | Short-notice threshold (§8); `0` disables. |
-| Calendar | CalDAV: personal read-only Absence calendar | true | §10. |
+| Calendar | CalDAV: personal read-only "My absences" calendar | true | §10. |
 | Calendar | CalDAV: read-only team calendar of each employee and HR member | true | §10. |
 | Calendar | Show colleagues and other apps the leave type | off (neutral) | Reveal type vs "Absent" on the team calendar, the who's-off timeline and coverage (§8), and to other apps (§14b). Works with the team calendar off too. |
 | Status and out-of-office | Set the status and out-of-office of people on leave | true | §10.1, with their contract days in their working hours. Off: nothing new is set, and the next run of the job (within 15 minutes) reverts the statuses and removes the out-of-office the app set, as they would otherwise stay after the leave. Working hours stay as they are. |

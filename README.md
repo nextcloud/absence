@@ -286,7 +286,7 @@ group, so on a fresh install an admin picks it first.
 | Carry-over expiry | none | Optional date (e.g. 31 March) after which carried days are zeroed |
 | Max concurrent team absences | 2 | The coverage-warning threshold |
 | Expected notice period | 14 calendar days | Short-notice threshold; `0` switches it off |
-| CalDAV: personal events | on | Show approved leave in a read-only Absence calendar of the employee's own |
+| CalDAV: personal events | on | Show approved leave in a read-only "My absences" calendar of the employee's own |
 | CalDAV: team calendar | on | A read-only calendar of everybody's approved leave for each employee and HR member |
 | Leave type for colleagues and other apps | neutral | Whether the team calendar, the who's-off timeline and other apps show colleagues *"Sick leave"* or *"Absent"*. HR-only types always read *"Absent"* |
 | Quote text in emails | on | Off: emails say what happened and link to the request; notifications keep a short preview |
@@ -399,7 +399,7 @@ Built for a European works council to be comfortable with:
 - **Rate limiting and input validation** on every create/edit endpoint.
 - **No surprise presence signals.** The app deliberately does not touch the built-in
   out-of-office auto-responder or user status. The busy time of a person's own
-  Absence calendar is the only presence it sets, and you can switch that off too.
+  "My absences" calendar is the only presence it sets, and you can switch that off too.
 - **Correctness under concurrency.** Requests are written under a per-employee lock,
   so two edits racing each other cannot both be approved into an overlapping,
   double-counted absence.

@@ -55,7 +55,7 @@ class CalendarService {
 	 * Display name of the personal calendar, in the employee's language.
 	 */
 	public function personalCalendarName(string $uid): string {
-		return $this->personalL10n($uid)->t('Absence');
+		return $this->personalL10n($uid)->t('My absences');
 	}
 
 	/**
