@@ -55,7 +55,7 @@
 				{{ holidaySources(ownCode) }}
 			</p>
 			<p v-else>
-				{{ t('absence', 'You have no region code yet, so only the holidays for everyone apply.') }}
+				{{ t('absence', 'You have no region code yet, so only the public holidays for everyone apply.') }}
 				<RouterLink :to="{ name: 'profile' }">
 					{{ t('absence', 'Set it on your profile') }}
 				</RouterLink>
@@ -121,9 +121,9 @@
 			</NcEmptyContent>
 		</div>
 
-		<NcModal v-if="form" :name="form.id ? t('absence', 'Edit holiday') : t('absence', 'Add holiday')" @close="form = null">
+		<NcModal v-if="form" :name="form.id ? t('absence', 'Edit public holiday') : t('absence', 'Add public holiday')" @close="form = null">
 			<form class="holidays__form" @submit.prevent="save">
-				<h3>{{ form.id ? t('absence', 'Edit holiday') : t('absence', 'Add holiday') }}</h3>
+				<h3>{{ form.id ? t('absence', 'Edit public holiday') : t('absence', 'Add public holiday') }}</h3>
 				<NcDateTimePickerNative
 					v-model="form.date"
 					type="date"
@@ -177,16 +177,16 @@
 
 		<NcModal
 			v-if="importing"
-			:name="t('absence', 'Import holidays')"
+			:name="t('absence', 'Import public holidays')"
 			size="large"
 			@close="importing = false">
 			<div class="holidays__form">
-				<h3>{{ t('absence', 'Import holidays') }}</h3>
+				<h3>{{ t('absence', 'Import public holidays') }}</h3>
 				<p>{{ t('absence', 'Paste a JSON list. Days already in the list are skipped, and nothing is imported while an entry is invalid.') }}</p>
 				<NcTextArea
 					v-model="json"
 					class="holidays__json"
-					:label="t('absence', 'Holidays as JSON')"
+					:label="t('absence', 'Public holidays as JSON')"
 					:placeholder="example"
 					resize="vertical"
 					rows="12"
@@ -196,7 +196,7 @@
 				</p>
 				<template v-if="plan">
 					<p>
-						<strong>{{ n('absence', '{count} new holiday', '{count} new holidays', plan.new.length, { count: plan.new.length }) }}</strong>
+						<strong>{{ n('absence', '{count} new public holiday', '{count} new public holidays', plan.new.length, { count: plan.new.length }) }}</strong>
 						{{ n('absence', '· {count} already there', '· {count} already there', plan.existing, { count: plan.existing }) }}
 					</p>
 					<ul class="holidays__preview">
@@ -224,7 +224,7 @@
 						variant="primary"
 						:disabled="saving || !plan.new.length"
 						@click="runImport">
-						{{ n('absence', 'Import {count} holiday', 'Import {count} holidays', plan.new.length, { count: plan.new.length }) }}
+						{{ n('absence', 'Import {count} public holiday', 'Import {count} public holidays', plan.new.length, { count: plan.new.length }) }}
 					</NcButton>
 				</div>
 			</div>
@@ -319,7 +319,7 @@ const session = computed(() => sessionStore.session)
 const ownCode = computed(() => formatRegionCode(session.value.holidayCountry ?? '', session.value.holidayRegion ?? ''))
 
 const mine = computed<RegionOption | null>(() => (ownCode.value
-	? { id: 'mine', label: t('absence', 'Your holidays ({code})', { code: ownCode.value }), code: ownCode.value, mine: true }
+	? { id: 'mine', label: t('absence', 'Your public holidays ({code})', { code: ownCode.value }), code: ownCode.value, mine: true }
 	: null))
 
 // Opens on one's own days when a region is set, HR included: "All regions" is one pick away
@@ -419,11 +419,11 @@ async function save(): Promise<void> {
 		}
 		const data: HolidayData = { date: toIso(form.value.date), region: form.value.region, label: form.value.label, recurring: form.value.recurring }
 		await (form.value.id ? api.updateHoliday(form.value.id, data) : api.createHoliday(data))
-		showSuccess(t('absence', 'Holiday saved'))
+		showSuccess(t('absence', 'Public holiday saved'))
 		form.value = null
 		await load()
 	} catch (e) {
-		showError(serverMessage(e) || t('absence', 'Could not save the holiday'))
+		showError(serverMessage(e) || t('absence', 'Could not save the public holiday'))
 	} finally {
 		saving.value = false
 	}
@@ -437,7 +437,7 @@ async function remove(): Promise<void> {
 	removing.value = true
 	try {
 		if (!holiday) {
-			throw new Error('No holiday to delete')
+			throw new Error('No public holiday to delete')
 		}
 		await api.deleteHoliday(holiday.id)
 		showSuccess(holiday.recurring
@@ -446,7 +446,7 @@ async function remove(): Promise<void> {
 		deleting.value = null
 		await load()
 	} catch (e) {
-		showError(serverMessage(e) || t('absence', 'Could not delete the holiday'))
+		showError(serverMessage(e) || t('absence', 'Could not delete the public holiday'))
 	} finally {
 		removing.value = false
 	}
@@ -483,7 +483,7 @@ async function runImport(): Promise<void> {
 	saving.value = true
 	try {
 		const result = await api.importHolidays(json.value, false)
-		showSuccess(n('absence', '{count} holiday imported', '{count} holidays imported', result.new.length, { count: result.new.length }))
+		showSuccess(n('absence', '{count} public holiday imported', '{count} public holidays imported', result.new.length, { count: result.new.length }))
 		importing.value = false
 		json.value = ''
 		await load()
@@ -547,7 +547,7 @@ function describeChange(change: HolidayChange): string {
 		case 'changed':
 			return t('absence', '{who} changed {before} to {after}', { who, before: day(change.detail.before), after: day(change.detail.after) }, undefined, { escape: false, sanitize: false })
 		case 'imported':
-			return n('absence', '{who} imported {count} holiday', '{who} imported {count} holidays', change.detail.count, { who, count: change.detail.count }, { escape: false, sanitize: false })
+			return n('absence', '{who} imported {count} public holiday', '{who} imported {count} public holidays', change.detail.count, { who, count: change.detail.count }, { escape: false, sanitize: false })
 		case 'everyone_edits':
 			return t('absence', '{who} let everyone edit public holidays', { who }, undefined, { escape: false, sanitize: false })
 		case 'hr_edits':

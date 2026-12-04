@@ -139,7 +139,7 @@ already been approved politely asks your manager first, because they planned aro
 with **Approve**, **Decline** and **Review** buttons; approving happens in place and
 the notification disappears. Declining opens the request with the reason box ready —
 because a decline needs a reason, and a manager should not be able to reject somebody's
-holiday from a toast without giving one.
+leave from a toast without giving one.
 
 When you do open a request, the sidebar gives you the whole picture:
 
@@ -468,7 +468,7 @@ the employee decides, and the manager verifies.
 
 Every important action (request created / edited / approved / rejected / cancelled,
 withdrawal requested/approved/rejected, escalation, comments, attachments, entitlement
-changes, carry-over rollover and expiry, leave-type and holiday changes, admin-config
+changes, carry-over rollover and expiry, leave-type and public holiday changes, admin-config
 changes, manager changes, GDPR user-data purge, and what retention deleted, as counts)
 goes to the **admin audit log** when the *Auditing / Logging* app (`admin_audit`) is
 enabled. The entry names the action, who did it and the id of the request or
@@ -494,7 +494,7 @@ Stated plainly, because a feature list you cannot trust is worth nothing:
 
 - **Half-days and hourly leave.** Full days only. The schema already reserves room
   for half-days, so adding them will not need a migration.
-- **ICS holiday import.** Public holidays come from a bundled country/region database.
+- **ICS public holiday import.** Public holidays come from a bundled country/region database.
 - **XLSX export.** CSV only — it opens in Excel, LibreOffice and every payroll system
   we know of.
 - **Payroll integration, time tracking and shift planning.** Deliberately out of

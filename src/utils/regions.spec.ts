@@ -51,11 +51,11 @@ describe('holidayAppliesTo', () => {
 
 describe('holidaySources', () => {
 	it('names the region and its country', () => {
-		expect(holidaySources('DE-BY')).toBe('You get the holidays of DE-BY, of Germany and those for everyone.')
+		expect(holidaySources('DE-BY')).toBe('You get the public holidays of DE-BY, of Germany and those for everyone.')
 	})
 
 	it('names only the country for a code without a region', () => {
-		expect(holidaySources('FR')).toBe('You get the holidays of France and those for everyone.')
+		expect(holidaySources('FR')).toBe('You get the public holidays of France and those for everyone.')
 	})
 
 	it('says nothing without a code', () => {
@@ -88,7 +88,7 @@ describe('regionPickerItems', () => {
 		])
 	})
 
-	it('lists the person\'s own code even when it has no holidays', () => {
+	it('lists the person\'s own code even when it has no public holidays', () => {
 		expect(labels(['FR'], 'it')).toEqual(['# Countries', 'FR', 'IT'])
 		expect(labels(['FR'], '')).toEqual(['# Countries', 'FR'])
 	})

@@ -96,7 +96,7 @@ class RegionReminderTest extends TestCase {
 
 		$prepared = Server::get(Notifier::class)->prepare($notification, 'en');
 
-		self::assertSame('Please set your holiday region code', $prepared->getParsedSubject());
+		self::assertSame('Please set your public holiday region code', $prepared->getParsedSubject());
 		self::assertStringEndsWith('#/profile', $prepared->getLink());
 	}
 
@@ -127,7 +127,7 @@ class RegionReminderTest extends TestCase {
 
 		Server::get(RegionReminderService::class)->send(self::HR);
 		$prepared = Server::get(Notifier::class)->prepare($this->notificationsFor(self::COUNTRY_ONLY)[0], 'en');
-		self::assertSame('Please complete your holiday region code', $prepared->getParsedSubject());
+		self::assertSame('Please complete your public holiday region code', $prepared->getParsedSubject());
 		self::assertStringContainsString('ZZ-T1', $prepared->getParsedMessage());
 
 		$employees = Server::get(EmployeeService::class);

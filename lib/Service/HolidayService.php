@@ -198,10 +198,10 @@ class HolidayService {
 			throw new ValidationException($this->l->t('This is not valid JSON: %s', [$e->getMessage()]));
 		}
 		if (!is_array($entries) || !array_is_list($entries)) {
-			throw new ValidationException($this->l->t('Expected a list of holidays, like [{"date": "2027-01-01", "region": "DE", "label": "New Year"}]'));
+			throw new ValidationException($this->l->t('Expected a list of public holidays, like [{"date": "2027-01-01", "region": "DE", "label": "New Year"}]'));
 		}
 		if (count($entries) > self::IMPORT_LIMIT) {
-			throw new ValidationException($this->l->t('At most %d holidays per import', [self::IMPORT_LIMIT]));
+			throw new ValidationException($this->l->t('At most %d public holidays per import', [self::IMPORT_LIMIT]));
 		}
 
 		$new = [];
@@ -343,7 +343,7 @@ class HolidayService {
 		try {
 			return $this->mapper->find($id);
 		} catch (DoesNotExistException) {
-			throw new NotFoundException($this->l->t('Holiday not found'));
+			throw new NotFoundException($this->l->t('Public holiday not found'));
 		}
 	}
 
@@ -363,7 +363,7 @@ class HolidayService {
 		if ($checkDuplicate) {
 			foreach ($this->mapper->findByRegionAndDate($region, $date) as $other) {
 				if ($other->getId() !== $holiday->getId()) {
-					throw new ValidationException($this->l->t('%1$s already has a holiday on %2$s', [$region, $date]));
+					throw new ValidationException($this->l->t('%1$s already has a public holiday on %2$s', [$region, $date]));
 				}
 			}
 		}

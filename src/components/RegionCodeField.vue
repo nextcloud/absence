@@ -43,7 +43,7 @@
 		<NcDialog
 			:open="change !== null"
 			size="normal"
-			:name="t('absence', 'Change your holiday region?')"
+			:name="t('absence', 'Change your public holiday region?')"
 			:buttons="changeButtons"
 			@update:open="onDialogClosed">
 			<template v-if="change">
@@ -231,7 +231,7 @@ async function pick(item: RegionPickerItem | null) {
 		change.value = { before: props.savedCode, code: picked, ...compareHolidays(before, after) }
 	} catch {
 		code.value = props.savedCode
-		showError(t('absence', 'Could not load the holidays of {code}', { code: picked }))
+		showError(t('absence', 'Could not load the public holidays of {code}', { code: picked }))
 	} finally {
 		saving.value = false
 	}
