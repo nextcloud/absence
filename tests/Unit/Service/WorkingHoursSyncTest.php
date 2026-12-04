@@ -43,7 +43,7 @@ END:VCALENDAR
 ICS;
 
 	public function testADayOffIsSwitchedOffAndTheTimesStay(): void {
-		$value = WorkingHoursSync::withDays(self::ROBIN, ['MO', 'TU', 'TH', 'FR'], 'UTC', '2026-12-07');
+		$value = WorkingHoursSync::withDays(self::ROBIN, ['MO', 'TU', 'TH', 'FR']);
 		$result = $this->slots($value);
 
 		self::assertStringNotContainsString("\r", $value, 'the Availability settings fail on a CR');
@@ -55,31 +55,22 @@ ICS;
 	}
 
 	public function testADayWithoutAnyTimeLeftLosesItsRange(): void {
-		$result = $this->slots(WorkingHoursSync::withDays(self::ROBIN, ['FR'], 'UTC', '2026-12-07'));
+		$result = $this->slots(WorkingHoursSync::withDays(self::ROBIN, ['FR']));
 
 		self::assertSame(['morning' => ['080000', '120000', ['FR']]], $result);
 	}
 
-	public function testADaySwitchedOnGetsTheTimesOfTheFirstWorkingDay(): void {
-		$result = $this->slots(WorkingHoursSync::withDays(self::ROBIN, ['MO', 'TU', 'SA'], 'UTC', '2026-12-07'));
+	public function testAContractDayTheySwitchedOffStaysOff(): void {
+		$result = $this->slots(WorkingHoursSync::withDays(self::ROBIN, ['MO', 'TU', 'SA']));
 
 		self::assertSame([
-			'morning' => ['080000', '120000', ['MO', 'TU', 'SA']],
-			'afternoon' => ['130000', '170000', ['MO', 'TU', 'SA']],
+			'morning' => ['080000', '120000', ['MO', 'TU']],
+			'afternoon' => ['130000', '170000', ['MO', 'TU']],
 		], $result);
 	}
 
-	public function testNoTimeLeftAtAllStartsFromNineToFiveInTheirZone(): void {
-		$value = WorkingHoursSync::withDays(self::ROBIN, ['SA'], 'UTC', '2026-12-07');
-
-		$calendar = Reader::read($value);
-		$available = $calendar->VAVAILABILITY->select('AVAILABLE');
-		self::assertCount(1, $available);
-		$slot = reset($available);
-		self::assertSame('Europe/Berlin', (string)$slot->DTSTART['TZID'], 'the zone of their working hours');
-		self::assertSame('20261207T090000', (string)$slot->DTSTART);
-		self::assertSame('20261207T170000', (string)$slot->DTEND);
-		self::assertSame(['SA'], (array)$slot->RRULE->getParts()['BYDAY']);
+	public function testNoTimeIsAddedWhenNoneOfTheirDaysIsAContractDay(): void {
+		self::assertSame([], $this->slots(WorkingHoursSync::withDays(self::ROBIN, ['SA'])));
 	}
 
 	/**

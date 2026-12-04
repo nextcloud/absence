@@ -189,6 +189,50 @@ class PresenceStatusTest extends TestCase {
 		self::assertSame('🎉', $this->shown()[1], 'not reverted after it');
 	}
 
+	public function testSwitchingBetweenOnlineAndAwayDuringTheLeaveLeavesNoLeaveStatusBehind(): void {
+		$request = $this->leave('annual', LeaveRequest::STATUS_APPROVED);
+		$this->presence()->reconcile(self::ROBIN);
+		// As the status menu does it: the backup goes, the message of the leave stays
+		$statuses = Server::get(StatusService::class);
+		$statuses->removeBackupUserStatus(self::ROBIN);
+		$statuses->setStatus(self::ROBIN, IUserStatus::AWAY, null, true);
+		self::assertSame(['away', '🌴'], $this->shown());
+
+		$this->setStatus($request, LeaveRequest::STATUS_CANCELLED);
+		$this->presence()->reconcile(self::ROBIN);
+
+		self::assertSame(['away', null, null], $this->shown(true));
+	}
+
+	public function testALeaveStatusAnotherAutomationRevertedIsSetAgain(): void {
+		// Somebody who never picked a status: user_status only tracks them as online
+		$statuses = Server::get(StatusService::class);
+		$statuses->removeUserStatus(self::ROBIN);
+		$statuses->setStatus(self::ROBIN, IUserStatus::ONLINE, null, false);
+		$this->leave('unpaid', LeaveRequest::STATUS_APPROVED);
+		$this->presence()->reconcile(self::ROBIN);
+		self::assertSame(['dnd', '🛑'], $this->shown());
+
+		// As the office hours automation does while no out-of-office is in effect
+		$statuses->revertUserStatus(self::ROBIN, IUserStatus::MESSAGE_OUT_OF_OFFICE);
+		self::assertSame(['online', null], $this->shown());
+		$this->presence()->reconcile(self::ROBIN);
+
+		self::assertSame(['dnd', '🛑'], $this->shown());
+	}
+
+	public function testAStatusOfTheirOwnThatCameBackIsNotReplacedAgain(): void {
+		$this->leave('unpaid', LeaveRequest::STATUS_APPROVED);
+		$this->presence()->reconcile(self::ROBIN);
+		self::assertSame(['dnd', '🛑'], $this->shown());
+
+		// Reverted to the status they had: nothing tells it from one they just picked
+		Server::get(StatusService::class)->revertUserStatus(self::ROBIN, IUserStatus::MESSAGE_OUT_OF_OFFICE);
+		$this->presence()->reconcile(self::ROBIN);
+
+		self::assertSame(['online', '🏡', 'Working from home'], $this->shown(true));
+	}
+
 	public function testSwitchingTheSettingOffRemovesWhatTheAppSet(): void {
 		$this->leave('annual', LeaveRequest::STATUS_APPROVED);
 		$this->presence()->reconcile(self::ROBIN);

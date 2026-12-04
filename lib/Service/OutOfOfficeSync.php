@@ -9,11 +9,18 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\LeaveRequest;
+use OCA\DAV\BackgroundJob\OutOfOfficeEventDispatcherJob;
+use OCA\DAV\CalDAV\TimezoneService;
+use OCA\DAV\Db\AbsenceMapper;
 use OCA\DAV\Service\AbsenceService;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\BackgroundJob\IJobList;
 use OCP\Config\IUserConfig;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
+use OCP\User\Events\OutOfOfficeClearedEvent;
 use OCP\User\IAvailabilityCoordinator;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -28,7 +35,8 @@ use Psr\Log\LoggerInterface;
  *
  * The app only ever changes or removes an out-of-office that is still exactly
  * what it wrote, which it recognises by a signature of the fields. Once the
- * person changes or removes it, it is theirs for the rest of that leave.
+ * person changes or removes it, it is theirs; one that has ended makes room
+ * for the leave again.
  */
 class OutOfOfficeSync {
 	public function __construct(
@@ -37,6 +45,8 @@ class OutOfOfficeSync {
 		private IUserManager $userManager,
 		private IUserConfig $userConfig,
 		private IFactory $l10nFactory,
+		private IJobList $jobList,
+		private IEventDispatcher $dispatcher,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -46,7 +56,7 @@ class OutOfOfficeSync {
 	 *
 	 * @param ?int $setFor the request the app set the out-of-office for
 	 * @param ?string $signature what the app wrote, null once it is not the app's
-	 * @param ?LeaveRequest $wanted the leave in effect today, else the next one
+	 * @param ?LeaveRequest $wanted the leave in effect today, else the next one, which is set from the day before it starts
 	 * @param ?string $kind the leave's status ({@see UserStatusSync} message id)
 	 * @return array{0: ?int, 1: ?string} the request and signature the app holds now
 	 */
@@ -64,10 +74,14 @@ class OutOfOfficeSync {
 		$current = $existing === null ? null : self::sign($existing->getFirstDay(), $existing->getLastDay(), $existing->getStatus(), $existing->getMessage(), $existing->getReplacementUserId());
 		$ours = $signature !== null && $current === $signature;
 
-		if ($wanted === null || $kind === null) {
-			if ($ours) {
-				$service->clearAbsence($user);
-				$this->coordinator->clearCache($uid);
+		// Nextcloud keeps one out-of-office per person: the leave takes it the day
+		// before it starts, not when it is approved, so that it stays free for
+		// what the person plans in between
+		$due = $wanted !== null && $kind !== null
+			&& $wanted->getStartDate() <= (new \DateTimeImmutable($today))->modify('+1 day')->format('Y-m-d');
+		if (!$due) {
+			if ($ours && !$this->clear($user)) {
+				return [$setFor, $signature];
 			}
 			return [null, null];
 		}
@@ -75,17 +89,17 @@ class OutOfOfficeSync {
 		$requestId = (int)$wanted->getId();
 		[$status, $message, $replacement] = $this->texts($user, $wanted, $kind);
 		$wantedSignature = self::sign($wanted->getStartDate(), $wanted->getEndDate(), $status, $message, $replacement?->getUID());
-		if (!$ours) {
-			if ($setFor === $requestId) {
-				// The person changed or removed it during this leave
-				return [$setFor, null];
-			}
-			if ($existing !== null && $existing->getLastDay() >= $today) {
-				$this->logger->debug('Absence: the person set an out-of-office of their own, the leave is not added', ['app' => 'absence']);
-				return [null, null];
-			}
-		} elseif ($wantedSignature === $signature) {
+		if ($ours && $wantedSignature === $signature) {
 			return [$requestId, $signature];
+		}
+		if (!$ours && $existing === null && $setFor === $requestId) {
+			// The person removed it during this leave: it stays off
+			return [$setFor, null];
+		}
+		if (!$ours && $existing !== null && $existing->getLastDay() >= $today) {
+			// One of their own, or their changes to the app's, that has not ended
+			$this->logger->debug('Absence: the person set an out-of-office of their own, the leave is not added', ['app' => 'absence']);
+			return [$setFor === $requestId ? $setFor : null, null];
 		}
 		$service->createOrUpdateAbsence($user, $wanted->getStartDate(), $wanted->getEndDate(), $status, $message, $replacement?->getUID(), $replacement?->getDisplayName());
 		$this->coordinator->clearCache($uid);
@@ -94,7 +108,7 @@ class OutOfOfficeSync {
 
 	/**
 	 * The short status and the message, in the person's language. Neither names
-	 * the leave type.
+	 * the leave type, nor that it is sick leave.
 	 *
 	 * @return array{0: string, 1: string, 2: ?IUser} status, message, replacement
 	 */
@@ -102,11 +116,9 @@ class OutOfOfficeSync {
 		$lang = $this->l10nFactory->getUserLanguage($user);
 		$locale = $this->userConfig->getValueString($user->getUID(), 'core', 'locale');
 		$l = $this->l10nFactory->get(ConfigService::APP_ID, $lang, $locale !== '' ? $locale : null);
-		$status = match ($kind) {
-			UserStatusSync::VACATIONING => $l->t('Vacations'),
-			UserStatusSync::SICK_LEAVE => $l->t('Sick'),
-			default => $l->t('Out of office'),
-		};
+		// Never "Sick": unlike the user status, the out-of-office can leave the
+		// company, in the automatic replies of Mail
+		$status = $kind === UserStatusSync::VACATIONING ? $l->t('Vacations') : $l->t('Out of office');
 		$until = (string)$l->l('date', new \DateTime($request->getEndDate() . ' 12:00:00'), ['width' => 'long']);
 		$message = $l->t('I\'m out of office until %s.', [$until]);
 		$replacementUid = $request->getReplacementUid();
@@ -120,6 +132,40 @@ class OutOfOfficeSync {
 	private static function sign(string $firstDay, string $lastDay, string $status, string $message, ?string $replacementUid): string {
 		// The dav app stores no replacement as ''
 		return sha1(json_encode([$firstDay, $lastDay, $status, $message, (string)$replacementUid], JSON_THROW_ON_ERROR));
+	}
+
+	/**
+	 * Removes the person's out-of-office as the dav app's AbsenceService does,
+	 * but only its own two start and end jobs: clearAbsence() of Nextcloud 34 to
+	 * 36 removes those jobs of everybody, and other people's out-of-office then
+	 * never starts or ends for the apps that listen.
+	 */
+	private function clear(IUser $user): bool {
+		try {
+			$mapper = $this->container->get(AbsenceMapper::class);
+			$zones = $this->container->get(TimezoneService::class);
+		} catch (\Throwable $e) {
+			$this->logger->info('Absence: the dav app is not available, the out-of-office is left as it is', ['app' => 'absence', 'exception' => $e]);
+			return false;
+		}
+		$uid = $user->getUID();
+		try {
+			$absence = $mapper->findByUserId($uid);
+		} catch (DoesNotExistException) {
+			return true;
+		}
+		$mapper->delete($absence);
+		/** @var class-string<\OCP\BackgroundJob\IJob> $job */
+		$job = OutOfOfficeEventDispatcherJob::class;
+		foreach ([OutOfOfficeEventDispatcherJob::EVENT_START, OutOfOfficeEventDispatcherJob::EVENT_END] as $event) {
+			// The argument AbsenceService scheduled them with
+			$this->jobList->remove($job, ['id' => $absence->getId(), 'event' => $event]);
+		}
+		$this->dispatcher->dispatchTyped(new OutOfOfficeClearedEvent(
+			$absence->toOutOufOfficeData($user, $zones->getUserTimezone($uid) ?? $zones->getDefaultTimezone()),
+		));
+		$this->coordinator->clearCache($uid);
+		return true;
 	}
 
 	private function absenceService(): ?AbsenceService {

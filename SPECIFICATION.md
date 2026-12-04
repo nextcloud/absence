@@ -1421,40 +1421,61 @@ of the `user_status` app and the status *Do not disturb*:
   statuses other automations set are reverted first, so that the backup is the
   person's own. A status the person picks during the leave is theirs: it is neither
   replaced nor reverted. While a call holds the backup, the next run tries again.
+- **No leave status is left behind.** Switching between online and away during the
+  leave drops the backup and keeps the leave's message: after the leave only that
+  message is removed, and the online or away they chose stays.
+- **A leave status another automation took away is set again** on the next run: the
+  office hours automation reverts an out-of-office status while no out-of-office is in
+  effect. The app sets it again when what is there instead was clearly not picked by
+  the person: no status, a status of another automation, or one without a message
+  that they never chose (`isUserDefined`). Anything else may be the status they had
+  before or one they just picked, and stays. `IUserStatus` tells neither the message id nor who
+  set a status, so this reads `user_status`'s own `StatusService` from the container;
+  without it the status is left as it is.
 - **Privacy:** on their own profile (§15.2) the person can switch on *Show "Out of
   office" instead of "Sick" as my status* (user config `sick_as_out_of_office`, off by
-  default). It applies at once, to the out-of-office below too.
+  default). It applies at once. The out-of-office below never says "Sick" either way.
 
-**Out-of-office.** The leave in force covering today, else the next one, is the
-person's out-of-office (the one of *Settings > Availability* that Mail, Talk and the
-user status follow): its first and last day, the short status *Vacations*, *Sick* or
-*Out of office* as above, and the message "I'm out of office until <last day>."
+**Out-of-office.** The leave in force covering today, else the one starting
+tomorrow, is the person's out-of-office (the one of *Settings > Availability* that Mail, Talk and the
+user status follow): its first and last day, the short status *Vacations* for annual
+leave and *Out of office* for everything else, sick leave included (the automatic
+replies of Mail can carry it outside the company), and the message "I'm out of office until <last day>."
 followed by "Please contact <name> instead." when the leave has a replacement, who
 is also set as the replacement. Both are in the person's language, the date in their
 locale. Neither names the leave type. The day after the last, the next leave takes
 its place, or it goes.
 
-- Nextcloud keeps one out-of-office per person. One the person set themselves that has
-  not ended is never replaced: the leave is then not added. One that has ended is
-  replaced.
+- Nextcloud keeps one out-of-office per person, so the leave takes it only from the
+  day before it starts, not when it is approved: until then it stays free for whatever
+  the person plans in between. One the person set themselves that has not ended is
+  never replaced: the leave is then not added. One that has ended is replaced.
 - The app recognises its own by a signature of what it wrote (`ooo_signature`). Once
-  the person changes or removes it, it is theirs for the rest of that leave
-  (`ooo_request` keeps which leave that was) and the app no longer touches it, not
-  even after the leave.
+  the person changes it, it is theirs and the app no longer touches it, not even after
+  the leave; once theirs has ended, the leave takes the out-of-office back. One they
+  removed during the leave stays off for that leave (`ooo_request` keeps which leave
+  that was).
 - There is no public API to write it: the app uses the dav app's `AbsenceService`
   from the container, the service behind the Availability settings. With the
   out-of-office hidden on the server (`IAvailabilityCoordinator::isEnabled()`) nothing
   is set.
+- Removing it does not go through `AbsenceService::clearAbsence()`: on Nextcloud 34 to
+  36 that removes the start and end jobs of everybody's out-of-office
+  (`OutOfOfficeEventDispatcherJob`), and the apps that follow them (user status, Mail)
+  then miss the start or the end of other people's. The app deletes the row through the
+  dav app's `AbsenceMapper`, removes the two jobs of that out-of-office only and
+  dispatches `OutOfOfficeClearedEvent` itself.
 
-**Working hours.** The weekdays of the person's contract period in force today (§6.4)
-are the days switched on in their working hours (*Settings > Availability*, a
+**Working hours.** The weekdays the person's contract period in force today (§6.4)
+leaves out are switched off in their working hours (*Settings > Availability*, a
 `VAVAILABILITY` in the `calendar-availability` property of their CalDAV inbox), so
 office-hours automations and free/busy know their days off.
 
 - Without working hours they get 09:00 to 17:00 on their working days, in their
   timezone.
-- With working hours of their own, their times stay: a day off loses its time ranges,
-  and a working day without any gets the ranges of their first working day.
+- With working hours of their own, only the days outside the contract lose their time
+  ranges. Nothing is switched on or added: a contract day they left off stays off, and
+  their times stay.
 - This happens when the weekdays differ from the ones the app last applied
   (`work_weekdays`): when HR saves the contract, and on the day a new period starts.
   Changes the person makes in between stay until the contract changes again. People

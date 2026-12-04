@@ -10,6 +10,7 @@ namespace OCA\Absence\Service;
 
 use OCA\UserStatus\Service\StatusService;
 use OCP\App\IAppManager;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUser;
 use OCP\UserStatus\IManager;
 use OCP\UserStatus\IUserStatus;
@@ -23,6 +24,10 @@ use Psr\Log\LoggerInterface;
  * The status is set with a backup of the one the person had, as calls and
  * office hours do, so reverting it restores theirs. A status the person picks
  * themselves during the leave is theirs: it is neither replaced nor reverted.
+ * One another automation took away is set again.
+ *
+ * IUserStatus tells neither the message id nor who set a status, so reading
+ * goes through user_status's own StatusService, fetched from the container.
  */
 class UserStatusSync {
 	public const VACATIONING = IUserStatus::MESSAGE_VACATION;
@@ -69,14 +74,21 @@ class UserStatusSync {
 	 * @return ?string the message id the app has set now
 	 */
 	public function sync(IUser $user, ?string $set, ?string $wanted): ?string {
-		if ($set === $wanted) {
-			return $set;
+		if ($set === $wanted && $wanted === null) {
+			return null;
 		}
 		if (!$this->appManager->isEnabledForUser('user_status', $user)) {
 			$this->logger->debug('Absence: user_status is not enabled, the status is left as it is', ['app' => 'absence']);
 			return $set;
 		}
 		$uid = $user->getUID();
+		if ($set === $wanted) {
+			if (!$this->wasTakenAway($uid, $wanted)) {
+				return $set;
+			}
+			// Nothing of the app's is left to revert
+			$set = null;
+		}
 		if ($set !== null) {
 			$this->revert($uid, $set);
 		}
@@ -95,16 +107,62 @@ class UserStatusSync {
 		return $wanted;
 	}
 
-	private function revert(string $uid, string $messageId): void {
-		$this->manager->revertUserStatus($uid, $messageId, IUserStatus::DND);
-		if (!$this->isShowing($uid, $messageId)) {
-			return;
-		}
-		// Without a status of their own there was no backup to go back to
+	/**
+	 * Whether the leave status the app set is gone without the person having
+	 * picked another: another automation reverted it, as the office hours one
+	 * does to an out-of-office status while no out-of-office is in effect.
+	 *
+	 * What is there instead tells the two apart only in part. No status at all,
+	 * a status of another automation, or one without a message that the person
+	 * never chose (user_status keeps `isUserDefined` on whatever they pick, and
+	 * on the leave status) was not picked during the leave. Anything else may be
+	 * the status they had before coming back or one they just picked: it is left
+	 * alone.
+	 */
+	private function wasTakenAway(string $uid, string $wanted): bool {
 		try {
-			$this->container->get(StatusService::class)->removeUserStatus($uid);
+			$status = $this->container->get(StatusService::class)->findByUserId($uid);
+		} catch (DoesNotExistException) {
+			return true;
+		} catch (\Throwable) {
+			// Without user_status's own service nothing tells: it stays as it is
+			return false;
+		}
+		$messageId = $status->getMessageId();
+		if ($messageId === $wanted) {
+			return false;
+		}
+		return in_array($messageId, self::AUTOMATED, true)
+			|| ($messageId === null && (string)$status->getCustomMessage() === '' && !$status->getIsUserDefined());
+	}
+
+	/**
+	 * Gives the person back the status they had. Where there is none to go back
+	 * to, the leave status is removed: they had none before, or they switched
+	 * between online and away during the leave, which drops the backup and keeps
+	 * the leave's message. Then only the message goes.
+	 */
+	private function revert(string $uid, string $messageId): void {
+		try {
+			$service = $this->container->get(StatusService::class);
+			if ($service->revertUserStatus($uid, $messageId) !== null) {
+				return;
+			}
+			$status = $service->findByUserId($uid);
+			if ($status->getMessageId() !== $messageId) {
+				// A status of their own
+				return;
+			}
+			if ($status->getStatus() === IUserStatus::DND) {
+				$service->removeUserStatus($uid);
+			} else {
+				$service->clearMessage($uid);
+			}
+		} catch (DoesNotExistException) {
+			// No status at all
 		} catch (\Throwable $e) {
-			$this->logger->info('Absence: the leave status stays, user_status could not remove it', ['app' => 'absence', 'exception' => $e]);
+			$this->manager->revertUserStatus($uid, $messageId, IUserStatus::DND);
+			$this->logger->info('Absence: user_status could not remove a leave status that has no backup', ['app' => 'absence', 'exception' => $e]);
 		}
 	}
 
