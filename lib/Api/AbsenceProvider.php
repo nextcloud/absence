@@ -39,24 +39,6 @@ class AbsenceProvider implements IAbsenceProvider {
 	private const MAX_AVAILABILITY_DAYS = 366;
 
 	#[\Override]
-	public function getAbsencesForUsers(array $userIds, string $from, string $to, bool $includePending = false): array {
-		$requests = [];
-		foreach (array_chunk(array_values(array_unique($userIds)), self::CHUNK) as $chunk) {
-			array_push($requests, ...$this->requestMapper->findForEmployeesInRange($chunk, $from, $to, self::statuses($includePending)));
-		}
-		return $this->toSortedAbsences($requests);
-	}
-
-	#[\Override]
-	public function getAbsencesForEveryone(string $from, string $to, bool $includePending = false): array {
-		$statuses = self::statuses($includePending);
-		return $this->toSortedAbsences(array_values(array_filter(
-			$this->requestMapper->findAllInRange($from, $to),
-			static fn (LeaveRequest $request): bool => in_array($request->getStatus(), $statuses, true),
-		)));
-	}
-
-	#[\Override]
 	public function getWorkingDaysSettings(string $userId): array {
 		$defaults = $this->personalDefaults->resolve($userId);
 		$weekdays = array_values(array_unique(array_filter(
@@ -201,24 +183,6 @@ class AbsenceProvider implements IAbsenceProvider {
 			$type?->getKey(),
 			$type?->getLabel(),
 		);
-	}
-
-	/**
-	 * @return list<string>
-	 */
-	private static function statuses(bool $includePending): array {
-		return $includePending
-			? [...LeaveRequest::USED_STATUSES, ...LeaveRequest::PENDING_STATUSES]
-			: LeaveRequest::USED_STATUSES;
-	}
-
-	/**
-	 * @param list<LeaveRequest> $requests
-	 * @return list<Absence>
-	 */
-	private function toSortedAbsences(array $requests): array {
-		usort($requests, static fn (LeaveRequest $a, LeaveRequest $b): int => [$a->getStartDate(), $a->getId()] <=> [$b->getStartDate(), $b->getId()]);
-		return array_map(fn (LeaveRequest $request): Absence => $this->toAbsence($request), $requests);
 	}
 
 	public static function status(string $status): string {

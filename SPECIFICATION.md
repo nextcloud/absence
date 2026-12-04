@@ -1761,15 +1761,12 @@ server-side. Never trust client-computed `working_days` or `manager_uid`.
 Apps on the same server (duty rotas, coverage planners) ask who is away through PHP,
 not HTTP:
 
-- **`OCA\Absence\Api\IAbsenceProvider`**: `getAbsencesForUsers($userIds, $from, $to, $includePending)`
-  and `getAbsencesForEveryone($from, $to, $includePending)`. Both return
-  `OCA\Absence\Api\Absence` objects: id, user, first and last day, working
-  days, status (`approved` for APPROVED and WITHDRAWAL_PENDING, `pending` for PENDING
-  and ESCALATED), type key and label. Rejected and cancelled requests are never
-  returned. Get it with `\OCP\Server::get(IAbsenceProvider::class)` once the app is
-  enabled.
+- **`OCA\Absence\Api\IAbsenceProvider`**, from `\OCP\Server::get(IAbsenceProvider::class)`
+  once the app is enabled, with the calls below.
 - **`OCA\Absence\Event\LeaveRequestChangedEvent`** carries the history action (§3.7)
-  and the request as an `Absence` (status `closed` once rejected or cancelled), plus
+  and the request as an `OCA\Absence\Api\Absence`: id, user, first and last day,
+  working days, status (`approved` for APPROVED and WITHDRAWAL_PENDING, `pending` for
+  PENDING and ESCALATED, `closed` once rejected or cancelled), type key and label, plus
   `getPreviousAbsence()` with the old dates and type after an edit. It is dispatched after the
   transaction commits, never for a rolled-back change, and not for comments or for
   leave brought in by the leave import (§6.5). Deleting a
@@ -1782,10 +1779,10 @@ not HTTP:
 - **`getAvailability($userIds, $from, $to)`** answers, for each active employee and each
   day of the range (at most 366 days), whether they are expected at work: a working day
   of their contract, not a public holiday of their region, no approved leave. Nothing
-  about why: no leave type, reason, percentage or pending request. It replaces
-  `getAbsencesForUsers()` and `getAbsencesForEveryone()`, which are deprecated and go
-  before 1.0.0, so the stable contract tells other apps availability only.
-  `getContracts()`, deprecated in 1.0.0-beta.8, is gone.
+  about why: no leave type, reason, percentage or pending request. It replaced
+  `getAbsencesForUsers()`, `getAbsencesForEveryone()` and `getContracts()`, deprecated
+  in 1.0.0-beta.8 and gone before 1.0.0, so the stable contract tells other apps
+  availability only.
 - **`getWorkingTimeShares($appId, $userIds)`** returns each person's working time
   percentage from each day on, oldest first, a period that only changes the weekdays
   left out, and `null` where HR entered none. Nothing else: no weekdays, start or end
@@ -1796,7 +1793,7 @@ not HTTP:
   same in the availability.
 - **The type follows the shared-calendar visibility (§8, §12):** the type key and label
   are only set when the admin chose `reveal` and the type is not `hr_only` (§5.7).
-  Otherwise both are null, in the provider's answers and in the change event alike, and
+  Otherwise both are null in the change event, and
   a consumer learns the dates and nothing else. Consumers show such an absence as a
   neutral "Absent". Other apps show their own users what they get here, so they get
   no more than a colleague sees on the shared calendar.
