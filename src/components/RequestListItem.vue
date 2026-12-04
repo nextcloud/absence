@@ -49,14 +49,9 @@ const props = withDefaults(defineProps<{
 	request: LeaveRequest
 	active?: boolean
 	showEmployee?: boolean
-	// The days the employee can still book of this leave type and year (after
-	// pending requests), when the caller has them to hand. Null for leave that
-	// counts against no allowance, and while the figures are still loading.
-	available?: number | null
 }>(), {
 	active: false,
 	showEmployee: false,
-	available: null,
 })
 
 const emit = defineEmits<{
@@ -112,12 +107,7 @@ const subtitle = computed(() => {
 	if (after !== undefined && after !== null) {
 		return [range, days, n('absence', '%n available after', '%n available after', Math.round(after * 10) / 10)]
 	}
-	if (props.available === null) {
-		return [range, days]
-	}
-	// Days taken alone does not answer the question the list is scanned for.
-	const available = n('absence', '%n available', '%n available', Math.round(props.available * 10) / 10)
-	return [range, days, available]
+	return [range, days]
 })
 
 /**
