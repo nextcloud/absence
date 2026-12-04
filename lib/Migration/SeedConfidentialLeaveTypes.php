@@ -14,9 +14,10 @@ use OCP\Migration\IOutput;
 use OCP\Migration\IRepairStep;
 
 /**
- * Seeds the confidential leave types (§5.7): maternity leave, medical work
- * prohibition and doctor's note. All three are recorded by HR and visible only
- * to HR — everyone else sees a neutral absence.
+ * Seeds the confidential leave types (§5.7) and the family leave they are
+ * partly recorded under. The confidential ones are recorded by HR and visible
+ * only to HR: everyone else sees a neutral absence. Family leave itself is
+ * recorded by HR like sick leave, and shown like it (§3.2).
  *
  * Unlike {@see SeedLeaveTypes} (install-time, only into an empty table), this
  * runs on updates too and is idempotent per key, so existing installations get
@@ -24,13 +25,15 @@ use OCP\Migration\IRepairStep;
  * rename or disable them like any other type.
  */
 class SeedConfidentialLeaveTypes implements IRepairStep {
-	/** @var array<int,array{key:string,label:string,color:string,icon:string}> */
+	/** @var array<int,array{key:string,label:string,color:string,icon:string,hrOnly:bool}> */
 	private const TYPES = [
-		['key' => 'maternity', 'label' => 'Maternity leave', 'color' => '#8e44ad', 'icon' => '🤱'],
-		['key' => 'work_prohibition', 'label' => 'Medical work prohibition', 'color' => '#a04545', 'icon' => '⚕️'],
-		['key' => 'doctors_note', 'label' => "Doctor's note", 'color' => '#2e7da6', 'icon' => '🩺'],
-		['key' => 'parental', 'label' => 'Parental leave', 'color' => '#0e7d6e', 'icon' => '🍼'],
-		['key' => 'child_sick', 'label' => 'Child sick leave', 'color' => '#c98a1e', 'icon' => '🧒'],
+		['key' => LeaveType::FAMILY_KEY, 'label' => 'Family leave', 'color' => '#a3367a', 'icon' => '👪', 'hrOnly' => false],
+		['key' => 'maternity', 'label' => 'Maternity leave', 'color' => '#8e44ad', 'icon' => '🤱', 'hrOnly' => true],
+		['key' => 'work_prohibition', 'label' => 'Medical work prohibition', 'color' => '#a04545', 'icon' => '⚕️', 'hrOnly' => true],
+		['key' => 'doctors_note', 'label' => "Doctor's note", 'color' => '#2e7da6', 'icon' => '🩺', 'hrOnly' => true],
+		['key' => 'parental', 'label' => 'Parental leave', 'color' => '#0e7d6e', 'icon' => '🍼', 'hrOnly' => true],
+		['key' => 'child_sick', 'label' => 'Child sick leave', 'color' => '#c98a1e', 'icon' => '🧒', 'hrOnly' => true],
+		['key' => 'caregiver', 'label' => 'Caregiver leave', 'color' => '#c04b5e', 'icon' => '🫶', 'hrOnly' => true],
 	];
 
 	public function __construct(
@@ -40,7 +43,7 @@ class SeedConfidentialLeaveTypes implements IRepairStep {
 
 	#[\Override]
 	public function getName(): string {
-		return 'Seed confidential (HR-only) absence leave types';
+		return 'Seed confidential (HR-only) and family absence leave types';
 	}
 
 	#[\Override]
@@ -65,11 +68,11 @@ class SeedConfidentialLeaveTypes implements IRepairStep {
 			$type->setRequiresNote(false);
 			$type->setRequiresReplacement(false);
 			$type->setEmployeeRequestable(false);
-			$type->setHrOnly(true);
+			$type->setHrOnly($def['hrOnly']);
 			$type->setEnabled(true);
 			$type->setSortOrder(++$maxOrder);
 			$this->mapper->insert($type);
-			$output->info('Seeded confidential leave type: ' . $def['label']);
+			$output->info('Seeded leave type: ' . $def['label']);
 		}
 	}
 }

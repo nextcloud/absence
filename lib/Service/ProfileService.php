@@ -13,6 +13,7 @@ use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Db\EmployeeChange;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
@@ -36,7 +37,6 @@ use OCP\IUserManager;
  * @psalm-import-type AbsenceUserRef from ResponseDefinitions
  */
 class ProfileService {
-	private const SICK_KEY = 'sick';
 	private const UPCOMING_HOLIDAYS = 2;
 
 	public function __construct(
@@ -117,7 +117,7 @@ class ProfileService {
 		$sickWithheld = false;
 		foreach ($this->types->findAll() as $type) {
 			if ($type->getHrOnly() && !$viewerIsHr) {
-				$sickWithheld = $sickWithheld || $type->getKey() === self::SICK_KEY;
+				$sickWithheld = $sickWithheld || $type->getKey() === LeaveType::SICK_KEY;
 				continue;
 			}
 			$types[$type->getId()] = $type;
@@ -131,7 +131,7 @@ class ProfileService {
 			if ($type === null) {
 				continue;
 			}
-			if ($type->getKey() === self::SICK_KEY) {
+			if ($type->getKey() === LeaveType::SICK_KEY) {
 				if ((int)substr($request->getStartDate(), 0, 4) === $year) {
 					$sickDays += $request->getWorkingDays();
 					$sickTimes++;

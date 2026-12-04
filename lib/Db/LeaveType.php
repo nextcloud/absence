@@ -40,6 +40,24 @@ use OCP\AppFramework\Db\Entity;
  * @psalm-import-type AbsenceLeaveType from ResponseDefinitions
  */
 class LeaveType extends Entity implements \JsonSerializable {
+	/** The type counted as sickness by default (sick-leave report, profile, insights). */
+	public const SICK_KEY = 'sick';
+	public const FAMILY_KEY = 'family';
+
+	/**
+	 * The parent each seeded confidential type is recorded under (§5.7).
+	 * Confidential types HR adds themselves nest under sick leave, as before
+	 * family leave existed.
+	 */
+	private const PARENT_KEYS = [
+		'doctors_note' => self::SICK_KEY,
+		'child_sick' => self::SICK_KEY,
+		'work_prohibition' => self::SICK_KEY,
+		'maternity' => self::FAMILY_KEY,
+		'parental' => self::FAMILY_KEY,
+		'caregiver' => self::FAMILY_KEY,
+	];
+
 	protected string $key = '';
 	protected string $label = '';
 	protected string $color = '#0082c9';
@@ -90,6 +108,18 @@ class LeaveType extends Entity implements \JsonSerializable {
 			'hrOnly' => $this->hrOnly,
 			'enabled' => $this->enabled,
 			'sortOrder' => $this->sortOrder,
+			'parentKey' => $this->getParentKey(),
 		];
+	}
+
+	/**
+	 * Key of the type this one is picked under in the record dialog (§5.7),
+	 * or null when it is listed on its own. Only confidential types nest.
+	 */
+	public function getParentKey(): ?string {
+		if (!$this->hrOnly || $this->key === self::SICK_KEY || $this->key === self::FAMILY_KEY) {
+			return null;
+		}
+		return self::PARENT_KEYS[$this->key] ?? self::SICK_KEY;
 	}
 }

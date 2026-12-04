@@ -25,6 +25,8 @@ export interface LeaveType {
 	hrOnly: boolean
 	enabled: boolean
 	sortOrder: number
+	/** Key of the type this confidential one is recorded under (sick or family leave), null when it is listed on its own. */
+	parentKey: string | null
 }
 
 /** Query of GET /ocs/v2.php/apps/absence/api/v1/leave-types. */
