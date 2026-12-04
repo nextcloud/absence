@@ -99,12 +99,6 @@
 				<p v-if="profile.nextLeave && !profile.self" class="profile__note">
 					{{ n('absence', 'Next leave: {range}, {count} working day', 'Next leave: {range}, {count} working days', profile.nextLeave.workingDays, { range: formatRange(profile.nextLeave.startDate, profile.nextLeave.endDate), count: profile.nextLeave.workingDays }) }}
 				</p>
-				<RouterLink
-					v-if="!profile.self && sessionStore.session.isHr"
-					class="profile__link"
-					:to="{ name: 'hr-absences', query: { employee: profileUid, year: String(year) } }">
-					{{ t('absence', 'See their leave in Absences') }} →
-				</RouterLink>
 			</section>
 
 			<section class="profile__card">
