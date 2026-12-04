@@ -29,6 +29,19 @@ use OCP\AppFramework\Db\Entity;
  * @method void setNote(?string $note)
  * @method \DateTime getCreatedAt()
  * @method void setCreatedAt(\DateTime $createdAt)
+ *
+ * @psalm-type AbsenceEntitlementEventRecord = array{
+ *     id: int,
+ *     entitlementId: int,
+ *     employeeUid: string,
+ *     actorUid: ?string,
+ *     field: string,
+ *     oldValue: float,
+ *     newValue: float,
+ *     delta: float,
+ *     note: ?string,
+ *     createdAt: ?string,
+ * }
  */
 class EntitlementEvent extends Entity implements \JsonSerializable {
 	/** The figures an entitlement is made of, and which this records changes to. */
@@ -55,6 +68,9 @@ class EntitlementEvent extends Entity implements \JsonSerializable {
 		$this->addType('createdAt', 'datetime');
 	}
 
+	/**
+	 * @return AbsenceEntitlementEventRecord
+	 */
 	#[\Override]
 	public function jsonSerialize(): array {
 		return [

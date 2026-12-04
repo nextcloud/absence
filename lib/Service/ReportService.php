@@ -11,11 +11,14 @@ namespace OCA\Absence\Service;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\ResponseDefinitions;
 use OCP\IL10N;
 use OCP\IUserManager;
 
 /**
  * HR reporting: per-employee balances and company-wide trend aggregation (§13).
+ *
+ * @psalm-import-type AbsenceEmployeeBalanceRow from ResponseDefinitions
  */
 class ReportService {
 	use DateRangeTrait;
@@ -37,7 +40,7 @@ class ReportService {
 	/**
 	 * Flat balances report for every employee (optionally within a group).
 	 *
-	 * @return list<array<string,mixed>>
+	 * @return list<AbsenceEmployeeBalanceRow>
 	 */
 	public function balancesReport(int $year, ?string $group = null): array {
 		$uids = $this->employeeUids($group);
@@ -47,10 +50,7 @@ class ReportService {
 		foreach ($uids as $uid) {
 			$displayName = $this->displayName($uid);
 			foreach ($balances[$uid] ?? [] as $row) {
-				$report[] = array_merge($row, [
-					'employeeUid' => $uid,
-					'displayName' => $displayName,
-				]);
+				$report[] = [...$row, 'employeeUid' => $uid, 'displayName' => $displayName];
 			}
 		}
 		usort($report, static fn (array $a, array $b): int => [$a['displayName'], $a['sortOrder']] <=> [$b['displayName'], $b['sortOrder']]);
@@ -64,7 +64,7 @@ class ReportService {
 	 * caller passes the *actor* as the manager: the scope is always "your own
 	 * reports", never somebody else's team.
 	 *
-	 * @return list<array<string,mixed>>
+	 * @return list<AbsenceEmployeeBalanceRow>
 	 */
 	public function teamBalances(string $managerUid, int $year): array {
 		$uids = $this->employees->filterActive($this->managerResolver->getDirectReports($managerUid));
@@ -73,10 +73,7 @@ class ReportService {
 		foreach ($uids as $uid) {
 			$displayName = $this->displayName($uid);
 			foreach ($balances[$uid] ?? [] as $row) {
-				$report[] = array_merge($row, [
-					'employeeUid' => $uid,
-					'displayName' => $displayName,
-				]);
+				$report[] = [...$row, 'employeeUid' => $uid, 'displayName' => $displayName];
 			}
 		}
 		usort($report, static fn (array $a, array $b): int => [$a['displayName'], $a['sortOrder']] <=> [$b['displayName'], $b['sortOrder']]);

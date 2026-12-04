@@ -32,6 +32,7 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
  *
  * @psalm-type Period = array{from: string, weekdays: list<int>, percent: ?int}
  * @psalm-type Contract = array{start: ?string, end: ?string, periods: list<Period>}
+ * @psalm-type Change = array{field: 'contract', actor: ?string, before: Contract, after: Contract, createdAt: string}|array{field: 'region', actor: ?string, before: string, after: string, createdAt: string}|array{field: 'manager', actor: ?string, before: list<?string>, after: list<?string>, createdAt: string}
  */
 class EmployeeService {
 	private const DATE = '/^\d{4}-\d{2}-\d{2}\z/';
@@ -262,19 +263,23 @@ class EmployeeService {
 	}
 
 	/**
-	 * @return list<array{field: string, actor: ?string, before: mixed, after: mixed, createdAt: string}>
+	 * The detail of a change is stored as JSON: its shape follows the field, a
+	 * contract, a region code or the manager uids (null for a deleted account).
+	 *
+	 * @return list<Change>
 	 */
 	public function history(string $uid): array {
 		return array_map(static function (EmployeeChange $change): array {
-			/** @var array{before: mixed, after: mixed} $detail */
 			$detail = json_decode($change->getDetail(), true, 512, JSON_THROW_ON_ERROR);
-			return [
+			/** @var Change $entry */
+			$entry = [
 				'field' => $change->getField(),
 				'actor' => $change->getActorUid(),
 				'before' => $detail['before'],
 				'after' => $detail['after'],
 				'createdAt' => $change->getCreatedAt()->format(\DateTimeInterface::ATOM),
 			];
+			return $entry;
 		}, $this->history->findForEmployee($uid));
 	}
 

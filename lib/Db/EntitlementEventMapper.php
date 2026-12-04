@@ -27,7 +27,7 @@ class EntitlementEventMapper extends QBMapper {
 	 * therefore share a timestamp to the second, and without it the order they are
 	 * shown in could differ between loads.
 	 *
-	 * @return EntitlementEvent[]
+	 * @return list<EntitlementEvent>
 	 */
 	public function findForEntitlement(int $entitlementId): array {
 		$qb = $this->db->getQueryBuilder();

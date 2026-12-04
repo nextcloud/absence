@@ -47,7 +47,7 @@ class EntitlementService {
 	}
 
 	/**
-	 * @return Entitlement[]
+	 * @return list<Entitlement>
 	 */
 	public function listForEmployee(string $employeeUid, ?int $year = null): array {
 		return $this->entitlementMapper->findForEmployee($employeeUid, $year);
@@ -528,7 +528,7 @@ class EntitlementService {
 	/**
 	 * The chronological history of an entitlement, oldest first (§6.1).
 	 *
-	 * @return EntitlementEvent[]
+	 * @return list<EntitlementEvent>
 	 */
 	public function historyFor(int $entitlementId): array {
 		return $this->eventMapper->findForEntitlement($entitlementId);

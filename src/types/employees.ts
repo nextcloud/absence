@@ -18,7 +18,7 @@ export interface ContractPeriod {
 
 /**
  * Someone's contract, from EmployeeService::getContract() (psalm type Contract).
- * Also the answer of PUT /api/profiles/{uid}/contract.
+ * Also the answer of PUT /ocs/v2.php/apps/absence/api/v1/profiles/{uid}/contract.
  */
 export interface Contract {
 	/** First day of employment 'YYYY-MM-DD', null when HR entered none. */
@@ -37,7 +37,7 @@ export interface ContractPeriodData {
 	percent?: number | null
 }
 
-/** Body of PUT /api/profiles/{uid}/contract (HR only). It replaces the whole contract. */
+/** Body of PUT /ocs/v2.php/apps/absence/api/v1/profiles/{uid}/contract (HR only). It replaces the whole contract. */
 export interface ContractUpdateData {
 	/** 'YYYY-MM-DD'; null or '' clears it. */
 	start?: string | null
@@ -110,7 +110,7 @@ export type ProfileChange = ProfileContractChange | ProfileRegionChange | Profil
 
 export type ProfileChangeField = ProfileChange['field']
 
-/** GET /api/profiles/{uid}, from ProfileService::get(). Served to the person, their manager and HR. */
+/** GET /ocs/v2.php/apps/absence/api/v1/profiles/{uid}, from ProfileService::get(). Served to the person, their manager and HR. */
 export interface Profile {
 	uid: string
 	displayName: string
@@ -163,7 +163,7 @@ export interface EmployeeRow {
 	startsOrLeaves: boolean
 }
 
-/** GET /api/employees (HR only), from EmployeeListService::list(). */
+/** GET /ocs/v2.php/apps/absence/api/v1/employees (HR only), from EmployeeListService::list(). */
 export interface EmployeeList {
 	year: number
 	/** Gid of the employees group, '' when none is configured. */
@@ -175,15 +175,15 @@ export interface EmployeeList {
 	rows: EmployeeRow[]
 }
 
-/** Query of GET /api/employees. Without a year the server takes the current one. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/employees. Without a year the server takes the current one. */
 export interface EmployeeListParams {
 	year?: number | null
 }
 
-/** A result of GET /api/employees/search (guests excluded). */
+/** A result of GET /ocs/v2.php/apps/absence/api/v1/employees/search (guests excluded). */
 export type EmployeeSearchResult = UserRef
 
-/** Query of GET /api/employees/search. */
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/employees/search. */
 export interface EmployeeSearchParams {
 	search: string
 	/** 1..50, 20 by default. */
@@ -203,7 +203,7 @@ export interface RegionReminderPerson {
 }
 
 /**
- * POST /api/employees/remind (HR only). With dryRun the plan, without it the
+ * POST /ocs/v2.php/apps/absence/api/v1/employees/remind (HR only). With dryRun the plan, without it the
  * same shape for what was just sent.
  */
 export interface RegionReminder {
@@ -212,7 +212,7 @@ export interface RegionReminder {
 	recent: RegionReminderPerson[]
 }
 
-/** Body of POST /api/employees/remind. dryRun is true when left out. */
+/** Body of POST /ocs/v2.php/apps/absence/api/v1/employees/remind. dryRun is true when left out. */
 export interface RegionReminderData {
 	dryRun?: boolean
 }

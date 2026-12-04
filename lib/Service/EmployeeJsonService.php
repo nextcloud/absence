@@ -27,7 +27,7 @@ use OCP\IUserManager;
  * @psalm-import-type Contract from EmployeeService
  * @psalm-import-type Period from EmployeeService
  * @psalm-type Entry = array{user: string, name: string, region: ?string, start: ?string, end: ?string, contract: list<Period>, vacation: array<int, float>}
- * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: string, year?: int, before: mixed, after: mixed}>}
+ * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<Period>, after: list<Period>}|array{field: 'vacation', year: int, before: float, after: float}>}
  * @psalm-type Problem = array{line: ?int, entry: ?int, message: string}
  * @psalm-type Plan = array{changes: list<Change>, unchanged: int, errors: list<Problem>}
  */

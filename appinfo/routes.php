@@ -11,28 +11,7 @@ return [
 		// SPA entry (hash-based routing on the client, so a single entry suffices)
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
 
-		// People: HR's employees list, and the autocomplete for the employee / replacement pickers
-		['name' => 'employee#remind', 'url' => '/api/employees/remind', 'verb' => 'POST'],
-		['name' => 'employee#index', 'url' => '/api/employees', 'verb' => 'GET'],
-		['name' => 'employee#search', 'url' => '/api/employees/search', 'verb' => 'GET'],
-		['name' => 'employee#teammates', 'url' => '/api/employees/teammates', 'verb' => 'GET'],
-		['name' => 'employee#away', 'url' => '/api/employees/{uid}/away', 'verb' => 'GET'],
-		['name' => 'employee#exportJson', 'url' => '/api/employees/json', 'verb' => 'GET'],
-		['name' => 'employee#importJson', 'url' => '/api/employees/json', 'verb' => 'POST'],
-		['name' => 'employee#groups', 'url' => '/api/groups', 'verb' => 'GET'],
-
-		// Balances & entitlements
-		['name' => 'balance#mine', 'url' => '/api/balance', 'verb' => 'GET'],
-		['name' => 'balance#team', 'url' => '/api/team/balances', 'verb' => 'GET'],
-		['name' => 'balance#forEmployee', 'url' => '/api/employees/{uid}/balance', 'verb' => 'GET'],
-		['name' => 'entitlement#index', 'url' => '/api/entitlements', 'verb' => 'GET'],
-		['name' => 'entitlement#create', 'url' => '/api/entitlements', 'verb' => 'POST'],
-		['name' => 'entitlement#update', 'url' => '/api/entitlements/{id}', 'verb' => 'PUT'],
-		['name' => 'entitlement#bulk', 'url' => '/api/entitlements/bulk', 'verb' => 'POST'],
-		['name' => 'entitlement#onDefault', 'url' => '/api/entitlements/on-default', 'verb' => 'GET'],
-		['name' => 'entitlement#applyDefault', 'url' => '/api/entitlements/apply-default', 'verb' => 'POST'],
-		['name' => 'entitlement#proRata', 'url' => '/api/entitlements/pro-rata', 'verb' => 'GET'],
-		['name' => 'entitlement#history', 'url' => '/api/entitlements/{id}/history', 'verb' => 'GET'],
+		// Past leave (§6.5)
 		['name' => 'import#leave', 'url' => '/api/import/leave', 'verb' => 'POST'],
 
 		// Coverage & calendar
@@ -65,9 +44,6 @@ return [
 
 		// Bootstrap: who am I / config for the SPA
 
-		// Profiles (§6.4): the person, their manager and HR read, HR edits the contract
-		['name' => 'profile#show', 'url' => '/api/profiles/{uid}', 'verb' => 'GET'],
-		['name' => 'profile#updateContract', 'url' => '/api/profiles/{uid}/contract', 'verb' => 'PUT'],
 		// App settings page (§12), HR and admins
 		['name' => 'settings#show', 'url' => '/api/settings', 'verb' => 'GET'],
 		['name' => 'settings#update', 'url' => '/api/settings', 'verb' => 'PUT'],
@@ -94,5 +70,32 @@ return [
 		['name' => 'attachment#create', 'url' => '/api/v1/requests/{id}/attachments', 'verb' => 'POST'],
 		['name' => 'attachment#download', 'url' => '/api/v1/attachments/{id}', 'verb' => 'GET'],
 		['name' => 'attachment#destroy', 'url' => '/api/v1/attachments/{id}', 'verb' => 'DELETE'],
+
+		// People: HR's employees list, and the autocomplete for the employee / replacement pickers
+		['name' => 'employee#remind', 'url' => '/api/v1/employees/remind', 'verb' => 'POST'],
+		['name' => 'employee#index', 'url' => '/api/v1/employees', 'verb' => 'GET'],
+		['name' => 'employee#search', 'url' => '/api/v1/employees/search', 'verb' => 'GET'],
+		['name' => 'employee#teammates', 'url' => '/api/v1/employees/teammates', 'verb' => 'GET'],
+		['name' => 'employee#away', 'url' => '/api/v1/employees/{uid}/away', 'verb' => 'GET'],
+		['name' => 'employee#exportJson', 'url' => '/api/v1/employees/json', 'verb' => 'GET'],
+		['name' => 'employee#importJson', 'url' => '/api/v1/employees/json', 'verb' => 'POST'],
+		['name' => 'employee#groups', 'url' => '/api/v1/groups', 'verb' => 'GET'],
+
+		// Balances & entitlements
+		['name' => 'balance#mine', 'url' => '/api/v1/balance', 'verb' => 'GET'],
+		['name' => 'balance#team', 'url' => '/api/v1/team/balances', 'verb' => 'GET'],
+		['name' => 'balance#forEmployee', 'url' => '/api/v1/employees/{uid}/balance', 'verb' => 'GET'],
+		['name' => 'entitlement#index', 'url' => '/api/v1/entitlements', 'verb' => 'GET'],
+		['name' => 'entitlement#create', 'url' => '/api/v1/entitlements', 'verb' => 'POST'],
+		['name' => 'entitlement#update', 'url' => '/api/v1/entitlements/{id}', 'verb' => 'PUT'],
+		['name' => 'entitlement#bulk', 'url' => '/api/v1/entitlements/bulk', 'verb' => 'POST'],
+		['name' => 'entitlement#onDefault', 'url' => '/api/v1/entitlements/on-default', 'verb' => 'GET'],
+		['name' => 'entitlement#applyDefault', 'url' => '/api/v1/entitlements/apply-default', 'verb' => 'POST'],
+		['name' => 'entitlement#proRata', 'url' => '/api/v1/entitlements/pro-rata', 'verb' => 'GET'],
+		['name' => 'entitlement#history', 'url' => '/api/v1/entitlements/{id}/history', 'verb' => 'GET'],
+
+		// Profiles (§6.4): the person, their manager and HR read, HR edits the contract
+		['name' => 'profile#show', 'url' => '/api/v1/profiles/{uid}', 'verb' => 'GET'],
+		['name' => 'profile#updateContract', 'url' => '/api/v1/profiles/{uid}/contract', 'verb' => 'PUT'],
 	],
 ];
