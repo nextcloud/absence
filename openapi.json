@@ -742,7 +742,8 @@
                 "required": [
                     "changes",
                     "unchanged",
-                    "errors"
+                    "errors",
+                    "fingerprint"
                 ],
                 "properties": {
                     "changes": {
@@ -780,6 +781,10 @@
                                 }
                             }
                         }
+                    },
+                    "fingerprint": {
+                        "type": "string",
+                        "nullable": true
                     }
                 }
             },
@@ -9250,6 +9255,7 @@
             "post": {
                 "operationId": "employee-import-json",
                 "summary": "Check an edited employees list, or write it (HR)",
+                "description": "Writing needs the `fingerprint` of the review: while the list or the data of the employees it names changed since, nothing is written (§6.5).",
                 "tags": [
                     "employee"
                 ],
@@ -9279,6 +9285,11 @@
                                         "type": "boolean",
                                         "default": true,
                                         "description": "Only say what would change"
+                                    },
+                                    "fingerprint": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "The `fingerprint` the review answered with, to write"
                                     }
                                 }
                             }
@@ -9419,7 +9430,7 @@
                         }
                     },
                     "409": {
-                        "description": "In conflict with the current state",
+                        "description": "The list or the data changed since the review",
                         "content": {
                             "application/json": {
                                 "schema": {

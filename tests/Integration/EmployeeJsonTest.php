@@ -122,7 +122,7 @@ class EmployeeJsonTest extends TestCase {
 		self::assertSame(['DE-BY', 'FR'], [$plan['changes'][0]['fields'][0]['before'], $plan['changes'][0]['fields'][0]['after']]);
 		$historyBefore = count(Server::get(EmployeeService::class)->history(self::ROBIN));
 
-		$this->service->import($json, self::HR);
+		$this->apply($json);
 
 		$employees = Server::get(EmployeeService::class);
 		self::assertSame([1, 2, 3, 4], $employees->weekdaysOn(self::ROBIN, '2027-02-01'));
@@ -153,10 +153,10 @@ class EmployeeJsonTest extends TestCase {
 			['field' => 'vacation', 'year' => $year, 'before' => $default, 'after' => 24.0],
 			['field' => 'vacation', 'year' => $year + 1, 'before' => $default, 'after' => 20.0],
 		], $this->service->plan($json)['changes'][0]['fields']);
-		$this->service->import($json, self::HR);
+		$this->apply($json);
 
 		// Leaving this year out keeps its days
-		$this->service->import($this->json([[...$entry, 'vacation' => [(string)($year + 1) => 22]]]), self::HR);
+		$this->apply($this->json([[...$entry, 'vacation' => [(string)($year + 1) => 22]]]));
 
 		self::assertSame(24.0, $this->annual($year)['baseDays']);
 		self::assertSame(22.0, $this->annual($year + 1)['baseDays']);
@@ -220,9 +220,9 @@ class EmployeeJsonTest extends TestCase {
 		$users = Server::get(IUserManager::class);
 		$users->createUser('90417', 'Itest-Password-numeric-json');
 		try {
-			$this->service->import($this->json([
+			$this->apply($this->json([
 				['user' => '90417', 'region' => 'FR', 'start' => '2026-01-01', 'end' => null, 'contract' => []],
-			]), self::HR);
+			]));
 
 			self::assertSame('2026-01-01', Server::get(EmployeeService::class)->getContract('90417')['start']);
 		} finally {
@@ -241,14 +241,14 @@ class EmployeeJsonTest extends TestCase {
 		self::assertSame([['line' => 9, 'entry' => 2, 'message' => 'itest-json-nobody is not a user']], $plan['errors']);
 
 		try {
-			$this->service->import($json, self::HR);
+			$this->apply($json);
 			self::fail('The import went through');
 		} catch (ValidationException) {
 		}
 		self::assertSame('', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
 
 		// The same list without the wrong entry writes, reading DE_BY as DE-BY
-		$this->service->import($this->json([['user' => self::SAM, 'region' => 'DE_BY', 'start' => null, 'end' => null, 'contract' => []]]), self::HR);
+		$this->apply($this->json([['user' => self::SAM, 'region' => 'DE_BY', 'start' => null, 'end' => null, 'contract' => []]]));
 		self::assertSame(['holiday_country' => 'DE', 'holiday_region' => 'BY'], Server::get(ConfigService::class)->getPersonalConfig(self::SAM));
 	}
 
@@ -310,9 +310,46 @@ class EmployeeJsonTest extends TestCase {
 		self::assertSame('', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
 
 		self::assertSame(Http::STATUS_OK, $this->controller(self::HR)->exportJson()->getStatus());
-		$response = $this->controller(self::HR)->importJson($json, false);
+		$fingerprint = $this->controller(self::HR)->importJson($json, true)->getData()['fingerprint'];
+		$response = $this->controller(self::HR)->importJson($json, false, $fingerprint);
 		self::assertSame(Http::STATUS_OK, $response->getStatus());
 		self::assertSame('FR', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
+	}
+
+	public function testAChangeSinceTheReviewIsNotOverwritten(): void {
+		// HR edits Robin's end date in the whole list; Sam's entry stays as exported
+		$entries = $this->service->export();
+		$entries = array_map(static fn (array $entry): array => $entry['user'] === self::ROBIN ? [...$entry, 'end' => '2027-06-30'] : $entry, $entries);
+		$json = EmployeeJsonService::format($entries);
+		$review = $this->controller(self::HR)->importJson($json, true)->getData();
+		self::assertSame([self::ROBIN], array_column($review['changes'], 'user'));
+
+		// Meanwhile Sam sets their region code, which the list would set back to none
+		Server::get(EmployeeService::class)->saveRegion(self::SAM, 'FR', self::SAM);
+
+		$response = $this->controller(self::HR)->importJson($json, false, $review['fingerprint']);
+
+		self::assertSame(Http::STATUS_CONFLICT, $response->getStatus());
+		self::assertSame('Nothing was saved: the data of these employees changed since your review. Review the changes again.', $response->getData()['message']);
+		self::assertSame('FR', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
+		self::assertNull(Server::get(EmployeeService::class)->getContract(self::ROBIN)['end']);
+
+		// Reviewing again shows what the list would undo, and applies with the new fingerprint
+		$again = $this->controller(self::HR)->importJson($json, true)->getData();
+		self::assertNotSame($review['fingerprint'], $again['fingerprint']);
+		self::assertSame([self::ROBIN, self::SAM], array_column($again['changes'], 'user'));
+		self::assertSame(Http::STATUS_OK, $this->controller(self::HR)->importJson($json, false, $again['fingerprint'])->getStatus());
+	}
+
+	public function testOnlyTheReviewedListIsApplied(): void {
+		$reviewed = $this->json([['user' => self::SAM, 'region' => 'FR', 'start' => null, 'end' => null, 'contract' => []]]);
+		$other = $this->json([['user' => self::SAM, 'region' => 'CZ', 'start' => null, 'end' => null, 'contract' => []]]);
+		$fingerprint = $this->service->plan($reviewed, self::HR)['fingerprint'];
+
+		self::assertSame(Http::STATUS_CONFLICT, $this->controller(self::HR)->importJson($other, false, $fingerprint)->getStatus());
+		// Applying without a review is refused the same way
+		self::assertSame(Http::STATUS_CONFLICT, $this->controller(self::HR)->importJson($reviewed, false)->getStatus());
+		self::assertSame('', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
 	}
 
 	public function testOccSetsVacationDaysWithoutAnActor(): void {
@@ -354,6 +391,15 @@ class EmployeeJsonTest extends TestCase {
 			}
 		}
 		self::fail("$uid is not in the export");
+	}
+
+	/**
+	 * Reviews the list and applies it as HR.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function apply(string $json): array {
+		return $this->service->import($json, self::HR, (string)$this->service->plan($json, self::HR)['fingerprint']);
 	}
 
 	private function year(): int {

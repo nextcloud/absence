@@ -63,7 +63,8 @@ class ImportEmployees extends Command {
 		}
 		if (!$dryRun) {
 			try {
-				$plan = $this->service->import($json, null);
+				// The check above is the review: a change made while it ran stops the write
+				$plan = $this->service->import($json, null, (string)$plan['fingerprint']);
 			} catch (AbsenceException $e) {
 				$output->writeln('<error>' . $e->getMessage() . '</error>');
 				return 1;

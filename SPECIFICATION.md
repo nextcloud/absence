@@ -1010,6 +1010,14 @@ current data of every employee, *Download* saves the same text, and
   employee each field that changes, now and after, plus how many stay the same. *Apply*
   writes the whole list in one transaction, or nothing while one entry is wrong
   ("Nothing was saved. Fix these N entries and review again.").
+- The review answers with a `fingerprint` of the list and of the stored data of every
+  employee it names, changed or not, and *Apply* sends it back. When either differs,
+  because someone changed one of them since (another HR member, a person's own region
+  code, §7.2), nothing is written and the server answers 409 ("Nothing was saved: the
+  data of these employees changed since your review. Review the changes again."):
+  otherwise the list would silently set them back. The dialog then reviews again, so
+  the table shows what applying would change now. The `occ` import checks and writes
+  in one run, holding the write to its own check the same way.
 - Every change goes through `EmployeeService`: the person's history records it with
   the HR member who applied it, region codes included (the person's own changes,
   §7.2, keep going to the history), and the admin audit log who changed whose data,
@@ -1682,8 +1690,9 @@ cookie is enough.
 - `GET  /api/v1/team/balances`: balances of the caller's own direct reports (§13);
   empty for a non-manager, never someone else's team.
 - `GET  /api/v1/employees?year`: HR only, the employees list (§13).
-- `GET  /api/v1/employees/json`, `POST /api/v1/employees/json {json, dryRun}`: HR only,
+- `GET  /api/v1/employees/json`, `POST /api/v1/employees/json {json, dryRun, fingerprint}`: HR only,
   everybody's region code, dates and contract as JSON, checked or written (§6.5).
+  Writing needs the `fingerprint` of the review, 409 when the data changed since.
 - `GET  /api/v1/employees/{uid}/balance`: manager (reports) / HR only.
 - `GET  /api/v1/entitlements` / `PUT /api/v1/entitlements/{id}`: HR manage.
 - `POST /api/v1/entitlements/bulk`: HR bulk set.

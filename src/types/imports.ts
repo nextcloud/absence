@@ -168,4 +168,6 @@ export interface EmployeesJsonPlan {
 	/** Employees in the list whose data stays as it is. */
 	unchanged: number
 	errors: EmployeeJsonProblem[]
+	/** What the review compared, to send back on apply: the server answers 409 if it changed since. Null while an entry is wrong. */
+	fingerprint: string | null
 }

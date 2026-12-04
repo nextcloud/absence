@@ -113,27 +113,31 @@ class EmployeeController extends OCSController {
 	/**
 	 * Check an edited employees list, or write it (HR)
 	 *
+	 * Writing needs the `fingerprint` of the review: while the list or the data of
+	 * the employees it names changed since, nothing is written (§6.5).
+	 *
 	 * @param string $json The list as text
 	 * @param bool $dryRun Only say what would change
+	 * @param string $fingerprint The `fingerprint` the review answered with, to write
 	 * @return DataResponse<Http::STATUS_OK, AbsenceEmployeesJsonPlan, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: What changes, or changed
 	 * 400: The request is not valid
 	 * 403: Not allowed
 	 * 404: Not found
-	 * 409: In conflict with the current state
+	 * 409: The list or the data changed since the review
 	 * 422: A value is not valid
 	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function importJson(string $json, bool $dryRun = true): DataResponse {
-		return $this->handle(function () use ($json, $dryRun): array {
+	public function importJson(string $json, bool $dryRun = true, string $fingerprint = ''): DataResponse {
+		return $this->handle(function () use ($json, $dryRun, $fingerprint): array {
 			$this->permission->assertHr((string)$this->userId);
 			if ($dryRun) {
 				return $this->json->plan($json, $this->userId);
 			}
-			$plan = $this->json->import($json, $this->userId);
+			$plan = $this->json->import($json, $this->userId, $fingerprint);
 			$this->logger->info('Absence action: employees_imported', [
 				'app' => 'absence',
 				'action' => 'employees_imported',

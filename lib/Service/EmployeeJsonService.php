@@ -11,6 +11,7 @@ namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Exception\ConflictException;
 use OCA\Absence\Exception\ValidationException;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -23,13 +24,15 @@ use OCP\IUserManager;
  * are the years an entry's vacation days leave out. The import checks every
  * entry first and writes nothing while one is wrong, and every change goes
  * through {@see EmployeeService}, which keeps the history and the audit log.
+ * The review hands out a fingerprint of what it compared, and the import
+ * refuses when that is no longer what is stored.
  *
  * @psalm-import-type Contract from EmployeeService
  * @psalm-import-type Period from EmployeeService
  * @psalm-type Entry = array{user: string, name: string, region: ?string, start: ?string, end: ?string, contract: list<Period>, vacation: array<int, float>}
  * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<Period>, after: list<Period>}|array{field: 'vacation', year: int, before: float, after: float}>}
  * @psalm-type Problem = array{line: ?int, entry: ?int, message: string}
- * @psalm-type Plan = array{changes: list<Change>, unchanged: int, errors: list<Problem>}
+ * @psalm-type Plan = array{changes: list<Change>, unchanged: int, errors: list<Problem>, fingerprint: ?string}
  */
 class EmployeeJsonService {
 	public const FIELDS = ['region', 'start', 'end', 'contract'];
@@ -130,15 +133,23 @@ class EmployeeJsonService {
 	}
 
 	/**
-	 * Writes the list, all of it or nothing.
+	 * Writes the list, all of it or nothing, as long as it and the stored data
+	 * of the employees it names are what the review saw. Without that check, a
+	 * change made since (by another HR member, or someone's own region code)
+	 * would be overwritten with what the list held before it.
 	 *
+	 * @param string $reviewed the fingerprint of the review, from {@see plan()}
 	 * @return Plan
 	 * @throws ValidationException while an entry is wrong
+	 * @throws ConflictException when the list or the data changed since the review
 	 */
-	public function import(string $json, ?string $actor): array {
+	public function import(string $json, ?string $actor, string $reviewed): array {
 		['plan' => $plan, 'writes' => $writes] = $this->check($json, $actor);
 		if ($plan['errors'] !== []) {
 			throw new ValidationException($this->l->n('Nothing was saved: %n entry is wrong.', 'Nothing was saved: %n entries are wrong.', count($plan['errors'])));
+		}
+		if ($plan['fingerprint'] === null || !hash_equals($plan['fingerprint'], $reviewed)) {
+			throw new ConflictException($this->l->t('Nothing was saved: the data of these employees changed since your review. Review the changes again.'));
 		}
 		$this->db->beginTransaction();
 		try {
@@ -371,6 +382,7 @@ class EmployeeJsonService {
 		$writes = [];
 		$errors = [];
 		$unchanged = 0;
+		$compared = [];
 		foreach ($wanted as $uid => ['line' => $line, 'after' => $after]) {
 			$uid = (string)$uid;
 			$before = $this->employees->getContract($uid);
@@ -388,14 +400,17 @@ class EmployeeJsonService {
 				$fields[] = ['field' => 'contract', 'before' => $before['periods'], 'after' => $after['contract']['periods']];
 			}
 			$days = [];
+			$stored = [];
 			foreach ($after['vacation'] as $year => $wantedDays) {
 				// No row yet means what the balance shows
 				$current = $vacation[$uid][$year] ?? $this->balances->defaultAnnualDays($uid, $year);
+				$stored[$year] = $current;
 				if ($current !== $wantedDays) {
 					$days[$year] = $wantedDays;
 					$fields[] = ['field' => 'vacation', 'year' => $year, 'before' => $current, 'after' => $wantedDays];
 				}
 			}
+			$compared[] = [$uid, $region, $before, $stored, $after];
 			// Nobody changes their own entitlement (§5.5)
 			if ($days !== [] && $uid === $actor) {
 				$errors[] = $this->problem($line, null, $this->l->t('%1$s: %2$s', [$this->displayName($uid), $this->l->t('somebody else from HR has to change your own vacation days')]));
@@ -416,7 +431,9 @@ class EmployeeJsonService {
 		if ($errors !== []) {
 			return $this->failed($errors);
 		}
-		return ['plan' => ['changes' => $changes, 'unchanged' => $unchanged, 'errors' => []], 'writes' => $writes];
+		// Unchanged entries count too: their stored data changing since would turn them into a write
+		$fingerprint = hash('sha256', json_encode($compared, JSON_THROW_ON_ERROR));
+		return ['plan' => ['changes' => $changes, 'unchanged' => $unchanged, 'errors' => [], 'fingerprint' => $fingerprint], 'writes' => $writes];
 	}
 
 	/**
@@ -424,7 +441,7 @@ class EmployeeJsonService {
 	 * @return array{plan: Plan, writes: array<string, array{contract: ?Contract, region: ?string, vacation: array<int, float>}>}
 	 */
 	private function failed(array $errors): array {
-		return ['plan' => ['changes' => [], 'unchanged' => 0, 'errors' => $errors], 'writes' => []];
+		return ['plan' => ['changes' => [], 'unchanged' => 0, 'errors' => $errors, 'fingerprint' => null], 'writes' => []];
 	}
 
 	/**

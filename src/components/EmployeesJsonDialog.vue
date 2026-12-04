@@ -109,6 +109,7 @@
 <script setup lang="ts">
 import type { ContractPeriod, EmployeeJsonFieldChange, EmployeeJsonProblem, EmployeesJsonPlan } from '../types/index.ts'
 
+import { isAxiosError } from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
@@ -245,16 +246,23 @@ async function review() {
 }
 
 /**
- * Saves the reviewed list.
+ * Saves the reviewed list. A 409 means someone changed the data since the
+ * review: review again, so the table shows what the list changes now.
  */
 async function apply() {
+	if (!plan.value?.fingerprint) {
+		return
+	}
 	busy.value = true
 	try {
-		const result = await api.importEmployeesJson(json.value, false)
+		const result = await api.importEmployeesJson(json.value, false, plan.value.fingerprint)
 		showSuccess(n('absence', '{count} employee updated', '{count} employees updated', result.changes.length, { count: result.changes.length }))
 		emit('saved')
 	} catch (e) {
 		showError(serverMessage(e) || t('absence', 'Could not save the list'))
+		if (isAxiosError(e) && e.response?.status === 409) {
+			await review()
+		}
 	} finally {
 		busy.value = false
 	}
