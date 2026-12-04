@@ -7,6 +7,43 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-beta.9 – 2026-12-04
+
+> [!IMPORTANT]
+> The Absence API for other apps is now what 1.0.0 keeps: `getAvailability()`,
+> `getWorkingTimeShares()`, `getWorkingDaysSettings()` and `getPublicHolidays()`.
+> `getAbsencesForUsers()`, `getAbsencesForEveryone()` and `getContracts()` are gone.
+> The working time percentage only goes to the apps chosen in Settings > Other apps.
+
+### Added
+* feat(api): describe the requests with OpenAPI by @skjnldsv in [#304](https://github.com/nextcloud/absence/pull/304)
+* feat(api): describe the people endpoints with OpenAPI by @skjnldsv in [#305](https://github.com/nextcloud/absence/pull/305)
+* feat(api): describe the setup endpoints with OpenAPI by @skjnldsv in [#306](https://github.com/nextcloud/absence/pull/306)
+* feat(api): describe the HR data endpoints with OpenAPI by @skjnldsv in [#307](https://github.com/nextcloud/absence/pull/307)
+* feat(api): share the working time percentage with the apps HR allows by @skjnldsv in [#308](https://github.com/nextcloud/absence/pull/308)
+* feat(calendar): show the weekdays people do not work in the team calendar by @skjnldsv in [#311](https://github.com/nextcloud/absence/pull/311)
+
+### Changed
+* chore(api)!: drop getContracts() by @skjnldsv in [#310](https://github.com/nextcloud/absence/pull/310)
+* chore(api)!: drop getAbsencesForUsers() and getAbsencesForEveryone() by @skjnldsv in [#312](https://github.com/nextcloud/absence/pull/312)
+
+### Fixed
+* fix(audit): write audit lines only once the change is saved by @skjnldsv in [#313](https://github.com/nextcloud/absence/pull/313)
+* fix(employees): refuse a JSON apply when the data changed since the review by @skjnldsv in [#314](https://github.com/nextcloud/absence/pull/314)
+* fix(config): never store an empty holiday region by @skjnldsv in [#316](https://github.com/nextcloud/absence/pull/316)
+
+### Other
+* Bump cross-spawn from 7.0.6 to 7.1.2
+* Bump dompurify from 3.4.17 to 3.5.1
+* Bump fast-xml-parser from 5.12.0 to 5.12.1
+* Bump php-cs-fixer/shim from 3.95.32 to 3.95.33
+* Bump typescript-eslint from 8.73.0 to 8.74.0
+* Bump vimeo/psalm from 7.12.0 to 7.25.1
+* Bump vite from 8.3.8 to 8.4.1
+* Bump vitest from 5.1.1 to 5.1.2
+* Bump vue from 3.5.46 to 3.5.47
+* Bump vue-router from 5.5.1 to 5.6.1
+
 ## 1.0.0-beta.8 – 2026-12-03
 
 > [!IMPORTANT]
