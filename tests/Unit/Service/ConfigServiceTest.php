@@ -155,6 +155,8 @@ class ConfigServiceTest extends TestCase {
 	public static function acceptedValues(): array {
 		return [
 			'no handbook' => [ConfigLexicon::KEY_HANDBOOK_URL, '', ''],
+			'working time shared with no app' => [ConfigLexicon::KEY_WORKING_TIME_APPS, '', ''],
+			'working time apps sorted, trimmed, once each' => [ConfigLexicon::KEY_WORKING_TIME_APPS, ' supporttriage, Deck,,supporttriage ', 'deck,supporttriage'],
 			'web link' => [ConfigLexicon::KEY_HANDBOOK_URL, 'https://example.org/handbook', 'https://example.org/handbook'],
 			'web link with port, query and fragment' => [ConfigLexicon::KEY_HR_HANDBOOK_URL, 'http://example.org:8080/a?b=c#d', 'http://example.org:8080/a?b=c#d'],
 			'web link to an IPv6 host' => [ConfigLexicon::KEY_HANDBOOK_URL, 'https://[::1]/handbook', 'https://[::1]/handbook'],
@@ -184,6 +186,8 @@ class ConfigServiceTest extends TestCase {
 	public static function refusedValues(): array {
 		return [
 			'link with an unclosed bracket' => [ConfigLexicon::KEY_HANDBOOK_URL, 'https://['],
+			'working time app that is no app id' => [ConfigLexicon::KEY_WORKING_TIME_APPS, 'deck,../files'],
+			'working time apps as a list' => [ConfigLexicon::KEY_WORKING_TIME_APPS, ['deck']],
 			'link with a percent sign for a host' => [ConfigLexicon::KEY_HANDBOOK_URL, 'https://%'],
 			'link with a port and no host' => [ConfigLexicon::KEY_HANDBOOK_URL, 'http://:80'],
 			'link with no host' => [ConfigLexicon::KEY_HR_HANDBOOK_URL, 'https://'],

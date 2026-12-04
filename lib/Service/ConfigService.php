@@ -46,6 +46,9 @@ class ConfigService {
 	/** The longest retention period, in years. */
 	public const MAX_RETENTION_YEARS = 30;
 
+	/** What app ids look like: lowercase letters, digits and underscores */
+	private const APP_ID_PATTERN = '/^[a-z0-9_]{1,64}$/';
+
 	public function __construct(
 		private IAppConfig $appConfig,
 		private IUserConfig $userConfig,
@@ -156,6 +159,24 @@ class ConfigService {
 	}
 
 	/** Where the handbook for everyone lives, '' when there is none. */
+	/**
+	 * The apps the admin or HR allowed to read the working time percentage (§14b).
+	 *
+	 * @return list<string> app ids
+	 */
+	public function getWorkingTimeApps(): array {
+		return self::appIds($this->appConfig->getValueString(self::APP_ID, ConfigLexicon::KEY_WORKING_TIME_APPS));
+	}
+
+	/**
+	 * @return list<string> the app ids of a comma-separated list, sorted, without blanks or duplicates
+	 */
+	private static function appIds(string $list): array {
+		$ids = array_values(array_unique(array_filter(array_map('trim', explode(',', $list)), static fn (string $id): bool => $id !== '')));
+		sort($ids);
+		return $ids;
+	}
+
 	public function getHandbookUrl(): string {
 		return $this->appConfig->getValueString(self::APP_ID, ConfigLexicon::KEY_HANDBOOK_URL);
 	}
@@ -191,6 +212,7 @@ class ConfigService {
 			ConfigLexicon::KEY_HR_HANDBOOK_URL => $this->getHrHandbookUrl(),
 			ConfigLexicon::KEY_LEAVE_RETENTION => $this->getLeaveRetentionYears(),
 			ConfigLexicon::KEY_FORMER_EMPLOYEE_RETENTION => $this->getFormerEmployeeRetentionYears(),
+			ConfigLexicon::KEY_WORKING_TIME_APPS => implode(',', $this->getWorkingTimeApps()),
 		];
 	}
 
@@ -354,6 +376,12 @@ class ConfigService {
 					throw new ValidationException($this->l->t('The handbook must be a link starting with https:// or /, or empty.'));
 				}
 				return $value;
+			case ConfigLexicon::KEY_WORKING_TIME_APPS:
+				$ids = is_string($value) ? self::appIds(strtolower($value)) : null;
+				if ($ids === null || array_filter($ids, static fn (string $id): bool => preg_match(self::APP_ID_PATTERN, $id) !== 1) !== []) {
+					throw new ValidationException($this->l->t('Apps are listed by their id, like "deck", separated by commas.'));
+				}
+				return implode(',', $ids);
 			case ConfigLexicon::KEY_CARRYOVER_EXPIRY:
 				if (!is_string($value) || ($value !== '' && !$this->isMonthDay($value))) {
 					throw new ValidationException($this->l->t('The carry-over expiry must be empty or a day in MM-DD format.'));

@@ -25,7 +25,8 @@ use OCP\Server;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Other apps ask whether someone works on a day (§14), and learn nothing about why not.
+ * Other apps ask whether someone works on a day (§14), and learn nothing about why
+ * not; the apps the settings allow also get the working time percentage.
  */
 class AvailabilityApiTest extends TestCase {
 	private const HR = 'itest-avail-hr';
@@ -67,6 +68,7 @@ class AvailabilityApiTest extends TestCase {
 			Server::get(IUserManager::class)->get($uid)?->delete();
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
+		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_WORKING_TIME_APPS);
 		parent::tearDown();
 	}
 
@@ -82,6 +84,16 @@ class AvailabilityApiTest extends TestCase {
 			'2031-05-10' => false,
 			'2031-05-11' => false,
 		]], $availability);
+	}
+
+	public function testTheWorkingTimeGoesOnlyToAnAppTheSettingsAllow(): void {
+		$provider = Server::get(IAbsenceProvider::class);
+		self::assertSame([], $provider->getWorkingTimeShares('supporttriage', [self::ROBIN, self::LEFT]));
+
+		Server::get(ConfigService::class)->setAdminValue(ConfigLexicon::KEY_WORKING_TIME_APPS, 'deck, supporttriage');
+
+		self::assertSame([self::ROBIN => ['2031-01-01' => 80]], $provider->getWorkingTimeShares('supporttriage', [self::ROBIN, self::LEFT]));
+		self::assertSame([], $provider->getWorkingTimeShares('calendar', [self::ROBIN]));
 	}
 
 	/**

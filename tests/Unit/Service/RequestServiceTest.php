@@ -150,7 +150,7 @@ class RequestServiceTest extends TestCase {
 			$this->logger,
 			$this->db,
 			$this->lockingProvider,
-			new AbsenceProvider($this->requestMapper, $this->leaveTypeMapper, $this->createMock(PersonalDefaultsService::class), $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class)),
+			new AbsenceProvider($this->requestMapper, $this->leaveTypeMapper, $this->createMock(PersonalDefaultsService::class), $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class), $this->eventDispatcher),
 			$this->eventDispatcher,
 		);
 	}

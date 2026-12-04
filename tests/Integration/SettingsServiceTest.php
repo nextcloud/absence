@@ -21,6 +21,7 @@ use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
 use OCA\Absence\Service\SessionService;
 use OCA\Absence\Service\SettingsService;
+use OCP\App\IAppManager;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IAppConfig;
@@ -348,7 +349,7 @@ class SettingsServiceTest extends TestCase {
 	private function controller(string $uid): SettingsController {
 		$l = Server::get(IFactory::class)->get('absence');
 		$directory = new EmployeeDirectory(Server::get(IUserManager::class), Server::get(IGroupManager::class), $this->config(), Server::get(LoggerInterface::class));
-		$service = new SettingsService($this->config(), Server::get(PermissionService::class), Server::get(HolidayService::class), $directory, Server::get(IGroupManager::class), Server::get(EntitlementService::class), Server::get(IUserManager::class), $l, Server::get(LoggerInterface::class), Server::get(IEventDispatcher::class));
+		$service = new SettingsService($this->config(), Server::get(PermissionService::class), Server::get(HolidayService::class), $directory, Server::get(IGroupManager::class), Server::get(EntitlementService::class), Server::get(IUserManager::class), $l, Server::get(LoggerInterface::class), Server::get(IEventDispatcher::class), Server::get(IAppManager::class));
 		return new SettingsController('absence', Server::get(IRequest::class), $uid, $service, $l, Server::get(LoggerInterface::class));
 	}
 }

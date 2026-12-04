@@ -20,6 +20,21 @@
             }
         },
         "schemas": {
+            "App": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            },
             "Attachment": {
                 "type": "object",
                 "required": [
@@ -2793,7 +2808,8 @@
                 "required": [
                     "values",
                     "groups",
-                    "employeesCount"
+                    "employeesCount",
+                    "apps"
                 ],
                 "properties": {
                     "values": {
@@ -2809,6 +2825,12 @@
                         "type": "integer",
                         "format": "int64",
                         "nullable": true
+                    },
+                    "apps": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/App"
+                        }
                     }
                 }
             },
@@ -2833,7 +2855,8 @@
                     "handbook_url",
                     "hr_handbook_url",
                     "leave_retention_years",
-                    "former_employee_retention_years"
+                    "former_employee_retention_years",
+                    "working_time_apps"
                 ],
                 "properties": {
                     "hr_group": {
@@ -2900,6 +2923,9 @@
                     "former_employee_retention_years": {
                         "type": "integer",
                         "format": "int64"
+                    },
+                    "working_time_apps": {
+                        "type": "string"
                     }
                 }
             },

@@ -271,6 +271,28 @@
 				</div>
 			</section>
 
+			<section id="settings-other-apps" class="settings">
+				<div class="settings__intro">
+					<h3 class="settings__title" tabindex="-1">
+						{{ t('absence', 'Other apps') }}
+						<SavedCheck :savedAt="savedAt['other-apps']" />
+					</h3>
+					<p>{{ t('absence', 'Other apps on this server learn who works on which day, never why. The apps chosen here also get each person\'s working time percentage, for example to share out shifts fairly. Every read goes to the admin audit log.') }}</p>
+				</div>
+				<div class="settings__fields">
+					<NcSelect
+						class="settings__field settings__field--wide"
+						:modelValue="workingTimeApps"
+						:options="apps"
+						:disabled="saving"
+						multiple
+						label="name"
+						:inputLabel="t('absence', 'Share the working time percentage with')"
+						:placeholder="t('absence', 'No app')"
+						@update:modelValue="(chosen: OtherApp[]) => save({ working_time_apps: chosen.map((app) => app.id).join(',') })" />
+				</div>
+			</section>
+
 			<section id="settings-retention" class="settings">
 				<div class="settings__intro">
 					<h3 class="settings__title" tabindex="-1">
@@ -341,6 +363,7 @@ import type {
 	DefaultEntitlementChange,
 	Group,
 	LeaveType,
+	OtherApp,
 	Settings,
 	SettingsGroupKind,
 	SettingsKey,
@@ -441,6 +464,7 @@ const SECTION_OF: Record<SettingsKey, Section> = {
 	hr_handbook_url: 'handbooks',
 	leave_retention_years: 'retention',
 	former_employee_retention_years: 'retention',
+	working_time_apps: 'other-apps',
 }
 
 // ConfigService::MAX_RETENTION_YEARS
@@ -456,6 +480,7 @@ const values = ref<SettingsValues | null>(null)
 const form = ref<SettingsForm | null>(null)
 const groups = ref<Group[]>([])
 const employeesCount = ref<number | null>(null)
+const apps = ref<OtherApp[]>([])
 const pendingEmployeesGroup = ref<Group | null>(null)
 const managingTypes = ref(false)
 const changedDefault = ref<DefaultEntitlementChange | null>(null)
@@ -495,6 +520,7 @@ const sections: SectionLink[] = [
 	{ id: 'emails', label: t('absence', 'Emails') },
 	{ id: 'holidays', label: t('absence', 'Public holidays') },
 	{ id: 'handbooks', label: t('absence', 'Handbooks') },
+	{ id: 'other-apps', label: t('absence', 'Other apps') },
 	{ id: 'retention', label: t('absence', 'Retention') },
 	{ id: 'leave-types', label: t('absence', 'Leave types') },
 ]
@@ -507,6 +533,12 @@ const employeesGroupOption = computed<Group | null>(() => {
 	const id = form.value?.employees_group ?? ''
 	return id === '' ? null : groupOption(id)
 })
+
+// An app chosen before it was disabled still shows, by its id
+const workingTimeApps = computed<OtherApp[]>(() => (form.value?.working_time_apps ?? '')
+	.split(',')
+	.filter((id) => id !== '')
+	.map((id) => apps.value.find((app) => app.id === id) ?? { id, name: id }))
 
 const carryOverOption = computed<CarryOverOption | undefined>(() => carryOverOptions.find((option) => option.id === form.value?.carryover_policy))
 
@@ -584,6 +616,7 @@ function apply(answer: Settings, saved?: string[]): void {
 	values.value = answer.values
 	groups.value = answer.groups
 	employeesCount.value = answer.employeesCount
+	apps.value = answer.apps
 }
 
 /**

@@ -12,6 +12,7 @@ use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\ResponseDefinitions;
+use OCP\App\IAppManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -25,6 +26,7 @@ use Psr\Log\LoggerInterface;
  *
  * @psalm-import-type AbsenceEmployeesPreview from ResponseDefinitions
  * @psalm-import-type AbsenceSettings from ResponseDefinitions
+ * @psalm-import-type AbsenceApp from ResponseDefinitions
  */
 class SettingsService {
 	/** Names listed per side of an employees-group change preview */
@@ -41,6 +43,7 @@ class SettingsService {
 		private IL10N $l,
 		private LoggerInterface $logger,
 		private IEventDispatcher $dispatcher,
+		private IAppManager $appManager,
 	) {
 	}
 
@@ -62,6 +65,7 @@ class SettingsService {
 			'groups' => $groups,
 			// Counted for a configured group only: "everyone" would walk the whole user backend.
 			'employeesCount' => $employeesGroup !== '' ? count($this->employees->listForEmployeesGroup($employeesGroup)) : null,
+			'apps' => $this->otherApps(),
 		];
 	}
 
@@ -174,5 +178,23 @@ class SettingsService {
 			array_slice($uids, 0, self::PREVIEW_NAMES),
 		);
 		return ['count' => count($uids), 'names' => $names];
+	}
+
+	/**
+	 * The enabled apps besides this one, by name: the choices for sharing the
+	 * working time percentage (§12).
+	 *
+	 * @return list<AbsenceApp>
+	 */
+	private function otherApps(): array {
+		$apps = [];
+		foreach ($this->appManager->getEnabledApps() as $id) {
+			if ($id !== ConfigService::APP_ID) {
+				$name = $this->appManager->getAppInfo($id, false, $this->l->getLanguageCode())['name'] ?? null;
+				$apps[] = ['id' => $id, 'name' => is_string($name) && $name !== '' ? $name : $id];
+			}
+		}
+		usort($apps, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+		return $apps;
 	}
 }

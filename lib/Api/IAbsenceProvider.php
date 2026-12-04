@@ -84,7 +84,7 @@ interface IAbsenceProvider {
 	 * @param list<string> $userIds
 	 * @return array<string, array{start: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>}> by user, periods oldest first; null start and no periods while HR has entered none
 	 * @since 1.0.0
-	 * @deprecated 1.0.0 Use {@see getAvailability()}: whether someone works on a day, without the leave or the contract behind it. To be removed before 1.0.0.
+	 * @deprecated 1.0.0 Use {@see getAvailability()}: whether someone works on a day, without the leave or the contract behind it, and {@see getWorkingTimeShares()} for the percentage. To be removed before 1.0.0.
 	 */
 	public function getContracts(array $userIds): array;
 
@@ -104,4 +104,21 @@ interface IAbsenceProvider {
 	 * @since 1.0.0
 	 */
 	public function getAvailability(array $userIds, string $from, string $to): array;
+
+	/**
+	 * The working time percentage of these people, from each day on, for an app
+	 * the admin or HR allowed to read it in the settings (§12, §14b). Nothing
+	 * else: no weekdays, no start or end date, nothing about leave. A percentage
+	 * HR has not entered is null. The same people as {@see getAvailability()}.
+	 *
+	 * Every read is written to the admin audit log with the app and the people.
+	 * The setting is a choice HR can see and undo, not a lock: apps on the same
+	 * server could read the tables themselves.
+	 *
+	 * @param string $appId the app asking, as listed in the settings
+	 * @param list<string> $userIds
+	 * @return array<string, array<string, ?int>> by user: the percentage from each day (Y-m-d) on, oldest first; empty when the app is not allowed
+	 * @since 1.0.0
+	 */
+	public function getWorkingTimeShares(string $appId, array $userIds): array;
 }

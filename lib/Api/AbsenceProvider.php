@@ -18,6 +18,8 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Log\Audit\CriticalActionPerformedEvent;
 
 class AbsenceProvider implements IAbsenceProvider {
 	public function __construct(
@@ -28,6 +30,7 @@ class AbsenceProvider implements IAbsenceProvider {
 		private EmployeeService $employees,
 		private ConfigService $config,
 		private EmployeeDirectory $directory,
+		private IEventDispatcher $dispatcher,
 	) {
 	}
 
@@ -124,6 +127,34 @@ class AbsenceProvider implements IAbsenceProvider {
 			}
 		}
 		return $availability;
+	}
+
+	#[\Override]
+	public function getWorkingTimeShares(string $appId, array $userIds): array {
+		if (!in_array($appId, $this->config->getWorkingTimeApps(), true)) {
+			return [];
+		}
+		$userIds = $this->directory->filterActive(array_values(array_unique($userIds)));
+		if ($userIds === []) {
+			return [];
+		}
+		$this->employees->preload($userIds);
+		$shares = [];
+		foreach ($userIds as $userId) {
+			$shares[$userId] = [];
+			$last = false;
+			foreach ($this->employees->getContract($userId)['periods'] as $period) {
+				// A new period that only changes the weekdays would tell them
+				if ($period['percent'] !== $last) {
+					$shares[$userId][$period['from']] = $period['percent'];
+					$last = $period['percent'];
+				}
+			}
+		}
+		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			'Working time percentage of %s read by the app %s', [implode(', ', $userIds), $appId],
+		));
+		return $shares;
 	}
 
 	/**

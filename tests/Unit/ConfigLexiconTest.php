@@ -60,6 +60,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_ESCALATION_DIGEST_DAY,
 			ConfigLexicon::KEY_REMINDER_LEAD,
 			ConfigLexicon::KEY_SHARED_VISIBILITY,
+			ConfigLexicon::KEY_WORKING_TIME_APPS,
 		];
 		sort($expected);
 		$this->assertSame($expected, $keys);
