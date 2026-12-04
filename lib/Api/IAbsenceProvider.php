@@ -9,7 +9,8 @@ declare(strict_types=1);
 namespace OCA\Absence\Api;
 
 /**
- * Lets other apps on the same server ask who is away, e.g. to plan duty rotas.
+ * Lets other apps on the same server ask who works on which day, e.g. to plan
+ * duty rotas, without learning why someone does not.
  *
  * Get it from the server container once the app is enabled:
  *
@@ -18,36 +19,12 @@ namespace OCA\Absence\Api;
  *     }
  *
  * Changes are announced with {@see \OCA\Absence\Event\LeaveRequestChangedEvent}.
- *
- * Absences name their type only when the admin shows leave types on the shared
- * calendar, and never a confidential one: see {@see Absence}.
+ * Its absences name their type only when the admin shows leave types on the
+ * shared calendar, and never a confidential one: see {@see Absence}.
  *
  * @since 1.0.0
  */
 interface IAbsenceProvider {
-	/**
-	 * Absences of these users overlapping [$from, $to] (Y-m-d, both inclusive),
-	 * ordered by start date. Rejected and cancelled requests are never returned.
-	 *
-	 * @param list<string> $userIds
-	 * @param bool $includePending also return requests still waiting for a decision
-	 * @return list<Absence>
-	 * @since 1.0.0
-	 * @deprecated 1.0.0 Use {@see getAvailability()}: whether someone works on a day, without the leave or the contract behind it. To be removed before 1.0.0.
-	 */
-	public function getAbsencesForUsers(array $userIds, string $from, string $to, bool $includePending = false): array;
-
-	/**
-	 * Absences of everyone overlapping [$from, $to] (Y-m-d, both inclusive),
-	 * ordered by start date, e.g. to show who is away on a shared calendar.
-	 *
-	 * @param bool $includePending also return requests still waiting for a decision
-	 * @return list<Absence>
-	 * @since 1.0.0
-	 * @deprecated 1.0.0 Use {@see getAvailability()}: whether someone works on a day, without the leave or the contract behind it. To be removed before 1.0.0.
-	 */
-	public function getAbsencesForEveryone(string $from, string $to, bool $includePending = false): array;
-
 	/**
 	 * When the user works and which public holidays apply to them, as this app
 	 * uses them for its working-day estimate (§7.1): their Availability weekdays,

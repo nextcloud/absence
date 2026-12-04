@@ -75,49 +75,6 @@ class AbsenceProviderTest extends TestCase {
 		return $request;
 	}
 
-	public function testApprovedOnlyByDefault(): void {
-		$this->requestMapper->expects(self::once())->method('findForEmployeesInRange')
-			->with(['alice'], '2026-01-01', '2026-01-31', LeaveRequest::USED_STATUSES)
-			->willReturn([]);
-		self::assertSame([], $this->provider->getAbsencesForUsers(['alice', 'alice'], '2026-01-01', '2026-01-31'));
-	}
-
-	public function testPendingOnRequest(): void {
-		$this->visibility(ConfigService::VISIBILITY_REVEAL);
-		$this->requestMapper->expects(self::once())->method('findForEmployeesInRange')
-			->with(['alice'], '2026-01-01', '2026-01-31', [...LeaveRequest::USED_STATUSES, ...LeaveRequest::PENDING_STATUSES])
-			->willReturn([$this->request(2, 1, '2026-01-12', LeaveRequest::STATUS_ESCALATED)]);
-		$absences = $this->provider->getAbsencesForUsers(['alice'], '2026-01-01', '2026-01-31', true);
-		self::assertSame(Absence::STATUS_PENDING, $absences[0]->status);
-		self::assertSame('annual', $absences[0]->typeKey);
-	}
-
-	public function testSortedByStartDate(): void {
-		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
-			$this->request(3, 1, '2026-01-20', LeaveRequest::STATUS_APPROVED),
-			$this->request(4, 1, '2026-01-05', LeaveRequest::STATUS_APPROVED),
-		]);
-		$absences = $this->provider->getAbsencesForUsers(['alice'], '2026-01-01', '2026-01-31');
-		self::assertSame([4, 3], array_map(static fn (Absence $a): int => $a->id, $absences));
-	}
-
-	public function testLongUserListsAreQueriedInChunks(): void {
-		// Oracle refuses more than 1000 values in an IN () list
-		$uids = array_map(static fn (int $i): string => 'user' . $i, range(1, 2001));
-		$this->requestMapper->expects(self::exactly(3))->method('findForEmployeesInRange')->willReturn([]);
-		$this->provider->getAbsencesForUsers($uids, '2026-01-01', '2026-01-31');
-	}
-
-	public function testEveryoneInRangeKeepsOnlyActiveRequests(): void {
-		$this->requestMapper->method('findAllInRange')->with('2026-01-01', '2026-01-31')->willReturn([
-			$this->request(7, 1, '2026-01-20', LeaveRequest::STATUS_REJECTED),
-			$this->request(8, 1, '2026-01-12', LeaveRequest::STATUS_PENDING),
-			$this->request(9, 1, '2026-01-05', LeaveRequest::STATUS_APPROVED),
-		]);
-		self::assertSame([9], array_map(static fn (Absence $a): int => $a->id, $this->provider->getAbsencesForEveryone('2026-01-01', '2026-01-31')));
-		self::assertSame([9, 8], array_map(static fn (Absence $a): int => $a->id, $this->provider->getAbsencesForEveryone('2026-01-01', '2026-01-31', true)));
-	}
-
 	public function testFieldsOverrideTheStoredOnes(): void {
 		$absence = $this->provider->toAbsence($this->request(10, 1, '2026-03-10', LeaveRequest::STATUS_APPROVED), ['startDate' => '2026-03-02', 'endDate' => '2026-03-04', 'workingDays' => 3.0]);
 		self::assertSame(['2026-03-02', '2026-03-04', 3.0], [$absence->startDate, $absence->endDate, $absence->workingDays]);
@@ -159,12 +116,6 @@ class AbsenceProviderTest extends TestCase {
 		$request = $this->request(5, 1, '2026-02-02', LeaveRequest::STATUS_APPROVED);
 		self::assertNull($this->provider->toAbsence($request, ['typeId' => 8])->typeKey);
 		self::assertSame('sick', $this->provider->toAbsence($request, ['typeId' => 2])->typeKey);
-	}
-
-	public function testEveryoneInRangeFollowsTheVisibility(): void {
-		$this->visibility(ConfigService::VISIBILITY_NEUTRAL);
-		$this->requestMapper->method('findAllInRange')->willReturn([$this->request(9, 2, '2026-01-05', LeaveRequest::STATUS_APPROVED)]);
-		self::assertNull($this->provider->getAbsencesForEveryone('2026-01-01', '2026-01-31')[0]->typeKey);
 	}
 
 	public function testWorkSettingsComeFromThePersonalDefaults(): void {
