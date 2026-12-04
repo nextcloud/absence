@@ -23,6 +23,7 @@ use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\RegionReminderService;
 use OCA\Absence\Service\SessionService;
 use OCA\Absence\Tests\Integration\Fixtures\RecordingNotifications;
@@ -177,6 +178,6 @@ class RegionReminderTest extends TestCase {
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
 		return new ConfigController('absence', Server::get(IRequest::class), $uid, Server::get(ConfigService::class),
 			Server::get(PersonalDefaultsService::class), Server::get(EmployeeService::class),
-			Server::get(SessionService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class));
+			Server::get(SessionService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(PresenceService::class));
 	}
 }

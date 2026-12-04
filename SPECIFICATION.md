@@ -37,8 +37,6 @@ activity entries, email, and CalDAV integration.
 
 - Payroll integration (beyond CSV/Excel export).
 - Time tracking / attendance / clock-in.
-- Integration with the built-in `user_status` out-of-office / auto-responder
-  feature (deliberately kept independent — see §12).
 - Hours, half days, or a morning/afternoon marker on a leave (it always covers whole
   dates and full days, see §3.3).
 - Shift planning.
@@ -1262,6 +1260,8 @@ Registered in `appinfo/info.xml` `<background-jobs>` and/or via `IJobList`, usin
 7. **EncryptAttachmentsJob** (every 5 minutes): encrypts the attachments stored before
    attachments were encrypted, up to 1000 a run (§3.8). Once all are, a run is one
    query.
+8. **PresenceSyncJob** (every 15 minutes): sets and removes the status of people on
+   leave (§10.1).
 
 All jobs must be idempotent and safe to run repeatedly.
 
@@ -1334,6 +1334,47 @@ refused.
   name, stays, and so does everything without a target; the calendar is then
   renamed "Absence (your own events)". A default calendar pointing at the old one
   goes back to `personal`. Without the dav app the step waits for the next upgrade.
+
+### 10.1 User status during leave
+
+While leave in force (`APPROVED`, or `WITHDRAWAL_PENDING` until the withdrawal is
+accepted) covers today, the person's user status shows it, with a predefined status
+of the `user_status` app and the status *Do not disturb*:
+
+| Leave type (key) | Status |
+|------------------|--------|
+| `annual` | 🌴 Vacationing (`vacationing`) |
+| `sick` and its confidential kinds `doctors_note`, `child_sick`, `work_prohibition` | 🤒 Out sick (`sick-leave`), or 🛑 Out of office when the person chose that |
+| every other type, the confidential ones included | 🛑 Out of office (`out-of-office`) |
+
+- **Days** are the person's own: from 00:00 on the first day to the end of the last,
+  in the timezone they set (`core`/`timezone`), else the server's
+  (`ClockService::todayFor()`).
+- **Their own status comes back.** It is set with a backup of the one the person had
+  (`IManager::setUserStatus(…, createBackup: true)`), as calls and office hours do, and
+  reverted after the leave (`revertUserStatus()`), which restores theirs. Someone with
+  no status of their own is left with none. Out-of-office, office hours and calendar
+  statuses other automations set are reverted first, so that the backup is the
+  person's own. A status the person picks during the leave is theirs: it is neither
+  replaced nor reverted. While a call holds the backup, the next run tries again.
+- **Privacy:** on their own profile (§15.2) the person can switch on *Show "Out of
+  office" instead of "Sick" as my status* (user config `sick_as_out_of_office`, off by
+  default). It applies at once.
+- **Who:** active employees (§2.2) the app is enabled for, while the setting is on (§12).
+  For anybody else the app removes what it set.
+- **When:** right after every change of the leave (`LeaveRequestChangedEvent`: approval,
+  HR recording, cancellation, an accepted or refused withdrawal, edits by the person or
+  HR), and every 15 minutes from `PresenceSyncJob`, which starts and ends leave on its
+  days and catches up on what did not happen at once: a leave import (§6.5), a
+  retention purge, a disabled account, an app that was disabled. Its first run after the
+  upgrade covers the leave already approved that has not ended. 15 minutes keeps a day
+  starting and ending close to midnight, and a run with nothing to change only reads:
+  the leave in force that has not ended, one query, and what the app set, another.
+- **What the app set** is kept per person in `absence_presence` (`employee_uid`,
+  `status_message`), so that it only ever reverts its own status. The row goes once
+  nothing is set, and with the account (§17).
+- **Without `user_status`** nothing is set and nothing is lost: the job carries on once
+  it is enabled again. A failure is logged and never stops the leave workflow.
 
 ---
 
@@ -1504,6 +1545,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Calendar | CalDAV: personal read-only Absence calendar | true | §10. |
 | Calendar | CalDAV: read-only team calendar of each employee and HR member | true | §10. |
 | Calendar | Show colleagues and other apps the leave type | off (neutral) | Reveal type vs "Absent" on the team calendar, the who's-off timeline and coverage (§8), and to other apps (§14b). Works with the team calendar off too. |
+| Status | Set the status of people on leave | true | §10.1. Off: no new status is set, and the next run of the job (within 15 minutes) reverts the ones the app set, as they would otherwise stay after the leave. |
 | Emails | Quote reasons and comments in emails | true | §11. Off: a mail says what happened and links to the request; notifications keep their preview. |
 | Public holidays | Everyone can add and edit public holidays | off | §7.2. Importing a whole list stays with HR. Each switch is also written to the holiday history. |
 | Handbooks | Handbook for everyone, Handbook for HR | empty | §13.1. An `http(s)://` link that parses and names a host, or a path on this server (`/` followed by anything but `/` or `\`); empty hides the entry. |
@@ -1520,13 +1562,10 @@ leave and drop out of balances, reports and timelines, but their data is kept; p
 joining start with the default vacation days. The user types the group name to
 confirm ("Change group").
 
-There are no personal settings pages: the region code is set on the profile page
-(§15.2) and the working weekdays come from the contract HR keeps (§6.4). Notification
-preferences defer to the global Nextcloud notification settings.
-
-> **Note on out-of-office:** the app does **not** touch the built-in
-> `user_status` out-of-office / auto-responder feature. Calendar busy state (§10) is
-> the only presence signal it sets.
+There are no personal settings pages: the region code and the status privacy
+(§10.1) are set on the profile page (§15.2) and the working weekdays come from the
+contract HR keeps (§6.4). Notification preferences defer to the global Nextcloud
+notification settings.
 
 ---
 
@@ -2000,7 +2039,8 @@ NcContent(app-name="absence")
   editor of the Employees list, §13): on one's own profile the ring and a link to *My
   leave* for the details, on someone else's the ring with its ledger. Their region code
   (editable by the person: *Save* first shows the change dialog of §7.2), the number of
-  public holidays this year and the next ones with a link to the list, the
+  public holidays this year and the next ones with a link to the list, on one's own
+  profile while the app sets statuses a *Status* card with the switch of §10.1, the
   contract (§6.4: read-only, editable by HR; the "Since" line of today's working pattern is
   left out when it began on the start date, and the note says who sees it, "you, your
   manager and HR" on one's own profile), sick days this year (HR only when sick
@@ -2157,6 +2197,8 @@ under `prefers-reduced-motion: reduce`.
 - An employee may only read their own data; a manager only their reports; HR all.
 - Sick-leave reasons/notes are sensitive: never expose reason/note text to peers;
   restrict shared-calendar titles per the type-visibility setting (§10/§12).
+- The status set during leave (§10.1) never names a leave type beyond vacation, sick
+  and out of office, and the person decides whether sick leave shows as sick.
 - Attachments are encrypted at rest with the instance secret (§3.8), as
   server-side encryption does not reach appdata.
 - Full audit trail on three levels: per-request history (§3.7), the Activity feed,
@@ -2296,7 +2338,7 @@ mobile-tuned views.
 | Coverage | Team overlap view + conflict warnings for managers |
 | Granularity | Whole dates and full days only, no half days (§3.3) |
 | HR reports | Per-employee balances, company trends/charts, CSV/Excel export, who's-off calendar |
-| Out-of-office | Independent — does NOT touch built-in user_status |
+| Status | Leave in force sets the predefined user status (vacation, sick or out of office), the person's own comes back afterwards; on by default, an admin switch (§10.1) |
 | Lifecycle | Full edit workflow (edit/cancel/withdraw with re-approval + balance restore) |
 | HR role | Configurable Nextcloud group (none until an admin chooses it) |
 | Escalation | Auto-escalate to HR after a configurable pending window |
@@ -2559,3 +2601,8 @@ Recorded during the build so the spec matches the code:
   Bradford Factor (*spells² × days*, flagged at 500 and 900). It weighs frequent
   short absences far above one long illness, so it put people with a chronic
   condition at the top as "serious" cases. It now shows plain totals.
+- **User status during leave** (§10.1): the original design kept the app away from
+  `user_status` and its out-of-office feature (§1.1, §12). Leave in force now sets the
+  person's predefined status, on by default and switched off for the whole instance on
+  the Settings page. The confidential sick kinds show as *Out sick* like sick leave
+  itself, unless the person switches their status to *Out of office* on their profile.

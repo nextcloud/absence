@@ -19,6 +19,7 @@ namespace OCA\Absence;
  *     workWeekdays: string,
  *     holidayCountry: string,
  *     holidayRegion: string,
+ *     sickAsOutOfOffice: bool,
  * }
  *
  * @psalm-type AbsenceSession = array{
@@ -367,6 +368,7 @@ namespace OCA\Absence;
  *     timezone: string,
  *     contacts: bool,
  *     regionCode: string,
+ *     sickAsOutOfOffice: ?bool,
  *     holidays: array{
  *         year: int,
  *         count: int,
@@ -536,6 +538,7 @@ namespace OCA\Absence;
  *     leave_retention_years: int,
  *     former_employee_retention_years: int,
  *     working_time_apps: string,
+ *     presence_sync: bool,
  * }
  *
  * @psalm-type AbsenceSettings = array{

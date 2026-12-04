@@ -9,10 +9,12 @@ declare(strict_types=1);
 namespace OCA\Absence\Controller;
 
 use OCA\Absence\ConfigLexicon;
+use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\SessionService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -41,6 +43,7 @@ class ConfigController extends OCSController {
 		private SessionService $sessionService,
 		private IL10N $l,
 		private LoggerInterface $logger,
+		private PresenceService $presence,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -82,11 +85,12 @@ class ConfigController extends OCSController {
 	}
 
 	/**
-	 * Save the current user's holiday region code
+	 * Save the current user's holiday region code and status privacy
 	 *
-	 * The country and the region; the change goes to their history.
+	 * The country and the region; the change goes to their history. Whether their
+	 * status shows sick leave as out of office.
 	 *
-	 * @param array<string, mixed> $values `holiday_country` and `holiday_region`; other keys are ignored
+	 * @param array<string, mixed> $values `holiday_country`, `holiday_region` and `sick_as_out_of_office`; other keys are ignored
 	 * @return DataResponse<Http::STATUS_OK, AbsencePersonalSettings, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The settings after the change
@@ -102,10 +106,18 @@ class ConfigController extends OCSController {
 	public function updatePersonal(array $values): DataResponse {
 		return $this->handle(function () use ($values) {
 			$uid = (string)$this->userId;
+			$sickAsOutOfOffice = $values[ConfigLexicon::KEY_SICK_AS_OUT_OF_OFFICE] ?? null;
+			if ($sickAsOutOfOffice !== null && !is_bool($sickAsOutOfOffice)) {
+				throw new ValidationException($this->l->t('This setting must be on or off.'));
+			}
 			$before = $this->config->getPersonalConfig($uid);
 			$this->config->setPersonalValues($uid, array_map(strval(...), array_intersect_key($values, $before)));
 			$code = static fn (array $c): string => ConfigService::regionCode($c[ConfigLexicon::KEY_HOLIDAY_COUNTRY], $c[ConfigLexicon::KEY_HOLIDAY_REGION]);
 			$this->employees->recordRegionChange($uid, $code($before), $code($this->config->getPersonalConfig($uid)), $uid);
+			if ($sickAsOutOfOffice !== null) {
+				$this->config->setSickShownAsOutOfOffice($uid, $sickAsOutOfOffice);
+				$this->presence->reconcile($uid);
+			}
 			return $this->personalDefaults->resolve($uid);
 		});
 	}

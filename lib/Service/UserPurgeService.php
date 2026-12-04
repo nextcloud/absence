@@ -41,6 +41,7 @@ class UserPurgeService {
 		'absence_emp_history' => ['employee_uid', 'actor_uid'],
 		'absence_holidays' => ['created_by', 'updated_by'],
 		'absence_holiday_history' => ['actor_uid'],
+		'absence_presence' => ['employee_uid'],
 	];
 	/** The actor columns that also hold the jobs' own actor, which is no account. */
 	private const JOB_ACTORS = [
@@ -165,6 +166,8 @@ class UserPurgeService {
 		$this->deleteWhereEquals('absence_ent_events', 'employee_uid', $uid);
 		// Their contract data and its history go too (§6.4).
 		$this->employees->purge($uid);
+		// What the app set in other apps went with the account (§10.1)
+		$this->deleteWhereEquals('absence_presence', 'employee_uid', $uid);
 
 		// Detach the user as a manager or replacement from any remaining requests.
 		$awaitingDecision = $this->requestMapper->findPendingAssignedTo($uid);

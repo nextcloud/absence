@@ -125,6 +125,14 @@
 				</RouterLink>
 			</section>
 
+			<section v-if="profile.sickAsOutOfOffice !== null" class="profile__card">
+				<h3>{{ t('absence', 'Status') }}</h3>
+				<p class="profile__note">
+					{{ t('absence', 'During approved leave your status shows that you are away.') }}
+				</p>
+				<StatusPrivacySwitch :saved="profile.sickAsOutOfOffice" />
+			</section>
+
 			<section class="profile__card profile__card--wide">
 				<h3>{{ t('absence', 'Contract') }}</h3>
 				<ContractEditor
@@ -197,6 +205,7 @@ import ContractEditor from '../components/ContractEditor.vue'
 import EntitlementDialog from '../components/EntitlementDialog.vue'
 import RegionCodeField from '../components/RegionCodeField.vue'
 import SkeletonList from '../components/SkeletonList.vue'
+import StatusPrivacySwitch from '../components/StatusPrivacySwitch.vue'
 import VacationOverview from '../components/VacationOverview.vue'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'

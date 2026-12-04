@@ -22,6 +22,7 @@ use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\ProfileService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Service\SessionService;
@@ -292,6 +293,6 @@ class EmployeeContractTest extends TestCase {
 	private function configController(string $uid): ConfigController {
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
 		return new ConfigController('absence', Server::get(IRequest::class), $uid, Server::get(ConfigService::class),
-			Server::get(PersonalDefaultsService::class), $this->service, Server::get(SessionService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class));
+			Server::get(PersonalDefaultsService::class), $this->service, Server::get(SessionService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(PresenceService::class));
 	}
 }

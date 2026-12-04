@@ -125,6 +125,8 @@ export interface Profile {
 	contacts: boolean
 	/** Holiday region code such as 'DE' or 'DE-BY', '' when the person set none. */
 	regionCode: string
+	/** Whether the person's status shows sick leave as out of office; null unless it is their own profile and statuses are set. */
+	sickAsOutOfOffice: boolean | null
 	holidays: ProfileHolidays
 	contract: Contract
 	/** Null when sick leave is a confidential type and the viewer is not HR. */

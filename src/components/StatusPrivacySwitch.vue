@@ -1,0 +1,57 @@
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+  -
+  - Whether the status Absence sets during sick leave says so (§10.1).
+-->
+<template>
+	<NcCheckboxRadioSwitch
+		type="switch"
+		:modelValue="on"
+		:loading="saving"
+		:disabled="saving"
+		@update:modelValue="store">
+		{{ t('absence', 'Show "Out of office" instead of "Sick" as my status') }}
+	</NcCheckboxRadioSwitch>
+</template>
+
+<script setup lang="ts">
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { t } from '@nextcloud/l10n'
+import { ref, watch } from 'vue'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import api from '../services/api.ts'
+import { serverMessage } from '../utils/errors.ts'
+
+const props = defineProps<{
+	/** The saved choice */
+	saved: boolean
+}>()
+
+const on = ref(props.saved)
+const saving = ref(false)
+
+watch(() => props.saved, (saved) => {
+	on.value = saved
+})
+
+/**
+ * Saves the choice, and goes back to the saved one when that fails.
+ *
+ * @param value the new choice
+ */
+async function store(value: boolean) {
+	on.value = value
+	saving.value = true
+	try {
+		const updated = await api.updatePersonalConfig({ sick_as_out_of_office: value })
+		on.value = updated.sickAsOutOfOffice
+		showSuccess(t('absence', 'Status privacy saved'))
+	} catch (e) {
+		on.value = props.saved
+		showError(serverMessage(e) || t('absence', 'Could not save the status privacy'))
+	} finally {
+		saving.value = false
+	}
+}
+</script>

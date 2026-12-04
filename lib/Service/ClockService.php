@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Config\IUserConfig;
 use OCP\IDateTimeZone;
 
 /**
@@ -37,12 +38,28 @@ class ClockService {
 	public function __construct(
 		private ITimeFactory $timeFactory,
 		private IDateTimeZone $dateTimeZone,
+		private IUserConfig $userConfig,
 	) {
 	}
 
 	/** Today as the signed-in user sees it, 'Y-m-d'. */
 	public function userToday(): string {
 		return $this->userNow()->format('Y-m-d');
+	}
+
+	/**
+	 * Today for anybody, 'Y-m-d': in the timezone they set, or the server's. For
+	 * jobs acting on each person's own days, where the session belongs to
+	 * somebody else or to nobody.
+	 */
+	public function todayFor(string $uid): string {
+		$zone = $this->userConfig->getValueString($uid, 'core', 'timezone');
+		try {
+			$timeZone = $zone !== '' ? new \DateTimeZone($zone) : $this->dateTimeZone->getDefaultTimeZone();
+		} catch (\Exception) {
+			$timeZone = $this->dateTimeZone->getDefaultTimeZone();
+		}
+		return $this->at($timeZone)->format('Y-m-d');
 	}
 
 	/** The calendar year the signed-in user is currently in. */

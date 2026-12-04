@@ -57,18 +57,21 @@ export interface PersonalConfig {
 	workWeekdays: string
 	holidayCountry: string
 	holidayRegion: string
+	/** Whether the person's status shows sick leave as out of office. */
+	sickAsOutOfOffice: boolean
 }
 
 /**
  * The personal values that can be stored, by config key. Unknown keys are
- * ignored. The server upper-cases both and answers 422 for anything that
- * cannot be part of a region code.
+ * ignored. The server upper-cases the region code and answers 422 for anything
+ * that cannot be part of one, or a switch that is not a boolean.
  */
 export interface PersonalConfigValues {
 	/** Two letters, '' for none. */
 	holiday_country?: string
 	/** One to three letters or digits, '' for none. */
 	holiday_region?: string
+	sick_as_out_of_office?: boolean
 }
 
 /** Body of PUT /ocs/v2.php/apps/absence/api/v1/personal/config. */
