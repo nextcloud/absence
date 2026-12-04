@@ -1421,6 +1421,17 @@ of the `user_status` app and the status *Do not disturb*:
   statuses other automations set are reverted first, so that the backup is the
   person's own. A status the person picks during the leave is theirs: it is neither
   replaced nor reverted. While a call holds the backup, the next run tries again.
+- **No leave status is left behind.** Switching between online and away during the
+  leave drops the backup and keeps the leave's message: after the leave only that
+  message is removed, and the online or away they chose stays.
+- **A leave status another automation took away is set again** on the next run: the
+  office hours automation reverts an out-of-office status while no out-of-office is in
+  effect. The app sets it again when what is there instead was clearly not picked by
+  the person: no status, a status of another automation, or one without a message
+  that they never chose (`isUserDefined`). Anything else may be the status they had
+  before or one they just picked, and stays. `IUserStatus` tells neither the message id nor who
+  set a status, so this reads `user_status`'s own `StatusService` from the container;
+  without it the status is left as it is.
 - **Privacy:** on their own profile (§15.2) the person can switch on *Show "Out of
   office" instead of "Sick" as my status* (user config `sick_as_out_of_office`, off by
   default). It applies at once. The out-of-office below never says "Sick" either way.

@@ -85,7 +85,8 @@ class UserStatusSyncTest extends TestCase {
 	}
 
 	public function testTheSameStatusIsNotSetAgain(): void {
-		$this->apps->expects(self::never())->method('isEnabledForUser');
+		// Nor without user_status's own service to tell what took its place
+		$this->apps->method('isEnabledForUser')->willReturn(true);
 
 		self::assertSame(UserStatusSync::SICK_LEAVE, $this->sync->sync($this->user, UserStatusSync::SICK_LEAVE, UserStatusSync::SICK_LEAVE));
 		self::assertSame([], $this->calls);
