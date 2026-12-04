@@ -18,10 +18,11 @@ use Sabre\VObject\Component\VCalendar;
 use Sabre\VObject\Reader;
 
 /**
- * Switches the days of someone's working hours (Settings > Availability) on and
- * off to match the weekdays of their contract (§10.1). The times they set stay;
- * a day switched on gets the times of their first working day, and somebody
- * without working hours gets 09:00 to 17:00 in their timezone.
+ * Keeps the days someone's contract leaves out switched off in their working
+ * hours (Settings > Availability, §10.1). In working hours the
+ * person set, the days their contract leaves out are switched off and nothing
+ * else changes; somebody without working hours gets 09:00 to 17:00 on their
+ * working days, in their timezone.
  *
  * The dav app keeps the working hours as a VAVAILABILITY in the calendar-
  * availability property of the person's CalDAV inbox, written by the browser
@@ -67,7 +68,7 @@ class WorkingHoursSync {
 		$days = array_map(static fn (int $day): string => self::BYDAY[$day], $weekdays);
 		$value = $property === null
 			? $this->create($uid, $days)
-			: self::withDays($property->getPropertyvalue(), $days, $this->clock->timeZoneFor($uid)->getName(), $this->clock->todayFor($uid));
+			: self::withDays($property->getPropertyvalue(), $days);
 		if ($property === null) {
 			$property = new Property();
 			$property->setUserid($uid);
@@ -96,49 +97,26 @@ class WorkingHoursSync {
 	}
 
 	/**
-	 * The working hours with only $days switched on. Exposed for its tests.
+	 * The working hours without the days the contract leaves out. Nothing is
+	 * switched on or added: the days and times the person set within their
+	 * contract are theirs. Exposed for its tests.
 	 *
-	 * @param list<string> $days BYDAY codes
+	 * @param list<string> $days BYDAY codes of the contract
 	 */
-	public static function withDays(string $value, array $days, string $zone, string $today): string {
+	public static function withDays(string $value, array $days): string {
 		$calendar = Reader::read($value);
 		/** @var VCalendar $calendar */
 		$availability = $calendar->VAVAILABILITY;
 		if ($availability === null) {
-			$availability = $calendar->add('VAVAILABILITY');
+			return $value;
 		}
-		$kept = [];
-		$present = [];
 		foreach ($availability->select('AVAILABLE') as $available) {
 			$byDay = self::byDay($available);
 			$keep = array_values(array_filter($byDay, static fn (string $token): bool => in_array(self::code($token), $days, true)));
 			if ($keep === []) {
 				$availability->remove($available);
-				continue;
-			}
-			if ($keep !== $byDay) {
+			} elseif ($keep !== $byDay) {
 				self::setByDay($available, $keep);
-			}
-			$kept[] = $available;
-			foreach ($keep as $token) {
-				$present[self::code($token)] = true;
-			}
-		}
-		$missing = array_values(array_filter($days, static fn (string $day): bool => !isset($present[$day])));
-		if ($missing === []) {
-			return self::serialize($calendar);
-		}
-		if ($kept === []) {
-			$zone = (string)($calendar->VTIMEZONE?->TZID ?? $zone);
-			$availability->add(self::available($calendar, $missing, $zone, $today));
-			return self::serialize($calendar);
-		}
-		// The times of their first working day
-		$first = array_values(array_filter($days, static fn (string $day): bool => isset($present[$day])))[0];
-		foreach ($kept as $available) {
-			$byDay = self::byDay($available);
-			if (in_array($first, array_map(self::code(...), $byDay), true)) {
-				self::setByDay($available, [...$byDay, ...$missing]);
 			}
 		}
 		return self::serialize($calendar);

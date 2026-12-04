@@ -271,7 +271,7 @@ class PresenceOutOfOfficeTest extends TestCase {
 		self::assertSame([['090000', '170000', ['MO', 'TU', 'WE', 'TH']]], $this->workingHours());
 	}
 
-	public function testTheirOwnWorkingHoursKeepTheirTimesAndFollowTheContractDays(): void {
+	public function testTheirOwnWorkingHoursOnlyLoseTheDaysOutsideTheContract(): void {
 		$value = "BEGIN:VCALENDAR\r\nPRODID:Nextcloud DAV app\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Berlin\r\nEND:VTIMEZONE\r\nBEGIN:VAVAILABILITY\r\n"
 			. "BEGIN:AVAILABLE\r\nDTSTART;TZID=Europe/Berlin:20261204T080000\r\nDTEND;TZID=Europe/Berlin:20261204T160000\r\nUID:own\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE\r\nEND:AVAILABLE\r\n"
 			. "END:VAVAILABILITY\r\nEND:VCALENDAR\r\n";
@@ -287,7 +287,8 @@ class PresenceOutOfOfficeTest extends TestCase {
 		// As HR saving the contract does
 		$this->presence()->reconcile(self::ROBIN);
 
-		self::assertSame([['080000', '160000', ['MO', 'TU', 'TH', 'FR']]], $this->workingHours());
+		// Wednesday goes; Thursday and Friday, which they had left off, are not switched on
+		self::assertSame([['080000', '160000', ['MO', 'TU']]], $this->workingHours());
 	}
 
 	private function presence(): PresenceService {

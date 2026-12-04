@@ -1455,15 +1455,16 @@ its place, or it goes.
   dav app's `AbsenceMapper`, removes the two jobs of that out-of-office only and
   dispatches `OutOfOfficeClearedEvent` itself.
 
-**Working hours.** The weekdays of the person's contract period in force today (§6.4)
-are the days switched on in their working hours (*Settings > Availability*, a
+**Working hours.** The weekdays the person's contract period in force today (§6.4)
+leaves out are switched off in their working hours (*Settings > Availability*, a
 `VAVAILABILITY` in the `calendar-availability` property of their CalDAV inbox), so
 office-hours automations and free/busy know their days off.
 
 - Without working hours they get 09:00 to 17:00 on their working days, in their
   timezone.
-- With working hours of their own, their times stay: a day off loses its time ranges,
-  and a working day without any gets the ranges of their first working day.
+- With working hours of their own, only the days outside the contract lose their time
+  ranges. Nothing is switched on or added: a contract day they left off stays off, and
+  their times stay.
 - This happens when the weekdays differ from the ones the app last applied
   (`work_weekdays`): when HR saves the contract, and on the day a new period starts.
   Changes the person makes in between stay until the contract changes again. People
