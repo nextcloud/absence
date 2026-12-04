@@ -108,7 +108,7 @@
 					</thead>
 					<tbody>
 						<tr v-for="row in shown" :key="row.uid" :class="{ 'employees__row--disabled': row.disabled }">
-							<td class="employees__who">
+							<td>
 								<router-link class="employees__name" :to="{ name: 'profile-of', params: { uid: row.uid } }">
 									<NcAvatar
 										:user="row.uid"
@@ -468,10 +468,6 @@ async function onSaved(): Promise<void> {
 		align-items: center;
 		gap: 10px;
 		vertical-align: middle;
-	}
-
-	&__who {
-		white-space: nowrap;
 	}
 
 	&__until {
