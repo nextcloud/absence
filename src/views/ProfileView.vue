@@ -99,41 +99,18 @@
 				<p v-if="profile.nextLeave && !profile.self" class="profile__note">
 					{{ n('absence', 'Next leave: {range}, {count} working day', 'Next leave: {range}, {count} working days', profile.nextLeave.workingDays, { range: formatRange(profile.nextLeave.startDate, profile.nextLeave.endDate), count: profile.nextLeave.workingDays }) }}
 				</p>
-				<RouterLink
-					v-if="!profile.self && sessionStore.session.isHr"
-					class="profile__link"
-					:to="{ name: 'hr-absences', query: { employee: profileUid, year: String(year) } }">
-					{{ t('absence', 'See their leave in Absences') }} →
-				</RouterLink>
 			</section>
 
 			<section class="profile__card">
-				<h3>{{ t('absence', 'Public holidays') }}</h3>
-				<RegionCodeField v-if="profile.self" :savedCode="profile.regionCode" @saved="onRegionSaved" />
-				<p v-else class="profile__value">
-					{{ profile.regionCode ? `${regionFlag(profile.regionCode)} ${profile.regionCode}` : t('absence', 'No region code yet') }}
-				</p>
-				<p class="profile__figure">
-					{{ n('absence', '{count} public holiday in {year}', '{count} public holidays in {year}', profile.holidays.count, { count: profile.holidays.count, year: profile.holidays.year }) }}
-					· {{ n('absence', '{count} still to come', '{count} still to come', profile.holidays.remaining, { count: profile.holidays.remaining }) }}
-				</p>
-				<p v-if="profile.holidays.upcoming.length" class="profile__note">
-					{{ t('absence', 'Next: {days}', { days: profile.holidays.upcoming.map((day) => `${day.label}, ${formatDate(day.date)}`).join(' · ') }, undefined, { escape: false, sanitize: false }) }}
-				</p>
-				<RouterLink class="profile__link" :to="{ name: 'holidays' }">
-					{{ t('absence', 'See the list') }}
-				</RouterLink>
+				<ProfileCalendar
+					:uid="profileUid"
+					:self="profile.self"
+					:isHr="sessionStore.session.isHr === true"
+					:regionCode="profile.regionCode"
+					:periods="profile.contract.periods" />
 			</section>
 
-			<section v-if="profile.sickAsOutOfOffice !== null" class="profile__card">
-				<h3>{{ t('absence', 'Status and out-of-office') }}</h3>
-				<p class="profile__note">
-					{{ t('absence', 'During approved leave your status and your out-of-office show that you are away.') }}
-				</p>
-				<StatusPrivacySwitch :saved="profile.sickAsOutOfOffice" />
-			</section>
-
-			<section class="profile__card profile__card--wide">
+			<section class="profile__card">
 				<h3>{{ t('absence', 'Contract') }}</h3>
 				<ContractEditor
 					v-if="profile.canEditContract"
@@ -164,6 +141,32 @@
 				<p class="profile__note">
 					{{ profile.self ? t('absence', 'Set by HR. Visible to you, your manager and HR.') : t('absence', 'Set by HR. Visible to this person, their manager and HR.') }}
 				</p>
+			</section>
+
+			<section class="profile__card">
+				<h3>{{ t('absence', 'Public holidays') }}</h3>
+				<RegionCodeField v-if="profile.self" :savedCode="profile.regionCode" @saved="onRegionSaved" />
+				<p v-else class="profile__value">
+					{{ profile.regionCode ? `${regionFlag(profile.regionCode)} ${profile.regionCode}` : t('absence', 'No region code yet') }}
+				</p>
+				<p class="profile__figure">
+					{{ n('absence', '{count} public holiday in {year}', '{count} public holidays in {year}', profile.holidays.count, { count: profile.holidays.count, year: profile.holidays.year }) }}
+					· {{ n('absence', '{count} still to come', '{count} still to come', profile.holidays.remaining, { count: profile.holidays.remaining }) }}
+				</p>
+				<p v-if="profile.holidays.upcoming.length" class="profile__note">
+					{{ t('absence', 'Next: {days}', { days: profile.holidays.upcoming.map((day) => `${day.label}, ${formatDate(day.date)}`).join(' · ') }, undefined, { escape: false, sanitize: false }) }}
+				</p>
+				<RouterLink class="profile__link" :to="{ name: 'holidays' }">
+					{{ t('absence', 'See the list') }}
+				</RouterLink>
+			</section>
+
+			<section v-if="profile.sickAsOutOfOffice !== null" class="profile__card">
+				<h3>{{ t('absence', 'Status and out-of-office') }}</h3>
+				<p class="profile__note">
+					{{ t('absence', 'During approved leave your status and your out-of-office show that you are away.') }}
+				</p>
+				<StatusPrivacySwitch :saved="profile.sickAsOutOfOffice" />
 			</section>
 
 			<section v-if="profile.sick" class="profile__card">
@@ -203,6 +206,7 @@ import Pencil from 'vue-material-design-icons/Pencil.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import ContractEditor from '../components/ContractEditor.vue'
 import EntitlementDialog from '../components/EntitlementDialog.vue'
+import ProfileCalendar from '../components/ProfileCalendar.vue'
 import RegionCodeField from '../components/RegionCodeField.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 import StatusPrivacySwitch from '../components/StatusPrivacySwitch.vue'

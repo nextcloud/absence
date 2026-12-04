@@ -206,6 +206,8 @@ async function save() {
 
 <style scoped lang="scss">
 .contract-editor {
+	container-type: inline-size;
+
 	&__dates {
 		display: flex;
 		flex-wrap: wrap;
@@ -241,6 +243,47 @@ async function save() {
 		display: flex;
 		justify-content: space-between;
 		margin-top: 12px;
+	}
+
+	// In a narrow card each period is a block: the date, the percentage and
+	// Delete on one line, the weekdays under them; every field keeps its label
+	@container (max-width: 640px) {
+		&__periods {
+			overflow: visible;
+
+			thead {
+				display: none;
+			}
+
+			tbody,
+			tr,
+			td {
+				display: block;
+			}
+
+			tr {
+				display: grid;
+				grid-template-columns: 1fr auto auto;
+				align-items: end;
+				gap: 8px;
+				padding-block: 8px;
+				border-bottom: 1px solid var(--color-border);
+			}
+
+			td {
+				padding: 0;
+				border: 0;
+			}
+
+			td:nth-child(2) {
+				grid-column: 1 / -1;
+				grid-row: 2;
+			}
+		}
+
+		&__days {
+			flex-wrap: wrap;
+		}
 	}
 }
 </style>

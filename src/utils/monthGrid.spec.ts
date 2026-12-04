@@ -1,0 +1,47 @@
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import { describe, expect, it } from 'vitest'
+import { canGoBack, monthGrid } from './monthGrid.ts'
+
+const mondayToThursday = [{ from: '2024-03-01', weekdays: [1, 2, 3, 4] }]
+
+describe('monthGrid', () => {
+	it('lays out whole weeks from Monday, the days around the month included', () => {
+		const weeks = monthGrid(2026, 11, [], new Map(), [])
+
+		expect(weeks).toHaveLength(5)
+		expect(weeks[0]?.[0]).toMatchObject({ iso: '2026-11-30', inMonth: false })
+		expect(weeks[4]?.[6]).toMatchObject({ iso: '2027-01-03', inMonth: false })
+	})
+
+	it('marks the weekdays the contract leaves out, and none before a contract', () => {
+		const days = monthGrid(2026, 11, [], new Map(), mondayToThursday).flat()
+
+		expect(days.filter((day) => day.inMonth && day.nonWorking).map((day) => day.day)).toEqual([4, 11, 18, 25])
+		expect(monthGrid(2026, 11, [], new Map(), []).flat().some((day) => day.nonWorking)).toBe(false)
+	})
+
+	it('shows leave on working days only, labelled once per week', () => {
+		const leave = { id: 7, startDate: '2026-12-10', endDate: '2026-12-16' }
+		const days = monthGrid(2026, 11, [leave], new Map([['2026-12-15', 'Local day']]), mondayToThursday).flat()
+		const covered = days.filter((day) => day.leave.length > 0)
+
+		// Friday the 11th is a non-working day, the weekend is off and the 15th is a public holiday
+		expect(covered.map((day) => day.day)).toEqual([10, 14, 16])
+		expect(covered.filter((day) => day.labelled.has(7)).map((day) => day.day)).toEqual([10, 14])
+		expect(days.find((day) => day.iso === '2026-12-15')?.holiday).toBe('Local day')
+	})
+})
+
+describe('canGoBack', () => {
+	const today = new Date(2026, 11, 4)
+
+	it('goes back to the month a year ago and no further', () => {
+		expect(canGoBack(2026, 0, today)).toBe(true)
+		expect(canGoBack(2025, 11, today)).toBe(false)
+		expect(canGoBack(2027, 5, today)).toBe(true)
+	})
+})

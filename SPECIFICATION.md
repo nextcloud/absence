@@ -2113,7 +2113,15 @@ NcContent(app-name="absence")
 - **Profile** (`#/profile`, `#/profile/:uid`) — the first entry of the navigation. The person's
   vacation balance and next leave (HR edits the vacation days there with the entitlement
   editor of the Employees list, §13): on one's own profile the ring and a link to *My
-  leave* for the details, on someone else's the ring with its ledger. Their region code
+  leave* for the details, on someone else's the ring with its ledger. Next to it, a
+  month calendar of their absences: approved leave in force only (§3.1), on working
+  days, with their non-working days hatched and the public holidays of their region code;
+  each leave shows its type's emoji, and its name where the card is wide enough, "Absent"
+  for a confidential type unless the viewer is HR (§5.7). It goes back at most 12 months
+  from the current one and forward without limit, and links to the full list (*My leave*
+  for the person, *Absences* for HR, *Team* for the manager). It reads the request list
+  (`mine`, `hr` with the employee, or `reports` filtered to the person) and
+  `GET /api/v1/holidays/applying`. Then their region code
   (editable by the person: *Save* first shows the change dialog of §7.2), the number of
   public holidays this year and the next ones with a link to the list, on one's own
   profile while the app sets statuses a *Status and out-of-office* card with the switch
