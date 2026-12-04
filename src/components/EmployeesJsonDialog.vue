@@ -30,7 +30,7 @@
 					</ul>
 				</NcNoteCard>
 				<p v-else class="json__hint">
-					{{ n('absence', 'The current data of the {count} employee. Edit it or paste a whole list, then review. "name" is ignored, it is there to read the list. "vacation" sets the vacation days of the years it lists.', 'The current data of the {count} employees. Edit it or paste a whole list, then review. "name" is ignored, it is there to read the list. "vacation" sets the vacation days of the years it lists.', count, { count }) }}
+					{{ n('absence', 'The current data of the {count} employee. Edit it or paste a whole list, then review. "name" is ignored, it is there to read the list. "vacation" sets the vacation days of the years it lists, "carryOver" a carry-over rule of their own (null for the company setting).', 'The current data of the {count} employees. Edit it or paste a whole list, then review. "name" is ignored, it is there to read the list. "vacation" sets the vacation days of the years it lists, "carryOver" a carry-over rule of their own (null for the company setting).', count, { count }) }}
 				</p>
 				<SkeletonList v-if="loading" :rows="6" />
 				<div v-else class="json__editor">
@@ -107,7 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ContractPeriod, EmployeeJsonFieldChange, EmployeeJsonProblem, EmployeesJsonPlan } from '../types/index.ts'
+import type { CarryOverRuleValues, ContractPeriod, EmployeeJsonFieldChange, EmployeeJsonProblem, EmployeesJsonPlan } from '../types/index.ts'
 
 import { isAxiosError } from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
@@ -119,6 +119,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import Download from 'vue-material-design-icons/Download.vue'
 import SkeletonList from './SkeletonList.vue'
 import api from '../services/api.ts'
+import { describeCarryOverRule } from '../utils/carryOver.ts'
 import { contractDiff, describePeriod } from '../utils/contract.ts'
 import { formatDate } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
@@ -177,6 +178,7 @@ function fieldLabel(change: EmployeeJsonFieldChange): string {
 		start: t('absence', 'Start'),
 		end: t('absence', 'End'),
 		contract: t('absence', 'Contract'),
+		carryOver: t('absence', 'Carry-over'),
 	}
 	return labels[change.field] ?? change.field
 }
@@ -190,6 +192,10 @@ function describe(change: EmployeeJsonFieldChange): { now: string[], after: stri
 	const none = t('absence', 'none')
 	if (change.field === 'vacation') {
 		return { now: [String(change.before)], after: [String(change.after)] }
+	}
+	if (change.field === 'carryOver') {
+		const rule = (value: CarryOverRuleValues | null) => (value ? describeCarryOverRule(value) : t('absence', 'company setting'))
+		return { now: [rule(change.before)], after: [rule(change.after)] }
 	}
 	if (change.field === 'region') {
 		const code = (value: string | null) => (value ? `${regionFlag(value)} ${value}` : none)

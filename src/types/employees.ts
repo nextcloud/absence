@@ -5,6 +5,7 @@
 
 import type { BalanceRow } from './balances.ts'
 import type { UserRef } from './common.ts'
+import type { CarryOverPolicy } from './settings.ts'
 
 /** A working pattern from a date on, from EmployeeService (psalm type Period). */
 export interface ContractPeriod {
@@ -43,6 +44,48 @@ export interface ContractUpdateData {
 	start?: string | null
 	end?: string | null
 	periods?: ContractPeriodData[]
+}
+
+/** A carry-over rule (§6.2) without its start: the company setting, or one HR set for a person. */
+export interface CarryOverRuleValues {
+	policy: CarryOverPolicy
+	/** Most days carried over, for 'capped'. Null in a person's rule that is not capped. */
+	cap: number | null
+	/** 'MM-DD' in the new year when carried-over days expire, '' for never. */
+	expiry: string
+}
+
+/** The company carry-over setting (psalm type AbsenceCarryOverRule). */
+export interface CarryOverRule extends CarryOverRuleValues {
+	cap: number
+}
+
+/** The carry-over rule HR set for one person (psalm type AbsenceCarryOverOverride). */
+export interface CarryOverOverride extends CarryOverRuleValues {
+	/** The first year whose rollover and expiry follow it. */
+	from: number
+}
+
+/**
+ * Someone's carry-over rule next to the company setting (psalm type AbsenceProfileCarryOver).
+ * Also the answer of PUT /ocs/v2.php/apps/absence/api/v1/profiles/{uid}/carryover.
+ */
+export interface ProfileCarryOver {
+	/** Null while the person follows the company setting from the next rollover on. */
+	override: CarryOverOverride | null
+	company: CarryOverRule
+	/** The year the next rollover carries days into: a change applies from there. */
+	nextRollover: number
+}
+
+/** Body of PUT /ocs/v2.php/apps/absence/api/v1/profiles/{uid}/carryover (HR only). */
+export interface CarryOverUpdateData {
+	/** Null puts the person back on the company setting. */
+	policy: CarryOverPolicy | null
+	/** Whole days, for 'capped'. */
+	cap?: number | null
+	/** 'MM-DD' or '' for never, not for 'none'. */
+	expiry?: string | null
 }
 
 /** A public holiday on a profile: only the day and its name. */
@@ -105,8 +148,15 @@ export interface ProfileManagerChange extends ProfileChangeBase {
 	after: UserRef[]
 }
 
-/** One entry of someone's contract, region code and manager history, from ProfileService::history(). */
-export type ProfileChange = ProfileContractChange | ProfileRegionChange | ProfileManagerChange
+export interface ProfileCarryOverChange extends ProfileChangeBase {
+	field: 'carryover'
+	/** Null for the company setting. */
+	before: CarryOverOverride | null
+	after: CarryOverOverride | null
+}
+
+/** One entry of someone's contract, carry-over rule, region code and manager history, from ProfileService::history(). */
+export type ProfileChange = ProfileContractChange | ProfileRegionChange | ProfileManagerChange | ProfileCarryOverChange
 
 export type ProfileChangeField = ProfileChange['field']
 
@@ -129,6 +179,7 @@ export interface Profile {
 	sickAsOutOfOffice: boolean | null
 	holidays: ProfileHolidays
 	contract: Contract
+	carryOver: ProfileCarryOver
 	/** Null when sick leave is a confidential type and the viewer is not HR. */
 	sick: ProfileSickLeave | null
 	nextLeave: ProfileNextLeave | null

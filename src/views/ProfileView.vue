@@ -2,8 +2,9 @@
   - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
   - SPDX-License-Identifier: AGPL-3.0-or-later
   -
-  - Someone's profile (§15.2): their leave, region code and holidays, contract and
-  - sick days. The person, their manager and HR see it; HR edits the contract.
+  - Someone's profile (§15.2): their leave, region code and holidays, contract,
+  - carry-over rule and sick days. The person, their manager and HR see it; HR
+  - edits the contract and the carry-over rule.
 -->
 <template>
 	<div class="page page--narrow page--roomy">
@@ -169,6 +170,26 @@
 				<StatusPrivacySwitch :saved="profile.sickAsOutOfOffice" />
 			</section>
 
+			<section class="profile__card">
+				<h3>{{ t('absence', 'Carry-over') }}</h3>
+				<CarryOverEditor
+					v-if="profile.canEditContract"
+					:key="carryOverKey"
+					:uid="profileUid"
+					:carryOver="profile.carryOver"
+					@saved="onCarryOverSaved" />
+				<template v-else>
+					<p class="profile__value">
+						{{ describeCarryOverRule(profile.carryOver.override ?? profile.carryOver.company) }}
+					</p>
+					<p class="profile__note">
+						{{ profile.carryOver.override
+							? t('absence', 'Set by HR, from the rollover into {year}.', { year: profile.carryOver.override.from })
+							: t('absence', 'The company setting.') }}
+					</p>
+				</template>
+			</section>
+
 			<section v-if="profile.sick" class="profile__card">
 				<h3>{{ t('absence', 'Sick days {year}', { year: profile.sick.year }) }}</h3>
 				<p class="profile__figure">
@@ -194,7 +215,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, ContractPeriod, LeaveRequest, Profile, ProfileChange } from '../types/index.ts'
+import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, Profile, ProfileChange } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
@@ -204,6 +225,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import BalanceCard from '../components/BalanceCard.vue'
+import CarryOverEditor from '../components/CarryOverEditor.vue'
 import ContractEditor from '../components/ContractEditor.vue'
 import EntitlementDialog from '../components/EntitlementDialog.vue'
 import ProfileCalendar from '../components/ProfileCalendar.vue'
@@ -214,6 +236,7 @@ import VacationOverview from '../components/VacationOverview.vue'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { canEditEntitlementOf } from '../utils/access.ts'
+import { describeCarryOverRule } from '../utils/carryOver.ts'
 import { patternSince } from '../utils/contract.ts'
 import { formatDate, formatRange, toIso } from '../utils/dates.ts'
 import { displayNameOf } from '../utils/displayName.ts'
@@ -245,6 +268,7 @@ const error = ref<string | null>(null)
 // The name of the person whose profile the viewer may not see
 const refusedName = ref<string | null>(null)
 const contractKey = ref(0)
+const carryOverKey = ref(0)
 // The balance row HR edits the vacation days of
 const editingDays = ref<BalanceRow | null>(null)
 const year = new Date().getFullYear()
@@ -324,11 +348,15 @@ function weekdayNames(weekdays: number[]): string {
 /**
  * One line of the history, in words
  *
- * @param change the change to the contract, the region code or the manager
+ * @param change the change to the contract, the carry-over rule, the region code or the manager
  */
 function describe(change: ProfileChange): string {
 	if (change.field === 'manager') {
 		return t('absence', 'Manager {before} → {after}', { before: namesOrNobody(change.before), after: namesOrNobody(change.after) }, undefined, { escape: false, sanitize: false })
+	}
+	if (change.field === 'carryover') {
+		const rule = (value: CarryOverOverride | null) => (value ? describeCarryOverRule(value) : t('absence', 'company setting'))
+		return t('absence', 'Carry-over: {before} → {after}', { before: rule(change.before), after: rule(change.after) })
 	}
 	if (change.field === 'region') {
 		return t('absence', 'Region code {before} → {after}', { before: change.before || t('absence', 'none'), after: change.after || t('absence', 'none') })
@@ -360,6 +388,14 @@ function onRegionSaved(code: string): void {
  */
 function onDaysSaved(): void {
 	editingDays.value = null
+	load()
+}
+
+/**
+ * HR saved the carry-over rule: the editor starts again from it, the history shows it
+ */
+function onCarryOverSaved(): void {
+	carryOverKey.value++
 	load()
 }
 
