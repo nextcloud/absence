@@ -397,9 +397,10 @@ Built for a European works council to be comfortable with:
   years after their contract end date. Agree on the periods with HR and your works
   council; until then the records stay.
 - **Rate limiting and input validation** on every create/edit endpoint.
-- **No surprise presence signals.** The app deliberately does not touch the built-in
-  out-of-office auto-responder or user status. The busy time of a person's own
-  "My absences" calendar is the only presence it sets, and you can switch that off too.
+- **No surprise presence signals.** Approved leave sets the person's user status and
+  out-of-office and keeps their days off out of their working hours; a status or
+  out-of-office they set themselves is never replaced, the out-of-office never says
+  "Sick", and you can switch all of it off on the Settings page.
 - **Correctness under concurrency.** Requests are written under a per-employee lock,
   so two edits racing each other cannot both be approved into an overlapping,
   double-counted absence.

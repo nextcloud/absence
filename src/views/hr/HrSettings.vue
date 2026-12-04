@@ -212,7 +212,7 @@
 						{{ t('absence', 'Status and out-of-office') }}
 						<SavedCheck :savedAt="savedAt.status" />
 					</h3>
-					<p>{{ t('absence', 'Approved leave sets each person\'s status from the first day to the last, in their time zone, and their out-of-office in Availability ahead of it, naming their replacement. Their own status comes back afterwards, and an out-of-office they set themselves is never replaced. The days they work by contract are switched on in their working hours. Sick leave shows as sick unless the person chooses "Out of office" on their profile.') }}</p>
+					<p>{{ t('absence', 'Approved leave sets each person\'s status from the first day to the last, in their time zone, and their out-of-office in Availability from the day before, naming their replacement. Their own status comes back afterwards, and an out-of-office they set themselves is never replaced. The days outside their contract are switched off in their working hours. Sick leave shows as sick in the status unless the person chooses "Out of office" on their profile; the out-of-office never says so.') }}</p>
 				</div>
 				<div class="settings__fields settings__fields--stacked">
 					<NcCheckboxRadioSwitch
