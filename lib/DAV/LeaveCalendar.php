@@ -45,6 +45,11 @@ abstract class LeaveCalendar extends ExternalCalendar {
 
 	abstract protected function displayName(): string;
 
+	/** The default colour; each person can change theirs, the server stores it */
+	protected function color(): string {
+		return self::COLOR;
+	}
+
 	/**
 	 * The events, by object name.
 	 *
@@ -139,7 +144,7 @@ abstract class LeaveCalendar extends ExternalCalendar {
 	public function getProperties($properties) {
 		$result = [
 			'{DAV:}displayname' => $this->displayName(),
-			'{http://apple.com/ns/ical/}calendar-color' => self::COLOR,
+			'{http://apple.com/ns/ical/}calendar-color' => $this->color(),
 			'{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set' => new SupportedCalendarComponentSet(['VEVENT']),
 		];
 		if (in_array(self::CTAG, $properties, true)) {
