@@ -42,7 +42,7 @@ describe('prefilledWorkingDays', () => {
 		expect(form({ weekdays: null })).toBe('')
 	})
 
-	it('uses the weekdays and holidays it is given, not a default', () => {
+	it('uses the weekdays and public holidays it is given, not a default', () => {
 		const monToThu = new Set([1, 2, 3, 4])
 		expect(form({ weekdays: monToThu })).toBe('4')
 		expect(form({ weekdays: monToThu, isHoliday: (iso: string) => iso === '2026-03-03' })).toBe('3')

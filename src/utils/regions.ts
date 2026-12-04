@@ -73,8 +73,8 @@ export function holidaySources(code: string): string {
 	}
 	const countryName = regionCountryName(code) || country
 	return code === country
-		? t('absence', 'You get the holidays of {country} and those for everyone.', { country: countryName }, undefined, { escape: false, sanitize: false })
-		: t('absence', 'You get the holidays of {region}, of {country} and those for everyone.', { region: code, country: countryName }, undefined, { escape: false, sanitize: false })
+		? t('absence', 'You get the public holidays of {country} and those for everyone.', { country: countryName }, undefined, { escape: false, sanitize: false })
+		: t('absence', 'You get the public holidays of {region}, of {country} and those for everyone.', { region: code, country: countryName }, undefined, { escape: false, sanitize: false })
 }
 
 /** One entry of the region picker: a group heading or a region code */

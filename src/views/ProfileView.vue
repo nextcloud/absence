@@ -114,7 +114,7 @@
 					{{ profile.regionCode ? `${regionFlag(profile.regionCode)} ${profile.regionCode}` : t('absence', 'No region code yet') }}
 				</p>
 				<p class="profile__figure">
-					{{ n('absence', '{count} holiday in {year}', '{count} holidays in {year}', profile.holidays.count, { count: profile.holidays.count, year: profile.holidays.year }) }}
+					{{ n('absence', '{count} public holiday in {year}', '{count} public holidays in {year}', profile.holidays.count, { count: profile.holidays.count, year: profile.holidays.year }) }}
 					· {{ n('absence', '{count} still to come', '{count} still to come', profile.holidays.remaining, { count: profile.holidays.remaining }) }}
 				</p>
 				<p v-if="profile.holidays.upcoming.length" class="profile__note">

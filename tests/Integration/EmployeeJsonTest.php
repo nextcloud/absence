@@ -275,7 +275,7 @@ class EmployeeJsonTest extends TestCase {
 		self::assertSame(array_map($opening, [2, 3, 4, 5, 6]), array_column($errors, 'line'));
 		self::assertSame('robin.json@example.com is already in entry 1', $errors[0]['message']);
 		self::assertSame('Sam Example: Two changes start on 2026-07-01', $errors[1]['message']);
-		self::assertStringStartsWith(self::MANAGER . ': * is for holidays everywhere', $errors[2]['message']);
+		self::assertStringStartsWith(self::MANAGER . ': * is for public holidays everywhere', $errors[2]['message']);
 		self::assertSame(self::HR . ': Dates are written YYYY-MM-DD', $errors[3]['message']);
 		self::assertStringStartsWith(self::HR . ': "region" is missing', $errors[4]['message']);
 	}

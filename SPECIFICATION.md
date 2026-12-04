@@ -302,7 +302,7 @@ days are attributed to the year in which it starts (§7).
 The public holidays HR maintains by hand (§7.2): `region` (a country `DE`, a
 subdivision `DE-BY`, or `*` for everywhere), `date`, `label`, and `recurring` for a day
 that repeats every year from its own year on. `year` is unused. One row per region and
-date. Rows left from the earlier holidays feature keep their old region (`default`)
+date. Rows left from the earlier public holidays feature keep their old region (`default`)
 and show up for HR to clean up.
 
 ### 3.6 `absence_comments` (optional but recommended)
@@ -999,7 +999,7 @@ current data of every employee, *Download* saves the same text, and
   year outside the contract is a change. Each change goes through
   `EntitlementService`, so the entitlement history and the activity stream name the
   HR member.
-- Region codes are read as everywhere else (`de_by` is `DE-BY`); `*` is for holidays,
+- Region codes are read as everywhere else (`de_by` is `DE-BY`); `*` is for public holidays,
   not people. Dates are `YYYY-MM-DD`, weekdays 1 (Monday) to 7, percent 1 to 100 or
   `null`.
 - Refused, with the line of the entry (or its number) and who it is about: unknown
@@ -1023,7 +1023,7 @@ current data of every employee, *Download* saves the same text, and
   §7.2, keep going to the history), and the admin audit log who changed whose data,
   with ids only. `occ
   absence:import-employees <file> [--dry-run]` does the same with no author, like the
-  holiday import.
+  public holiday import.
 
 ### 6.6 Pro rata suggestion (HR)
 
@@ -1094,7 +1094,7 @@ is what counts (§7).
 
 ### 7.2 Public holidays (a hand-kept list)
 
-No library decides what a holiday is: the list is kept on the *Public holidays* page,
+No library decides what a public holiday is: the list is kept on the *Public holidays* page,
 one region code per day: a country (`DE`), an ISO 3166-2 subdivision such as a German
 Land (`DE-BY`, `DE_BY` is read the same), or `*`. Someone with code `DE-BY` gets the `DE-BY`, `DE` and `*`
 days; a country does not get its regions' days.
@@ -1114,7 +1114,7 @@ country and `*`) when they have a region code, and says which those are; without
 links to the profile to set it. HR, who keep the list for every region, open on their own
 days as well when they have a code, and on all regions with the rule itself without one. Days already past in the shown year are muted.
 HR always edits the list, and HR or an admin can let every
-employee (§2.2) add, edit and delete single holidays, so HR does not become a bottleneck. That switch
+employee (§2.2) add, edit and delete single public holidays, so HR does not become a bottleneck. That switch
 lives in the *Public holidays* section of the Settings page (§12); the *Public
 holidays* page only tells HR who may edit and links there. Importing a whole list
 stays with HR. Each switch is written to the history like a change to the list.
@@ -1129,15 +1129,15 @@ the list through `getPublicHolidays()` (§14b).
 
 **Each person sets their own region code** on their profile page (§15.2); it is never guessed from the locale, phone number or timezone. Changing it
 first shows what changes over this year and next: the days no longer off, the new
-days off, and how many stay the same. A code with no holidays of its own or of its
+days off, and how many stay the same. A code with no public holidays of its own or of its
 country gets a warning (only the `*` days would apply), but can still be saved, since
 its days may be added later. The code is stored as `holiday_country` and
 `holiday_region` (`DE-BY` is `DE` + `BY`), uppercase and checked on save.
 
 **Reminders.** On HR → Employees, HR can remind everyone whose region code is missing or
-incomplete: a code is incomplete while it only names a country that has regional holidays
+incomplete: a code is incomplete while it only names a country that has regional public holidays
 in the list (`DE` once there are `DE-BY` days; nothing is hard-coded per country). A
-confirm dialog shows the notification people get ("Please set your holiday region code",
+confirm dialog shows the notification people get ("Please set your public holiday region code",
 or "Please complete…" with one of their country's regions as an example, linking to the
 profile), who gets it and who is left out because they were reminded in the last 7 days
 (`region_reminded_at`). The notification goes away once the code is complete. The
@@ -1162,7 +1162,7 @@ admins' to fill, so they remind nobody.
   - **Each person's public holidays are shaded on their row** (§7.2), from the region
     code they set, so a team spread over several regions reads correctly. Whoever
     sees a person on the timeline sees these days, and so can tell where that
-    person's holidays come from. People without a code get the days that apply
+    person's public holidays come from. People without a code get the days that apply
     everywhere.
   - **Whose leave type is shown.** The type travels with an event when the admin set
     the shared-calendar visibility to `reveal`, or when the viewer is somebody who
@@ -1176,7 +1176,7 @@ admins' to fill, so they remind nobody.
       leave, nor on the line manager who approved the absence, and withholding it
       from them only degraded their own view: with no type to label the absence,
       the client fell back to a generic marker, so an HR timeline of sick
-      colleagues read as a row of holidays.
+      colleagues read as a row of public holidays.
     - The generic marker must be **neutral about the reason**. Withholding why
       somebody is away and then implying a cheerful reason is worse than either
       revealing it or saying nothing.
@@ -1379,7 +1379,7 @@ activity entry from it, as all of them lead to a page they cannot open.
     `updatedAt` from when the notification was sent, so a request edited since
     is not approved (409). A notification stored without it has no *Approve*.
   - *Decline* is deliberately **not** a one-click verdict. A decline requires a
-    reason (§5.2), and a manager able to reject somebody's holiday from a toast
+    reason (§5.2), and a manager able to reject somebody's leave from a toast
     without saying why would be a worse app, not a faster one. It is a `WEB` link
     to `#/requests/{id}?decide=decline`, which opens the request with the reason
     box already unfolded — a step better than *Review* for someone who has decided
@@ -1436,12 +1436,12 @@ activity entry from it, as all of them lead to a page they cannot open.
   is controlled (§3.7). Covered actions: the full request lifecycle (create,
   edit, superseding edit, HR edit, approve, reject, cancel, withdrawal
   request/approve/reject, escalate, comment), attachments, entitlement changes,
-  bulk-set, carry-over rollover/expiry, leave import (§6.5), leave-type and holiday
+  bulk-set, carry-over rollover/expiry, leave import (§6.5), leave-type and public holiday
   changes, admin-config changes, manager changes (§2.1), and GDPR user-data purge.
   An entry is written once its change is saved: inside a larger save, like the
   employees JSON (§6.4) or the entitlement import (§6.3), entries wait for the
   whole of it and are dropped when it is rolled back (`AuditLog`). One change
-  writes one entry: the holidays switch (§7.2) writes the holiday line, not the
+  writes one entry: the public holidays switch (§7.2) writes the public holiday line, not the
   generic setting line as well.
   - The trace of an exception the app logs carries the arguments of each call,
     unless PHP's `zend.exception_ignore_args` is on. The parameters that carry what
@@ -1505,7 +1505,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Calendar | CalDAV: read-only team calendar of each employee and HR member | true | §10. |
 | Calendar | Show colleagues and other apps the leave type | off (neutral) | Reveal type vs "Absent" on the team calendar, the who's-off timeline and coverage (§8), and to other apps (§14b). Works with the team calendar off too. |
 | Emails | Quote reasons and comments in emails | true | §11. Off: a mail says what happened and links to the request; notifications keep their preview. |
-| Public holidays | Everyone can add and edit public holidays | off | §7.2. Importing a whole list stays with HR. Each switch is also written to the holiday history. |
+| Public holidays | Everyone can add and edit public holidays | off | §7.2. Importing a whole list stays with HR. Each switch is also written to the public holiday history. |
 | Handbooks | Handbook for everyone, Handbook for HR | empty | §13.1. An `http(s)://` link that parses and names a host, or a path on this server (`/` followed by anything but `/` or `\`); empty hides the entry. |
 | Other apps | Share the working time percentage with | none | App ids, sorted, chosen among the enabled apps (an app id typed or stored before the app was disabled stays). Only those apps get an answer from `getWorkingTimeShares()` (§14b). A switch HR can see and undo, not a lock: apps on the same server could read the tables. |
 | Retention | Delete leave after (years) | 0 (never) | Full years after a request's last day; its comments, history and attachments go with it (§9). Deleting is permanent, and the page says so. |
@@ -1736,7 +1736,7 @@ cookie is enough.
   `createdBy`, `updatedBy`, `actorUid` and their names are null for an account that is
   neither an employee nor HR.
   `GET /api/v1/holidays/applying?code&from&to` returns the days a region code gets and
-  `GET /api/v1/holidays/regions` the codes that have holidays; both are open to everyone.
+  `GET /api/v1/holidays/regions` the codes that have public holidays; both are open to everyone.
 
 **HR reporting**
 - `GET  /api/v1/reports/balances`: balances report (filters).
@@ -1776,7 +1776,7 @@ not HTTP:
   transaction commits, never for a rolled-back change, and not for comments or for
   leave brought in by the leave import (§6.5). Deleting a
   user removes their requests without an event; core's `UserDeletedEvent` covers that.
-- **`getWorkingDaysSettings($userId)`** returns the working weekdays and the holiday region
+- **`getWorkingDaysSettings($userId)`** returns the working weekdays and the public holiday region
   code (as country and region) this app uses for its own estimate (§7.1), so another
   app need not ask again.
 - **`getPublicHolidays($regionCodes, $from, $to)`** returns the public holidays
@@ -1994,7 +1994,7 @@ NcContent(app-name="absence")
   skeleton on load; `#/hr/balances` redirects there), *Statistics* (stat tiles + a **`LineChart`** area for monthly trend and a
   **`DonutChart`** with legend for by-type, following the `dataviz` palette & a11y
   rules, themed to Nextcloud vars), *Who's off* (org-wide Gantt timeline), *Exports*
-  (filter form + CSV buttons), plus entitlement / leave-type / holiday management.
+  (filter form + CSV buttons), plus entitlement / leave-type / public holiday management.
 - **Profile** (`#/profile`, `#/profile/:uid`) — the first entry of the navigation. The person's
   vacation balance and next leave (HR edits the vacation days there with the entitlement
   editor of the Employees list, §13): on one's own profile the ring and a link to *My
@@ -2273,7 +2273,7 @@ from the leave on every read (§10).
 - ✅ Multi-language, NC 34, lint-clean; core logic covered by executable tests.
 
 **Phase 2 (nice-to-have):** file attachments for doctor's notes (§3.8), ICS import
-for holidays, percentage-based coverage thresholds, department analytics dashboards,
+for public holidays, percentage-based coverage thresholds, department analytics dashboards,
 a richer custom-rendered Dashboard widget,
 mobile-tuned views.
 
@@ -2291,7 +2291,7 @@ mobile-tuned views.
 | Balances | Full tracking: entitlement, used, pending, remaining, available, carry-over |
 | Calendar | Nextcloud Calendar via CalDAV (personal + team), built from the leave on every read |
 | Notifications | Nextcloud notifications + email + activity stream + admin audit log |
-| Holidays | A list HR maintains by region code, with a JSON import (§7.2); never used to recompute working days |
+| Public holidays | A list HR maintains by region code, with a JSON import (§7.2); never used to recompute working days |
 | Working days | Entered manually by the employee, verified by the manager (no auto-calc, no region) |
 | Coverage | Team overlap view + conflict warnings for managers |
 | Granularity | Whole dates and full days only, no half days (§3.3) |
@@ -2343,7 +2343,7 @@ Recorded during the build so the spec matches the code:
   types) in the frontend. Employees no longer see sick leave in their request picker.
   The "Approved" chip and approval stepper are hidden for HR-recorded approved leave,
   and only HR may edit/cancel it (`canModify`).
-- **Manual working days; no holidays/region** (§7): removed the automatic working-day
+- **Manual working days; no public holidays/region** (§7): removed the automatic working-day
   calculation and the whole public-holiday/region concept. The employee now enters
   `working_days` (validated `> 0`), the manager verifies it, and balances/trends attribute
   it to the request's start year/month. Deleted `WorkingDayCalculator`, the
@@ -2352,7 +2352,7 @@ Recorded during the build so the spec matches the code:
   working-day helpers; the request dialog uses the standard native date pickers plus a
   manual "Working days" field. App bumped to 1.0.4. (The `absence_holidays` table is left
   as an unused orphan on already-installed instances.)
-- **Working-day prefill** (§7.1, added after the holidays feature was removed): the
+- **Working-day prefill** (§7.1, added after the public holidays feature was removed): the
   request dialog prefills `working_days` from the user's Availability weekdays and a
   lazily-loaded `date-holidays` dataset, configurable in a personal-settings section on
   the Availability page. Purely client-side convenience — the server still stores the
@@ -2399,7 +2399,7 @@ Recorded during the build so the spec matches the code:
   existing `absence_holidays` table (plus `created_by`/`updated_by`), with a JSON import
   and export (page and `occ`), a change history, and an HR switch that lets everyone
   edit it. Other apps read it through `getPublicHolidays()`.
-- **Holiday region code instead of a detected country** (§7.2): the personal settings
+- **Public holiday region code instead of a detected country** (§7.2): the personal settings
   ask for the region code and show what a change does before saving it. The guess from
   locale and phone number is gone, and so is the `date-holidays` dependency: the
   prefill reads the list.
@@ -2426,7 +2426,7 @@ Recorded during the build so the spec matches the code:
   to the admin audit log. The uid or e-mail lookup of the entitlement import moved to
   `EmployeeDirectory` so both imports share it.
 - **Region code reminders** (§7.2): HR notifies the employees without a complete region
-  code (none, or a country that has regional holidays), at most once a week each;
+  code (none, or a country that has regional public holidays), at most once a week each;
   completing the code takes the notification back.
 - **Settings moved into the app** (§12, §15.2): the declarative Administration →
   Absence form and its section are gone. A Settings page in the app navigation footer
@@ -2436,7 +2436,7 @@ Recorded during the build so the spec matches the code:
   counts, non-booleans for switches) instead of casting them. Leave types got their
   first management UI there. The holiday-editing switch moved there from the *Public
   holidays* page, and `PUT /api/holidays/editing` is gone; the setting still goes
-  through `HolidayService`, so the holiday history keeps who switched it.
+  through `HolidayService`, so the public holiday history keeps who switched it.
 - **Leave import** (§6.5): HR imports past leave as JSON (HR → Absences, or
   `occ absence:import-leave`), booked as approved HR-recorded leave without
   notifications, activity, CalDAV writes or change events.
@@ -2548,7 +2548,7 @@ Recorded during the build so the spec matches the code:
   (`Version1020…` also makes `absence_attachments.uploader_uid` nullable, and turns
   the old `deleted_user` into null when no account has that uid). The request history
   tells a deleted actor from an occ import by the event type. The entitlement,
-  contract and holiday histories cannot, so a null actor there keeps its label (*An
+  contract and public holiday histories cannot, so a null actor there keeps its label (*An
   administrator*, *Import*). The jobs' actor `system` is never looked up as an
   account, and purging an account with that uid leaves the jobs' history rows alone.
   Comment notifications are taken back per request: the notifications app matches app,

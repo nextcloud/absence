@@ -126,7 +126,7 @@ const previews = computed<NotificationPreview[]>(() => {
 	if (people.some((person) => !person.code)) {
 		previews.push({
 			key: 'missing',
-			subject: t('absence', 'Please set your holiday region code'),
+			subject: t('absence', 'Please set your public holiday region code'),
 			message: t('absence', 'HR asks you to set it on your profile: it decides which public holidays are days off for you.'),
 		})
 	}
@@ -134,8 +134,8 @@ const previews = computed<NotificationPreview[]>(() => {
 	if (incomplete) {
 		previews.push({
 			key: 'incomplete',
-			subject: t('absence', 'Please complete your holiday region code'),
-			message: t('absence', 'HR asks you to add your region on your profile: {code} has regional holidays, so a code like {example} decides which days are off for you.', { code: incomplete.code, example: incomplete.example ?? '' }),
+			subject: t('absence', 'Please complete your public holiday region code'),
+			message: t('absence', 'HR asks you to add your region on your profile: {code} has regional public holidays, so a code like {example} decides which days are off for you.', { code: incomplete.code, example: incomplete.example ?? '' }),
 		})
 	}
 	return previews

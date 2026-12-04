@@ -319,7 +319,7 @@ class EmployeeJsonService {
 		}
 		$region = $region === null || trim($region) === '' ? '' : $this->holidays->normalizeRegion($region);
 		if ($region === HolidayService::EVERYWHERE) {
-			throw new ValidationException($this->l->t('* is for holidays everywhere, not a person\'s region code'));
+			throw new ValidationException($this->l->t('* is for public holidays everywhere, not a person\'s region code'));
 		}
 
 		foreach (['start', 'end'] as $field) {
