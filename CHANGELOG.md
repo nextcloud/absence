@@ -7,6 +7,18 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-beta.11 – 2026-12-04
+
+> [!IMPORTANT]
+> The status and out-of-office sync is safer for what people set themselves:
+> working hours they set are only reduced to their contract days, the
+> out-of-office is written the day before a leave starts, not at approval, and
+> it no longer says "Sick".
+
+### Fixed
+* fix(calendar): a darker default colour for the team calendar by @skjnldsv in [#327](https://github.com/nextcloud/absence/pull/327)
+* fix(presence): make the status and out-of-office sync safe for what people set themselves by @skjnldsv in [#328](https://github.com/nextcloud/absence/pull/328)
+
 ## 1.0.0-beta.10 – 2026-12-04
 
 > [!IMPORTANT]
