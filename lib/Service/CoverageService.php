@@ -40,6 +40,7 @@ class CoverageService {
 		private ManagerResolver $managerResolver,
 		private PermissionService $permission,
 		private ConfigService $config,
+		private LeaveVisibility $visibility,
 		private EmployeeDirectory $employees,
 		private IUserManager $userManager,
 		private IL10N $l,
@@ -77,51 +78,40 @@ class CoverageService {
 	/**
 	 * Who's-off events + per-day concurrency for a set of employees in a range.
 	 *
-	 * The leave *type* of another employee is only revealed when the admin set the
-	 * shared-calendar visibility to "reveal", or when the viewer is somebody who may
-	 * open that request and read the type off it anyway — its owner, their line
-	 * manager, or HR ({@see PermissionService::canView()}). Under the default
-	 * "neutral" policy everyone else sees that a colleague is absent but not the
-	 * category, mirroring {@see CalendarService::sharedTitle}. When no viewer is
-	 * given, types are neutralised for everyone (fail-closed).
-	 *
-	 * The policy exists to stop a *colleague's* sick leave becoming visible to the
-	 * team (§8); withholding the type from HR, who record sick leave in the first
-	 * place, protects nothing and actively misinforms — the client has no type to
-	 * label the absence with and has to fall back to a generic marker, so an HR
-	 * timeline of sick colleagues used to read as a row of holidays.
+	 * Every event says what colleagues see of it (`shownAs`, {@see LeaveVisibility}):
+	 * "Vacation", "Sick" or "Absent". The leave type itself only travels to a
+	 * viewer who may open that request and read the type off it anyway: its
+	 * owner, their line manager or HR ({@see PermissionService::canView()}), and a
+	 * confidential type (§5.7) to HR alone. When no viewer is given, the type is
+	 * withheld from all (fail-closed).
 	 *
 	 * @param string[] $employeeUids
 	 * @return AbsenceCoverage
 	 */
 	public function getCoverage(array $employeeUids, string $from, string $to, ?int $excludeRequestId = null, ?string $viewerUid = null): array {
 		[$from, $to] = $this->assertValidRange($from, $to);
-		$revealTypes = $this->config->getSharedCalendarVisibility() === ConfigService::VISIBILITY_REVEAL;
-		$requests = $this->requestMapper->findForEmployeesInRange($employeeUids, $from, $to, self::OFF_STATUSES);
+		$requests = array_values(array_filter(
+			$this->requestMapper->findForEmployeesInRange($employeeUids, $from, $to, self::OFF_STATUSES),
+			static fn (LeaveRequest $request): bool => $excludeRequestId === null || $request->getId() !== $excludeRequestId,
+		));
+		$shownAs = $this->visibility->shownAsAll($requests);
 
 		// Resolve the viewer's reach once rather than asking canView() per request: a
 		// company-wide month can hold hundreds of rows, and the answer depends only on
 		// who is looking, not on which request.
 		$isHrViewer = $viewerUid !== null && $this->permission->isHr($viewerUid);
-		$viewerReports = (!$revealTypes && !$isHrViewer && $viewerUid !== null)
+		$viewerReports = (!$isHrViewer && $viewerUid !== null)
 			? $this->managerResolver->getDirectReports($viewerUid)
 			: [];
-		// Confidential categories (§5.7) are neutral for everyone but HR — the
-		// admin's "reveal" setting, self-view and the manager relationship all
-		// stop mattering for these.
 		$hrOnlyIds = $this->leaveTypeMapper->hrOnlyTypeIds();
 
 		$events = [];
 		$byDate = [];
 		foreach ($requests as $request) {
-			if ($excludeRequestId !== null && $request->getId() === $excludeRequestId) {
-				continue;
-			}
 			$employeeUid = $request->getEmployeeUid();
 			$maySeeType = in_array($request->getTypeId(), $hrOnlyIds, true)
 				? $isHrViewer
-				: ($revealTypes
-					|| $isHrViewer
+				: ($isHrViewer
 					|| ($viewerUid !== null && $employeeUid === $viewerUid)
 					|| in_array($employeeUid, $viewerReports, true));
 			$events[] = [
@@ -129,6 +119,7 @@ class CoverageService {
 				'employeeUid' => $employeeUid,
 				'displayName' => $this->displayName($employeeUid),
 				'typeId' => $maySeeType ? $request->getTypeId() : null,
+				'shownAs' => $shownAs[(int)$request->getId()],
 				'status' => $request->getStatus(),
 				'start' => $request->getStartDate(),
 				'end' => $request->getEndDate(),

@@ -66,9 +66,18 @@ class ConfigServiceTest extends TestCase {
 		$this->service->setAdminValue(ConfigLexicon::KEY_CARRYOVER_POLICY, ConfigService::CARRYOVER_NONE);
 	}
 
-	public function testInvalidSharedVisibilityIsRejected(): void {
+	public function testTheOldTypeVisibilityCannotBeSetAnyMore(): void {
+		$this->appConfig->expects($this->never())->method($this->anything());
 		$this->expectException(ValidationException::class);
-		$this->service->setAdminValue(ConfigLexicon::KEY_SHARED_VISIBILITY, 'everything');
+		$this->service->setAdminValue('shared_calendar_visibility', 'reveal');
+	}
+
+	public function testTheSickLeaveSwitchIsStoredAndReadAsABool(): void {
+		$this->appConfig->expects($this->once())->method('setValueBool')
+			->with(ConfigService::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK, false);
+		$this->appConfig->method('getValueBool')->with(ConfigService::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK)->willReturn(false);
+		$this->service->setAdminValue(ConfigLexicon::KEY_COLLEAGUES_SEE_SICK, false);
+		$this->assertFalse($this->service->colleaguesSeeSickLeave());
 	}
 
 	public function testMalformedCarryOverExpiryIsRejected(): void {
@@ -137,6 +146,7 @@ class ConfigServiceTest extends TestCase {
 			'half a day of carry-over limit' => [ConfigLexicon::KEY_CARRYOVER_CAP, 2.5],
 			'text for a switch' => [ConfigLexicon::KEY_CALDAV_PERSONAL, 'false'],
 			'number for the mail quote switch' => [ConfigLexicon::KEY_MAIL_QUOTE_TEXT, 0],
+			'text for the sick leave switch' => [ConfigLexicon::KEY_COLLEAGUES_SEE_SICK, 'reveal'],
 			'list for the expiry' => [ConfigLexicon::KEY_CARRYOVER_EXPIRY, ['03-31']],
 			'list for the employees group' => [ConfigLexicon::KEY_EMPLOYEES_GROUP, ['staff']],
 			'half a year of retention' => [ConfigLexicon::KEY_LEAVE_RETENTION, 1.5],

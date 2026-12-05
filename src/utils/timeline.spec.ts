@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import type { LeaveTypeLook } from '../stores/leaveTypes.ts'
-import type { CoverageEvent, LeaveType } from '../types/index.ts'
+import type { CoverageEvent, LeaveType, ShownAs } from '../types/index.ts'
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -14,19 +14,23 @@ vi.mock('@nextcloud/l10n', () => ({
 
 const { timelineLegend, timelineRows } = await import('./timeline.ts')
 
-const annual = { id: 1, label: 'Annual leave', color: '#2e7d32', icon: '🌴' } as LeaveType
+const annual = { id: 1, label: 'Vacation', color: '#2e7d32', icon: '🌴' } as LeaveType
 const sick = { id: 2, label: 'Sick leave', color: '#c77a1e', icon: '🤒' } as LeaveType
 
 /**
- * The store's lookup: a withheld type is a grey dot.
+ * The store's lookup: a withheld type shows as colleagues see it.
  *
- * @param id the leave type id
+ * @param event the absence
  */
-function look(id: number | null): LeaveTypeLook {
-	if (id === null) {
-		return { label: 'Absent', color: '#888', icon: '•' }
+function look(event: Pick<CoverageEvent, 'typeId' | 'shownAs'>): LeaveTypeLook {
+	if (event.typeId !== null) {
+		return [annual, sick].find((type) => type.id === event.typeId)!
 	}
-	return [annual, sick].find((type) => type.id === id)!
+	return {
+		vacation: { label: 'Vacation', color: annual.color, icon: annual.icon },
+		sick: { label: 'Sick', color: sick.color, icon: sick.icon },
+		absent: { label: 'Absent', color: '#888', icon: '•' },
+	}[event.shownAs]
 }
 
 /**
@@ -36,9 +40,10 @@ function look(id: number | null): LeaveTypeLook {
  * @param typeId its leave type
  * @param start first day, 'YYYY-MM-DD'
  * @param end last day
+ * @param shownAs what colleagues see
  */
-function absence(uid: string, typeId: number | null, start = '2026-11-09', end = '2026-11-11'): CoverageEvent {
-	return { requestId: 1, employeeUid: uid, displayName: uid, typeId, status: 'APPROVED', start, end }
+function absence(uid: string, typeId: number | null, start = '2026-11-09', end = '2026-11-11', shownAs: ShownAs = 'absent'): CoverageEvent {
+	return { requestId: 1, employeeUid: uid, displayName: uid, typeId, shownAs, status: 'APPROVED', start, end }
 }
 
 describe('timelineRows', () => {
@@ -73,6 +78,18 @@ describe('timelineRows', () => {
 		expect(row?.segments[0]?.icon).toBe('')
 		expect(row?.segments[0]?.label).toBe('bob: Absent, Nov 9, 2026 – Nov 11, 2026, Approved')
 	})
+
+	it('shows a colleague\'s vacation and sick leave in the colours of their types', () => {
+		const rows = timelineRows([
+			absence('alice', null, '2026-11-09', '2026-11-11', 'vacation'),
+			absence('bob', null, '2026-11-09', '2026-11-11', 'sick'),
+		], [], 2026, 10, look)
+
+		expect(rows.map((row) => [row.segments[0]?.icon, row.segments[0]?.color, row.segments[0]?.label])).toEqual([
+			['🌴', annual.color, 'alice: Vacation, Nov 9, 2026 – Nov 11, 2026, Approved'],
+			['🤒', sick.color, 'bob: Sick, Nov 9, 2026 – Nov 11, 2026, Approved'],
+		])
+	})
 })
 
 describe('timelineLegend', () => {
@@ -83,5 +100,29 @@ describe('timelineLegend', () => {
 			{ label: 'Sick leave', icon: '🤒' },
 			{ label: 'Absent', icon: '' },
 		])
+	})
+
+	it('lists Vacation, Sick and Absent for withheld types, once each', () => {
+		const legend = timelineLegend([
+			absence('dave', null),
+			absence('bob', null, undefined, undefined, 'sick'),
+			absence('alice', null, undefined, undefined, 'vacation'),
+			absence('eve', null, undefined, undefined, 'vacation'),
+		], [annual, sick], look)
+
+		expect(legend.map(({ key, label }) => ({ key, label }))).toEqual([
+			{ key: 'vacation', label: 'Vacation' },
+			{ key: 'sick', label: 'Sick' },
+			{ key: 'away', label: 'Absent' },
+		])
+	})
+
+	it('lists own vacation and a colleague\'s once, as they look the same', () => {
+		const legend = timelineLegend([
+			absence('robin', 1),
+			absence('alice', null, undefined, undefined, 'vacation'),
+		], [annual, sick], look)
+
+		expect(legend.map(({ label }) => label)).toEqual(['Vacation'])
 	})
 })

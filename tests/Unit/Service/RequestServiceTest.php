@@ -31,6 +31,7 @@ use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
+use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Service\NoticeService;
 use OCA\Absence\Service\NotificationService;
@@ -40,6 +41,7 @@ use OCA\Absence\Service\RequestService;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCA\Absence\Tests\Unit\TraceArgumentsTrait;
+use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IRequest;
@@ -150,7 +152,7 @@ class RequestServiceTest extends TestCase {
 			$this->logger,
 			$this->db,
 			$this->lockingProvider,
-			new AbsenceProvider($this->requestMapper, $this->leaveTypeMapper, $this->createMock(PersonalDefaultsService::class), $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class), $this->eventDispatcher),
+			new AbsenceProvider($this->requestMapper, $this->leaveTypeMapper, $this->createMock(PersonalDefaultsService::class), $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class), new LeaveVisibility($this->leaveTypeMapper, $this->config, $this->createMock(IUserConfig::class)), $this->eventDispatcher),
 			$this->eventDispatcher,
 		);
 	}
@@ -617,14 +619,14 @@ class RequestServiceTest extends TestCase {
 		self::assertSame([['request_approved', 'approved']], $dispatched);
 	}
 
-	public function testTheChangeEventNamesNoTypeUnderTheNeutralSetting(): void {
+	public function testTheChangeEventNamesNoTypeColleaguesSeeAsAbsent(): void {
 		$request = $this->pendingOwnRequest();
 		$this->requestMapper->method('find')->with(5)->willReturn($request);
 		$this->requestMapper->method('update')->willReturnArgument(0);
 		$this->leaveTypeMapper->method('findAll')->willReturn([$this->type(1, true)]);
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, true));
 		$this->permission->method('canView')->willReturn(true);
 		$this->permission->method('canDecide')->willReturn(true);
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_NEUTRAL);
 		$absences = [];
 		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event) use (&$absences): void {
 			if ($event instanceof LeaveRequestChangedEvent) {

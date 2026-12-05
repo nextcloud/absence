@@ -17,7 +17,9 @@ use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
+use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 
@@ -30,6 +32,7 @@ class AbsenceProvider implements IAbsenceProvider {
 		private EmployeeService $employees,
 		private ConfigService $config,
 		private EmployeeDirectory $directory,
+		private LeaveVisibility $visibility,
 		private IEventDispatcher $dispatcher,
 	) {
 	}
@@ -166,13 +169,13 @@ class AbsenceProvider implements IAbsenceProvider {
 	}
 
 	/**
-	 * Map a request to the public shape, naming its type only as the shared
-	 * calendar would (§8, §14b).
+	 * Map a request to the public shape, naming its type only as colleagues
+	 * see it (§8, §14b).
 	 *
 	 * @param array<string,mixed>|null $fields overrides, e.g. the dates before an edit
 	 */
 	public function toAbsence(LeaveRequest $request, #[\SensitiveParameter] ?array $fields = null): Absence {
-		$type = $this->visibleType((int)($fields['typeId'] ?? $request->getTypeId()));
+		$type = $this->visibleType((int)($fields['typeId'] ?? $request->getTypeId()), $request->getEmployeeUid());
 		return new Absence(
 			(int)$request->getId(),
 			$request->getEmployeeUid(),
@@ -194,18 +197,17 @@ class AbsenceProvider implements IAbsenceProvider {
 	}
 
 	/**
-	 * The type when the admin reveals leave types on the shared calendar and it
-	 * is not a confidential category (§5.7), null otherwise.
+	 * The type when colleagues see it as "Vacation" or "Sick", null when they
+	 * see "Absent" ({@see LeaveVisibility}).
 	 */
-	private function visibleType(int $typeId): ?LeaveType {
-		if ($this->config->getSharedCalendarVisibility() !== ConfigService::VISIBILITY_REVEAL) {
+	private function visibleType(int $typeId, string $uid): ?LeaveType {
+		if ($this->visibility->shownAs($typeId, $uid) === LeaveVisibility::ABSENT) {
 			return null;
 		}
-		foreach ($this->leaveTypeMapper->findAll() as $type) {
-			if ($type->getId() === $typeId) {
-				return $type->getHrOnly() ? null : $type;
-			}
+		try {
+			return $this->leaveTypeMapper->find($typeId);
+		} catch (DoesNotExistException) {
+			return null;
 		}
-		return null;
 	}
 }

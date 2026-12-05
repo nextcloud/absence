@@ -35,9 +35,6 @@ class ConfigService {
 	public const CARRYOVER_UNLIMITED = 'unlimited';
 	public const CARRYOVER_CAPPED = 'capped';
 
-	public const VISIBILITY_NEUTRAL = 'neutral';
-	public const VISIBILITY_REVEAL = 'reveal';
-
 	// Upper bounds of the number settings. A stored value above its bound is read as the bound.
 	/** The largest value the DECIMAL(5,1) entitlement columns store. */
 	public const MAX_DAYS = 9999.0;
@@ -162,9 +159,12 @@ class ConfigService {
 		return $this->appConfig->getValueBool(self::APP_ID, ConfigLexicon::KEY_HOLIDAYS_EVERYONE);
 	}
 
-	/** @return string self::VISIBILITY_NEUTRAL|self::VISIBILITY_REVEAL */
-	public function getSharedCalendarVisibility(): string {
-		return $this->appConfig->getValueString(self::APP_ID, ConfigLexicon::KEY_SHARED_VISIBILITY);
+	/**
+	 * Whether colleagues and other apps may see sick leave as "Sick" (§8). Each
+	 * person can still hide theirs; off, it is "Absent" for everyone.
+	 */
+	public function colleaguesSeeSickLeave(): bool {
+		return $this->appConfig->getValueBool(self::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK);
 	}
 
 	/** Whether emails quote what people wrote on a request: reasons, decision comments, comments (§11). */
@@ -216,7 +216,7 @@ class ConfigService {
 		return $this->appConfig->getValueBool(self::APP_ID, ConfigLexicon::KEY_PRESENCE_SYNC);
 	}
 
-	/** Whether the person is shown as out of office rather than sick during sick leave (§10.1) */
+	/** Whether the person hides their sick leave from colleagues and other apps (§8, §10.1) */
 	public function isSickShownAsOutOfOffice(string $uid): bool {
 		return $this->userConfig->getValueBool($uid, self::APP_ID, ConfigLexicon::KEY_SICK_AS_OUT_OF_OFFICE);
 	}
@@ -254,7 +254,7 @@ class ConfigService {
 			ConfigLexicon::KEY_CALDAV_PERSONAL => $this->isCalDavPersonalEnabled(),
 			ConfigLexicon::KEY_CALDAV_SHARED => $this->isCalDavSharedEnabled(),
 			ConfigLexicon::KEY_HOLIDAYS_EVERYONE => $this->canEveryoneEditHolidays(),
-			ConfigLexicon::KEY_SHARED_VISIBILITY => $this->getSharedCalendarVisibility(),
+			ConfigLexicon::KEY_COLLEAGUES_SEE_SICK => $this->colleaguesSeeSickLeave(),
 			ConfigLexicon::KEY_MAIL_QUOTE_TEXT => $this->isMailQuoteTextEnabled(),
 			ConfigLexicon::KEY_HANDBOOK_URL => $this->getHandbookUrl(),
 			ConfigLexicon::KEY_HR_HANDBOOK_URL => $this->getHrHandbookUrl(),
@@ -411,6 +411,7 @@ class ConfigService {
 			case ConfigLexicon::KEY_HOLIDAYS_EVERYONE:
 			case ConfigLexicon::KEY_MAIL_QUOTE_TEXT:
 			case ConfigLexicon::KEY_PRESENCE_SYNC:
+			case ConfigLexicon::KEY_COLLEAGUES_SEE_SICK:
 				if (!is_bool($value)) {
 					throw new ValidationException($this->l->t('This setting must be on or off.'));
 				}
@@ -418,11 +419,6 @@ class ConfigService {
 			case ConfigLexicon::KEY_CARRYOVER_POLICY:
 				if (!in_array($value, [self::CARRYOVER_NONE, self::CARRYOVER_CAPPED, self::CARRYOVER_UNLIMITED], true)) {
 					throw new ValidationException($this->l->t('Invalid carry-over policy.'));
-				}
-				return $value;
-			case ConfigLexicon::KEY_SHARED_VISIBILITY:
-				if (!in_array($value, [self::VISIBILITY_NEUTRAL, self::VISIBILITY_REVEAL], true)) {
-					throw new ValidationException($this->l->t('Invalid shared-calendar visibility.'));
 				}
 				return $value;
 			case ConfigLexicon::KEY_HANDBOOK_URL:

@@ -5,7 +5,7 @@
  * Rows and legend of the month timeline (`TeamTimeline`, §15.2).
  */
 import type { LeaveTypeLook } from '../stores/leaveTypes.ts'
-import type { CoverageEvent, JsonMap, LeaveType, PersonHoliday } from '../types/index.ts'
+import type { CoverageEvent, JsonMap, LeaveType, PersonHoliday, ShownAs } from '../types/index.ts'
 
 import { t } from '@nextcloud/l10n'
 import { readableTextColor } from './colors.ts'
@@ -13,8 +13,8 @@ import { formatRange } from './dates.ts'
 import { labelsByDate } from './holidays.ts'
 import { statusMeta } from './status.ts'
 
-/** How a leave type id shows; null is a type the server withheld */
-type LookUp = (typeId: number | null) => LeaveTypeLook
+/** How an absence shows: its leave type, or what colleagues see when the server withheld it */
+type LookUp = (event: Pick<CoverageEvent, 'typeId' | 'shownAs'>) => LeaveTypeLook
 
 /** One absence pill on a person's track */
 export interface TimelineSegment {
@@ -50,17 +50,19 @@ export interface TimelineLegendItem {
 
 const DAY_MS = 86400000
 
+const SHOWN_AS_ORDER: ShownAs[] = ['vacation', 'sick', 'absent']
+
 /**
- * The look of an absence on the timeline.
+ * The look of an absence on the timeline: "Absent" has no icon.
  *
- * @param typeId its leave type, null when the server withheld it
+ * @param event the absence
  * @param look the leave type store's lookup
  */
-function segmentLook(typeId: number | null, look: LookUp): LeaveTypeLook {
-	if (typeId === null) {
-		return { ...look(null), icon: '' }
+function segmentLook(event: Pick<CoverageEvent, 'typeId' | 'shownAs'>, look: LookUp): LeaveTypeLook {
+	if (event.typeId === null && event.shownAs === 'absent') {
+		return { ...look(event), icon: '' }
 	}
-	return look(typeId)
+	return look(event)
 }
 
 /**
@@ -93,7 +95,7 @@ export function timelineRows(events: CoverageEvent[], holidays: JsonMap<PersonHo
 		if (endIdx < 0 || startIdx > lastIndex) {
 			continue
 		}
-		const type = segmentLook(ev.typeId, look)
+		const type = segmentLook(ev, look)
 		const dates = formatRange(ev.start, ev.end)
 		const status = statusMeta(ev.status).label
 		row.segments.push({
@@ -113,8 +115,10 @@ export function timelineRows(events: CoverageEvent[], holidays: JsonMap<PersonHo
 }
 
 /**
- * The leave types on show, in the order of the type list, then "Absent" for
- * absences whose type was withheld.
+ * The leave types on show, in the order of the type list, then "Vacation",
+ * "Sick" and "Absent" for absences whose type was withheld. An entry that
+ * looks the same as one before it is left out: the type keyed annual is
+ * called "Vacation" too.
  *
  * @param events the absences of the month
  * @param types every leave type
@@ -124,9 +128,12 @@ export function timelineLegend(events: CoverageEvent[], types: LeaveType[], look
 	const ids = new Set(events.map((ev) => ev.typeId))
 	const items = types.filter((type) => ids.has(type.id))
 		.map((type) => ({ key: String(type.id), label: type.label, color: type.color, icon: type.icon }))
-	if (ids.has(null)) {
-		const away = segmentLook(null, look)
-		items.push({ key: 'away', label: away.label, color: away.color, icon: away.icon })
+	const shown = new Set(events.filter((ev) => ev.typeId === null).map((ev) => ev.shownAs))
+	for (const shownAs of SHOWN_AS_ORDER) {
+		if (shown.has(shownAs)) {
+			const { label, color, icon } = segmentLook({ typeId: null, shownAs }, look)
+			items.push({ key: shownAs === 'absent' ? 'away' : shownAs, label, color, icon })
+		}
 	}
-	return items
+	return items.filter((item, index) => items.findIndex((other) => other.label === item.label && other.color === item.color && other.icon === item.icon) === index)
 }

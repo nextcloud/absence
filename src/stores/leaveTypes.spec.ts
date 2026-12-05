@@ -44,14 +44,14 @@ describe('leave types store', () => {
 		setActivePinia(createPinia())
 		store = useLeaveTypesStore()
 		store.leaveTypes = [
-			leaveType({ id: 1, label: 'Annual leave' }),
-			leaveType({ id: 2, label: 'Sick leave', employeeRequestable: false }),
+			leaveType({ id: 1, key: 'annual', label: 'Vacation', color: '#2d7d46', icon: '🌴' }),
+			leaveType({ id: 2, key: 'sick', label: 'Sick leave', color: '#c9791e', icon: '🤒', employeeRequestable: false }),
 			leaveType({ id: 3, label: 'Retired type', enabled: false }),
 		]
 	})
 
 	it('resolves a known type', () => {
-		expect(store.leaveType(1).label).toBe('Annual leave')
+		expect(store.leaveType(1).label).toBe('Vacation')
 	})
 
 	it('renders a withheld type as a neutral "Absent", never a guess', () => {
@@ -59,6 +59,22 @@ describe('leave types store', () => {
 		// visibility); the marker must not invent a reason for the absence.
 		expect(store.leaveType(null).label).toBe('Absent')
 		expect(store.leaveType(undefined).label).toBe('Absent')
+	})
+
+	it('shows what colleagues see of a withheld type in the colours of its type', () => {
+		expect(store.eventLook({ typeId: null, shownAs: 'vacation' })).toEqual({ label: 'Vacation', color: '#2d7d46', icon: '🌴' })
+		expect(store.eventLook({ typeId: null, shownAs: 'sick' })).toEqual({ label: 'Sick', color: '#c9791e', icon: '🤒' })
+		expect(store.eventLook({ typeId: null, shownAs: 'absent' })).toEqual({ label: 'Absent', color: '#888', icon: '•' })
+	})
+
+	it('shows the type itself when the server sent it', () => {
+		expect(store.eventLook({ typeId: 2, shownAs: 'absent' }).label).toBe('Sick leave')
+	})
+
+	it('shows "Sick" in neutral colours when there is no sick type', () => {
+		store.leaveTypes = []
+
+		expect(store.eventLook({ typeId: null, shownAs: 'sick' })).toEqual({ label: 'Sick', color: '#888', icon: '' })
 	})
 
 	it('renders an unknown id as "Unknown" rather than crashing', () => {

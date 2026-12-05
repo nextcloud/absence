@@ -163,9 +163,9 @@
 			</section>
 
 			<section v-if="profile.sickAsOutOfOffice !== null" class="profile__card">
-				<h3>{{ t('absence', 'Status and out-of-office') }}</h3>
+				<h3>{{ t('absence', 'What colleagues see') }}</h3>
 				<p class="profile__note">
-					{{ t('absence', 'During approved leave your status and your out-of-office show that you are away.') }}
+					{{ t('absence', 'Colleagues see your leave as "Vacation", "Sick" or "Absent". Your manager and HR see the leave type.') }}
 				</p>
 				<StatusPrivacySwitch :saved="profile.sickAsOutOfOffice" />
 			</section>

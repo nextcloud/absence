@@ -17,8 +17,10 @@ use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\PermissionService;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\Config\IUserConfig;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -31,7 +33,12 @@ use Sabre\VObject\Reader;
 class CalendarServiceTest extends TestCase {
 	private const VIEWER = 'viewer';
 	private const ANNUAL = 1;
+	private const SICK = 2;
+	private const DOCTORS_NOTE = 3;
+	private const UNPAID = 4;
 	private const MATERNITY = 5;
+	private const FAMILY = 6;
+	private const TRAINING = 7;
 
 	private ConfigService&MockObject $config;
 	private LeaveRequestMapper&MockObject $requestMapper;
@@ -43,12 +50,16 @@ class CalendarServiceTest extends TestCase {
 	private IFactory&MockObject $l10nFactory;
 	/** @var array<string, string> translations of the viewer's language */
 	private array $translations = [];
+	private bool $colleaguesSeeSick = true;
+	/** @var array<string, bool> uid => whether they hide their sick leave, for those who chose */
+	private array $hidingSick = [];
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->config = $this->createMock(ConfigService::class);
 		$this->config->method('isCalDavSharedEnabled')->willReturn(true);
 		$this->config->method('isConfigured')->willReturn(true);
+		$this->config->method('colleaguesSeeSickLeave')->willReturnCallback(fn (): bool => $this->colleaguesSeeSick);
 		$this->requestMapper = $this->createMock(LeaveRequestMapper::class);
 		$this->permission = $this->createMock(PermissionService::class);
 		$this->permission->method('isEmployeeOrHr')->willReturn(true);
@@ -70,16 +81,25 @@ class CalendarServiceTest extends TestCase {
 	private function service(): CalendarService {
 		$types = $this->createMock(LeaveTypeMapper::class);
 		$types->method('find')->willReturnCallback(static function (int $id): LeaveType {
-			$type = new LeaveType();
-			$type->setId($id);
-			match ($id) {
-				self::ANNUAL => $type->setLabel('Annual leave'),
-				self::MATERNITY => $type->setLabel('Maternity leave'),
+			[$key, $label, $hrOnly] = match ($id) {
+				self::ANNUAL => ['annual', 'Vacation', false],
+				self::SICK => ['sick', 'Sick leave', false],
+				self::DOCTORS_NOTE => ['doctors_note', "Doctor's note", true],
+				self::UNPAID => ['unpaid', 'Unpaid leave', false],
+				self::MATERNITY => ['maternity', 'Maternity leave', true],
+				self::FAMILY => ['family', 'Family leave', false],
+				self::TRAINING => ['training', 'Training', false],
 				default => throw new DoesNotExistException('No type ' . $id),
 			};
-			$type->setHrOnly($id === self::MATERNITY);
+			$type = new LeaveType();
+			$type->setId($id);
+			$type->setKey($key);
+			$type->setLabel($label);
+			$type->setHrOnly($hrOnly);
 			return $type;
 		});
+		$userConfig = $this->createMock(IUserConfig::class);
+		$userConfig->method('getValuesByUsers')->willReturnCallback(fn (): array => $this->hidingSick);
 		$users = $this->createMock(IUserManager::class);
 		$users->method('get')->willReturnCallback(function (string $uid): IUser {
 			$user = $this->createMock(IUser::class);
@@ -90,6 +110,7 @@ class CalendarServiceTest extends TestCase {
 		$contracts->method('getContract')->willReturnCallback(fn (string $uid): array => ['start' => null, 'end' => '2026-09-30', 'periods' => $this->periods[$uid] ?? []]);
 		return new CalendarService(
 			$this->config,
+			new LeaveVisibility($types, $this->config, $userConfig),
 			$this->requestMapper,
 			$types,
 			$users,
@@ -140,7 +161,7 @@ class CalendarServiceTest extends TestCase {
 		self::assertSame('20260711', (string)$event->DTEND);
 		self::assertSame('TRANSPARENT', (string)$event->TRANSP);
 		self::assertSame('20270105', (string)$events['absence-team-3.ics']->DTEND);
-		self::assertSame('Numeric Example · Absent', (string)$events['absence-team-4.ics']->SUMMARY);
+		self::assertSame('Numeric Example · Vacation', (string)$events['absence-team-4.ics']->SUMMARY);
 	}
 
 	public static function years(): array {
@@ -161,27 +182,53 @@ class CalendarServiceTest extends TestCase {
 
 	public static function titles(): array {
 		return [
-			'neutral' => [ConfigService::VISIBILITY_NEUTRAL, self::ANNUAL, 'Alice Example · Absent'],
-			'revealed' => [ConfigService::VISIBILITY_REVEAL, self::ANNUAL, 'Alice Example · Annual leave'],
-			'confidential, neutral' => [ConfigService::VISIBILITY_NEUTRAL, self::MATERNITY, 'Alice Example · Absent'],
-			'confidential, revealed' => [ConfigService::VISIBILITY_REVEAL, self::MATERNITY, 'Alice Example · Absent'],
+			'vacation' => [self::ANNUAL, 'Alice Example · Vacation'],
+			'sick leave' => [self::SICK, 'Alice Example · Sick'],
+			'a category of sick leave' => [self::DOCTORS_NOTE, 'Alice Example · Absent'],
+			'unpaid' => [self::UNPAID, 'Alice Example · Absent'],
+			'family leave' => [self::FAMILY, 'Alice Example · Absent'],
+			'confidential' => [self::MATERNITY, 'Alice Example · Absent'],
+			'added by HR' => [self::TRAINING, 'Alice Example · Absent'],
+			'unknown' => [99, 'Alice Example · Absent'],
 		];
 	}
 
 	#[DataProvider('titles')]
-	public function testTitlesNameTheTypeOnlyWhenRevealedAndNeverAConfidentialOne(string $visibility, int $typeId, string $title): void {
-		$this->config->method('getSharedCalendarVisibility')->willReturn($visibility);
+	public function testTitlesSayVacationSickOrAbsent(int $typeId, string $title): void {
 		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice', $typeId)]);
 
 		self::assertSame($title, (string)$this->teamEvents()['absence-team-1.ics']->SUMMARY);
 	}
 
-	public function testItSpeaksTheViewersLanguage(): void {
-		$this->translations = ['Absent' => 'Abwesend', 'Team absences' => 'Team-Abwesenheiten'];
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_NEUTRAL);
-		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice')]);
+	public function testSickLeaveIsAbsentForWhoeverHidesIt(): void {
+		$this->hidingSick = ['alice' => true, 'bob' => false];
+		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice', self::SICK), $this->leave(2, 'bob', self::SICK)]);
 
-		self::assertSame('Alice Example · Abwesend', (string)$this->teamEvents()['absence-team-1.ics']->SUMMARY);
+		$events = $this->teamEvents();
+
+		self::assertSame('Alice Example · Absent', (string)$events['absence-team-1.ics']->SUMMARY);
+		self::assertSame('Bob Example · Sick', (string)$events['absence-team-2.ics']->SUMMARY);
+	}
+
+	public function testSickLeaveIsAbsentForEveryoneWhenTheAdminSaysSo(): void {
+		$this->colleaguesSeeSick = false;
+		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice', self::SICK), $this->leave(2, 'bob', self::ANNUAL)]);
+
+		$events = $this->teamEvents();
+
+		self::assertSame('Alice Example · Absent', (string)$events['absence-team-1.ics']->SUMMARY);
+		self::assertSame('Bob Example · Vacation', (string)$events['absence-team-2.ics']->SUMMARY);
+	}
+
+	public function testItSpeaksTheViewersLanguage(): void {
+		$this->translations = ['Absent' => 'Abwesend', 'Vacation' => 'Urlaub', 'Sick' => 'Krank', 'Team absences' => 'Team-Abwesenheiten'];
+		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice', self::UNPAID), $this->leave(2, 'bob'), $this->leave(3, '90817', self::SICK)]);
+
+		$events = $this->teamEvents();
+
+		self::assertSame('Alice Example · Abwesend', (string)$events['absence-team-1.ics']->SUMMARY);
+		self::assertSame('Bob Example · Urlaub', (string)$events['absence-team-2.ics']->SUMMARY);
+		self::assertSame('Numeric Example · Krank', (string)$events['absence-team-3.ics']->SUMMARY);
 		self::assertSame('Team-Abwesenheiten', $this->service()->teamCalendarName(self::VIEWER));
 	}
 

@@ -11,14 +11,17 @@ namespace OCA\Absence\Api;
 /**
  * Read-only view of a leave request for other apps.
  *
- * The type follows the shared-calendar visibility setting: `typeKey` and
- * `typeLabel` are only set when the admin chose to show leave types there
- * (`reveal`) and the type is not a confidential category (§5.7). Otherwise both
- * are null and the consumer only learns that the person is away: show that as
- * a neutral "Absent", never as a guess at the reason.
+ * The type is named only as colleagues see it, one of three words:
+ * `typeKey` `annual` with its label is "Vacation", `sick` with its label is
+ * "Sick", and null for both is "Absent". Sick leave is null too when the admin
+ * keeps it from colleagues or the person hides theirs. Every other type,
+ * confidential (§5.7) or not, is null: the consumer only learns that the
+ * person is away. Show that as a neutral "Absent", never as a guess at the
+ * reason.
  *
- * Since 1.0.0-beta.3 the type is null unless the setting reveals it, and the
- * `confidential` property is gone.
+ * Since 1.0.0-beta.3 the `confidential` property is gone. Since 1.0.0-beta.12
+ * only `annual` and `sick` are ever named; before, an admin setting named every
+ * type but the confidential ones, or none.
  *
  * @since 1.0.0
  */

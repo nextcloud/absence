@@ -412,6 +412,7 @@
                     "employeeUid",
                     "displayName",
                     "typeId",
+                    "shownAs",
                     "status",
                     "start",
                     "end"
@@ -431,6 +432,14 @@
                         "type": "integer",
                         "format": "int64",
                         "nullable": true
+                    },
+                    "shownAs": {
+                        "type": "string",
+                        "enum": [
+                            "vacation",
+                            "sick",
+                            "absent"
+                        ]
                     },
                     "status": {
                         "type": "string"
@@ -3061,7 +3070,7 @@
                     "caldav_personal",
                     "caldav_shared",
                     "holidays_everyone_edits",
-                    "shared_calendar_visibility",
+                    "colleagues_see_sick_leave",
                     "mail_quote_text",
                     "handbook_url",
                     "hr_handbook_url",
@@ -3116,8 +3125,8 @@
                     "holidays_everyone_edits": {
                         "type": "boolean"
                     },
-                    "shared_calendar_visibility": {
-                        "type": "string"
+                    "colleagues_see_sick_leave": {
+                        "type": "boolean"
                     },
                     "mail_quote_text": {
                         "type": "boolean"
@@ -3904,8 +3913,8 @@
             },
             "put": {
                 "operationId": "config-update-personal",
-                "summary": "Save the current user's holiday region code and status privacy",
-                "description": "The country and the region; the change goes to their history. Whether their status shows sick leave as out of office.",
+                "summary": "Save the current user's holiday region code and sick leave privacy",
+                "description": "The country and the region; the change goes to their history. Whether they hide their sick leave from colleagues and other apps.",
                 "tags": [
                     "config"
                 ],

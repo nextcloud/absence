@@ -18,6 +18,7 @@ use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
+use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Service\PermissionService;
 use OCP\Config\IUserConfig;
@@ -222,6 +223,7 @@ class ReplacementPickerTest extends TestCase {
 			$resolver,
 			new PermissionService(Server::get(IGroupManager::class), $resolver, Server::get(ConfigService::class), Server::get(LeaveTypeMapper::class), $l, Server::get(LoggerInterface::class), $directory),
 			Server::get(ConfigService::class),
+			Server::get(LeaveVisibility::class),
 			$directory,
 			Server::get(IUserManager::class),
 			$l,

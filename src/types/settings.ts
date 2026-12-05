@@ -7,9 +7,6 @@ import type { Group } from './common.ts'
 
 export type CarryOverPolicy = 'none' | 'capped' | 'unlimited'
 
-/** Whether shared-calendar events name the leave type or only say "Absent". */
-export type SharedCalendarVisibility = 'neutral' | 'reveal'
-
 /** The app settings by config key, from ConfigService::getAdminConfig(). */
 export interface SettingsValues {
 	/** Gid of the group whose members have the HR role. */
@@ -34,7 +31,8 @@ export interface SettingsValues {
 	caldav_personal: boolean
 	caldav_shared: boolean
 	holidays_everyone_edits: boolean
-	shared_calendar_visibility: SharedCalendarVisibility
+	/** Whether colleagues and other apps may see sick leave as "Sick", unless the person hides theirs; otherwise "Absent". */
+	colleagues_see_sick_leave: boolean
 	/** Whether emails quote reasons and comments; otherwise they say what happened and link to the request. */
 	mail_quote_text: boolean
 	/** A link starting with http(s):// or /, '' for none. */

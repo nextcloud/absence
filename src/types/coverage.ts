@@ -6,6 +6,9 @@
 import type { JsonMap } from './common.ts'
 import type { RequestStatus } from './requests.ts'
 
+/** What colleagues see of an absence, whatever its leave type: "Vacation", "Sick" or "Absent". */
+export type ShownAs = 'vacation' | 'sick' | 'absent'
+
 /** Whose absences to show: the caller's team, or everyone (HR only). */
 export type CoverageScope = 'team' | 'company'
 
@@ -14,8 +17,10 @@ export interface CoverageEvent {
 	requestId: number
 	employeeUid: string
 	displayName: string
-	/** Null when the viewer may not see the category: a colleague's leave under the neutral calendar policy, or a confidential type for anyone but HR. */
+	/** Null when the viewer may not see the leave type: anybody's but their own, their reports' or, for HR, everyone's; a confidential type for anyone but HR. */
 	typeId: number | null
+	/** What colleagues see, for when typeId is null. */
+	shownAs: ShownAs
 	/** Never REJECTED or CANCELLED. */
 	status: RequestStatus
 	/** 'YYYY-MM-DD', like end. */

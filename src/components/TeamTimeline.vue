@@ -214,11 +214,11 @@ const todayIndex = computed(() => {
 	return -1
 })
 
-const rows = computed(() => timelineRows(events.value, holidays.value, year.value, month.value, leaveTypesStore.leaveType))
+const rows = computed(() => timelineRows(events.value, holidays.value, year.value, month.value, leaveTypesStore.eventLook))
 
 const hasHolidays = computed(() => rows.value.some((row) => row.holidays.size > 0))
 
-const legend = computed(() => timelineLegend(events.value, leaveTypesStore.leaveTypes, leaveTypesStore.leaveType))
+const legend = computed(() => timelineLegend(events.value, leaveTypesStore.leaveTypes, leaveTypesStore.eventLook))
 
 watch(() => props.scope, () => {
 	load()

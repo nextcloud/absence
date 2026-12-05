@@ -107,8 +107,9 @@ class OutOfOfficeSync {
 	}
 
 	/**
-	 * The short status and the message, in the person's language. Neither names
-	 * the leave type, nor that it is sick leave.
+	 * The short status and the message, in the person's language. The status
+	 * says what colleagues see of the leave (§8): "Vacation", "Sick" or
+	 * "Absent". The message names no leave type.
 	 *
 	 * @return array{0: string, 1: string, 2: ?IUser} status, message, replacement
 	 */
@@ -116,9 +117,11 @@ class OutOfOfficeSync {
 		$lang = $this->l10nFactory->getUserLanguage($user);
 		$locale = $this->userConfig->getValueString($user->getUID(), 'core', 'locale');
 		$l = $this->l10nFactory->get(ConfigService::APP_ID, $lang, $locale !== '' ? $locale : null);
-		// Never "Sick": unlike the user status, the out-of-office can leave the
-		// company, in the automatic replies of Mail
-		$status = $kind === UserStatusSync::VACATIONING ? $l->t('Vacations') : $l->t('Out of office');
+		$status = LeaveVisibility::label(match ($kind) {
+			UserStatusSync::VACATIONING => LeaveVisibility::VACATION,
+			UserStatusSync::SICK_LEAVE => LeaveVisibility::SICK,
+			default => LeaveVisibility::ABSENT,
+		}, $l);
 		$until = (string)$l->l('date', new \DateTime($request->getEndDate() . ' 12:00:00'), ['width' => 'long']);
 		$message = $l->t('I\'m out of office until %s.', [$until]);
 		$replacementUid = $request->getReplacementUid();
