@@ -3,26 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it } from 'vitest'
-import { crossesYear, restAfter, splitAtYearEnd } from './yearSplit.ts'
-
-describe('crossesYear', () => {
-	it('is true when the range ends in a later year', () => {
-		expect(crossesYear('2026-12-22', '2027-01-05')).toBe(true)
-		expect(crossesYear('2026-12-31', '2027-01-01')).toBe(true)
-		expect(crossesYear('2026-06-01', '2028-02-01')).toBe(true)
-	})
-
-	it('is false within one year, up to its last day', () => {
-		expect(crossesYear('2026-01-01', '2026-12-31')).toBe(false)
-		expect(crossesYear('2026-12-31', '2026-12-31')).toBe(false)
-	})
-
-	it('is false for an incomplete or reversed range', () => {
-		expect(crossesYear(null, '2027-01-05')).toBe(false)
-		expect(crossesYear('2026-12-22', null)).toBe(false)
-		expect(crossesYear('2027-01-05', '2026-12-22')).toBe(false)
-	})
-})
+import { restAfter, splitAtYearEnd } from './yearSplit.ts'
 
 describe('splitAtYearEnd', () => {
 	// The last row is the rest of the row before it: it crosses a New Year
@@ -38,6 +19,7 @@ describe('splitAtYearEnd', () => {
 
 	it('does not cut a range within one year, an incomplete or a reversed one', () => {
 		expect(splitAtYearEnd('2026-12-01', '2026-12-31')).toBeNull()
+		expect(splitAtYearEnd('2026-12-31', '2026-12-31')).toBeNull()
 		expect(splitAtYearEnd(null, '2027-01-05')).toBeNull()
 		expect(splitAtYearEnd('2026-12-22', null)).toBeNull()
 		expect(splitAtYearEnd('2027-01-05', '2026-12-22')).toBeNull()
