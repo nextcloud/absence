@@ -87,7 +87,7 @@
 					<tr v-for="holiday in shown" :key="holiday.id + '-' + holiday.date" :class="{ holidays__past: holiday.date < today }">
 						<td>{{ formatDate(holiday.date) }}</td>
 						<td>
-							<span class="holidays__region"><span aria-hidden="true">{{ regionFlag(holiday.region) }}</span> {{ regionName(holiday.region) }}</span>
+							<span class="holidays__region"><span aria-hidden="true">{{ regionFlag(holiday.region) }}</span> {{ regionLabel(holiday.region) }}</span>
 						</td>
 						<td>
 							{{ holiday.label }}
@@ -121,38 +121,13 @@
 			</NcEmptyContent>
 		</div>
 
-		<NcModal v-if="form" :name="form.id ? t('absence', 'Edit public holiday') : t('absence', 'Add public holiday')" @close="form = null">
-			<form class="holidays__form" @submit.prevent="save">
-				<h3>{{ form.id ? t('absence', 'Edit public holiday') : t('absence', 'Add public holiday') }}</h3>
-				<NcDateTimePickerNative
-					v-model="form.date"
-					type="date"
-					:label="t('absence', 'Date')"
-					required />
-				<NcTextField
-					:modelValue="form.region"
-					:label="t('absence', 'Region code')"
-					:helperText="t('absence', 'A country like DE, a region like DE-BY (ISO 3166-2), or * for everywhere')"
-					required
-					@update:modelValue="form.region = String($event)" />
-				<NcTextField
-					:modelValue="form.label"
-					:label="t('absence', 'Name')"
-					required
-					@update:modelValue="form.label = String($event)" />
-				<NcCheckboxRadioSwitch v-model="form.recurring">
-					{{ t('absence', 'Every year on this day') }}
-				</NcCheckboxRadioSwitch>
-				<div class="holidays__buttons">
-					<NcButton variant="tertiary" @click="form = null">
-						{{ t('absence', 'Cancel') }}
-					</NcButton>
-					<NcButton type="submit" variant="primary" :disabled="saving">
-						{{ t('absence', 'Save') }}
-					</NcButton>
-				</div>
-			</form>
-		</NcModal>
+		<HolidayEditDialog
+			v-if="editing"
+			:holiday="editing.holiday"
+			:year="year"
+			:region="region.code"
+			@close="editing = null"
+			@saved="onSaved" />
 
 		<NcDialog
 			v-if="deleting"
@@ -175,97 +150,26 @@
 			</template>
 		</NcDialog>
 
-		<NcModal
+		<HolidayImportDialog
 			v-if="importing"
-			:name="t('absence', 'Import public holidays')"
-			size="large"
-			@close="importing = false">
-			<div class="holidays__form">
-				<h3>{{ t('absence', 'Import public holidays') }}</h3>
-				<p>{{ t('absence', 'Paste a JSON list. Days already in the list are skipped, and nothing is imported while an entry is invalid.') }}</p>
-				<NcTextArea
-					v-model="json"
-					class="holidays__json"
-					:label="t('absence', 'Public holidays as JSON')"
-					:placeholder="example"
-					resize="vertical"
-					rows="12"
-					@update:modelValue="plan = null" />
-				<p v-if="importError" class="holidays__error">
-					{{ importError }}
-				</p>
-				<template v-if="plan">
-					<p>
-						<strong>{{ n('absence', '{count} new public holiday', '{count} new public holidays', plan.new.length, { count: plan.new.length }) }}</strong>
-						{{ n('absence', '· {count} already there', '· {count} already there', plan.existing, { count: plan.existing }) }}
-					</p>
-					<ul class="holidays__preview">
-						<li v-for="entry in plan.new.slice(0, 10)" :key="entry.region + entry.date">
-							{{ formatDate(entry.date) }} · {{ regionName(entry.region) }} · {{ entry.label }}
-						</li>
-						<li v-if="plan.new.length > 10">
-							{{ n('absence', 'and {count} more', 'and {count} more', plan.new.length - 10, { count: plan.new.length - 10 }) }}
-						</li>
-					</ul>
-				</template>
-				<div class="holidays__buttons">
-					<NcButton variant="tertiary" @click="importing = false">
-						{{ t('absence', 'Cancel') }}
-					</NcButton>
-					<NcButton
-						v-if="!plan"
-						variant="primary"
-						:disabled="saving || !json.trim()"
-						@click="check">
-						{{ t('absence', 'Check') }}
-					</NcButton>
-					<NcButton
-						v-else
-						variant="primary"
-						:disabled="saving || !plan.new.length"
-						@click="runImport">
-						{{ n('absence', 'Import {count} public holiday', 'Import {count} public holidays', plan.new.length, { count: plan.new.length }) }}
-					</NcButton>
-				</div>
-			</div>
-		</NcModal>
+			v-model:json="json"
+			@close="importing = false"
+			@imported="onImported" />
 
-		<NcModal
-			v-if="history"
-			:name="t('absence', 'History')"
-			size="normal"
-			@close="history = null">
-			<div class="holidays__form">
-				<h3>{{ t('absence', 'Changes to the public holidays') }}</h3>
-				<p v-if="!history.length">
-					{{ t('absence', 'No changes yet.') }}
-				</p>
-				<ul class="holidays__history">
-					<li v-for="(change, i) in history" :key="i">
-						<span class="holidays__when">{{ formatDateTime(change.at) }}</span>
-						{{ describeChange(change) }}
-					</li>
-				</ul>
-			</div>
-		</NcModal>
+		<HolidayHistoryDialog v-if="history" :history="history" @close="history = null" />
 	</div>
 </template>
 
 <script setup lang="ts">
-import type { Holiday, HolidayChange, HolidayData, HolidayDescription, HolidayImportResult } from '../types/index.ts'
+import type { Holiday, HolidayChange } from '../types/index.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
-import { n, t } from '@nextcloud/l10n'
+import { t } from '@nextcloud/l10n'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
-import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
-import NcModal from '@nextcloud/vue/components/NcModal'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import NcTextArea from '@nextcloud/vue/components/NcTextArea'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Download from 'vue-material-design-icons/Download.vue'
 import History from 'vue-material-design-icons/History.vue'
 import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
@@ -273,14 +177,17 @@ import Pencil from 'vue-material-design-icons/Pencil.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import Upload from 'vue-material-design-icons/Upload.vue'
+import HolidayEditDialog from '../components/HolidayEditDialog.vue'
+import HolidayHistoryDialog from '../components/HolidayHistoryDialog.vue'
+import HolidayImportDialog from '../components/HolidayImportDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
-import { formatDate, formatDateTime, toIso } from '../utils/dates.ts'
+import { formatDate, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { formatRegionCode } from '../utils/holidays.ts'
 import { latestOnly } from '../utils/latest.ts'
-import { EVERYWHERE, holidayAppliesTo, holidaySources, regionFlag } from '../utils/regions.ts'
+import { holidayAppliesTo, holidaySources, regionFlag, regionLabel } from '../utils/regions.ts'
 
 const sessionStore = useSessionStore()
 
@@ -293,15 +200,6 @@ interface RegionOption {
 	label: string
 	code: string
 	mine: boolean
-}
-
-/** The add and edit form: `id` is null for a new holiday */
-interface HolidayForm {
-	id: number | null
-	date: Date | null
-	region: string
-	label: string
-	recurring: boolean
 }
 
 const currentYear = new Date().getFullYear()
@@ -323,20 +221,14 @@ const mine = computed<RegionOption | null>(() => (ownCode.value
 
 // Opens on one's own days when a region is set, HR included: "All regions" is one pick away
 const region = shallowRef<RegionOption>(mine.value ?? all)
-const form = ref<HolidayForm | null>(null)
-const saving = ref(false)
+// The holiday being edited, or null in it to add one
+const editing = shallowRef<{ holiday: Holiday | null } | null>(null)
 // The holiday whose deletion waits for a confirmation
 const deleting = ref<Holiday | null>(null)
 const removing = ref(false)
 const importing = ref(false)
 const json = ref('')
-const plan = ref<HolidayImportResult | null>(null)
-const importError = ref('')
 const history = shallowRef<HolidayChange[] | null>(null)
-const example = JSON.stringify([
-	{ date: `${currentYear + 1}-01-01`, region: 'DE', label: t('absence', 'New Year\'s Day') },
-	{ date: `${currentYear + 1}-12-24`, region: EVERYWHERE, label: t('absence', 'Company day off'), recurring: true },
-], null, 2)
 
 // Changing the year twice quickly: only the year picked last may land.
 const startLoad = latestOnly()
@@ -346,7 +238,7 @@ const canEdit = computed(() => sessionStore.session.canEditHolidays)
 const regionOptions = computed<RegionOption[]>(() => {
 	const codes = [...new Set(holidays.value.map((h) => h.region))].sort()
 	const own = mine.value ? [mine.value] : []
-	return [all, ...own, ...codes.map((code) => ({ id: code, label: `${regionFlag(code)} ${regionName(code)}`.trim(), code, mine: false }))]
+	return [all, ...own, ...codes.map((code) => ({ id: code, label: `${regionFlag(code)} ${regionLabel(code)}`.trim(), code, mine: false }))]
 })
 
 const shown = computed(() => {
@@ -364,15 +256,6 @@ watch(year, () => {
 onMounted(() => {
 	load()
 })
-
-/**
- * The name to show for a region code.
- *
- * @param code a region code, or * for everywhere
- */
-function regionName(code: string): string {
-	return code === EVERYWHERE ? t('absence', 'Everywhere') : code
-}
 
 /**
  * Loads the holidays of the selected year.
@@ -402,30 +285,15 @@ async function load(): Promise<void> {
  * @param holiday the holiday to edit, null to add one
  */
 function edit(holiday: Holiday | null): void {
-	form.value = holiday
-		? { id: holiday.id, date: new Date(holiday.date + 'T00:00:00'), region: holiday.region, label: holiday.label, recurring: holiday.recurring }
-		: { id: null, date: new Date(`${year.value}-01-01T00:00:00`), region: region.value.code, label: '', recurring: false }
+	editing.value = { holiday }
 }
 
 /**
- * Saves the holiday of the form.
+ * Closes the form once its holiday is saved, and shows the list as it is now.
  */
-async function save(): Promise<void> {
-	saving.value = true
-	try {
-		if (!form.value?.date) {
-			throw new Error('No date to save')
-		}
-		const data: HolidayData = { date: toIso(form.value.date), region: form.value.region, label: form.value.label, recurring: form.value.recurring }
-		await (form.value.id ? api.updateHoliday(form.value.id, data) : api.createHoliday(data))
-		showSuccess(t('absence', 'Public holiday saved'))
-		form.value = null
-		await load()
-	} catch (e) {
-		showError(serverMessage(e) || t('absence', 'Could not save the public holiday'))
-	} finally {
-		saving.value = false
-	}
+async function onSaved(): Promise<void> {
+	editing.value = null
+	await load()
 }
 
 /**
@@ -456,41 +324,15 @@ async function remove(): Promise<void> {
  */
 function openImport(): void {
 	importing.value = true
-	plan.value = null
-	importError.value = ''
 }
 
 /**
- * Asks the server what importing the pasted list would add.
+ * Closes the import once it went through, and shows the list as it is now.
  */
-async function check(): Promise<void> {
-	saving.value = true
-	importError.value = ''
-	try {
-		plan.value = await api.importHolidays(json.value, true)
-	} catch (e) {
-		importError.value = serverMessage(e) || t('absence', 'Could not read the list')
-	} finally {
-		saving.value = false
-	}
-}
-
-/**
- * Imports the pasted list.
- */
-async function runImport(): Promise<void> {
-	saving.value = true
-	try {
-		const result = await api.importHolidays(json.value, false)
-		showSuccess(n('absence', '{count} public holiday imported', '{count} public holidays imported', result.new.length, { count: result.new.length }))
-		importing.value = false
-		json.value = ''
-		await load()
-	} catch (e) {
-		importError.value = serverMessage(e) || t('absence', 'Could not import the list')
-	} finally {
-		saving.value = false
-	}
+async function onImported(): Promise<void> {
+	importing.value = false
+	json.value = ''
+	await load()
 }
 
 /**
@@ -516,34 +358,6 @@ async function openHistory(): Promise<void> {
 		history.value = await api.holidayHistory()
 	} catch {
 		showError(t('absence', 'Could not load the history'))
-	}
-}
-
-/**
- * One sentence for an entry of the history.
- *
- * @param change the entry
- */
-function describeChange(change: HolidayChange): string {
-	const who = change.actorName || t('absence', 'An administrator')
-	const day = (d: HolidayDescription) => `${d.label} (${formatDate(d.date)}, ${regionName(d.region)})`
-	// Kept as a string for the default branch: a newer server may know more actions
-	const action: string = change.action
-	switch (change.action) {
-		case 'added':
-			return t('absence', '{who} added {day}', { who, day: day(change.detail) }, undefined, { escape: false, sanitize: false })
-		case 'deleted':
-			return t('absence', '{who} deleted {day}', { who, day: day(change.detail) }, undefined, { escape: false, sanitize: false })
-		case 'changed':
-			return t('absence', '{who} changed {before} to {after}', { who, before: day(change.detail.before), after: day(change.detail.after) }, undefined, { escape: false, sanitize: false })
-		case 'imported':
-			return n('absence', '{who} imported {count} public holiday', '{who} imported {count} public holidays', change.detail.count, { who, count: change.detail.count }, { escape: false, sanitize: false })
-		case 'everyone_edits':
-			return t('absence', '{who} let everyone edit public holidays', { who }, undefined, { escape: false, sanitize: false })
-		case 'hr_edits':
-			return t('absence', '{who} made public holidays editable by HR only', { who }, undefined, { escape: false, sanitize: false })
-		default:
-			return action
 	}
 }
 
@@ -586,23 +400,9 @@ function download(): void {
 		color: var(--color-text-maxcontrast);
 	}
 
-	&__byline,
-	&__when {
+	&__byline {
 		color: var(--color-text-maxcontrast);
 		font-size: var(--font-size-small);
-	}
-
-	&__when {
-		margin-inline-end: var(--default-grid-baseline);
-	}
-
-	&__history {
-		display: flex;
-		flex-direction: column;
-		gap: var(--default-grid-baseline);
-		margin: 0;
-		padding: 0;
-		list-style: none;
 	}
 
 	&__recurring {
@@ -613,34 +413,6 @@ function download(): void {
 	&__actions {
 		display: flex;
 		justify-content: flex-end;
-	}
-
-	&__form {
-		display: flex;
-		flex-direction: column;
-		gap: calc(2 * var(--default-grid-baseline));
-		padding: calc(4 * var(--default-grid-baseline));
-	}
-
-	&__json :deep(textarea) {
-		font-family: var(--font-face-monospace, monospace);
-	}
-
-	&__error {
-		white-space: pre-line;
-		color: var(--color-error-text);
-	}
-
-	&__preview {
-		margin: 0;
-		padding-inline-start: calc(4 * var(--default-grid-baseline));
-		list-style: disc;
-	}
-
-	&__buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--default-grid-baseline);
 	}
 }
 </style>

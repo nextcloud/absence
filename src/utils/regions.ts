@@ -8,6 +8,15 @@ import { getLanguage, t } from '@nextcloud/l10n'
 export const EVERYWHERE = '*'
 
 /**
+ * A region code as the public holiday pages show it: * reads "Everywhere".
+ *
+ * @param code a region code, or * for everywhere
+ */
+export function regionLabel(code: string): string {
+	return code === EVERYWHERE ? t('absence', 'Everywhere') : code
+}
+
+/**
  * The two-letter country a region code starts with, upper case.
  *
  * @param code a region code

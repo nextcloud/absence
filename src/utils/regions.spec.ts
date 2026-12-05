@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it, vi } from 'vitest'
-import { filterRegionPickerItems, holidayAppliesTo, holidaySources, regionFlag, regionName, regionPickerItems } from './regions.ts'
+import { filterRegionPickerItems, holidayAppliesTo, holidaySources, regionFlag, regionLabel, regionName, regionPickerItems } from './regions.ts'
 
 vi.mock('@nextcloud/l10n', () => ({
 	getLanguage: () => 'en',
@@ -20,6 +20,13 @@ describe('regionFlag', () => {
 	it('has a globe for everywhere and nothing for a code without a country', () => {
 		expect(regionFlag('*')).toBe('🌍')
 		expect(regionFlag('default')).toBe('')
+	})
+})
+
+describe('regionLabel', () => {
+	it('reads * as everywhere and keeps other codes', () => {
+		expect(regionLabel('*')).toBe('Everywhere')
+		expect(regionLabel('DE-BY')).toBe('DE-BY')
 	})
 })
 
