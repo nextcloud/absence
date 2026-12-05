@@ -2,8 +2,11 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import { describe, expect, it } from 'vitest'
-import {
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@nextcloud/l10n', () => ({ getCanonicalLocale: () => 'en-US' }))
+
+const {
 	addWorkingDaysByMonth,
 	countWorkingDays,
 	formatCountdown,
@@ -12,7 +15,7 @@ import {
 	parseWeekdays,
 	seasonOf,
 	toIso,
-} from './dates.ts'
+} = await import('./dates.ts')
 
 describe('parseWeekdays', () => {
 	it('parses a CSV of ISO weekday numbers', () => {
@@ -76,11 +79,11 @@ describe('toIso', () => {
 
 describe('formatRange', () => {
 	it('renders a single day without a separator', () => {
-		expect(formatRange('2026-03-02', '2026-03-02')).not.toContain('–')
+		expect(formatRange('2026-03-02', '2026-03-02')).toBe('Mar 2, 2026')
 	})
 
 	it('renders a multi-day range with both ends', () => {
-		expect(formatRange('2026-03-02', '2026-03-04')).toContain('–')
+		expect(formatRange('2026-03-02', '2026-03-04')).toBe('Mar 2, 2026 – Mar 4, 2026')
 	})
 })
 
