@@ -437,7 +437,7 @@ Install from the Nextcloud App Store, or enable a checkout with:
 occ app:enable absence
 ```
 
-On install the app seeds four leave types — **Annual leave 🌴**, **Sick leave 🤒**,
+On install the app seeds four leave types: **Vacation 🌴**, **Sick leave 🤒**,
 **Unpaid leave 💸** and **Special leave 🕊️**.
 Then:
 
