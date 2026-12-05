@@ -33,6 +33,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\NotFoundException;
 use OCP\IAppConfig;
+use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUserManager;
@@ -519,6 +520,8 @@ function verify(IDBConnection $db, array $before): int {
 	foreach (['absence_entitlement_events', 'absence_contract_periods', 'absence_employee_history'] as $old) {
 		$check(!$db->tableExists($old), "$old: gone, its rows are under the new name");
 	}
+	$requests = $db->createSchema()->getTable(Server::get(IConfig::class)->getSystemValueString('dbtableprefix', 'oc_') . 'absence_requests');
+	$check(!$requests->hasColumn('calendar_event_uri'), 'absence_requests.calendar_event_uri: gone');
 
 	// A contract HR entered stays; somebody without one gets their own weekdays as contract
 	$contracts = contracts($db, 'absence_periods');

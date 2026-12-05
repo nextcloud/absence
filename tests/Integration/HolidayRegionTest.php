@@ -64,14 +64,14 @@ class HolidayRegionTest extends TestCase {
 
 	public function testTheCodeIsStoredAsSetAndChecked(): void {
 		$config = Server::get(ConfigService::class);
-		$config->setPersonalValue(self::UID, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'de');
-		$config->setPersonalValue(self::UID, ConfigLexicon::KEY_HOLIDAY_REGION, 'by');
+		$config->setPersonalValues(self::UID, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'de']);
+		$config->setPersonalValues(self::UID, [ConfigLexicon::KEY_HOLIDAY_REGION => 'by']);
 
 		$settings = Server::get(IAbsenceProvider::class)->getWorkingDaysSettings(self::UID);
 		self::assertSame(['DE', 'BY'], [$settings['holidayCountry'], $settings['holidayRegion']]);
 
 		$this->expectException(ValidationException::class);
-		$config->setPersonalValue(self::UID, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'Germany');
+		$config->setPersonalValues(self::UID, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'Germany']);
 	}
 
 	public function testAnEmptyValueIsNotStored(): void {
@@ -79,7 +79,7 @@ class HolidayRegionTest extends TestCase {
 		$config->setPersonalValues(self::UID, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'DE', ConfigLexicon::KEY_HOLIDAY_REGION => 'BY']);
 
 		// A country-only code empties the region, which Oracle would keep as NULL
-		$config->setPersonalValue(self::UID, ConfigLexicon::KEY_HOLIDAY_REGION, '');
+		$config->setPersonalValues(self::UID, [ConfigLexicon::KEY_HOLIDAY_REGION => '']);
 
 		self::assertFalse(Server::get(IUserConfig::class)->hasKey(self::UID, ConfigService::APP_ID, ConfigLexicon::KEY_HOLIDAY_REGION));
 		self::assertSame('DE', $config->getRegionCodes()[self::UID]);
@@ -108,8 +108,8 @@ class HolidayRegionTest extends TestCase {
 		$service->create('2027-01-01', 'ZZ', 'itest Country day');
 		$service->create('2027-01-06', 'ZZ-T1', 'itest Region day');
 		$config = Server::get(ConfigService::class);
-		$config->setPersonalValue(self::UID, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'zz');
-		$config->setPersonalValue(self::UID, ConfigLexicon::KEY_HOLIDAY_REGION, 't1');
+		$config->setPersonalValues(self::UID, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'zz']);
+		$config->setPersonalValues(self::UID, [ConfigLexicon::KEY_HOLIDAY_REGION => 't1']);
 		$everywhere = array_map(
 			static fn ($h): array => ['date' => $h->getDate(), 'label' => $h->getLabel()],
 			$service->forRegions([], '2027-01-01', '2027-01-31'),

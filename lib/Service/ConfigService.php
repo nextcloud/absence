@@ -303,13 +303,6 @@ class ConfigService {
 	}
 
 	/**
-	 * @throws ValidationException for a holiday country or region that cannot be part of a region code (§7.2)
-	 */
-	public function setPersonalValue(string $uid, string $key, string $value): void {
-		$this->setPersonalValues($uid, [$key => $value]);
-	}
-
-	/**
 	 * Checks every value first and writes none of them while one is invalid.
 	 *
 	 * @param array<string, string> $values

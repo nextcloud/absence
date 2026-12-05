@@ -101,7 +101,6 @@ class RequestService {
 		private NoticeService $notice,
 		private NotificationService $notifications,
 		private ActivityPublisher $activity,
-		private ConfigService $config,
 		private EmployeeDirectory $employees,
 		private AttachmentService $attachments,
 		private \OCP\IUserManager $userManager,

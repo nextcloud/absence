@@ -51,11 +51,6 @@ class PermissionService {
 		return $this->managerResolver->isManagerOf($actorUid, $employeeUid);
 	}
 
-	/** Anyone who manages at least one report. */
-	public function isManager(string $uid): bool {
-		return $this->managerResolver->getDirectReports($uid) !== [];
-	}
-
 	/**
 	 * May the actor view this request (own, is manager of employee, or HR).
 	 *

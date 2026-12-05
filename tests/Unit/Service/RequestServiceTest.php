@@ -144,7 +144,6 @@ class RequestServiceTest extends TestCase {
 			$this->notice,
 			$this->notifications,
 			$this->activity,
-			$this->config,
 			$this->employees,
 			$this->attachments,
 			$this->userManager,

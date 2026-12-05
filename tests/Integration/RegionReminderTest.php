@@ -65,7 +65,7 @@ class RegionReminderTest extends TestCase {
 		$groups = Server::get(IGroupManager::class);
 		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
-		Server::get(ConfigService::class)->setPersonalValue(self::WITH_CODE, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'FR');
+		Server::get(ConfigService::class)->setPersonalValues(self::WITH_CODE, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'FR']);
 	}
 
 	protected function tearDown(): void {
@@ -124,8 +124,8 @@ class RegionReminderTest extends TestCase {
 	public function testACountryWithRegionalHolidaysIsNotEnough(): void {
 		$this->holidays[] = Server::get(HolidayService::class)->create('2027-01-06', 'ZZ-T1', 'itest Region day')->getId();
 		$config = Server::get(ConfigService::class);
-		$config->setPersonalValue(self::COUNTRY_ONLY, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'ZZ');
-		$config->setPersonalValue(self::WITH_CODE, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'ZY');
+		$config->setPersonalValues(self::COUNTRY_ONLY, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'ZZ']);
+		$config->setPersonalValues(self::WITH_CODE, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'ZY']);
 
 		$planned = array_column(Server::get(RegionReminderService::class)->plan()['send'], null, 'uid');
 
@@ -138,7 +138,7 @@ class RegionReminderTest extends TestCase {
 		self::assertStringContainsString('ZZ-T1', $prepared->getParsedMessage());
 
 		$employees = Server::get(EmployeeService::class);
-		$config->setPersonalValue(self::COUNTRY_ONLY, ConfigLexicon::KEY_HOLIDAY_COUNTRY, '');
+		$config->setPersonalValues(self::COUNTRY_ONLY, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => '']);
 		$employees->saveRegion(self::COUNTRY_ONLY, 'ZZ', self::HR);
 		self::assertSame([], $this->takenBack(self::COUNTRY_ONLY), 'still only a country');
 		$employees->saveRegion(self::COUNTRY_ONLY, 'ZZ-T1', self::HR);

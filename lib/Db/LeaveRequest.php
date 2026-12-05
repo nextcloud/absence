@@ -42,8 +42,6 @@ use OCP\AppFramework\Db\Entity;
  * @method void setDisability(bool $disability)
  * @method int|null getSupersedesId()
  * @method void setSupersedesId(?int $supersedesId)
- * @method string|null getCalendarEventUri()
- * @method void setCalendarEventUri(?string $calendarEventUri)
  * @method \DateTime getCreatedAt()
  * @method void setCreatedAt(\DateTime $createdAt)
  * @method \DateTime getUpdatedAt()
@@ -94,7 +92,6 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 	/** HR-only flag (§5.8): disability-related leave. Withheld from non-HR viewers. */
 	protected bool $disability = false;
 	protected ?int $supersedesId = null;
-	protected ?string $calendarEventUri = null;
 	protected ?\DateTime $createdAt = null;
 	protected ?\DateTime $updatedAt = null;
 

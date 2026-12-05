@@ -73,8 +73,8 @@ class EmployeeJsonTest extends TestCase {
 		$groups = Server::get(IGroupManager::class);
 		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
-		Server::get(ConfigService::class)->setPersonalValue(self::ROBIN, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'DE');
-		Server::get(ConfigService::class)->setPersonalValue(self::ROBIN, ConfigLexicon::KEY_HOLIDAY_REGION, 'BY');
+		Server::get(ConfigService::class)->setPersonalValues(self::ROBIN, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'DE']);
+		Server::get(ConfigService::class)->setPersonalValues(self::ROBIN, [ConfigLexicon::KEY_HOLIDAY_REGION => 'BY']);
 		Server::get(EmployeeService::class)->saveContract(self::ROBIN, '2024-03-01', null, [
 			['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
 		], self::HR);

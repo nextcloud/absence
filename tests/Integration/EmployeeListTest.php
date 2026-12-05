@@ -167,12 +167,12 @@ class EmployeeListTest extends TestCase {
 		$holiday = $holidays->create('2027-01-06', 'ZZ-T1', 'itest Region day');
 		try {
 			$config = Server::get(ConfigService::class);
-			$config->setPersonalValue(self::BARE, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'ZZ');
+			$config->setPersonalValues(self::BARE, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'ZZ']);
 			$row = $this->row(self::BARE);
 			self::assertContains(EmployeeListService::MISSING_REGION, $row['missing']);
 			self::assertTrue($row['regionIncomplete']);
 
-			$config->setPersonalValue(self::BARE, ConfigLexicon::KEY_HOLIDAY_REGION, 'T1');
+			$config->setPersonalValues(self::BARE, [ConfigLexicon::KEY_HOLIDAY_REGION => 'T1']);
 			$row = $this->row(self::BARE);
 			self::assertNotContains(EmployeeListService::MISSING_REGION, $row['missing']);
 			self::assertFalse($row['regionIncomplete']);
@@ -210,8 +210,8 @@ class EmployeeListTest extends TestCase {
 	 */
 	private function fill(string $uid): void {
 		$config = Server::get(ConfigService::class);
-		$config->setPersonalValue($uid, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'DE');
-		$config->setPersonalValue($uid, ConfigLexicon::KEY_HOLIDAY_REGION, 'BY');
+		$config->setPersonalValues($uid, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'DE']);
+		$config->setPersonalValues($uid, [ConfigLexicon::KEY_HOLIDAY_REGION => 'BY']);
 		Server::get(IUserManager::class)->get($uid)->setManagerUids([self::MANAGER]);
 		$this->fresh(EmployeeService::class)->saveContract($uid, '2026-03-16', null, [
 			['from' => '2026-03-16', 'weekdays' => [1, 2, 3, 4], 'percent' => 80],

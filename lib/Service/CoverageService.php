@@ -26,7 +26,6 @@ use OCP\IUserManager;
 class CoverageService {
 	use DateRangeTrait;
 
-	public const SCOPE_TEAM = 'team';
 	public const SCOPE_COMPANY = 'company';
 	/** The longest range the away check answers for: the longest request (§5.1). */
 	private const MAX_AWAY_SPAN_DAYS = 366;

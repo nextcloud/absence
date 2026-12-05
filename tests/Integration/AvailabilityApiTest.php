@@ -53,7 +53,7 @@ class AvailabilityApiTest extends TestCase {
 
 		// Monday to Thursday from Tuesday 6 May 2031, in a region with a holiday on the Wednesday
 		Server::get(EmployeeService::class)->saveContract(self::ROBIN, '2031-05-06', null, [['from' => '2031-01-01', 'weekdays' => [1, 2, 3, 4], 'percent' => 80]], self::HR);
-		Server::get(ConfigService::class)->setPersonalValue(self::ROBIN, ConfigLexicon::KEY_HOLIDAY_COUNTRY, self::REGION);
+		Server::get(ConfigService::class)->setPersonalValues(self::ROBIN, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => self::REGION]);
 		Server::get(HolidayService::class)->create('2031-05-07', self::REGION, 'itest Availability day');
 		$this->leave('2031-05-08', LeaveRequest::STATUS_APPROVED);
 		$this->leave('2031-05-06', LeaveRequest::STATUS_PENDING);

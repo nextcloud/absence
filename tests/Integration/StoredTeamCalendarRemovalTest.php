@@ -9,14 +9,20 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Tests\Integration;
 
+use OC\DB\Connection;
+use OC\DB\SchemaWrapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Migration\Version1019Date20261118120000;
+use OCA\Absence\Migration\Version1031Date20261205120000;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Tests\Integration\Fixtures\RecordingActivities;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\CalDAV\Calendar;
 use OCP\BackgroundJob\IJobList;
+use OCP\DB\ISchemaWrapper;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\DB\Types;
 use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -31,7 +37,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * The upgrade deletes the team calendar earlier versions stored and shared
- * (§10) for good, and tells nobody it was shared with.
+ * (§10) for good, and tells nobody it was shared with. The requests still have
+ * the column that referenced its events until `Version1031…` drops it.
  */
 class StoredTeamCalendarRemovalTest extends TestCase {
 	private const PRINCIPAL = 'principals/system/absence';
@@ -40,6 +47,7 @@ class StoredTeamCalendarRemovalTest extends TestCase {
 	private const SYNC_JOB = 'OCA\Absence\BackgroundJob\CalendarSyncJob';
 	private const SYNC_CURSOR = 'calendar_sync_cursor';
 
+	private Connection $db;
 	private CalDavBackend $backend;
 	private LeaveRequestMapper $mapper;
 	private LeaveRequest $request;
@@ -59,6 +67,12 @@ class StoredTeamCalendarRemovalTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->db = Server::get(Connection::class);
+		$schema = new SchemaWrapper($this->db);
+		if (!$schema->getTable('absence_requests')->hasColumn('calendar_event_uri')) {
+			$schema->getTable('absence_requests')->addColumn('calendar_event_uri', Types::STRING, ['notnull' => false, 'length' => 255]);
+			$this->db->migrateToSchema($schema->getWrappedSchema());
+		}
 		$this->backend = Server::get(CalDavBackend::class);
 		$this->mapper = Server::get(LeaveRequestMapper::class);
 
@@ -77,10 +91,14 @@ class StoredTeamCalendarRemovalTest extends TestCase {
 		$request->setEndDate('2026-07-06');
 		$request->setWorkingDays(1.0);
 		$request->setStatus(LeaveRequest::STATUS_APPROVED);
-		$request->setCalendarEventUri($this->calendarId . ':absence-1-x.ics');
 		$request->setCreatedAt(new \DateTime('2026-06-01 09:00:00'));
 		$request->setUpdatedAt(new \DateTime('2026-06-01 09:00:00'));
 		$this->request = $this->mapper->insert($request);
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('absence_requests')
+			->set('calendar_event_uri', $qb->createNamedParameter($this->calendarId . ':absence-1-x.ics'))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($this->request->getId(), IQueryBuilder::PARAM_INT)))
+			->executeStatement();
 
 		Server::get(IJobList::class)->add(self::SYNC_JOB);
 		Server::get(IAppConfig::class)->setValueInt(ConfigService::APP_ID, self::SYNC_CURSOR, $this->request->getId());
@@ -88,6 +106,7 @@ class StoredTeamCalendarRemovalTest extends TestCase {
 
 	protected function tearDown(): void {
 		$this->mapper->delete($this->request);
+		$this->dropTheColumn();
 		if ($this->backend->getCalendarById($this->calendarId) !== null) {
 			$this->backend->deleteCalendar($this->calendarId, true);
 		}
@@ -124,6 +143,29 @@ class StoredTeamCalendarRemovalTest extends TestCase {
 		$this->assertTheRestIsCleared();
 	}
 
+	public function testTheColumnGoesAndTheRequestStays(): void {
+		$this->migrate(Server::get(ContainerInterface::class));
+
+		self::assertNotNull($this->dropTheColumn());
+
+		self::assertFalse((new SchemaWrapper($this->db))->getTable('absence_requests')->hasColumn('calendar_event_uri'));
+		self::assertSame('2026-07-06', $this->mapper->find($this->request->getId())->getStartDate());
+		self::assertNull($this->dropTheColumn());
+	}
+
+	/** Version1031, as the upgrade runs it: the changed schema, or null for none */
+	private function dropTheColumn(): ?ISchemaWrapper {
+		$schema = Server::get(Version1031Date20261205120000::class)->changeSchema(
+			$this->createMock(IOutput::class),
+			fn (): ISchemaWrapper => new SchemaWrapper($this->db),
+			[],
+		);
+		if ($schema instanceof SchemaWrapper) {
+			$this->db->migrateToSchema($schema->getWrappedSchema());
+		}
+		return $schema;
+	}
+
 	private function migrate(ContainerInterface $container): void {
 		$migration = new Version1019Date20261118120000(
 			Server::get(IDBConnection::class),
@@ -136,7 +178,10 @@ class StoredTeamCalendarRemovalTest extends TestCase {
 	}
 
 	private function assertTheRestIsCleared(): void {
-		self::assertNull($this->mapper->find($this->request->getId())->getCalendarEventUri());
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('calendar_event_uri')->from('absence_requests')
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($this->request->getId(), IQueryBuilder::PARAM_INT)));
+		self::assertNull($qb->executeQuery()->fetchOne());
 		self::assertFalse(Server::get(IJobList::class)->has(self::SYNC_JOB, null));
 		self::assertFalse(Server::get(IAppConfig::class)->hasKey(ConfigService::APP_ID, self::SYNC_CURSOR));
 	}

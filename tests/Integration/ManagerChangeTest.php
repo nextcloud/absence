@@ -269,7 +269,7 @@ class ManagerChangeTest extends TestCase {
 			Server::get(LeaveTypeMapper::class), $resolver, $this->permission($resolver), Server::get(ClockService::class),
 			Server::get(CoverageService::class), Server::get(BalanceService::class), Server::get(NoticeService::class),
 			Server::get(NotificationService::class), Server::get(ActivityPublisher::class),
-			Server::get(ConfigService::class), $this->directory(), Server::get(AttachmentService::class), Server::get(IUserManager::class),
+			$this->directory(), Server::get(AttachmentService::class), Server::get(IUserManager::class),
 			Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(IDBConnection::class),
 			Server::get(ILockingProvider::class), Server::get(AbsenceProvider::class), Server::get(IEventDispatcher::class));
 	}
