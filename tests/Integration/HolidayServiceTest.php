@@ -15,6 +15,7 @@ use OCA\Absence\Db\Holiday;
 use OCA\Absence\Db\HolidayMapper;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PermissionService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -190,7 +191,7 @@ class HolidayServiceTest extends TestCase {
 
 	private function controller(string $uid): HolidayController {
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
-		return new HolidayController('absence', Server::get(IRequest::class), $uid, $this->service, Server::get(PermissionService::class), Server::get(IFactory::class)->get('absence'), Server::get(IUserManager::class), Server::get(LoggerInterface::class));
+		return new HolidayController('absence', Server::get(IRequest::class), $uid, $this->service, Server::get(PermissionService::class), Server::get(EntitlementValidator::class), Server::get(IFactory::class)->get('absence'), Server::get(IUserManager::class), Server::get(LoggerInterface::class));
 	}
 
 	/**

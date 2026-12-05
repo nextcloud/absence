@@ -35,8 +35,6 @@ class LeaveVisibility {
 	public const SICK = 'sick';
 	public const ABSENT = 'absent';
 
-	public const ANNUAL_KEY = 'annual';
-
 	public function __construct(
 		private LeaveTypeMapper $types,
 		private ConfigService $config,
@@ -111,7 +109,7 @@ class LeaveVisibility {
 			return self::ABSENT;
 		}
 		return match ($type->getKey()) {
-			self::ANNUAL_KEY => self::VACATION,
+			LeaveType::ANNUAL_KEY => self::VACATION,
 			LeaveType::SICK_KEY => self::SICK,
 			default => self::ABSENT,
 		};

@@ -10,6 +10,7 @@ namespace OCA\Absence\Dashboard;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ClockService;
@@ -183,7 +184,7 @@ class AbsenceWidget implements IAPIWidget, IAPIWidgetV2, IIconWidget {
 	private function balanceSummary(string $userId): ?array {
 		// Without a year the rows of every year with an entitlement come back, next year's first.
 		foreach ($this->balanceService->getBalance($userId, $this->balanceService->currentYear())['balances'] as $row) {
-			if ($row['typeKey'] === 'annual' && $row['available'] !== null) {
+			if ($row['typeKey'] === LeaveType::ANNUAL_KEY && $row['available'] !== null) {
 				$available = $this->formatDays((float)$row['available']);
 				$pending = (float)$row['pending'];
 				$subtitle = $pending > 0

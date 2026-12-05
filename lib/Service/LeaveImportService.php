@@ -15,6 +15,7 @@ use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Db\RequestEvent;
 use OCA\Absence\Db\RequestEventMapper;
 use OCA\Absence\Exception\ValidationException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -42,6 +43,7 @@ use Psr\Log\LoggerInterface;
  * the server log.
  */
 class LeaveImportService {
+	use TTransactional;
 	use DateRangeTrait;
 	use WorkingDaysGuardTrait;
 
@@ -165,17 +167,12 @@ class LeaveImportService {
 		}
 
 		$now = $this->clock->now();
-		$managers = [];
-		$this->db->beginTransaction();
-		try {
+		$this->atomic(function () use ($plan, $actorUid, $now): void {
 			foreach ($plan as $row) {
 				$uid = $row['uid'];
-				if (!array_key_exists($uid, $managers)) {
-					$managers[$uid] = $this->managerResolver->getManagerUid($uid);
-				}
 				$request = new LeaveRequest();
 				$request->setEmployeeUid($uid);
-				$request->setManagerUid($managers[$uid]);
+				$request->setManagerUid($this->managerResolver->getManagerUid($uid));
 				$request->setTypeId((int)$row['type']->getId());
 				$request->setStartDate($row['from']);
 				$request->setEndDate($row['to']);
@@ -199,11 +196,7 @@ class LeaveImportService {
 				$event->setCreatedAt($now);
 				$this->eventMapper->insert($event);
 			}
-			$this->db->commit();
-		} catch (\Throwable $e) {
-			$this->db->rollBack();
-			throw $e;
-		}
+		}, $this->db);
 
 		$this->logger->info('Absence action: leave_imported', [
 			'app' => 'absence',
@@ -264,7 +257,7 @@ class LeaveImportService {
 			throw new ValidationException($this->l->t('Somebody else from HR has to import your own leave'));
 		}
 
-		$key = is_string($entry['type'] ?? null) && trim($entry['type']) !== '' ? trim($entry['type']) : 'annual';
+		$key = is_string($entry['type'] ?? null) && trim($entry['type']) !== '' ? trim($entry['type']) : LeaveType::ANNUAL_KEY;
 		$type = $types[$key] ?? null;
 		if ($type === null || !$type->getEnabled()) {
 			throw new ValidationException($this->l->t('Unknown leave type "%s"', [$key]));

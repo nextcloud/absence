@@ -43,7 +43,6 @@ class ExportControllerTest extends TestCase {
 			),
 			$permission,
 			$this->createMock(ClockService::class),
-			$this->l10nMock(),
 			$this->createMock(EntitlementValidator::class),
 		);
 

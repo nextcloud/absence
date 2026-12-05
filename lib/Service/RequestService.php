@@ -78,9 +78,6 @@ class RequestService {
 	private const MAX_REASON_LENGTH = 2000;
 	private const MAX_COMMENT_LENGTH = 4000;
 
-	/** Leave starts and ends within these years; anything else is a typo. */
-	private const MIN_YEAR = 2000;
-	private const MAX_YEAR = 2100;
 	/** Longest leave somebody may apply for themselves, in days from start to end. */
 	private const MAX_SPAN_DAYS = 366;
 	/** HR records long leave too (parental leave); the coverage view reads this much. */
@@ -941,7 +938,7 @@ class RequestService {
 		}
 
 		$status = $request->getStatus();
-		if (in_array($status, [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_ESCALATED], true)) {
+		if (in_array($status, LeaveRequest::PENDING_STATUSES, true)) {
 			return $this->editInPlace($actorUid, $request, $data);
 		}
 		if ($status === LeaveRequest::STATUS_APPROVED) {
@@ -1160,7 +1157,7 @@ class RequestService {
 		// only an undecided request for the employee.
 		$cancellable = $isHrOverride ? LeaveRequest::ACTIVE_STATUSES : LeaveRequest::PENDING_STATUSES;
 
-		if (in_array($status, [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_ESCALATED], true)) {
+		if (in_array($status, LeaveRequest::PENDING_STATUSES, true)) {
 			return $this->transitionToCancelled($actorUid, $request, $cancellable);
 		}
 
@@ -1242,7 +1239,7 @@ class RequestService {
 		$seen = $this->requireSeen($seen);
 		$status = $request->getStatus();
 
-		if (in_array($status, [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_ESCALATED], true)) {
+		if (in_array($status, LeaveRequest::PENDING_STATUSES, true)) {
 			// Approving an edit both approves the new request and retires the one it
 			// supersedes. If only the first half committed, the employee would hold two
 			// overlapping approved requests and be charged for both — so the two writes
@@ -1317,7 +1314,7 @@ class RequestService {
 		$seen = $this->requireSeen($seen);
 		$status = $request->getStatus();
 
-		if (in_array($status, [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_ESCALATED], true)) {
+		if (in_array($status, LeaveRequest::PENDING_STATUSES, true)) {
 			$request = $this->withEmployeeLock($request->getEmployeeUid(), fn (): LeaveRequest => $this->atomic(function () use ($actorUid, $id, $comment, $seen): LeaveRequest {
 				$request = $this->freshForTransition($id, LeaveRequest::PENDING_STATUSES, $seen);
 				$now = $this->clock->now();
@@ -1496,7 +1493,7 @@ class RequestService {
 	 */
 	private function audit(string $action, LeaveRequest $request, #[\SensitiveParameter] array $extra = [], #[\SensitiveParameter] ?array $before = null, bool $history = true): void {
 		$actor = (string)($extra['actor'] ?? RequestEvent::ACTOR_SYSTEM);
-		$detail = isset($extra['detail']) && $extra['detail'] !== null && $extra['detail'] !== ''
+		$detail = isset($extra['detail']) && $extra['detail'] !== ''
 			? (string)$extra['detail']
 			: null;
 		$hrDetail = isset($extra['hrDetail']) && $extra['hrDetail'] !== ''
@@ -1678,7 +1675,7 @@ class RequestService {
 		$dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
 		// The round trip refuses what the parser would roll over, like 31 February.
 		if ($dt === false || $dt->format('Y-m-d') !== $date
-			|| (int)$dt->format('Y') < self::MIN_YEAR || (int)$dt->format('Y') > self::MAX_YEAR) {
+			|| (int)$dt->format('Y') < EntitlementValidator::MIN_YEAR || (int)$dt->format('Y') > EntitlementValidator::MAX_YEAR) {
 			throw new ValidationException($this->l->t('Invalid date: %s', [$date]));
 		}
 		return $date;

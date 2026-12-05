@@ -20,6 +20,7 @@ use OCA\Absence\Db\Employment;
 use OCA\Absence\Db\EmploymentMapper;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -39,6 +40,8 @@ use OCP\IL10N;
  * @psalm-type Change = array{field: 'contract', actor: ?string, before: Contract, after: Contract, createdAt: string}|array{field: 'region', actor: ?string, before: string, after: string, createdAt: string}|array{field: 'manager', actor: ?string, before: list<?string>, after: list<?string>, createdAt: string}|array{field: 'carryover', actor: ?string, before: ?CarryOverOverride, after: ?CarryOverOverride, createdAt: string}
  */
 class EmployeeService {
+	use TTransactional;
+
 	private const DATE = '/^\d{4}-\d{2}-\d{2}\z/';
 	/** @var array<string, Contract> */
 	private array $contracts = [];
@@ -157,8 +160,7 @@ class EmployeeService {
 			return $before;
 		}
 
-		$this->db->beginTransaction();
-		try {
+		$this->atomic(function () use ($uid, $before, $after, $actor): void {
 			$employment = $this->employments->findForEmployee($uid);
 			if ($employment === null) {
 				$employment = new Employment();
@@ -178,11 +180,7 @@ class EmployeeService {
 				$this->periods->insert($period);
 			}
 			$this->record($uid, EmployeeChange::CONTRACT, $before, $after, $actor);
-			$this->db->commit();
-		} catch (\Throwable $e) {
-			$this->db->rollBack();
-			throw $e;
-		}
+		}, $this->db);
 		$this->contracts[$uid] = $after;
 		$this->audit->record(
 			'Contract of %s changed by %s', [$uid, $actor ?? 'occ'],
@@ -348,33 +346,30 @@ class EmployeeService {
 		$from = $this->nextRolloverYear();
 		$after = $values === null ? null : $values + ['from' => $from];
 
-		$this->db->beginTransaction();
 		try {
-			$rule = null;
-			foreach ($this->carryOverRuleMapper->findForEmployee($uid) as $stored) {
-				if ($stored->getFromYear() === $from) {
-					$rule = $stored;
+			$this->atomic(function () use ($uid, $from, $values, $before, $after, $actor): void {
+				$rule = null;
+				foreach ($this->carryOverRuleMapper->findForEmployee($uid) as $stored) {
+					if ($stored->getFromYear() === $from) {
+						$rule = $stored;
+					}
 				}
-			}
-			if ($rule === null) {
-				$rule = new CarryOverRule();
-				$rule->setEmployeeUid($uid);
-				$rule->setFromYear($from);
-			}
-			$rule->setPolicy($values['policy'] ?? null);
-			$rule->setCap($values['cap'] ?? null);
-			$rule->setExpiry(($values['expiry'] ?? '') === '' ? null : $values['expiry']);
-			$rule->getId() === null ? $this->carryOverRuleMapper->insert($rule) : $this->carryOverRuleMapper->update($rule);
-			// On the company setting in every year again: no row is needed
-			$own = array_filter($this->carryOverRuleMapper->findForEmployee($uid), static fn (CarryOverRule $stored): bool => $stored->getPolicy() !== null);
-			if ($own === []) {
-				$this->carryOverRuleMapper->deleteForEmployee($uid);
-			}
-			$this->record($uid, EmployeeChange::CARRYOVER, $before, $after, $actor);
-			$this->db->commit();
-		} catch (\Throwable $e) {
-			$this->db->rollBack();
-			throw $e;
+				if ($rule === null) {
+					$rule = new CarryOverRule();
+					$rule->setEmployeeUid($uid);
+					$rule->setFromYear($from);
+				}
+				$rule->setPolicy($values['policy'] ?? null);
+				$rule->setCap($values['cap'] ?? null);
+				$rule->setExpiry(($values['expiry'] ?? '') === '' ? null : $values['expiry']);
+				$rule->getId() === null ? $this->carryOverRuleMapper->insert($rule) : $this->carryOverRuleMapper->update($rule);
+				// On the company setting in every year again: no row is needed
+				$own = array_filter($this->carryOverRuleMapper->findForEmployee($uid), static fn (CarryOverRule $stored): bool => $stored->getPolicy() !== null);
+				if ($own === []) {
+					$this->carryOverRuleMapper->deleteForEmployee($uid);
+				}
+				$this->record($uid, EmployeeChange::CARRYOVER, $before, $after, $actor);
+			}, $this->db);
 		} finally {
 			$this->carryOverRules = null;
 		}

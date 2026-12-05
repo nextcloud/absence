@@ -30,7 +30,6 @@ use OCP\IUserManager;
  * @psalm-import-type AbsenceUtilizationRate from ResponseDefinitions
  */
 class InsightsService {
-	private const ANNUAL_KEY = 'annual';
 	/** A person not off in this many days is surfaced as a well-being nudge. */
 	private const NEGLECTED_DAYS = 90;
 	/** How many rows the ranked lists return — enough to act on, not a data dump. */
@@ -386,7 +385,7 @@ class InsightsService {
 	 */
 	private function annualRow(array $rows): ?array {
 		foreach ($rows as $row) {
-			if ($row['typeKey'] === self::ANNUAL_KEY) {
+			if ($row['typeKey'] === LeaveType::ANNUAL_KEY) {
 				return $row;
 			}
 		}

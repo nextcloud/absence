@@ -17,6 +17,7 @@ use OCA\Absence\Db\HolidayMapper;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -28,6 +29,8 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
  * `DE-BY` gets the `DE-BY`, `DE` and `*` days.
  */
 class HolidayService {
+	use TTransactional;
+
 	public const EVERYWHERE = '*';
 	// Must stay within the column lengths in Version1000Date20260710000000.
 	private const MAX_LABEL_LENGTH = 128;
@@ -246,8 +249,7 @@ class HolidayService {
 	 */
 	public function import(string $json, ?string $actor = null): array {
 		$plan = $this->plan($json);
-		$this->db->beginTransaction();
-		try {
+		$this->atomic(function () use ($plan, $actor): void {
 			foreach ($plan['new'] as $entry) {
 				$holiday = new Holiday();
 				$holiday->setDate($entry['date']);
@@ -257,11 +259,7 @@ class HolidayService {
 				$holiday->setCreatedBy($actor);
 				$this->mapper->insert($holiday);
 			}
-			$this->db->commit();
-		} catch (\Throwable $e) {
-			$this->db->rollBack();
-			throw $e;
-		}
+		}, $this->db);
 		if ($plan['new'] !== []) {
 			$this->record(HolidayChange::IMPORTED, ['count' => count($plan['new'])], $actor);
 		}

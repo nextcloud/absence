@@ -146,10 +146,23 @@ class NotifierTest extends TestCase {
 		$this->prepare(NotificationService::SUBJECT_CARRYOVER_EXPIRING, ['days' => 2.5, 'date' => '2032-03-31']);
 		self::assertSame('2.5 carried-over days expire on 2032-03-31.', $this->parsedSubject);
 		self::assertSame('Leave that starts on or before that date uses them up first.', $this->parsedMessage);
+		self::assertSame('https://cloud.example/apps/absence/#/my', $this->link);
 		self::assertSame([], $this->actions);
 
 		$this->prepare(NotificationService::SUBJECT_CARRYOVER_EXPIRING, ['days' => 1, 'date' => '2032-03-31']);
 		self::assertSame('1 carried-over day expires on 2032-03-31.', $this->parsedSubject);
+	}
+
+	public function testTheRegionReminderOpensTheProfile(): void {
+		$this->prepare(NotificationService::SUBJECT_MISSING_REGION, []);
+		self::assertSame('Please set your public holiday region code', $this->parsedSubject);
+		self::assertSame('HR asks you to set it on your profile: it decides which public holidays are days off for you.', $this->parsedMessage);
+		self::assertSame('https://cloud.example/apps/absence/#/profile', $this->link);
+
+		$this->prepare(NotificationService::SUBJECT_MISSING_REGION, ['code' => 'DE', 'example' => 'DE-BY']);
+		self::assertSame('Please complete your public holiday region code', $this->parsedSubject);
+		self::assertSame('HR asks you to add your region on your profile: DE has regional public holidays, so a code like DE-BY decides which days are off for you.', $this->parsedMessage);
+		self::assertSame([], $this->actions);
 	}
 
 	public function testShortNoticeSaysSoInTheSubjectLine(): void {

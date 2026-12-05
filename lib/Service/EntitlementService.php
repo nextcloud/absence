@@ -13,11 +13,13 @@ use OCA\Absence\Db\EntitlementEvent;
 use OCA\Absence\Db\EntitlementEventMapper;
 use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use Psr\Log\LoggerInterface;
@@ -28,6 +30,8 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type CarryOverRuleValues from ConfigService
  */
 class EntitlementService {
+	use TTransactional;
+
 	public function __construct(
 		private EntitlementMapper $entitlementMapper,
 		private EntitlementEventMapper $eventMapper,
@@ -89,8 +93,7 @@ class EntitlementService {
 		}
 
 		// One transaction: the figures and their history are saved together or not at all.
-		$this->db->beginTransaction();
-		try {
+		[$ent, $changes] = $this->atomic(function () use ($actorUid, $id, $data, $note, $delta): array {
 			if ($delta !== 0.0) {
 				// A correction on top of whatever corrections came before, so "+2" and a
 				// later "-2" cancel. Added by the database, not to a value read earlier:
@@ -125,12 +128,8 @@ class EntitlementService {
 			$ent->setUpdatedAt($this->clock->now());
 			$ent = $this->entitlementMapper->update($ent);
 
-			$changes = $this->recordChanges($actorUid, $ent, $before, $note);
-			$this->db->commit();
-		} catch (\Throwable $e) {
-			$this->db->rollBack();
-			throw $e;
-		}
+			return [$ent, $this->recordChanges($actorUid, $ent, $before, $note)];
+		}, $this->db);
 
 		$this->activity->publish(ActivityPublisher::SUBJECT_BALANCE_ADJUSTED, [
 			'employee' => $ent->getEmployeeUid(),
@@ -188,10 +187,9 @@ class EntitlementService {
 		$this->validator->assertYear($year);
 		$this->validator->assertFigures(['baseDays' => $baseDays]);
 		$this->assertCountingType($typeId);
-		$count = 0;
-		$ownSkipped = false;
-		$this->db->beginTransaction();
-		try {
+		[$count, $ownSkipped] = $this->atomic(function () use ($actorUid, $year, $typeId, $baseDays, $group): array {
+			$count = 0;
+			$ownSkipped = false;
 			foreach ($this->targetUids($group) as $uid) {
 				if ($uid === $actorUid) {
 					$ownSkipped = true;
@@ -209,11 +207,8 @@ class EntitlementService {
 				$this->recordChanges($actorUid, $ent, $before, '');
 				$count++;
 			}
-			$this->db->commit();
-		} catch (\Throwable $e) {
-			$this->db->rollBack();
-			throw $e;
-		}
+			return [$count, $ownSkipped];
+		}, $this->db);
 		$this->logger->info('Absence action: entitlement_bulk_set', [
 			'app' => 'absence',
 			'action' => 'entitlement_bulk_set',
@@ -273,8 +268,7 @@ class EntitlementService {
 		$note = $this->l->t('Default entitlement changed from %1$s to %2$s days', [$this->days($from), $this->days($to)]);
 		$onDefault = $this->onDefault($from);
 		$rows = array_values(array_filter($onDefault, static fn (Entitlement $ent): bool => $ent->getEmployeeUid() !== $actorUid));
-		$this->db->beginTransaction();
-		try {
+		$this->atomic(function () use ($actorUid, $rows, $to, $note): void {
 			foreach ($rows as $ent) {
 				$before = [
 					EntitlementEvent::FIELD_BASE_DAYS => $ent->getBaseDays(),
@@ -285,11 +279,7 @@ class EntitlementService {
 				$ent->setUpdatedAt($this->clock->now());
 				$this->recordChanges($actorUid, $this->entitlementMapper->update($ent), $before, $note);
 			}
-			$this->db->commit();
-		} catch (\Throwable $e) {
-			$this->db->rollBack();
-			throw $e;
-		}
+		}, $this->db);
 		$this->logger->info('Absence action: entitlement_default_applied', [
 			'app' => 'absence',
 			'action' => 'entitlement_default_applied',
@@ -467,7 +457,7 @@ class EntitlementService {
 
 	private function annualTypeId(): ?int {
 		foreach ($this->leaveTypeMapper->findAll() as $type) {
-			if ($type->getKey() === 'annual' && $type->getCountsAgainstBalance()) {
+			if ($type->getKey() === LeaveType::ANNUAL_KEY && $type->getCountsAgainstBalance()) {
 				return (int)$type->getId();
 			}
 		}

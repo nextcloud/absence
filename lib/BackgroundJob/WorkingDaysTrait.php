@@ -9,8 +9,9 @@ declare(strict_types=1);
 namespace OCA\Absence\BackgroundJob;
 
 /**
- * The escalation/reminder windows are configured in *working days* (§5.4). The app
- * has no holiday data (§7), so working days are approximated as Monday–Friday.
+ * The escalation/reminder windows are configured in *working days* (§5.4),
+ * counted company-wide as Monday to Friday: public holidays and each person's
+ * contract are left out.
  */
 trait WorkingDaysTrait {
 	private function addWorkingDays(\DateTimeImmutable $from, int $workingDays): \DateTimeImmutable {
