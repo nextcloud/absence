@@ -186,9 +186,8 @@ default). Only HR ever sees what they are.
 To the line manager and even in the employee's own app, such an absence is a
 neutral *"Absent"* — dates and status, no category, no notes. The team timeline
 and coverage warnings still count the absence (colleagues plan around the person
-being away, not the reason), the team calendar says *"Absent"* even when the
-admin chose to reveal ordinary leave types, and non-HR browsers never receive so
-much as the category names. Enforced by the API, not merely hidden in the UI.
+being away, not the reason), the team calendar says *"Absent"*, and non-HR
+browsers never receive so much as the category names. Enforced by the API, not merely hidden in the UI.
 
 ### Record absences directly
 
@@ -288,7 +287,7 @@ group, so on a fresh install an admin picks it first.
 | Expected notice period | 14 calendar days | Short-notice threshold; `0` switches it off |
 | CalDAV: personal events | on | Show approved leave in a read-only "My absences" calendar of the employee's own |
 | CalDAV: team calendar | on | A read-only calendar of everybody's approved leave for each employee and HR member |
-| Leave type for colleagues and other apps | neutral | Whether the team calendar, the who's-off timeline and other apps show colleagues *"Sick leave"* or *"Absent"*. HR-only types always read *"Absent"* |
+| Colleagues may see sick leave | on | Colleagues and other apps see leave as *"Vacation"*, *"Sick"* or *"Absent"*. Off: sick leave is *"Absent"* too, for everyone. On: each person decides on their profile |
 | Quote text in emails | on | Off: emails say what happened and link to the request; notifications keep a short preview |
 | Leave types | seeded | Add, edit, enable or disable types, with colours and flags |
 | Delete leave after | 0 (never) | Full years after a leave's last day; its comments, history and attachments go with it |
@@ -362,9 +361,10 @@ Built for a European works council to be comfortable with:
   included, sees a neutral absence (see *For HR*).
 - **Sensitive text stays sensitive.** Reasons and notes are never shown to peers. The
   nominated replacement is told the dates only — covering for someone does not come
-  with a right to read why they are away. Whether a colleague's leave *type* is
-  visible on the team calendar and the who's-off timeline is an admin decision, and
-  the default is a neutral *"Absent"*.
+  with a right to read why they are away. Colleagues see three words, never the
+  leave type: *"Vacation"*, *"Sick"* or *"Absent"*, on the team calendar, the
+  who's-off timeline, in the status and the out-of-office. Each person can hide their
+  sick leave as *"Absent"*, and the admin can do so for everyone.
 - **Managers read what they decide on.** For every type that isn't HR-only, sick
   leave included, the line manager sees the type and the reason of their reports'
   requests. Medical detail belongs in the HR-only categories.
@@ -399,8 +399,8 @@ Built for a European works council to be comfortable with:
 - **Rate limiting and input validation** on every create/edit endpoint.
 - **No surprise presence signals.** Approved leave sets the person's user status and
   out-of-office and keeps their days off out of their working hours; a status or
-  out-of-office they set themselves is never replaced, the out-of-office never says
-  "Sick", and you can switch all of it off on the Settings page.
+  out-of-office they set themselves is never replaced, both say only *"Vacation"*,
+  *"Sick"* or *"Absent"*, and you can switch all of it off on the Settings page.
 - **Correctness under concurrency.** Requests are written under a per-employee lock,
   so two edits racing each other cannot both be approved into an overlapping,
   double-counted absence.
@@ -437,7 +437,7 @@ Install from the Nextcloud App Store, or enable a checkout with:
 occ app:enable absence
 ```
 
-On install the app seeds four leave types — **Annual leave 🌴**, **Sick leave 🤒**,
+On install the app seeds four leave types: **Vacation 🌴**, **Sick leave 🤒**,
 **Unpaid leave 💸** and **Special leave 🕊️**.
 Then:
 

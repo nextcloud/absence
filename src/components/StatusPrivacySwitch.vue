@@ -2,7 +2,7 @@
   - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
   - SPDX-License-Identifier: AGPL-3.0-or-later
   -
-  - Whether the status Absence sets during sick leave says so (§10.1).
+  - Whether colleagues and other apps see the person's sick leave as "Sick" or "Absent" (§8).
 -->
 <template>
 	<NcCheckboxRadioSwitch
@@ -11,7 +11,8 @@
 		:loading="saving"
 		:disabled="saving"
 		@update:modelValue="store">
-		{{ t('absence', 'Show "Out of office" instead of "Sick" as my status') }}
+		{{ t('absence', 'Hide my sick leave from colleagues') }}
+		<span class="status-privacy__muted">{{ t('absence', '(they see "Absent" instead of "Sick" in my status, my out-of-office, the team timeline and the team calendar)') }}</span>
 	</NcCheckboxRadioSwitch>
 </template>
 
@@ -46,12 +47,18 @@ async function store(value: boolean) {
 	try {
 		const updated = await api.updatePersonalConfig({ sick_as_out_of_office: value })
 		on.value = updated.sickAsOutOfOffice
-		showSuccess(t('absence', 'Status privacy saved'))
+		showSuccess(t('absence', 'Sick leave privacy saved'))
 	} catch (e) {
 		on.value = props.saved
-		showError(serverMessage(e) || t('absence', 'Could not save the status privacy'))
+		showError(serverMessage(e) || t('absence', 'Could not save the sick leave privacy'))
 	} finally {
 		saving.value = false
 	}
 }
 </script>
+
+<style scoped lang="scss">
+.status-privacy__muted {
+	color: var(--color-text-maxcontrast);
+}
+</style>

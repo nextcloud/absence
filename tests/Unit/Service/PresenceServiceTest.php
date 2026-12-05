@@ -19,11 +19,13 @@ use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\OutOfOfficeSync;
 use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\UserStatusSync;
 use OCA\Absence\Service\WorkingHoursSync;
 use OCP\App\IAppManager;
+use OCP\Config\IUserConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,10 +39,12 @@ use Psr\Log\LoggerInterface;
  */
 class PresenceServiceTest extends TestCase {
 	private const TODAY = '2026-12-07';
-	private const TYPES = ['annual', 'sick', 'doctors_note', 'child_sick', 'work_prohibition', 'unpaid', 'special', 'maternity', 'parental'];
+	private const TYPES = ['annual', 'sick', 'doctors_note', 'child_sick', 'work_prohibition', 'unpaid', 'special', 'maternity', 'parental', 'family'];
+	private const CONFIDENTIAL = ['doctors_note', 'child_sick', 'work_prohibition', 'maternity', 'parental'];
 
 	private bool $enabled = true;
 	private bool $sickAsOutOfOffice = false;
+	private bool $colleaguesSeeSick = true;
 	private bool $active = true;
 	private bool $appEnabled = true;
 	private bool $accountEnabled = true;
@@ -69,21 +73,19 @@ class PresenceServiceTest extends TestCase {
 		$config = $this->createMock(ConfigService::class);
 		$config->method('isPresenceSyncEnabled')->willReturnCallback(fn (): bool => $this->enabled);
 		$config->method('isSickShownAsOutOfOffice')->willReturnCallback(fn (): bool => $this->sickAsOutOfOffice);
+		$config->method('colleaguesSeeSickLeave')->willReturnCallback(fn (): bool => $this->colleaguesSeeSick);
 
 		$this->requests = $this->createMock(LeaveRequestMapper::class);
 		$this->requests->method('findInForceForEmployee')->willReturnCallback(fn (): array => $this->leave);
 		$this->requests->method('findInForceBetween')->willReturnCallback(fn (): array => $this->leave);
 
 		$types = $this->createMock(LeaveTypeMapper::class);
-		$types->method('findAll')->willReturnCallback(static function (): array {
-			$all = [];
-			foreach (self::TYPES as $index => $key) {
-				$type = new LeaveType();
-				$type->setId($index + 1);
-				$type->setKey($key);
-				$all[] = $type;
-			}
-			return $all;
+		$types->method('find')->willReturnCallback(static function (int $id): LeaveType {
+			$type = new LeaveType();
+			$type->setId($id);
+			$type->setKey(self::TYPES[$id - 1]);
+			$type->setHrOnly(in_array(self::TYPES[$id - 1], self::CONFIDENTIAL, true));
+			return $type;
 		});
 
 		$presences = $this->createMock(PresenceMapper::class);
@@ -134,7 +136,7 @@ class PresenceServiceTest extends TestCase {
 		$periods = $this->createMock(ContractPeriodMapper::class);
 		$periods->method('findEmployeeUids')->willReturnCallback(fn (): array => array_keys($this->weekdays));
 
-		$this->service = new PresenceService($config, $this->requests, $types, $presences, $directory, $apps, $users, $clock, $this->userStatus, $outOfOffice, $workingHours, $employees, $periods, $this->logger);
+		$this->service = new PresenceService($config, $this->requests, new LeaveVisibility($types, $config, $this->createMock(IUserConfig::class)), $presences, $directory, $apps, $users, $clock, $this->userStatus, $outOfOffice, $workingHours, $employees, $periods, $this->logger);
 	}
 
 	/** @return array<string, array{string, string}> */
@@ -142,11 +144,12 @@ class PresenceServiceTest extends TestCase {
 		return [
 			'annual leave is a vacation' => ['annual', UserStatusSync::VACATIONING],
 			'sick leave is sick' => ['sick', UserStatusSync::SICK_LEAVE],
-			'a doctor\'s note is sick' => ['doctors_note', UserStatusSync::SICK_LEAVE],
-			'a sick child is sick' => ['child_sick', UserStatusSync::SICK_LEAVE],
-			'a work prohibition is sick' => ['work_prohibition', UserStatusSync::SICK_LEAVE],
+			'a doctor\'s note is out of office' => ['doctors_note', UserStatusSync::OUT_OF_OFFICE],
+			'a sick child is out of office' => ['child_sick', UserStatusSync::OUT_OF_OFFICE],
+			'a work prohibition is out of office' => ['work_prohibition', UserStatusSync::OUT_OF_OFFICE],
 			'unpaid leave is out of office' => ['unpaid', UserStatusSync::OUT_OF_OFFICE],
 			'special leave is out of office' => ['special', UserStatusSync::OUT_OF_OFFICE],
+			'family leave is out of office' => ['family', UserStatusSync::OUT_OF_OFFICE],
 			'confidential leave is out of office' => ['maternity', UserStatusSync::OUT_OF_OFFICE],
 		];
 	}
@@ -160,9 +163,19 @@ class PresenceServiceTest extends TestCase {
 		self::assertSame([['robin', null, $status]], $this->synced);
 	}
 
-	public function testSickLeaveShowsAsOutOfOfficeWhenThePersonChoseIt(): void {
+	public function testSickLeaveShowsAsOutOfOfficeWhenThePersonHidesIt(): void {
 		$this->sickAsOutOfOffice = true;
-		$this->leave = [$this->request('doctors_note', '2026-12-01', '2026-12-07')];
+		$this->leave = [$this->request('sick', '2026-12-01', '2026-12-07')];
+
+		$this->service->reconcile('robin');
+
+		self::assertSame([['robin', null, UserStatusSync::OUT_OF_OFFICE]], $this->synced);
+		self::assertSame([['robin', '2026-12-01', UserStatusSync::OUT_OF_OFFICE]], $this->outOfOffice);
+	}
+
+	public function testSickLeaveShowsAsOutOfOfficeWhenTheAdminKeepsItFromColleagues(): void {
+		$this->colleaguesSeeSick = false;
+		$this->leave = [$this->request('sick', '2026-12-01', '2026-12-07')];
 
 		$this->service->reconcile('robin');
 

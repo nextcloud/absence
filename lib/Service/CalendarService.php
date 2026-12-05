@@ -31,6 +31,7 @@ class CalendarService {
 
 	public function __construct(
 		private ConfigService $config,
+		private LeaveVisibility $visibility,
 		private LeaveRequestMapper $requestMapper,
 		private LeaveTypeMapper $leaveTypeMapper,
 		private IUserManager $userManager,
@@ -101,6 +102,9 @@ class CalendarService {
 	 * event per leave in force of an employee that overlaps the previous, the
 	 * current or the next year, and a weekly one for the weekdays someone does
 	 * not work. They are transparent, so they never make the viewer busy.
+	 * Leave reads "Name · Vacation", "Name · Sick" or "Name · Absent"
+	 * ({@see LeaveVisibility}) for every viewer: the calendar is shared and
+	 * synced as a whole.
 	 *
 	 * @return array<string, array{ics: string, lastModified: int|null}>
 	 */
@@ -112,7 +116,7 @@ class CalendarService {
 		$requests = $this->requestMapper->findInForceBetween(($year - 1) . '-01-01', ($year + 1) . '-12-31');
 		$names = $this->employees->activeDisplayNames();
 		$l = $this->personalL10n($uid);
-		$reveal = $this->config->getSharedCalendarVisibility() === ConfigService::VISIBILITY_REVEAL;
+		$shownAs = $this->visibility->shownAsAll($requests);
 		$events = $this->daysOffEvents($names, ($year - 1) . '-01-01', ($year + 1) . '-12-31', $l);
 		foreach ($requests as $request) {
 			$name = $names[$request->getEmployeeUid()] ?? null;
@@ -121,7 +125,7 @@ class CalendarService {
 			}
 			$eventUid = 'absence-team-' . $request->getId();
 			$events[$eventUid . '.ics'] = [
-				'ics' => $this->buildIcs($request, $eventUid, $this->teamTitle($request, $name, $l, $reveal), 'TRANSPARENT'),
+				'ics' => $this->buildIcs($request, $eventUid, $name . ' · ' . LeaveVisibility::label($shownAs[(int)$request->getId()], $l), 'TRANSPARENT'),
 				'lastModified' => $request->getUpdatedAt()?->getTimestamp(),
 			];
 		}
@@ -209,17 +213,6 @@ class CalendarService {
 			return $l->t('Absence');
 		}
 		return $this->typeLabel($request, $l) . ' · Absence';
-	}
-
-	/**
-	 * "Name · Absent", or "Name · <type>" when the admin chose to reveal the
-	 * type. The setting does not extend to confidential types (§5.7).
-	 */
-	private function teamTitle(LeaveRequest $request, string $name, \OCP\IL10N $l, bool $reveal): string {
-		if ($reveal && !$this->isHrOnly($request)) {
-			return $name . ' · ' . $this->typeLabel($request, $l);
-		}
-		return $name . ' · ' . $l->t('Absent');
 	}
 
 	private function isHrOnly(LeaveRequest $request): bool {

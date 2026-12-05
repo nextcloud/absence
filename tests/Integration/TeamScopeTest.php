@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Tests\Integration;
 
-use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Controller\CalendarController;
 use OCA\Absence\Controller\CoverageController;
 use OCA\Absence\Db\LeaveRequest;
@@ -20,11 +19,11 @@ use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\HolidayService;
+use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Service\PermissionService;
 use OCP\Config\IUserConfig;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IRequest;
@@ -48,7 +47,6 @@ class TeamScopeTest extends TestCase {
 	private const TYPE_KEY = 'itest-team';
 
 	private int $typeId = 0;
-	private string $visibilityBefore = '';
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -59,9 +57,6 @@ class TeamScopeTest extends TestCase {
 		$users->get(self::MANAGER)->setManagerUids([self::BOSS]);
 		$users->get(self::ALICE)->setManagerUids([self::MANAGER]);
 		$users->get(self::BOB)->setManagerUids([self::MANAGER]);
-
-		$this->visibilityBefore = Server::get(ConfigService::class)->getSharedCalendarVisibility();
-		Server::get(IAppConfig::class)->setValueString(ConfigService::APP_ID, ConfigLexicon::KEY_SHARED_VISIBILITY, ConfigService::VISIBILITY_NEUTRAL);
 
 		$type = new LeaveType();
 		$type->setKey(self::TYPE_KEY);
@@ -85,7 +80,6 @@ class TeamScopeTest extends TestCase {
 		foreach (self::USERS as $uid) {
 			Server::get(IUserManager::class)->get($uid)?->delete();
 		}
-		Server::get(IAppConfig::class)->setValueString(ConfigService::APP_ID, ConfigLexicon::KEY_SHARED_VISIBILITY, $this->visibilityBefore);
 		parent::tearDown();
 	}
 
@@ -94,7 +88,7 @@ class TeamScopeTest extends TestCase {
 
 		self::assertSame([self::BOB, self::MANAGER], $this->people($events));
 		$managerEvent = array_values(array_filter($events, static fn (array $event): bool => $event['employeeUid'] === self::MANAGER))[0];
-		self::assertNull($managerEvent['typeId'], 'the manager\'s leave type follows the neutral policy');
+		self::assertSame([null, 'absent'], [$managerEvent['typeId'], $managerEvent['shownAs']], 'the manager\'s leave reads like a colleague\'s');
 	}
 
 	public function testAManagerStillSeesTheirReportsAndNotTheirOwnManager(): void {
@@ -161,6 +155,6 @@ class TeamScopeTest extends TestCase {
 		$permission = new PermissionService(Server::get(IGroupManager::class), $resolver, Server::get(ConfigService::class),
 			Server::get(LeaveTypeMapper::class), $l, Server::get(LoggerInterface::class), $directory);
 		return new CoverageService(Server::get(LeaveRequestMapper::class), Server::get(LeaveTypeMapper::class), $resolver, $permission,
-			Server::get(ConfigService::class), $directory, Server::get(IUserManager::class), $l);
+			Server::get(ConfigService::class), Server::get(LeaveVisibility::class), $directory, Server::get(IUserManager::class), $l);
 	}
 }

@@ -245,7 +245,7 @@ Configurable leave types. Seeded with defaults on install; HR/admin can add/edit
 
 | key | label | counts_against_balance | requires_approval | requires_note | requires_replacement | employee_requestable |
 |-----|-------|------------------------|-------------------|---------------|----------------------|----------------------|
-| `annual` | Annual leave | true | true | false | true | true |
+| `annual` | Vacation | true | true | false | true | true |
 | `sick` | Sick leave | false | false | false | false | **false** (HR-recorded) |
 | `unpaid` | Unpaid leave | false | true | false | true | true |
 | `special` | Special leave | false | true | false | true | true |
@@ -265,9 +265,13 @@ from in the Record absence dialog (§5.7):
 
 `family` (*Family leave*, 👪) is the second parent and takes sick leave's flags:
 HR-recorded, no approval, no note, no replacement, not against the balance, and
-not `hr_only`, so others see "Family leave" where they would see "Sick leave".
-These seven are added idempotently on update too (`SeedConfidentialLeaveTypes`),
+not `hr_only`, so the person and their manager see "Family leave" where they
+would see "Sick leave"; colleagues see "Absent" (§8). These seven are added idempotently on update too (`SeedConfidentialLeaveTypes`),
 so existing installations receive them without touching HR customisations.
+
+The `annual` type was seeded as "Annual leave" until 1.0.0-beta.11; the
+`Version1030…` migration renames it "Vacation", the word colleagues see for it
+(§8), where it still has that name. A name HR chose stays.
 
 The parent is no column: `LeaveType::getParentKey()` maps the seeded keys above,
 any other `hr_only` type HR adds sits under `sick`, and a type that is not
@@ -741,9 +745,8 @@ Rules, enforced server-side at every surface:
   dates and status, no type, no reason, no notes, no comments, no history, and
   not who recorded it (`decidedBy` is null, so no `decidedByName` either).
   Withholding happens at serialization (`typeId` is nulled; the client already
-  renders a null type as "Absent"), in the coverage/timeline feeds (where the
-  admin's "reveal" visibility setting deliberately does not extend to these
-  types), in balance rows, in the dashboard widget, and in both CalDAV event
+  renders a null type as "Absent"), in the coverage/timeline feeds (where
+  colleagues see "Absent" too, §8), in balance rows, in the dashboard widget, and in both CalDAV event
   titles (a personal calendar can be shared, so even the employee's own event
   says only "Absence"). On the profile page (§15.2) a confidential absence is
   neither the next leave nor part of the sick days, and when sick leave itself
@@ -1222,22 +1225,40 @@ admins' to fill, so they remind nobody.
     sees a person on the timeline sees these days, and so can tell where that
     person's public holidays come from. People without a code get the days that apply
     everywhere.
-  - **Whose leave type is shown.** The type travels with an event when the admin set
-    the shared-calendar visibility to `reveal`, or when the viewer is somebody who
-    could open that request and read the type off it anyway — its owner, their line
-    manager, or HR (§2, `canView`). Everyone else gets `typeId: null` and the client
-    labels the absence generically: on the timeline a plain grey bar with no icon,
-    "Absent" in its accessible label and an "Absent" legend entry, so colour is not
-    the only cue. With no viewer the type is withheld from all (fail-closed).
-    - The policy protects a *colleague's* privacy — a peer must not learn that
-      somebody is on sick leave. It is not a restriction on HR, who record sick
-      leave, nor on the line manager who approved the absence, and withholding it
-      from them only degraded their own view: with no type to label the absence,
-      the client fell back to a generic marker, so an HR timeline of sick
-      colleagues read as a row of public holidays.
-    - The generic marker must be **neutral about the reason**. Withholding why
-      somebody is away and then implying a cheerful reason is worse than either
-      revealing it or saying nothing.
+  - **What colleagues see: three words.** Every event carries `shownAs`, what
+    colleagues and other apps see of the leave, whatever its type:
+    - `vacation` ("Vacation") for the type keyed `annual`;
+    - `sick` ("Sick") for the type keyed `sick` itself, while the admin lets
+      colleagues see sick leave (§12) and the person does not hide theirs on their
+      profile (user config `sick_as_out_of_office`, §15.2);
+    - `absent` ("Absent") for everything else: the categories of sick leave
+      (`doctors_note`, `child_sick`, `work_prohibition`), family leave and its
+      categories, unpaid and special leave, every confidential type (§5.7) and every
+      type HR adds.
+
+    The rule lives in `LeaveVisibility` and applies everywhere colleagues or other
+    apps look: the timeline, the team calendar (§10), the user status and the
+    out-of-office (§10.1), and `IAbsenceProvider` with its event (§14b). The switch
+    and the toggle can only hide more: nothing reveals another type to colleagues.
+  - **Whose leave type is shown.** The type itself (`typeId`) travels with an event
+    only to somebody who could open that request and read the type off it anyway:
+    its owner, their line manager, or HR (§2, `canView`), and a confidential type to
+    HR alone (§5.7). Everyone else gets `typeId: null` and the client draws
+    `shownAs`: "Vacation" in the colour and emoji of the `annual` type, "Sick" in
+    those of the `sick` type, and "Absent" as a plain grey bar with no icon, each
+    with its word in the accessible label and in the legend, so colour is not the
+    only cue. With no viewer the type is withheld from all (fail-closed). Who hides
+    their sick leave is read in one query per feed, and only when somebody in it is
+    off sick.
+    - The rule protects a *colleague's* privacy: a peer learns that somebody is on
+      vacation, off sick or away, never why beyond that. It is not a restriction on
+      HR, who record sick leave, nor on the line manager who approved the absence,
+      and withholding the type from them only degraded their own view: with no type
+      to label the absence, the client fell back to a generic marker, so an HR
+      timeline of sick colleagues read as a row of public holidays.
+    - "Absent" must be **neutral about the reason**. Withholding why somebody is
+      away and then implying a cheerful reason is worse than either revealing it or
+      saying nothing.
 - **Conflict warning:** when a manager reviews a request, compute the maximum number
   of concurrently-absent members of the employee's current team on any day in the
   requested range. If it meets or exceeds a configurable threshold (admin setting
@@ -1268,8 +1289,8 @@ admins' to fill, so they remind nobody.
   - Shown only for one's *own* leave. The endpoint answers for the caller's team, so
     HR recording an absence for somebody else would otherwise be shown the wrong
     team's names, and no hint beats a misleading one.
-  - Leave *types* are neutralised by the same shared-calendar visibility policy that
-    governs the timeline — a colleague's sick leave does not become visible because
+  - Leave *types* are withheld by the same rule as on the timeline, and the note
+    names people only: a colleague's sick leave does not become visible because
     somebody opened the booking form.
 - Provide an API endpoint to query overlaps for a date range + scope (team/company).
 
@@ -1354,8 +1375,9 @@ refused.
      calendar year of the server (§3.9), from January 1 of last year to December 31
      of next year: the leave colleagues plan around, next year's bookings included,
      without the calendar becoming everybody's absence history. Titles read
-     "Name · Absent", or "Name · <type>" when the admin reveals the type (§12), never
-     with a confidential type (§5.7), in the viewer's language. It also shows the
+     "Name · Vacation", "Name · Sick" or "Name · Absent" (§8), in the viewer's
+     language, for every viewer, HR and managers included: the calendar is shared
+     and synced as a whole, and its events are the same for all but the language. It also shows the
      weekdays, Monday to Friday, someone's contract period leaves out (§6.4), as
      "Name · Non-working day": one all-day event per period, repeating weekly
      (`RRULE:FREQ=WEEKLY;BYDAY=…`) from the period's first day in the window to the
@@ -1405,11 +1427,11 @@ out-of-office in *Settings > Availability*, and their working hours there.
 accepted) covers today, the person's user status shows it, with a predefined status
 of the `user_status` app and the status *Do not disturb*:
 
-| Leave type (key) | Status |
-|------------------|--------|
-| `annual` | 🌴 Vacationing (`vacationing`) |
-| `sick` and its confidential kinds `doctors_note`, `child_sick`, `work_prohibition` | 🤒 Out sick (`sick-leave`), or 🛑 Out of office when the person chose that |
-| every other type, the confidential ones included | 🛑 Out of office (`out-of-office`) |
+| What colleagues see (§8) | Status |
+|--------------------------|--------|
+| Vacation (`annual`) | 🌴 Vacationing (`vacationing`) |
+| Sick (`sick` itself, unless the admin or the person hides it) | 🤒 Out sick (`sick-leave`) |
+| Absent (everything else: hidden sick leave, its categories, family leave, confidential and other types) | 🛑 Out of office (`out-of-office`) |
 
 - **Days** are the person's own: from 00:00 on the first day to the end of the last,
   in the timezone they set (`core`/`timezone`), else the server's
@@ -1432,18 +1454,22 @@ of the `user_status` app and the status *Do not disturb*:
   before or one they just picked, and stays. `IUserStatus` tells neither the message id nor who
   set a status, so this reads `user_status`'s own `StatusService` from the container;
   without it the status is left as it is.
-- **Privacy:** on their own profile (§15.2) the person can switch on *Show "Out of
-  office" instead of "Sick" as my status* (user config `sick_as_out_of_office`, off by
-  default). It applies at once. The out-of-office below never says "Sick" either way.
+- **Privacy:** on their own profile (§15.2) the person can switch on *Hide my sick
+  leave from colleagues* (user config `sick_as_out_of_office`, off by default), and
+  the admin can keep sick leave from colleagues altogether (§12). Either way their
+  sick leave is "Absent" here as everywhere colleagues look (§8). The person's own
+  choice applies at once; the admin's within 15 minutes, with the next run of the
+  job.
 
 **Out-of-office.** The leave in force covering today, else the one starting
 tomorrow, is the person's out-of-office (the one of *Settings > Availability* that Mail, Talk and the
-user status follow): its first and last day, the short status *Vacations* for annual
-leave and *Out of office* for everything else, sick leave included (the automatic
-replies of Mail can carry it outside the company), and the message "I'm out of office until <last day>."
-followed by "Please contact <name> instead." when the leave has a replacement, who
-is also set as the replacement. Both are in the person's language, the date in their
-locale. Neither names the leave type. The day after the last, the next leave takes
+user status follow): its first and last day, the short status that says what
+colleagues see (§8), *Vacation*, *Sick* or *Absent*, and the message "I'm out of
+office until <last day>." followed by "Please contact <name> instead." when the leave
+has a replacement, who is also set as the replacement. Both are in the person's
+language, the date in their locale. The message names no leave type. The automatic
+replies of Mail can carry the short status outside the company: whoever does not
+want "Sick" there hides their sick leave on their profile. The day after the last, the next leave takes
 its place, or it goes.
 
 - Nextcloud keeps one out-of-office per person, so the leave takes it only from the
@@ -1674,7 +1700,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Approvals | Expected notice period | 14 calendar days | Short-notice threshold (§8); `0` disables. |
 | Calendar | CalDAV: personal read-only "My absences" calendar | true | §10. |
 | Calendar | CalDAV: read-only team calendar of each employee and HR member | true | §10. |
-| Calendar | Show colleagues and other apps the leave type | off (neutral) | Reveal type vs "Absent" on the team calendar, the who's-off timeline and coverage (§8), and to other apps (§14b). Works with the team calendar off too. |
+| What colleagues see | Colleagues may see sick leave | true | Colleagues and other apps see leave as "Vacation", "Sick" or "Absent" (§8): on the timeline, the team calendar, in the status and out-of-office, and through `IAbsenceProvider` (§14b). On: each person decides on their profile whether their sick leave shows as "Sick". Off: it is "Absent" for everyone, and the profile switch is hidden. It can only hide: no setting shows colleagues any other type. `colleagues_see_sick_leave`; it replaced `shared_calendar_visibility` (neutral/reveal) in 1.0.0-beta.12: the upgrade (`Version1029…`) turns it on where types were revealed and off where they were not, the old default, and deletes the old key. A new install starts with it on. |
 | Status and out-of-office | Set the status and out-of-office of people on leave | true | §10.1, with their contract days in their working hours. Off: nothing new is set, and the next run of the job (within 15 minutes) reverts the statuses and removes the out-of-office the app set, as they would otherwise stay after the leave. Working hours stay as they are. |
 | Emails | Quote reasons and comments in emails | true | §11. Off: a mail says what happened and links to the request; notifications keep their preview. |
 | Public holidays | Everyone can add and edit public holidays | off | §7.2. Importing a whole list stays with HR. Each switch is also written to the public holiday history. |
@@ -1692,8 +1718,8 @@ leave and drop out of balances, reports and timelines, but their data is kept; p
 joining start with the default vacation days. The user types the group name to
 confirm ("Change group").
 
-There are no personal settings pages: the region code and the status privacy
-(§10.1) are set on the profile page (§15.2) and the working weekdays come from the
+There are no personal settings pages: the region code and whether their sick leave
+is hidden from colleagues (§8) are set on the profile page (§15.2) and the working weekdays come from the
 contract HR keeps (§6.4). Notification preferences defer to the global Nextcloud
 notification settings.
 
@@ -1945,7 +1971,7 @@ not HTTP:
 - **`OCA\Absence\Event\LeaveRequestChangedEvent`** carries the history action (§3.7)
   and the request as an `OCA\Absence\Api\Absence`: id, user, first and last day,
   working days, status (`approved` for APPROVED and WITHDRAWAL_PENDING, `pending` for
-  PENDING and ESCALATED, `closed` once rejected or cancelled), type key and label, plus
+  PENDING and ESCALATED, `closed` once rejected or cancelled), type key and label (below), plus
   `getPreviousAbsence()` with the old dates and type after an edit. It is dispatched after the
   transaction commits, never for a rolled-back change, and not for comments or for
   leave brought in by the leave import (§6.5). Deleting a
@@ -1970,12 +1996,14 @@ not HTTP:
   admin audit log with the app and the people. It is for apps that share work by
   working time, like shifts: 60% over three days and 100% over three days look the
   same in the availability.
-- **The type follows the shared-calendar visibility (§8, §12):** the type key and label
-  are only set when the admin chose `reveal` and the type is not `hr_only` (§5.7).
-  Otherwise both are null in the change event, and
-  a consumer learns the dates and nothing else. Consumers show such an absence as a
-  neutral "Absent". Other apps show their own users what they get here, so they get
-  no more than a colleague sees on the shared calendar.
+- **The type is named as colleagues see it (§8):** `typeKey` `annual` with its label
+  is "Vacation", `sick` with its label is "Sick", and null for both is "Absent": sick
+  leave the admin or the person hides, and every other type, confidential or not.
+  A consumer then learns the dates and nothing else, and shows a neutral "Absent".
+  Other apps show their own users what they get here, so they get no more than a
+  colleague sees on the team calendar. The shape of `Absence` did not change in
+  1.0.0-beta.12; until then an admin setting named every type but the confidential
+  ones, or none.
 
 ---
 
@@ -2140,7 +2168,9 @@ NcContent(app-name="absence")
 - **Team / Who's off** — a **Gantt-style month timeline** (`TeamTimeline`, §15.7):
   a sticky avatar rail with continuous rounded leave **pills** (colored by type, hatched
   while pending), weekend shading, each person's public holidays, a "today" line, month navigation + a "Today" jump,
-  and a legend. Every day of the month fits the width; when a day column would get
+  and a legend. A colleague's leave reads "Vacation", "Sick" or "Absent" (§8), in the
+  colours of the `annual` and `sick` types and neutral grey; the legend lists each
+  once, after the types on show. Every day of the month fits the width; when a day column would get
   narrower than 24 px the day area scrolls sideways and the name rail stays in place.
   `scope="team"` for managers and employees (an employee's team includes their own
   manager, §8), `scope="company"` for HR. With
@@ -2184,8 +2214,8 @@ NcContent(app-name="absence")
   `GET /api/v1/holidays/applying`. Then their region code
   (editable by the person: *Save* first shows the change dialog of §7.2), the number of
   public holidays this year and the next ones with a link to the list, on one's own
-  profile while the app sets statuses a *Status and out-of-office* card with the switch
-  of §10.1, the
+  profile while the admin lets colleagues see sick leave a *What colleagues see* card
+  with the switch *Hide my sick leave from colleagues* (§8, §10.1), the
   contract (§6.4: read-only, editable by HR; the "Since" line of today's working pattern is
   left out when it began on the start date, and the note says who sees it, "you, your
   manager and HR" on one's own profile), the carry-over rule (§6.2: the person's own or
@@ -2344,11 +2374,12 @@ under `prefers-reduced-motion: reduce`.
 - Strict server-side authorization on every endpoint via a central `PermissionService`
   (is-owner / is-manager-of / is-HR / is-admin).
 - An employee may only read their own data; a manager only their reports; HR all.
-- Sick-leave reasons/notes are sensitive: never expose reason/note text to peers;
-  restrict shared-calendar titles per the type-visibility setting (§10/§12).
-- The status and out-of-office set during leave (§10.1) never name a leave type beyond
-  vacation, sick and out of office, and the person decides whether sick leave shows as
-  sick.
+- Sick-leave reasons/notes are sensitive: never expose reason/note text to peers.
+- Colleagues and other apps see three words of anybody's leave, never its type:
+  "Vacation", "Sick" or "Absent" (§8), on the timeline, the team calendar, in the
+  status and the out-of-office (§10, §10.1) and through `IAbsenceProvider` (§14b).
+  Each person can hide their sick leave as "Absent", and the admin can do so for
+  everyone; nothing reveals more.
 - Attachments are encrypted at rest with the instance secret (§3.8), as
   server-side encryption does not reach appdata.
 - Full audit trail on three levels: per-request history (§3.7), the Activity feed,
@@ -2478,7 +2509,7 @@ mobile-tuned views.
 | Approval flow | Manager approves; HR escalation & override; HR handles no-manager cases |
 | Manager source | `IUser::getManagerUids()` — the NC 34 manager account field (denormalized per request); no `IAccountManager::PROPERTY_MANAGER` exists |
 | Leave types | Annual/paid, sick, unpaid, special (configurable; color + emoji icon; `employee_requestable` flag) |
-| Sick leave | HR-recorded (no approval, not self-requested); visible to employee/manager/HR and on the team calendar (§5.6) |
+| Sick leave | HR-recorded (no approval, not self-requested); visible to employee/manager/HR, and as "Sick" to colleagues unless the person or the admin hides it (§5.6, §8) |
 | Replacement | Mandatory for annual/unpaid/special (org-wide picker); replacement gets a push notification on approval and on cancellation (§5.1) |
 | Balances | Full tracking: entitlement, used, pending, remaining, available, carry-over |
 | Calendar | Nextcloud Calendar via CalDAV (personal + team), built from the leave on every read |
@@ -2488,6 +2519,7 @@ mobile-tuned views.
 | Coverage | Team overlap view + conflict warnings for managers |
 | Granularity | Whole dates and full days only, no half days (§3.3) |
 | HR reports | Per-employee balances, company trends/charts, CSV/Excel export, who's-off calendar |
+| What colleagues see | "Vacation", "Sick" or "Absent", never the leave type: timeline, team calendar, status, out-of-office, other apps (§8) |
 | Status and out-of-office | Leave in force sets the predefined user status and the Availability out-of-office (vacation, sick or out of office, naming the replacement), the contract days switch the working hours; the person's own status and out-of-office are kept; on by default, an admin switch (§10.1) |
 | Lifecycle | Full edit workflow (edit/cancel/withdraw with re-approval + balance restore) |
 | HR role | Configurable Nextcloud group (none until an admin chooses it) |
@@ -2583,9 +2615,9 @@ Recorded during the build so the spec matches the code:
   `RequestService` runs a transaction and dispatched after the outermost commit.
   The type first came for every type that wasn't `hr_only`, sick leave included,
   whatever the visibility setting, with a `confidential` flag on the HR-only ones. It
-  now follows the shared-calendar visibility (null unless `reveal`), and the flag is
-  gone: a breaking change for consumers of `Absence::$confidential` and of the type
-  under the neutral default.
+  then followed the shared-calendar visibility (null unless `reveal`), and the flag
+  went: a breaking change for consumers of `Absence::$confidential` and of the type
+  under the neutral default. It now names `annual` and `sick` only (§8, §14b).
 - **Public holidays are back as a hand-kept list** (§7.2). The removed feature computed
   working days from them; this one does not: a plain list per region code in the
   existing `absence_holidays` table (plus `created_by`/`updated_by`), with a JSON import
@@ -2756,8 +2788,9 @@ Recorded during the build so the spec matches the code:
   force now sets the person's predefined status and their out-of-office, and the
   contract's weekdays their working hours, on by default and switched off for the
   whole instance on the Settings page. The out-of-office and the working hours have no
-  public API to write them: the app uses the dav app's services. The confidential sick kinds show as *Out sick* like sick leave
-  itself, unless the person switches their status to *Out of office* on their profile.
+  public API to write them: the app uses the dav app's services. The confidential sick kinds first showed as *Out sick* like sick leave
+  itself, unless the person switched their status to *Out of office* on their profile;
+  they now show as *Out of office*, like everything colleagues see as "Absent" (§8).
 - **Family leave** (§3.2, §5.7): every confidential type used to be a category of
   sick leave, maternity and parental leave included. A seeded `family` type now
   holds maternity, parental and the new caregiver leave; doctor's note, child sick
@@ -2770,3 +2803,11 @@ Recorded during the build so the spec matches the code:
   figures, the reminder and the liability read each person's. The reminder keeps
   the company's once-a-year marker for everyone else and a per-person one for those
   with a rule of their own.
+- **Three words for colleagues** (§8, §12): an admin setting showed colleagues and
+  other apps every leave type but the confidential ones (`reveal`) or none
+  (`neutral`, "Absent"), and the person could only keep "Sick" out of their own
+  status. Colleagues now see "Vacation", "Sick" or "Absent" everywhere, the status
+  and the out-of-office included; the setting became whether colleagues may see
+  sick leave (`Version1029…`), and the person's switch hides their sick leave
+  everywhere colleagues look. The seeded `annual` type is called "Vacation"
+  (`Version1030…`).

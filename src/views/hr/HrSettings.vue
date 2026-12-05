@@ -173,6 +173,26 @@
 				</div>
 			</section>
 
+			<section id="settings-colleagues" class="settings">
+				<div class="settings__intro">
+					<h3 class="settings__title" tabindex="-1">
+						{{ t('absence', 'What colleagues see') }}
+						<SavedCheck :savedAt="savedAt.colleagues" />
+					</h3>
+					<p>{{ t('absence', 'Colleagues and other apps see vacation as "Vacation", sick leave as "Sick" and every other leave as "Absent": on the team timeline, the team calendar, in statuses and out-of-office. The person, their manager and HR see the leave type.') }}</p>
+				</div>
+				<div class="settings__fields settings__fields--stacked">
+					<NcCheckboxRadioSwitch
+						type="switch"
+						:modelValue="form.colleagues_see_sick_leave"
+						:disabled="saving"
+						@update:modelValue="(on: boolean) => save({ colleagues_see_sick_leave: on })">
+						{{ t('absence', 'Colleagues may see sick leave') }}
+						<span class="settings__muted">{{ t('absence', '(each person can still hide theirs on their profile; off shows "Absent" for everyone)') }}</span>
+					</NcCheckboxRadioSwitch>
+				</div>
+			</section>
+
 			<section id="settings-calendar" class="settings">
 				<div class="settings__intro">
 					<h3 class="settings__title" tabindex="-1">
@@ -195,14 +215,6 @@
 						@update:modelValue="(on: boolean) => save({ caldav_shared: on })">
 						{{ t('absence', 'Keep a shared team calendar') }}
 					</NcCheckboxRadioSwitch>
-					<NcCheckboxRadioSwitch
-						type="switch"
-						:modelValue="form.shared_calendar_visibility === 'reveal'"
-						:disabled="saving"
-						@update:modelValue="(on: boolean) => save({ shared_calendar_visibility: on ? 'reveal' : 'neutral' })">
-						{{ t('absence', 'Show colleagues and other apps the leave type') }}
-						<span class="settings__muted">{{ t('absence', '(otherwise "Absent")') }}</span>
-					</NcCheckboxRadioSwitch>
 				</div>
 			</section>
 
@@ -212,7 +224,7 @@
 						{{ t('absence', 'Status and out-of-office') }}
 						<SavedCheck :savedAt="savedAt.status" />
 					</h3>
-					<p>{{ t('absence', 'Approved leave sets each person\'s status from the first day to the last, in their time zone, and their out-of-office in Availability from the day before, naming their replacement. Their own status comes back afterwards, and an out-of-office they set themselves is never replaced. The days outside their contract are switched off in their working hours. Sick leave shows as sick in the status unless the person chooses "Out of office" on their profile; the out-of-office never says so.') }}</p>
+					<p>{{ t('absence', 'Approved leave sets each person\'s status from the first day to the last, in their time zone, and their out-of-office in Availability from the day before, naming their replacement. Their own status comes back afterwards, and an out-of-office they set themselves is never replaced. The days outside their contract are switched off in their working hours. Both say "Vacation", "Sick" or "Absent", like everything colleagues see.') }}</p>
 				</div>
 				<div class="settings__fields settings__fields--stacked">
 					<NcCheckboxRadioSwitch
@@ -477,7 +489,7 @@ const SECTION_OF: Record<SettingsKey, Section> = {
 	notice_period_days: 'approvals',
 	caldav_personal: 'calendar',
 	caldav_shared: 'calendar',
-	shared_calendar_visibility: 'calendar',
+	colleagues_see_sick_leave: 'colleagues',
 	mail_quote_text: 'emails',
 	presence_sync: 'status',
 	holidays_everyone_edits: 'holidays',
@@ -537,6 +549,7 @@ const sections: SectionLink[] = [
 	{ id: 'who', label: t('absence', 'Who is who') },
 	{ id: 'vacation', label: t('absence', 'Vacation') },
 	{ id: 'approvals', label: t('absence', 'Approvals') },
+	{ id: 'colleagues', label: t('absence', 'What colleagues see') },
 	{ id: 'calendar', label: t('absence', 'Calendar') },
 	{ id: 'status', label: t('absence', 'Status and out-of-office') },
 	{ id: 'emails', label: t('absence', 'Emails') },
