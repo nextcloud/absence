@@ -97,7 +97,7 @@
 					<ul v-if="detail.attachments && detail.attachments.length" class="attachments__list">
 						<li v-for="a in detail.attachments" :key="a.id" class="attachments__row">
 							<a
-								:href="attachmentUrl(a.id)"
+								:href="api.attachmentUrl(a.id)"
 								class="attachments__link"
 								target="_blank"
 								rel="noreferrer noopener">
@@ -461,15 +461,6 @@ onMounted(() => {
 })
 
 /**
- * Where an attachment is downloaded from.
- *
- * @param id the attachment's id
- */
-function attachmentUrl(id: number): string {
-	return api.attachmentUrl(id)
-}
-
-/**
  * Whether the viewer may remove an attachment: HR, or whoever uploaded it.
  *
  * @param a the attachment
@@ -650,7 +641,7 @@ function applyDecideIntent() {
  * @param value day count
  */
 function fmtDays(value: number): string {
-	const days = Math.round((Number(value) || 0) * 10) / 10
+	const days = Math.round(value * 10) / 10
 	return n('absence', '%n day', '%n days', days)
 }
 

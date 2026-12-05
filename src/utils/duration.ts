@@ -12,7 +12,7 @@ import { formatNumber } from './locale.ts'
  * @param h the hours, null when there is nothing to measure
  */
 export function formatHours(h: number | null): string {
-	if (h === null || h === undefined) {
+	if (h === null) {
 		return '–'
 	}
 	if (h < 1) {
