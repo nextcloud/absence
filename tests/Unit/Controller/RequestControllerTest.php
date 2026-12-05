@@ -94,6 +94,15 @@ class RequestControllerTest extends TestCase {
 		self::assertSame($refusal->getMessage(), $response->getData()['message']);
 	}
 
+	public function testAnUnexpectedErrorKeepsItsDetailFromTheClient(): void {
+		$this->service->method('getDetail')->willThrowException(new \RuntimeException('SQLSTATE[42S02]: table oc_absence_requests'));
+
+		$response = $this->controller->show(5);
+
+		self::assertSame(Http::STATUS_INTERNAL_SERVER_ERROR, $response->getStatus());
+		self::assertSame(['message' => 'An unexpected error occurred.'], $response->getData());
+	}
+
 	public function testUpdateOmitsUnsetFieldsButPassesExplicitOnes(): void {
 		// null means "not sent" for typeId/dates/workingDays, but reason and
 		// replacementUid may be intentionally cleared, so the controller

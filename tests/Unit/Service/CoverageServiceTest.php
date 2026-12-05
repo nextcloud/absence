@@ -286,6 +286,26 @@ class CoverageServiceTest extends TestCase {
 		self::assertSame(['2026-01-10' => 1, '2026-01-11' => 1, '2026-01-12' => 1], $result['byDate']);
 	}
 
+	/** @return array<string, array{int, int, bool}> */
+	public static function thresholds(): array {
+		return [
+			'below the threshold' => [3, 2, false],
+			'at the threshold' => [2, 2, true],
+			'no threshold set' => [0, 2, false],
+		];
+	}
+
+	#[DataProvider('thresholds')]
+	public function testADayAtTheThresholdIsAConflict(int $threshold, int $off, bool $conflict): void {
+		$this->config->method('getMaxConcurrentAbsences')->willReturn($threshold);
+		$requests = array_map(fn (int $i): LeaveRequest => $this->request($i, 'colleague' . $i), range(1, $off));
+		$this->requestMapper->method('findForEmployeesInRange')->willReturn($requests);
+
+		$result = $this->service->getCoverage(['colleague1', 'colleague2'], '2026-01-01', '2026-01-31', null, 'viewer');
+
+		self::assertSame($conflict, $result['conflict']);
+	}
+
 	public function testRejectsInvalidRange(): void {
 		$this->expectException(ValidationException::class);
 		$this->service->getCoverage(['viewer'], '2026-13-99', '2026-01-31', null, 'viewer');

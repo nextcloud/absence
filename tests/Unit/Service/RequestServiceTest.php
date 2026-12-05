@@ -1850,6 +1850,108 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(['dismiss', 'notify'], $order);
 	}
 
+	// -------------------------------------------------------------- guards ----
+
+	/** @return array<string, array{string, array<string, mixed>, bool, class-string<\Throwable>, string}> */
+	public static function refusedRequests(): array {
+		return [
+			'leave for somebody else, not from HR' => ['emp', ['employeeUid' => 'other'], true, ForbiddenException::class, 'Only HR can record leave for another employee.'],
+			'a type HR records' => ['emp', [], false, ForbiddenException::class, 'This leave type is recorded by HR, not self-requested.'],
+			'leave entirely in the past' => ['emp', ['startDate' => '2020-01-06', 'endDate' => '2020-01-06'], true, ValidationException::class, 'You cannot request leave entirely in the past.'],
+			'an overlong reason' => ['emp', ['reason' => str_repeat('x', 2001)], true, ValidationException::class, 'The reason is too long.'],
+			'no working days' => ['emp', ['workingDays' => 0], true, ValidationException::class, 'The number of working days must be greater than zero.'],
+			'more working days than a request holds' => ['hr', ['employeeUid' => 'emp', 'startDate' => '2090-01-02', 'endDate' => '2091-02-05', 'workingDays' => 367], true, ValidationException::class, 'That is too many working days for a single request.'],
+			'a year past the last supported' => ['hr', ['employeeUid' => 'emp', 'startDate' => '2101-01-03', 'endDate' => '2101-01-03'], true, ValidationException::class, 'Invalid date: 2101-01-03'],
+			'a year before the first supported' => ['hr', ['employeeUid' => 'emp', 'startDate' => '1999-12-31', 'endDate' => '1999-12-31'], true, ValidationException::class, 'Invalid date: 1999-12-31'],
+		];
+	}
+
+	/**
+	 * @param array<string, mixed> $data
+	 * @param class-string<\Throwable> $refusal
+	 */
+	#[DataProvider('refusedRequests')]
+	public function testARequestIsRefusedBeforeAnythingIsWritten(string $actor, array $data, bool $requestable, string $refusal, string $message): void {
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, $requestable));
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->expects(self::never())->method('insert');
+
+		$this->expectException($refusal);
+		$this->expectExceptionMessage($message);
+		$start = date('Y-m-d', strtotime('+30 days'));
+		$this->service->create($actor, $data + ['typeId' => 1, 'startDate' => $start, 'endDate' => $start, 'workingDays' => 1]);
+	}
+
+	public function testLeaveOverlappingLeaveInForceIsRefused(): void {
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, true));
+		$this->permission->method('isHr')->willReturn(false);
+		$this->requestMapper->method('findOverlapping')->willReturn([$this->pendingOwnRequest()]);
+		$this->requestMapper->expects(self::never())->method('insert');
+
+		$this->expectException(ConflictException::class);
+		$this->expectExceptionMessage('You already have a leave request overlapping these dates.');
+		$start = date('Y-m-d', strtotime('+30 days'));
+		$this->service->create('emp', ['typeId' => 1, 'startDate' => $start, 'endDate' => $start, 'workingDays' => 1]);
+	}
+
+	/** @return array<string, array{\Closure(RequestService): mixed, string}> */
+	public static function refusedDecisions(): array {
+		return [
+			'a rejection without a comment' => [static fn (RequestService $s) => $s->reject('mgr', 5, '  ', self::SEEN), 'A comment is required when rejecting.'],
+			'an overlong rejection comment' => [static fn (RequestService $s) => $s->reject('mgr', 5, str_repeat('x', 4001), self::SEEN), 'Comment is too long.'],
+			'an overlong approval comment' => [static fn (RequestService $s) => $s->approve('mgr', 5, str_repeat('x', 4001), self::SEEN), 'Comment is too long.'],
+			'an approval without the version' => [static fn (RequestService $s) => $s->approve('mgr', 5, null, null), 'updatedAt is missing: reload the request and decide again.'],
+			'a rejection without the version' => [static fn (RequestService $s) => $s->reject('mgr', 5, 'No', null), 'updatedAt is missing: reload the request and decide again.'],
+		];
+	}
+
+	/** @param \Closure(RequestService): mixed $decide */
+	#[DataProvider('refusedDecisions')]
+	public function testADecisionIsRefusedBeforeAnythingIsWritten(\Closure $decide, string $message): void {
+		$this->decidable($this->pendingOwnRequest());
+		$this->requestMapper->expects(self::never())->method('update');
+
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage($message);
+		$decide($this->service);
+	}
+
+	/** @return array<string, array{string, string, bool, string}> */
+	public static function cancellations(): array {
+		return [
+			'the employee asks to withdraw approved leave' => ['emp', 'emp', true, LeaveRequest::STATUS_WITHDRAWAL_PENDING],
+			'HR asks to withdraw their own approved leave' => ['hr', 'hr', true, LeaveRequest::STATUS_WITHDRAWAL_PENDING],
+			'HR cancels somebody else\'s approved leave' => ['hr', 'emp', true, LeaveRequest::STATUS_CANCELLED],
+			'HR cancels their own recorded absence' => ['hr', 'hr', false, LeaveRequest::STATUS_CANCELLED],
+		];
+	}
+
+	#[DataProvider('cancellations')]
+	public function testCancellingApprovedLeaveAsksForAWithdrawalUnlessHrOverrides(string $actor, string $employee, bool $requestable, string $status): void {
+		$request = $this->pendingOwnRequest();
+		$request->setEmployeeUid($employee);
+		$request->setStatus(LeaveRequest::STATUS_APPROVED);
+		$this->decidable($request);
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, $requestable));
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+		$this->requestMapper->method('update')->willReturnArgument(0);
+
+		self::assertSame($status, $this->service->cancel($actor, 5)->getStatus());
+	}
+
+	public function testHrCannotEditAClosedRequest(): void {
+		$request = $this->pendingOwnRequest();
+		$request->setStatus(LeaveRequest::STATUS_CANCELLED);
+		$this->decidable($request);
+		$this->permission->method('isHr')->willReturn(true);
+		$this->requestMapper->expects(self::never())->method('update');
+
+		$this->expectException(ConflictException::class);
+		$this->expectExceptionMessage('This request can no longer be edited.');
+		$this->service->update('hr', 5, ['reason' => 'Changed afterwards']);
+	}
+
 	// ------------------------------------------------------ dates and span ----
 
 	/** @return array<string,array{0:string,1:string}> */
