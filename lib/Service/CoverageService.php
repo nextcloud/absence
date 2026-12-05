@@ -293,6 +293,22 @@ class CoverageService {
 		}
 	}
 
+	/**
+	 * The people a team timeline lists, also those without an absence, by name.
+	 * Nobody for the company scope: HR's timeline of everyone shows who is off.
+	 *
+	 * @param string[] $uids {@see resolveScopeUids()}
+	 * @return list<array{uid: string, displayName: string}>
+	 */
+	public function teamPeople(string $actorUid, string $scope, array $uids): array {
+		if ($scope === self::SCOPE_COMPANY && $this->permission->isHr($actorUid)) {
+			return [];
+		}
+		$people = array_map(fn (string $uid): array => ['uid' => $uid, 'displayName' => $this->displayName($uid)], array_values($uids));
+		usort($people, static fn (array $a, array $b): int => strcasecmp($a['displayName'], $b['displayName']));
+		return $people;
+	}
+
 	private function displayName(string $uid): string {
 		$user = $this->userManager->get($uid);
 		return $user !== null ? $user->getDisplayName() : $uid;

@@ -42,6 +42,12 @@ function absence(uid: string, typeId: number | null, start = '2026-11-09', end =
 }
 
 describe('timelineRows', () => {
+	it('lists the whole team, also the people without an absence', () => {
+		const rows = timelineRows([absence('bob', 1)], [], 2026, 10, look, [{ uid: 'alice', displayName: 'Alice' }, { uid: 'bob', displayName: 'Bob' }])
+
+		expect(rows.map((row) => [row.uid, row.segments.length])).toEqual([['alice', 0], ['bob', 1]])
+	})
+
 	it('keeps uids that are also names of object properties apart', () => {
 		const rows = timelineRows([
 			absence('constructor', 1),

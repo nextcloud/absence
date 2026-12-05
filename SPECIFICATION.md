@@ -1896,7 +1896,7 @@ cookie is enough.
   calendar is shared and the app set up, leave in force only. `null` otherwise, and
   for a uid that is no employee.
 - `GET  /api/v1/calendar?from&to&scope`: events for the in-app calendar/timeline, and
-  the public holidays of the people in them (`holidays`, by uid).
+  the people of the team by name, also those without an absence (`people`, empty for the company scope, which lists who is off only), and the public holidays of the people shown (`holidays`, by uid).
 
 **Reference data**
 - `GET  /api/v1/leave-types`.

@@ -62,4 +62,14 @@ class CalendarControllerTest extends TestCase {
 
 		self::assertSame(['mira' => [['date' => '2026-03-02', 'label' => 'Spring day']]], $data['holidays']);
 	}
+
+	public function testATeamIsListedWholeWithTheHolidaysOfEveryone(): void {
+		$this->coverage->method('getCoverage')->willReturn(['events' => [$this->event('mira')], 'byDate' => new \stdClass(), 'maxConcurrent' => 0, 'threshold' => 0, 'conflict' => false]);
+		$this->coverage->method('teamPeople')->willReturn([['uid' => 'kim', 'displayName' => 'Kim'], ['uid' => 'mira', 'displayName' => 'Mira']]);
+		$this->holidays->expects(self::once())->method('forPeople')->with(['kim', 'mira'], '2026-03-01', '2026-03-31')->willReturn([]);
+
+		$data = $this->controller->index('2026-03-01', '2026-03-31')->getData();
+
+		self::assertSame(['kim', 'mira'], array_column($data['people'], 'uid'));
+	}
 }
