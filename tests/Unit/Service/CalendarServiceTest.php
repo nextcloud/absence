@@ -190,34 +190,21 @@ class CalendarServiceTest extends TestCase {
 			'confidential' => [self::MATERNITY, 'Alice Example · Absent'],
 			'added by HR' => [self::TRAINING, 'Alice Example · Absent'],
 			'unknown' => [99, 'Alice Example · Absent'],
+			'sick leave the person hides' => [self::SICK, 'Alice Example · Absent', ['alice' => true]],
+			'sick leave somebody else hides' => [self::SICK, 'Alice Example · Sick', ['bob' => true]],
+			'sick leave the admin keeps from colleagues' => [self::SICK, 'Alice Example · Absent', [], false],
+			'vacation the admin does not hide' => [self::ANNUAL, 'Alice Example · Vacation', [], false],
 		];
 	}
 
+	/** @param array<string, bool> $hidingSick */
 	#[DataProvider('titles')]
-	public function testTitlesSayVacationSickOrAbsent(int $typeId, string $title): void {
+	public function testTitlesSayVacationSickOrAbsent(int $typeId, string $title, array $hidingSick = [], bool $colleaguesSeeSick = true): void {
+		$this->hidingSick = $hidingSick;
+		$this->colleaguesSeeSick = $colleaguesSeeSick;
 		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice', $typeId)]);
 
 		self::assertSame($title, (string)$this->teamEvents()['absence-team-1.ics']->SUMMARY);
-	}
-
-	public function testSickLeaveIsAbsentForWhoeverHidesIt(): void {
-		$this->hidingSick = ['alice' => true, 'bob' => false];
-		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice', self::SICK), $this->leave(2, 'bob', self::SICK)]);
-
-		$events = $this->teamEvents();
-
-		self::assertSame('Alice Example · Absent', (string)$events['absence-team-1.ics']->SUMMARY);
-		self::assertSame('Bob Example · Sick', (string)$events['absence-team-2.ics']->SUMMARY);
-	}
-
-	public function testSickLeaveIsAbsentForEveryoneWhenTheAdminSaysSo(): void {
-		$this->colleaguesSeeSick = false;
-		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice', self::SICK), $this->leave(2, 'bob', self::ANNUAL)]);
-
-		$events = $this->teamEvents();
-
-		self::assertSame('Alice Example · Absent', (string)$events['absence-team-1.ics']->SUMMARY);
-		self::assertSame('Bob Example · Vacation', (string)$events['absence-team-2.ics']->SUMMARY);
 	}
 
 	public function testItSpeaksTheViewersLanguage(): void {

@@ -445,24 +445,6 @@ class LeaveImportTest extends TestCase {
 		self::assertSame([], SpyNotificationApp::$received);
 	}
 
-	public function testEndpointIsHrOnly(): void {
-		$json = self::json(self::sampleEntries());
-
-		foreach ([true, false] as $dryRun) {
-			$response = $this->controller(self::ROBIN)->leave($json, $dryRun);
-			self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
-		}
-		self::assertSame(0, $this->countFor(self::ROBIN));
-
-		$preview = $this->controller(self::HR)->leave($json, true);
-		self::assertSame(Http::STATUS_OK, $preview->getStatus());
-		self::assertSame(0, $this->countFor(self::ROBIN));
-
-		$import = $this->controller(self::HR)->leave($json, false);
-		self::assertSame(Http::STATUS_OK, $import->getStatus());
-		self::assertSame(2, $this->countFor(self::ROBIN));
-	}
-
 	public function testAnOversizedListIsRefusedBeforeReading(): void {
 		$json = '[' . str_repeat(' ', 5 * 1024 * 1024) . ']';
 

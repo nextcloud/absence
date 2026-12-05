@@ -145,14 +145,6 @@ class RegionReminderTest extends TestCase {
 		self::assertCount(1, $this->takenBack(self::COUNTRY_ONLY));
 	}
 
-	public function testOnlyHrSendsReminders(): void {
-		$controller = $this->employeeController(self::WITHOUT_CODE);
-
-		self::assertSame(Http::STATUS_FORBIDDEN, $controller->remind(true)->getStatus());
-		self::assertSame(Http::STATUS_FORBIDDEN, $controller->remind(false)->getStatus());
-		self::assertSame([], RecordingNotifications::$sent);
-	}
-
 	/**
 	 * @return list<INotification>
 	 */

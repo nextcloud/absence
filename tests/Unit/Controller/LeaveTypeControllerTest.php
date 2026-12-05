@@ -17,6 +17,7 @@ use OCP\AppFramework\Http;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -45,27 +46,20 @@ class LeaveTypeControllerTest extends TestCase {
 		);
 	}
 
-	public function testCreateRejectsInvalidColor(): void {
-		$this->mapper->expects(self::never())->method('insert');
-		$response = $this->controller->create('annual', 'Annual leave', 'red; background:url(//evil)');
-		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+	/** @return array<string, array{string, string, string}> */
+	public static function invalidTypes(): array {
+		return [
+			'invalid color' => ['annual', 'Annual leave', 'red; background:url(//evil)'],
+			'color with a trailing newline' => ['annual', 'Annual leave', "#0082c9\n"],
+			'overlong label' => ['annual', str_repeat('a', 129), '#0082c9'],
+			'empty key' => ['   ', 'Annual leave', '#0082c9'],
+		];
 	}
 
-	public function testCreateRejectsColorWithTrailingNewline(): void {
+	#[DataProvider('invalidTypes')]
+	public function testCreateRejectsInvalidInput(string $key, string $label, string $color): void {
 		$this->mapper->expects(self::never())->method('insert');
-		$response = $this->controller->create('annual', 'Annual leave', "#0082c9\n");
-		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
-	}
-
-	public function testCreateRejectsOverlongLabel(): void {
-		$this->mapper->expects(self::never())->method('insert');
-		$response = $this->controller->create('annual', str_repeat('a', 129));
-		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
-	}
-
-	public function testCreateRejectsEmptyKey(): void {
-		$this->mapper->expects(self::never())->method('insert');
-		$response = $this->controller->create('   ', 'Annual leave');
+		$response = $this->controller->create($key, $label, $color);
 		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
 	}
 

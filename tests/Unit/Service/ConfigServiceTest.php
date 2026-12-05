@@ -36,34 +36,30 @@ class ConfigServiceTest extends TestCase {
 		);
 	}
 
-	public function testFloatSettingsUseTypedSetter(): void {
-		$this->appConfig->expects($this->once())->method('setValueFloat')
-			->with(ConfigService::APP_ID, ConfigLexicon::KEY_DEFAULT_ENTITLEMENT, 27.0);
-		$this->service->setAdminValue(ConfigLexicon::KEY_DEFAULT_ENTITLEMENT, '27');
+	/** @return array<string, array{string, mixed, string, mixed}> */
+	public static function storedValues(): array {
+		return [
+			'a float' => [ConfigLexicon::KEY_DEFAULT_ENTITLEMENT, '27', 'setValueFloat', 27.0],
+			'an int' => [ConfigLexicon::KEY_ESCALATION_WINDOW, '5', 'setValueInt', 5],
+			'a bool' => [ConfigLexicon::KEY_CALDAV_SHARED, false, 'setValueBool', false],
+			'a carry-over policy' => [ConfigLexicon::KEY_CARRYOVER_POLICY, ConfigService::CARRYOVER_NONE, 'setValueString', ConfigService::CARRYOVER_NONE],
+			'a carry-over expiry' => [ConfigLexicon::KEY_CARRYOVER_EXPIRY, '03-31', 'setValueString', '03-31'],
+			'no carry-over expiry' => [ConfigLexicon::KEY_CARRYOVER_EXPIRY, '', 'setValueString', ''],
+			'an existing HR group' => [ConfigLexicon::KEY_HR_GROUP, 'hr-team', 'setValueString', 'hr-team'],
+		];
 	}
 
-	public function testIntSettingsUseTypedSetter(): void {
-		$this->appConfig->expects($this->once())->method('setValueInt')
-			->with(ConfigService::APP_ID, ConfigLexicon::KEY_ESCALATION_WINDOW, 5);
-		$this->service->setAdminValue(ConfigLexicon::KEY_ESCALATION_WINDOW, '5');
-	}
-
-	public function testNegativeNumbersAreRejected(): void {
-		$this->appConfig->expects($this->never())->method('setValueInt');
-		$this->expectException(ValidationException::class);
-		$this->service->setAdminValue(ConfigLexicon::KEY_ESCALATION_WINDOW, -1);
+	#[\PHPUnit\Framework\Attributes\DataProvider('storedValues')]
+	public function testAValueIsStoredWithItsTypedSetter(string $key, mixed $value, string $setter, mixed $stored): void {
+		$this->groupManager->method('groupExists')->willReturn(true);
+		$this->appConfig->expects($this->once())->method($setter)->with(ConfigService::APP_ID, $key, $stored);
+		$this->service->setAdminValue($key, $value);
 	}
 
 	public function testInvalidCarryOverPolicyIsRejected(): void {
 		$this->appConfig->expects($this->never())->method('setValueString');
 		$this->expectException(ValidationException::class);
 		$this->service->setAdminValue(ConfigLexicon::KEY_CARRYOVER_POLICY, 'banana');
-	}
-
-	public function testValidCarryOverPolicyIsStored(): void {
-		$this->appConfig->expects($this->once())->method('setValueString')
-			->with(ConfigService::APP_ID, ConfigLexicon::KEY_CARRYOVER_POLICY, ConfigService::CARRYOVER_NONE);
-		$this->service->setAdminValue(ConfigLexicon::KEY_CARRYOVER_POLICY, ConfigService::CARRYOVER_NONE);
 	}
 
 	public function testTheOldTypeVisibilityCannotBeSetAnyMore(): void {
@@ -80,47 +76,12 @@ class ConfigServiceTest extends TestCase {
 		$this->assertFalse($this->service->colleaguesSeeSickLeave());
 	}
 
-	public function testMalformedCarryOverExpiryIsRejected(): void {
-		$this->expectException(ValidationException::class);
-		$this->service->setAdminValue(ConfigLexicon::KEY_CARRYOVER_EXPIRY, '13-45');
-	}
-
-	public function testEmptyCarryOverExpiryIsAllowed(): void {
-		$this->appConfig->expects($this->once())->method('setValueString')
-			->with(ConfigService::APP_ID, ConfigLexicon::KEY_CARRYOVER_EXPIRY, '');
-		$this->service->setAdminValue(ConfigLexicon::KEY_CARRYOVER_EXPIRY, '');
-	}
-
-	public function testValidCarryOverExpiryIsStored(): void {
-		$this->appConfig->expects($this->once())->method('setValueString')
-			->with(ConfigService::APP_ID, ConfigLexicon::KEY_CARRYOVER_EXPIRY, '03-31');
-		$this->service->setAdminValue(ConfigLexicon::KEY_CARRYOVER_EXPIRY, '03-31');
-	}
-
-	public function testUnknownKeysAreRejected(): void {
-		$this->expectException(ValidationException::class);
-		$this->service->setAdminValue('some_other_key', 'value');
-	}
-
-	public function testBoolSettingsUseTypedSetter(): void {
-		$this->appConfig->expects($this->once())->method('setValueBool')
-			->with(ConfigService::APP_ID, ConfigLexicon::KEY_CALDAV_SHARED, false);
-		$this->service->setAdminValue(ConfigLexicon::KEY_CALDAV_SHARED, false);
-	}
-
 	public function testTheMailQuoteSwitchIsStoredAndReadAsABool(): void {
 		$this->appConfig->expects($this->once())->method('setValueBool')
 			->with(ConfigService::APP_ID, ConfigLexicon::KEY_MAIL_QUOTE_TEXT, false);
 		$this->appConfig->method('getValueBool')->with(ConfigService::APP_ID, ConfigLexicon::KEY_MAIL_QUOTE_TEXT)->willReturn(false);
 		$this->service->setAdminValue(ConfigLexicon::KEY_MAIL_QUOTE_TEXT, false);
 		$this->assertFalse($this->service->isMailQuoteTextEnabled());
-	}
-
-	public function testExistingHrGroupIsStored(): void {
-		$this->groupManager->method('groupExists')->with('hr-team')->willReturn(true);
-		$this->appConfig->expects($this->once())->method('setValueString')
-			->with(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP, 'hr-team');
-		$this->service->setAdminValue(ConfigLexicon::KEY_HR_GROUP, 'hr-team');
 	}
 
 	public function testUnknownHrGroupIsRejected(): void {

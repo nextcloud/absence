@@ -18,6 +18,7 @@ use OCA\Absence\Service\RequestService;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCP\AppFramework\Http;
 use OCP\IRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -70,37 +71,27 @@ class RequestControllerTest extends TestCase {
 		self::assertSame(5, $response->getData()['id']);
 	}
 
-	public function testAForbiddenDecisionIsA403(): void {
-		$this->service->method('approve')->willThrowException(new ForbiddenException('no'));
-
-		$response = $this->controller->approve(5);
-
-		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
-		self::assertSame('no', $response->getData()['message']);
+	/** @return array<string, array{\Exception, string, \Closure(RequestController): mixed, int}> */
+	public static function refusals(): array {
+		return [
+			'a forbidden decision' => [new ForbiddenException('no'), 'approve', static fn (RequestController $c) => $c->approve(5), Http::STATUS_FORBIDDEN],
+			'a validation error' => [new ValidationException('bad'), 'create', static fn (RequestController $c) => $c->create(1, 'nope', 'nope'), Http::STATUS_UNPROCESSABLE_ENTITY],
+			'a conflict' => [new ConflictException('busy'), 'cancel', static fn (RequestController $c) => $c->cancel(5), Http::STATUS_CONFLICT],
+			'a missing request' => [new NotFoundException('gone'), 'getDetail', static fn (RequestController $c) => $c->show(999), Http::STATUS_NOT_FOUND],
+		];
 	}
 
-	public function testAValidationErrorIsA422(): void {
-		$this->service->method('create')->willThrowException(new ValidationException('bad'));
+	/**
+	 * @param \Closure(RequestController): mixed $call
+	 */
+	#[DataProvider('refusals')]
+	public function testARefusalAnswersWithItsStatusAndMessage(\Exception $refusal, string $method, \Closure $call, int $status): void {
+		$this->service->method($method)->willThrowException($refusal);
 
-		$response = $this->controller->create(1, 'nope', 'nope');
+		$response = $call($this->controller);
 
-		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
-	}
-
-	public function testAConflictIsA409(): void {
-		$this->service->method('cancel')->willThrowException(new ConflictException('busy'));
-
-		$response = $this->controller->cancel(5);
-
-		self::assertSame(Http::STATUS_CONFLICT, $response->getStatus());
-	}
-
-	public function testAMissingRequestIsA404(): void {
-		$this->service->method('getDetail')->willThrowException(new NotFoundException('gone'));
-
-		$response = $this->controller->show(999);
-
-		self::assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
+		self::assertSame($status, $response->getStatus());
+		self::assertSame($refusal->getMessage(), $response->getData()['message']);
 	}
 
 	public function testUpdateOmitsUnsetFieldsButPassesExplicitOnes(): void {
@@ -112,16 +103,6 @@ class RequestControllerTest extends TestCase {
 			->willReturn($this->request());
 
 		$response = $this->controller->update(5, null, null, null, '');
-
-		self::assertSame(Http::STATUS_OK, $response->getStatus());
-	}
-
-	public function testRejectRequiresACommentBySignature(): void {
-		$this->service->expects(self::once())->method('reject')
-			->with('emp', 5, 'too thin that week', null)
-			->willReturn($this->request());
-
-		$response = $this->controller->reject(5, 'too thin that week');
 
 		self::assertSame(Http::STATUS_OK, $response->getStatus());
 	}

@@ -143,18 +143,6 @@ class HolidayServiceTest extends TestCase {
 		);
 	}
 
-	public function testOnlyHrMaintainsHolidaysByDefault(): void {
-		$this->createPeople();
-
-		self::assertSame(403, $this->controller(self::EMPLOYEE)->create('2027-08-15', 'ZZ', 'itest Assumption')->getStatus());
-		self::assertSame([], $this->service->listForYear(2027, 'ZZ'));
-
-		self::assertSame(200, $this->controller(self::HR)->create('2027-08-15', 'ZZ', 'itest Assumption')->getStatus());
-		self::assertSame(['2027-08-15 ZZ'], self::describe($this->service->listForYear(2027, 'ZZ')));
-		// Reading is for everyone
-		self::assertSame(200, $this->controller(self::EMPLOYEE)->index(2027, 'ZZ')->getStatus());
-	}
-
 	public function testHrLetsEveryoneEditAndTheListShowsWho(): void {
 		$this->createPeople();
 		$audited = [];

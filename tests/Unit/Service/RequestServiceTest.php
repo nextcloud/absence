@@ -2103,48 +2103,29 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(['Reason changed', 'Reason “Moving” → “Moving house”'], self::details($events, 'request_updated'));
 	}
 
-	public function testARejectionCommentIsInTheHistoryForHrOnly(): void {
-		$events = $this->writtenHistory();
-		$pending = $this->pendingOwnRequest();
-		$this->decidable($pending);
-		$this->requestMapper->method('update')->willReturnArgument(0);
-
-		$this->service->reject('mgr', 5, 'Too thin that week', self::SEEN);
-
-		self::assertSame([null, 'Too thin that week'], self::details($events, 'request_rejected'));
+	/** @return array<string, array{string, \Closure(RequestService): mixed, string, string}> */
+	public static function commentsInTheHistory(): array {
+		return [
+			'a rejection' => [LeaveRequest::STATUS_PENDING, static fn (RequestService $s) => $s->reject('mgr', 5, 'Too thin that week', self::SEEN), 'request_rejected', 'Too thin that week'],
+			'an approval' => [LeaveRequest::STATUS_PENDING, static fn (RequestService $s) => $s->approve('mgr', 5, 'Enjoy', self::SEEN), 'request_approved', 'Enjoy'],
+			'a declined withdrawal' => [LeaveRequest::STATUS_WITHDRAWAL_PENDING, static fn (RequestService $s) => $s->reject('mgr', 5, 'Nobody to cover', self::SEEN), 'withdrawal_rejected', 'Nobody to cover'],
+			'a comment' => [LeaveRequest::STATUS_PENDING, static fn (RequestService $s) => $s->addComment('emp', 5, 'MRI on Monday'), 'comment_added', 'MRI on Monday'],
+		];
 	}
 
-	public function testAnApprovalCommentIsInTheHistoryForHrOnly(): void {
-		$events = $this->writtenHistory();
-		$this->decidable($this->pendingOwnRequest());
-		$this->requestMapper->method('update')->willReturnArgument(0);
-
-		$this->service->approve('mgr', 5, 'Enjoy', self::SEEN);
-
-		self::assertSame([null, 'Enjoy'], self::details($events, 'request_approved'));
-	}
-
-	public function testADeclinedWithdrawalKeepsItsCommentForHr(): void {
+	/** @param \Closure(RequestService): mixed $action */
+	#[DataProvider('commentsInTheHistory')]
+	public function testWhatIsWrittenIsInTheHistoryForHrOnly(string $status, \Closure $action, string $eventType, string $text): void {
 		$events = $this->writtenHistory();
 		$request = $this->pendingOwnRequest();
-		$request->setStatus(LeaveRequest::STATUS_WITHDRAWAL_PENDING);
+		$request->setStatus($status);
 		$this->decidable($request);
 		$this->requestMapper->method('update')->willReturnArgument(0);
-
-		$this->service->reject('mgr', 5, 'Nobody to cover', self::SEEN);
-
-		self::assertSame([null, 'Nobody to cover'], self::details($events, 'withdrawal_rejected'));
-	}
-
-	public function testACommentIsInTheHistoryForHrOnly(): void {
-		$events = $this->writtenHistory();
-		$this->requestMapper->method('find')->with(5)->willReturn($this->pendingOwnRequest());
-		$this->permission->method('canView')->willReturn(true);
 		$this->commentMapper->method('insert')->willReturnArgument(0);
 
-		$this->service->addComment('emp', 5, 'MRI on Monday');
+		$action($this->service);
 
-		self::assertSame([null, 'MRI on Monday'], self::details($events, 'comment_added'));
+		self::assertSame([null, $text], self::details($events, $eventType));
 	}
 
 	public function testOnlyHrReadsTheFreeTextOfTheHistory(): void {

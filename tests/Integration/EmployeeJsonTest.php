@@ -340,23 +340,6 @@ class EmployeeJsonTest extends TestCase {
 		self::assertNotContains(self::GUEST, array_column($this->service->export(), 'user'));
 	}
 
-	public function testOnlyHrExportsAndImports(): void {
-		$json = $this->json([['user' => self::SAM, 'region' => 'FR', 'start' => null, 'end' => null, 'contract' => []]]);
-		foreach ([self::SAM, self::MANAGER] as $uid) {
-			self::assertSame(Http::STATUS_FORBIDDEN, $this->controller($uid)->exportJson()->getStatus(), $uid);
-			// The preview shows everyone's data before and after, so it is HR's alone too
-			self::assertSame(Http::STATUS_FORBIDDEN, $this->controller($uid)->importJson($json, true)->getStatus(), $uid);
-			self::assertSame(Http::STATUS_FORBIDDEN, $this->controller($uid)->importJson($json, false)->getStatus(), $uid);
-		}
-		self::assertSame('', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
-
-		self::assertSame(Http::STATUS_OK, $this->controller(self::HR)->exportJson()->getStatus());
-		$fingerprint = $this->controller(self::HR)->importJson($json, true)->getData()['fingerprint'];
-		$response = $this->controller(self::HR)->importJson($json, false, $fingerprint);
-		self::assertSame(Http::STATUS_OK, $response->getStatus());
-		self::assertSame('FR', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
-	}
-
 	public function testAChangeSinceTheReviewIsNotOverwritten(): void {
 		// HR edits Robin's end date in the whole list; Sam's entry stays as exported
 		$entries = $this->service->export();

@@ -18,6 +18,7 @@ use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -64,29 +65,29 @@ class EmployeeControllerTest extends TestCase {
 		$this->userManager->method('get')->with('hr-user')->willReturn($user);
 	}
 
-	/**
-	 * The reported bug: HR could not pick themselves in "Record absence", so they
-	 * could not record their own sick leave — the dialog will not submit without an
-	 * employee, and sick leave is not offered by the self-service route (§5.6).
-	 */
-	public function testSearchIncludesTheSigningInUserWhenTheyMatch(): void {
-		$this->collaboratorSearchReturns([]);
-		$this->selfIs('Robin Sample');
-		$this->employees->method('isEmployee')->willReturn(true);
-		$this->employees->method('isActive')->willReturn(true);
-
-		$data = $this->controller->search('robin')->getData();
-
-		self::assertSame([['uid' => 'hr-user', 'displayName' => 'Robin Sample']], $data);
+	/** @return array<string, array{string}> */
+	public static function ownNameOrUid(): array {
+		return [
+			'by name' => ['robin'],
+			'by uid' => ['hr-us'],
+		];
 	}
 
-	public function testSearchMatchesTheSigningInUserByUid(): void {
+	/**
+	 * The reported bug: HR could not pick themselves in "Record absence", so they
+	 * could not record their own sick leave: the dialog will not submit without an
+	 * employee, and sick leave is not offered by the self-service route (§5.6).
+	 */
+	#[DataProvider('ownNameOrUid')]
+	public function testSearchIncludesTheSigningInUserWhenTheyMatch(string $needle): void {
 		$this->collaboratorSearchReturns([]);
 		$this->selfIs('Robin Sample');
 		$this->employees->method('isEmployee')->willReturn(true);
 		$this->employees->method('isActive')->willReturn(true);
 
-		self::assertSame('hr-user', $this->controller->search('hr-us')->getData()[0]['uid']);
+		$data = $this->controller->search($needle)->getData();
+
+		self::assertSame([['uid' => 'hr-user', 'displayName' => 'Robin Sample']], $data);
 	}
 
 	public function testSearchLeavesTheSigningInUserOutWhenTheyDoNotMatch(): void {

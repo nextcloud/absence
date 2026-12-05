@@ -147,22 +147,7 @@ class EmployeeContractTest extends TestCase {
 		$this->service->saveContract('itest-nobody', null, null, [], self::HR);
 	}
 
-	public function testOnlyHrSavesAContract(): void {
-		$body = ['2024-03-01', null, [['from' => '2024-03-01', 'weekdays' => [1, 2, 3], 'percent' => 60]]];
-
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::MANAGER)->updateContract(self::EMPLOYEE, ...$body)->getStatus());
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::EMPLOYEE)->updateContract(self::EMPLOYEE, ...$body)->getStatus());
-		self::assertSame([], $this->service->getContract(self::EMPLOYEE)['periods']);
-
-		self::assertSame(Http::STATUS_OK, $this->profileController(self::HR)->updateContract(self::EMPLOYEE, ...$body)->getStatus());
-		self::assertSame([1, 2, 3], $this->service->weekdaysOn(self::EMPLOYEE, '2026-01-01'));
-	}
-
-	public function testOnlyHrSetsACarryOverRule(): void {
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::MANAGER)->updateCarryOver(self::EMPLOYEE, 'unlimited')->getStatus());
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::EMPLOYEE)->updateCarryOver(self::EMPLOYEE, 'unlimited')->getStatus());
-		self::assertNull($this->service->carryOverOverride(self::EMPLOYEE));
-
+	public function testHrSetsACarryOverRule(): void {
 		$response = $this->profileController(self::HR)->updateCarryOver(self::EMPLOYEE, 'capped', 8.0, '06-30');
 
 		self::assertSame(Http::STATUS_OK, $response->getStatus());

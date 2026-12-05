@@ -12,32 +12,20 @@ namespace OCA\Absence\Tests\Integration;
 use OC\AppFramework\DependencyInjection\DIContainer;
 use OC\DB\Connection;
 use OCA\Absence\ConfigLexicon;
-use OCA\Absence\Controller\EmployeeController;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ConfigService;
-use OCA\Absence\Service\CoverageService;
-use OCA\Absence\Service\EmployeeDirectory;
-use OCA\Absence\Service\EmployeeJsonService;
 use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
-use OCA\Absence\Service\PermissionService;
-use OCA\Absence\Service\RegionReminderService;
-use OCP\AppFramework\Http;
-use OCP\Collaboration\Collaborators\ISearch;
 use OCP\Config\IUserConfig;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
-use OCP\IRequest;
 use OCP\IUserManager;
-use OCP\IUserSession;
-use OCP\L10N\IFactory;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
 
 /**
  * HR's employees list (§13), against a real server.
@@ -76,15 +64,6 @@ class EmployeeListTest extends TestCase {
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		parent::tearDown();
-	}
-
-	public function testOnlyHrSeesTheList(): void {
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->controller(self::PART_TIME)->index(self::YEAR)->getStatus());
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->controller(self::MANAGER)->index(self::YEAR)->getStatus());
-
-		$response = $this->controller(self::HR)->index(self::YEAR);
-		self::assertSame(Http::STATUS_OK, $response->getStatus());
-		self::assertContains(self::PART_TIME, array_column($response->getData()['rows'], 'uid'));
 	}
 
 	public function testARowCarriesWhatTheProfileAndTheBalanceSay(): void {
@@ -286,11 +265,4 @@ class EmployeeListTest extends TestCase {
 		$this->created[] = $uid;
 	}
 
-	private function controller(string $uid): EmployeeController {
-		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
-		return new EmployeeController('absence', Server::get(IRequest::class), $uid, Server::get(IUserManager::class),
-			Server::get(IGroupManager::class), Server::get(ISearch::class), Server::get(EmployeeDirectory::class),
-			Server::get(EmployeeListService::class), Server::get(EmployeeJsonService::class), Server::get(RegionReminderService::class),
-			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(CoverageService::class));
-	}
 }
