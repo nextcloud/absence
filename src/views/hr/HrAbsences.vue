@@ -418,19 +418,4 @@ function fetchPage(offset: number): Promise<LeaveRequest[]> {
 		font-size: 1.1em;
 	}
 }
-
-.rli-enter-active,
-.rli-leave-active { transition: opacity 250ms ease, transform 250ms ease; }
-
-.rli-enter-from { opacity: 0; transform: translateY(8px); }
-
-.rli-leave-to { opacity: 0; transform: translateX(-12px); }
-
-.rli-move { transition: transform 250ms ease; }
-
-@media (prefers-reduced-motion: reduce) {
-	.rli-enter-active,
-	.rli-leave-active,
-	.rli-move { transition: none; }
-}
 </style>
