@@ -136,12 +136,6 @@
 		padding: calc(var(--default-grid-baseline, 4px) * 4);
 	}
 
-	/** A quieter surface for nested blocks that must not compete with the card. */
-	.surface--sunken {
-		background: var(--color-background-hover);
-		border-color: transparent;
-	}
-
 	/** Responsive tile row, for stat tiles and the export cards alike. */
 	.tiles {
 		display: grid;
@@ -225,11 +219,6 @@
 			color: var(--color-error);
 			font-weight: 600;
 		}
-	}
-
-	/** Rows that open something. Pairs with a keyboard-reachable control inside. */
-	.tbl--interactive tbody tr {
-		cursor: pointer;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

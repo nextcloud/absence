@@ -442,10 +442,6 @@ function onContractSaved(): void {
 			font-size: var(--default-font-size);
 			font-weight: 600;
 		}
-
-		&--wide {
-			grid-column: 1 / -1;
-		}
 	}
 
 	&__value {
