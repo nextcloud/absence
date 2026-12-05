@@ -10,7 +10,7 @@ import { n, t } from '@nextcloud/l10n'
 const WAITING: RequestStatus[] = ['PENDING', 'ESCALATED', 'WITHDRAWAL_PENDING']
 
 /** The pages a request can open over */
-export type RequestPage = 'my' | 'approvals' | 'hr-absences' | 'team'
+type RequestPage = 'my' | 'approvals' | 'hr-absences' | 'team'
 
 /**
  * How long a request has waited for a decision, in calendar days of the viewer.

@@ -9,7 +9,7 @@
 const CODE = /^([A-Z]{2})(?:[-_]([A-Z0-9]{1,3}))?$/
 
 /** A region code split in its two parts, both '' for "no region" */
-export interface RegionCode {
+interface RegionCode {
 	country: string
 	region: string
 }

@@ -10,7 +10,7 @@ const USED: RequestStatus[] = ['APPROVED', 'WITHDRAWAL_PENDING']
 const PENDING: RequestStatus[] = ['PENDING', 'ESCALATED']
 
 /** The next leave of a type, booked or waiting for approval */
-export interface NextLeave {
+interface NextLeave {
 	startDate: string
 	endDate: string
 	workingDays: number
@@ -18,7 +18,7 @@ export interface NextLeave {
 }
 
 /** How the vacation days of a year split up */
-export interface VacationSplit {
+interface VacationSplit {
 	/** Used days whose leave started today or before */
 	taken: number
 	/** Used days whose leave starts after today */

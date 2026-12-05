@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 /** What a route asks of the person opening it */
-export interface RouteAccess {
+interface RouteAccess {
 	hr?: boolean
 	admin?: boolean
 }
 
 /** The part of the session that decides which pages are open */
-export interface AccessRoles {
+interface AccessRoles {
 	/** Null without a signed-in user */
 	uid?: string | null
 	isHr?: boolean
