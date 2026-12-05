@@ -50,10 +50,6 @@ describe('leave types store', () => {
 		]
 	})
 
-	it('resolves a known type', () => {
-		expect(store.leaveType(1).label).toBe('Vacation')
-	})
-
 	it('renders a withheld type as a neutral "Absent", never a guess', () => {
 		// null id = the server withheld the type (neutral shared-calendar
 		// visibility); the marker must not invent a reason for the absence.
@@ -77,7 +73,8 @@ describe('leave types store', () => {
 		expect(store.eventLook({ typeId: null, shownAs: 'sick' })).toEqual({ label: 'Sick', color: '#888', icon: '' })
 	})
 
-	it('renders an unknown id as "Unknown" rather than crashing', () => {
+	it('resolves a known type, and an unknown id as "Unknown" rather than crashing', () => {
+		expect(store.leaveType(1).label).toBe('Vacation')
 		expect(store.leaveType(999).label).toBe('Unknown')
 	})
 
@@ -86,12 +83,9 @@ describe('leave types store', () => {
 		expect(store.enabledLeaveTypes.map((t) => t.id)).toEqual([1, 2])
 	})
 
-	it('flags HR-recorded types', () => {
+	it('flags HR-recorded types, a withheld (confidential) one included', () => {
 		expect(store.isHrRecorded({ typeId: 2 })).toBe(true)
 		expect(store.isHrRecorded({ typeId: 1 })).toBe(false)
-	})
-
-	it('treats a withheld (confidential) type as HR-recorded', () => {
 		// The server nulls the type of confidential absences for non-HR viewers;
 		// those are always HR-recorded, so they read as recorded, not approved.
 		expect(store.isHrRecorded({ typeId: null })).toBe(true)

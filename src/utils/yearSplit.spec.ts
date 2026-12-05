@@ -25,31 +25,15 @@ describe('crossesYear', () => {
 })
 
 describe('splitAtYearEnd', () => {
-	it('cuts at 31 December of the start year and keeps the rest', () => {
-		expect(splitAtYearEnd('2026-12-22', '2027-01-05')).toEqual({
-			firstEnd: '2026-12-31',
-			rest: { startIso: '2027-01-01', endIso: '2027-01-05' },
-		})
-	})
-
-	it('handles a range of two days around New Year', () => {
-		expect(splitAtYearEnd('2026-12-31', '2027-01-01')).toEqual({
-			firstEnd: '2026-12-31',
-			rest: { startIso: '2027-01-01', endIso: '2027-01-01' },
-		})
-	})
-
-	it('splits off only the first year of a longer range', () => {
-		const split = splitAtYearEnd('2026-11-01', '2028-03-15')
-		expect(split).toEqual({
-			firstEnd: '2026-12-31',
-			rest: { startIso: '2027-01-01', endIso: '2028-03-15' },
-		})
-		// The rest crosses a New Year again: the follow-up form offers the split once more
-		expect(splitAtYearEnd('2027-01-01', '2028-03-15')).toEqual({
-			firstEnd: '2027-12-31',
-			rest: { startIso: '2028-01-01', endIso: '2028-03-15' },
-		})
+	// The last row is the rest of the row before it: it crosses a New Year
+	// again, so the follow-up form offers the split once more.
+	it.each([
+		['2026-12-22', '2027-01-05', '2026-12-31', '2027-01-01', '2027-01-05'],
+		['2026-12-31', '2027-01-01', '2026-12-31', '2027-01-01', '2027-01-01'],
+		['2026-11-01', '2028-03-15', '2026-12-31', '2027-01-01', '2028-03-15'],
+		['2027-01-01', '2028-03-15', '2027-12-31', '2028-01-01', '2028-03-15'],
+	])('cuts %s to %s at 31 December of the start year and keeps the rest', (start, end, firstEnd, restStart, restEnd) => {
+		expect(splitAtYearEnd(start, end)).toEqual({ firstEnd, rest: { startIso: restStart, endIso: restEnd } })
 	})
 
 	it('does not cut a range within one year, an incomplete or a reversed one', () => {

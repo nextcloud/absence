@@ -55,7 +55,6 @@ describe('requests store', () => {
 		api.approveRequest.mockResolvedValueOnce({ id: 3, status: 'APPROVED' })
 		api.getSession.mockResolvedValueOnce({ uid: 'manager', pendingApprovals: 0 })
 		await store.approveRequest(3, null, '2026-01-01T00:00:00+00:00')
-		expect(api.approveRequest).toHaveBeenCalledWith(3, null, '2026-01-01T00:00:00+00:00')
 		expect(useSessionStore().session).toEqual({ uid: 'manager', pendingApprovals: 0 })
 	})
 

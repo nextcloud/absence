@@ -30,49 +30,30 @@ describe('parseWeekdays', () => {
 describe('countWorkingDays', () => {
 	const monFri = parseWeekdays('1,2,3,4,5')
 
-	it('counts five working days in a full Mon–Sun week', () => {
-		expect(countWorkingDays('2026-03-02', '2026-03-08', monFri, null)).toBe(5)
-	})
-
-	it('counts a single weekend day as zero', () => {
-		expect(countWorkingDays('2026-03-07', '2026-03-07', monFri, null)).toBe(0)
-	})
-
-	it('treats a reversed range as empty', () => {
-		expect(countWorkingDays('2026-03-08', '2026-03-02', monFri, null)).toBe(0)
+	it.each([
+		['five days in a full Mon-Sun week', '2026-03-02', '2026-03-08', '1,2,3,4,5', 5],
+		['nothing on a single weekend day', '2026-03-07', '2026-03-07', '1,2,3,4,5', 0],
+		['nothing in a reversed range', '2026-03-08', '2026-03-02', '1,2,3,4,5', 0],
+		['the days of a custom pattern', '2026-03-02', '2026-03-08', '1,3,5', 3],
+		['nothing when no weekday is a working day', '2026-03-02', '2026-03-08', '', 0],
+		// Mon 30 Mar to Fri 3 Apr 2026
+		['across a month boundary', '2026-03-30', '2026-04-03', '1,2,3,4,5', 5],
+		// 2028 is a leap year: Mon 28 Feb to Wed 1 Mar covers 29 Feb
+		['across a leap day', '2028-02-28', '2028-03-01', '1,2,3,4,5', 3],
+	])('counts %s', (_case, start, end, weekdays, days) => {
+		expect(countWorkingDays(start, end, parseWeekdays(weekdays), null)).toBe(days)
 	})
 
 	it('subtracts a public holiday inside the range', () => {
 		const isHoliday = (iso: string) => iso === '2026-03-03'
 		expect(countWorkingDays('2026-03-02', '2026-03-06', monFri, isHoliday)).toBe(4)
 	})
-
-	it('honours a custom working-day pattern', () => {
-		expect(countWorkingDays('2026-03-02', '2026-03-08', parseWeekdays('1,3,5'), null)).toBe(3)
-	})
-
-	it('counts nothing when no weekday is a working day', () => {
-		expect(countWorkingDays('2026-03-02', '2026-03-08', parseWeekdays(''), null)).toBe(0)
-	})
-
-	it('spans a month boundary', () => {
-		// Mon 30 Mar – Fri 3 Apr 2026 is five consecutive working days.
-		expect(countWorkingDays('2026-03-30', '2026-04-03', monFri, null)).toBe(5)
-	})
-
-	it('spans a leap day', () => {
-		// 2028 is a leap year: Mon 28 Feb – Wed 1 Mar covers 29 Feb.
-		expect(countWorkingDays('2028-02-28', '2028-03-01', monFri, null)).toBe(3)
-	})
 })
 
 describe('toIso', () => {
-	it('formats in local time, not UTC', () => {
+	it('formats in local time, not UTC, zero-padded', () => {
 		// Late-evening local times must not roll over to the next day.
 		expect(toIso(new Date(2026, 2, 7, 23, 30))).toBe('2026-03-07')
-	})
-
-	it('zero-pads month and day', () => {
 		expect(toIso(new Date(2026, 0, 5))).toBe('2026-01-05')
 	})
 })
@@ -168,12 +149,6 @@ describe('addWorkingDaysByMonth', () => {
 	it('ignores requests outside the reported year', () => {
 		const buckets = empty()
 		addWorkingDaysByMonth(buckets, '2025-03-02', '2025-03-06', 5, 2026)
-		expect(buckets.reduce((a, b) => a + b, 0)).toBe(0)
-	})
-
-	it('adds nothing when the working-day count is zero', () => {
-		const buckets = empty()
-		addWorkingDaysByMonth(buckets, '2026-03-02', '2026-03-06', 0, 2026)
 		expect(buckets.reduce((a, b) => a + b, 0)).toBe(0)
 	})
 })

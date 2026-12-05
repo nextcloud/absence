@@ -10,12 +10,9 @@ import { entitlementPayload } from './entitlement.ts'
 const form = (values: Partial<EntitlementForm>): EntitlementForm => ({ baseDays: '30', adjustmentDelta: '', adjustmentNote: '', ...values })
 
 describe('entitlementPayload', () => {
-	it('refuses an emptied base days field instead of reading it as zero', () => {
+	it('refuses emptied or non-numeric base days instead of reading them as zero', () => {
 		expect(entitlementPayload(form({ baseDays: '' }), 30)).toBeNull()
 		expect(entitlementPayload(form({ baseDays: '  ' }), 30)).toBeNull()
-	})
-
-	it('refuses base days that are not a number', () => {
 		expect(entitlementPayload(form({ baseDays: 'abc' }), 30)).toBeNull()
 	})
 

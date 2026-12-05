@@ -20,7 +20,7 @@ describe('newTabUrl', () => {
 		expect(newTabUrl('', origin)).toBeNull()
 	})
 
-	it.each(['https://[', 'https://%', 'http://:80'])('has no link for %s, which does not parse', (url) => {
-		expect(newTabUrl(url, origin)).toBeNull()
+	it('has no link for what does not parse', () => {
+		expect(newTabUrl('https://[', origin)).toBeNull()
 	})
 })

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it, vi } from 'vitest'
-import { filterRegionPickerItems, holidayAppliesTo, holidaySources, regionCountryName, regionFlag, regionName, regionPickerItems } from './regions.ts'
+import { filterRegionPickerItems, holidayAppliesTo, holidaySources, regionFlag, regionName, regionPickerItems } from './regions.ts'
 
 vi.mock('@nextcloud/l10n', () => ({
 	getLanguage: () => 'en',
@@ -20,18 +20,6 @@ describe('regionFlag', () => {
 	it('has a globe for everywhere and nothing for a code without a country', () => {
 		expect(regionFlag('*')).toBe('🌍')
 		expect(regionFlag('default')).toBe('')
-	})
-})
-
-describe('regionCountryName', () => {
-	it('names the country of a code', () => {
-		expect(regionCountryName('DE-BY')).toBe('Germany')
-		expect(regionCountryName('fr')).toBe('France')
-	})
-
-	it('has no name for everywhere or an unknown country', () => {
-		expect(regionCountryName('*')).toBe('')
-		expect(regionCountryName('QQ')).toBe('')
 	})
 })
 
@@ -56,6 +44,10 @@ describe('holidaySources', () => {
 
 	it('names only the country for a code without a region', () => {
 		expect(holidaySources('FR')).toBe('You get the public holidays of France and those for everyone.')
+	})
+
+	it('names a country it does not know by its code', () => {
+		expect(holidaySources('QQ')).toBe('You get the public holidays of QQ and those for everyone.')
 	})
 
 	it('says nothing without a code', () => {
