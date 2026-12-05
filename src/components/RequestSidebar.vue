@@ -89,46 +89,12 @@
 					</template>
 				</dl>
 
-				<div v-if="detail.canAttach || (detail.attachments && detail.attachments.length)" class="attachments">
-					<h4 class="attachments__title">
-						{{ t('absence', 'Attachments') }}
-						<span class="attachments__hint">{{ t('absence', 'visible to HR and the employee') }}</span>
-					</h4>
-					<ul v-if="detail.attachments && detail.attachments.length" class="attachments__list">
-						<li v-for="a in detail.attachments" :key="a.id" class="attachments__row">
-							<a
-								:href="api.attachmentUrl(a.id)"
-								class="attachments__link"
-								target="_blank"
-								rel="noreferrer noopener">
-								📎 {{ a.name }}
-							</a>
-							<span class="attachments__meta">{{ formatSize(a.size) }}</span>
-							<NcButton
-								v-if="canRemoveAttachment(a)"
-								variant="tertiary"
-								:ariaLabel="t('absence', 'Remove attachment')"
-								@click="removing = a">
-								<template #icon>
-									<Close :size="16" />
-								</template>
-							</NcButton>
-						</li>
-					</ul>
-					<template v-if="detail.canAttach">
-						<input
-							ref="attachmentInput"
-							type="file"
-							class="attachments__input"
-							@change="onAttachmentPicked">
-						<NcButton variant="tertiary" :disabled="uploading" @click="pickAttachment">
-							<template #icon>
-								<Paperclip :size="18" />
-							</template>
-							{{ uploading ? t('absence', 'Uploading…') : t('absence', 'Attach a file') }}
-						</NcButton>
-					</template>
-				</div>
+				<RequestAttachments
+					v-if="detail.canAttach || (detail.attachments && detail.attachments.length)"
+					:requestId="detail.id"
+					:attachments="detail.attachments"
+					:canAttach="detail.canAttach"
+					:reload="load" />
 
 				<div class="actions">
 					<template v-if="detail.canDecide && decidable">
@@ -212,35 +178,12 @@
 				<CommentOutline :size="20" />
 			</template>
 			<div class="section">
-				<ul v-if="detail.comments.length" class="comments">
-					<li v-for="c in detail.comments" :key="c.id" class="comments__item">
-						<div class="comments__head">
-							<NcAvatar
-								:user="c.authorUid"
-								:displayName="c.authorName || c.authorUid"
-								:size="24"
-								hideStatus />
-							<strong>{{ c.authorName || c.authorUid }}</strong>
-							<NcDateTime
-								v-if="c.createdAt"
-								class="comments__time"
-								:timestamp="new Date(c.createdAt)"
-								ignoreSeconds />
-						</div>
-						<p>{{ c.body }}</p>
-					</li>
-				</ul>
-				<NcEmptyContent v-else :name="t('absence', 'No comments yet')" :description="withheld ? undefined : t('absence', 'Start the conversation below.')">
-					<template #icon>
-						<CommentOutline :size="20" />
-					</template>
-				</NcEmptyContent>
-				<div v-if="!withheld" class="comment-add">
-					<NcTextArea v-model="newComment" :label="t('absence', 'Write a comment')" rows="2" />
-					<NcButton variant="secondary" :disabled="newComment.trim() === '' || busy" @click="postComment">
-						{{ t('absence', 'Send') }}
-					</NcButton>
-				</div>
+				<RequestComments
+					v-model="newComment"
+					:comments="detail.comments"
+					:withheld="withheld"
+					:busy="busy"
+					@post="postComment" />
 			</div>
 		</NcAppSidebarTab>
 
@@ -249,60 +192,9 @@
 				<History :size="20" />
 			</template>
 			<div class="section">
-				<ol v-if="detail.history && detail.history.length" class="timeline">
-					<li v-for="ev in detail.history" :key="ev.id" class="timeline__item">
-						<span class="timeline__marker" aria-hidden="true">{{ eventMeta(ev.eventType).icon }}</span>
-						<div class="timeline__body">
-							<div class="timeline__head">
-								<strong>{{ eventMeta(ev.eventType).label }}</strong>
-								<span class="timeline__time">{{ formatDateTime(ev.createdAt) }}</span>
-							</div>
-							<div class="timeline__who">
-								<template v-if="ev.actorUid === 'system'">
-									{{ t('absence', 'Automatically') }}
-								</template>
-								<template v-else-if="ev.actorUid">
-									<NcAvatar
-										:user="ev.actorUid"
-										:displayName="ev.actorName || ev.actorUid"
-										:size="20"
-										hideStatus />
-									{{ ev.actorName || ev.actorUid }}
-								</template>
-								<template v-else>
-									{{ ev.actorName || t('absence', 'An administrator') }}
-								</template>
-							</div>
-							<p v-if="ev.detail" class="timeline__detail">
-								{{ ev.detail }}
-							</p>
-						</div>
-					</li>
-				</ol>
-				<NcEmptyContent v-else :name="t('absence', 'No history yet')">
-					<template #icon>
-						<History :size="20" />
-					</template>
-				</NcEmptyContent>
+				<RequestHistory :history="detail.history" />
 			</div>
 		</NcAppSidebarTab>
-
-		<NcDialog
-			v-if="removing"
-			:name="t('absence', 'Remove {name}?', { name: removing.name }, undefined, { escape: false, sanitize: false })"
-			:open="true"
-			size="small"
-			@update:open="(open) => !open && !removingBusy && (removing = null)">
-			<p>{{ t('absence', 'The file is deleted and cannot be restored.') }}</p>
-			<template #actions>
-				<NcButton :disabled="removingBusy" @click="removing = null">
-					{{ t('absence', 'Cancel') }}
-				</NcButton>
-				<NcButton variant="error" :disabled="removingBusy" @click="removeAttachment">
-					{{ t('absence', 'Remove') }}
-				</NcButton>
-			</template>
-		</NcDialog>
 	</NcAppSidebar>
 	<NcAppSidebar
 		v-else
@@ -312,20 +204,17 @@
 </template>
 
 <script setup lang="ts">
-import type { Attachment, LeaveRequestDetail, RequestEventType } from '../types/index.ts'
+import type { LeaveRequestDetail } from '../types/index.ts'
 
 import { isAxiosError } from '@nextcloud/axios'
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcDateTime from '@nextcloud/vue/components/NcDateTime'
-import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
@@ -335,10 +224,12 @@ import Close from 'vue-material-design-icons/Close.vue'
 import CommentOutline from 'vue-material-design-icons/CommentOutline.vue'
 import History from 'vue-material-design-icons/History.vue'
 import InformationOutline from 'vue-material-design-icons/InformationOutline.vue'
-import Paperclip from 'vue-material-design-icons/Paperclip.vue'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import CoveragePanel from './CoveragePanel.vue'
 import LeaveTypeChip from './LeaveTypeChip.vue'
+import RequestAttachments from './RequestAttachments.vue'
+import RequestComments from './RequestComments.vue'
+import RequestHistory from './RequestHistory.vue'
 import RequestStepper from './RequestStepper.vue'
 import StatusChip from './StatusChip.vue'
 import api from '../services/api.ts'
@@ -358,16 +249,8 @@ const leaveTypesStore = useLeaveTypesStore()
 const sessionStore = useSessionStore()
 const requestsStore = useRequestsStore()
 
-/** How a history entry shows */
-interface EventMeta {
-	label: string
-	icon: string
-}
-
 const route = useRoute()
 const router = useRouter()
-
-const attachmentInputElement = useTemplateRef<HTMLInputElement>('attachmentInput')
 
 const detail = ref<LeaveRequestDetail | null>(null)
 const busy = ref(false)
@@ -375,10 +258,6 @@ const rejecting = ref(false)
 const confirmingCancel = ref(false)
 const rejectComment = ref('')
 const newComment = ref('')
-const uploading = ref(false)
-// The attachment whose removal is being confirmed
-const removing = ref<Attachment | null>(null)
-const removingBusy = ref(false)
 
 const type = computed(() => leaveTypesStore.leaveType(detail.value?.typeId))
 
@@ -450,112 +329,6 @@ onMounted(() => {
 	// selection changes, so loading once on mount always reflects the current id.
 	load()
 })
-
-/**
- * Whether the viewer may remove an attachment: HR, or whoever uploaded it.
- *
- * @param a the attachment
- */
-function canRemoveAttachment(a: Attachment): boolean {
-	return sessionStore.session.isHr || a.uploaderUid === sessionStore.session.uid
-}
-
-/**
- * A file size in B, KB or MB.
- *
- * @param bytes the size in bytes
- */
-function formatSize(bytes: number): string {
-	if (bytes < 1024) {
-		return bytes + ' B'
-	}
-	if (bytes < 1024 * 1024) {
-		return Math.round(bytes / 1024) + ' KB'
-	}
-	return (bytes / 1024 / 1024).toFixed(1) + ' MB'
-}
-
-/**
- * Opens the file picker of the hidden input.
- */
-function pickAttachment() {
-	attachmentInputElement.value?.click()
-}
-
-/**
- * Uploads the picked file and reloads the request.
- *
- * @param event the change event of the file input
- */
-async function onAttachmentPicked(event: Event) {
-	const input = event.target
-	if (!(input instanceof HTMLInputElement)) {
-		return
-	}
-	const file = input.files?.[0]
-	input.value = ''
-	if (!file || !detail.value) {
-		return
-	}
-	const limit = sessionStore.session.maxAttachmentBytes
-	if (limit && file.size > limit) {
-		showError(t('absence', 'Attachments can be up to {size} MB.', { size: limit / 1024 / 1024 }))
-		return
-	}
-	uploading.value = true
-	try {
-		await api.uploadAttachment(detail.value.id, file)
-		await load()
-	} catch (e) {
-		showError(serverMessage(e) || t('absence', 'Could not upload the file'))
-	} finally {
-		uploading.value = false
-	}
-}
-
-/**
- * Deletes the attachment whose removal was confirmed and reloads the request.
- */
-async function removeAttachment() {
-	if (!removing.value) {
-		return
-	}
-	removingBusy.value = true
-	try {
-		await api.deleteAttachment(removing.value.id)
-		removing.value = null
-		await load()
-	} catch (e) {
-		showError(serverMessage(e) || t('absence', 'Could not remove the attachment'))
-	} finally {
-		removingBusy.value = false
-	}
-}
-
-/**
- * The label and icon of a history entry.
- *
- * @param type the event type, as the server names it
- */
-function eventMeta(type: RequestEventType): EventMeta {
-	const map: Record<string, EventMeta> = {
-		request_created: { label: t('absence', 'Requested'), icon: '📝' },
-		request_imported: { label: t('absence', 'Imported'), icon: '📥' },
-		request_updated: { label: t('absence', 'Edited'), icon: '✏️' },
-		request_edited_superseding: { label: t('absence', 'Edited (needs re-approval)'), icon: '✏️' },
-		request_hr_edited: { label: t('absence', 'Adjusted by HR'), icon: '🛠️' },
-		disability_changed: { label: t('absence', 'Disability flag changed'), icon: '♿' },
-		withdrawal_requested: { label: t('absence', 'Withdrawal requested'), icon: '↩️' },
-		request_cancelled: { label: t('absence', 'Cancelled'), icon: '🚫' },
-		withdrawal_approved: { label: t('absence', 'Withdrawal approved'), icon: '↩️' },
-		request_approved: { label: t('absence', 'Approved'), icon: '✅' },
-		request_rejected: { label: t('absence', 'Declined'), icon: '✋' },
-		withdrawal_rejected: { label: t('absence', 'Withdrawal declined'), icon: '✋' },
-		request_escalated: { label: t('absence', 'Escalated to HR'), icon: '⏫' },
-		comment_added: { label: t('absence', 'Comment'), icon: '💬' },
-	} satisfies Record<RequestEventType, EventMeta>
-	return map[type] || { label: type, icon: '•' }
-}
 
 /**
  * Loads the selected request and resets the decline and cancel forms.
@@ -757,56 +530,6 @@ async function postComment() {
 	}
 }
 
-// hidden native input; the visible control is the NcButton
-.attachments {
-	margin-top: 16px;
-
-	&__title {
-		margin: 0 0 6px;
-		font-size: var(--default-font-size);
-	}
-
-	&__hint {
-		font-weight: 400;
-		font-size: var(--font-size-small);
-		color: var(--color-text-maxcontrast);
-		margin-inline-start: 6px;
-	}
-
-	&__list {
-		list-style: none;
-		margin: 0 0 8px;
-		padding: 0;
-	}
-
-	&__row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-
-	&__link {
-		text-decoration: none;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-
-		&:hover {
-			text-decoration: underline;
-		}
-	}
-
-	&__meta {
-		color: var(--color-text-maxcontrast);
-		font-size: var(--font-size-small);
-		flex-shrink: 0;
-	}
-
-	&__input {
-		display: none;
-	}
-}
-
 .actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -829,122 +552,6 @@ async function postComment() {
 		display: flex;
 		justify-content: flex-end;
 		gap: 8px;
-	}
-}
-
-.comments {
-	list-style: none;
-	padding: 0;
-	margin: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-
-	&__item {
-		background: var(--color-background-hover);
-		border-radius: var(--border-radius-large, 12px);
-		padding: 10px 12px;
-
-		p {
-			margin: 6px 0 0;
-		}
-	}
-
-	&__head {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: var(--font-size-small);
-	}
-
-	&__time {
-		margin-inline-start: auto;
-		color: var(--color-text-maxcontrast);
-		font-size: var(--font-size-small, 13px);
-	}
-}
-
-.comment-add {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	align-items: flex-end;
-}
-
-.timeline {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 0;
-
-	&__item {
-		display: flex;
-		gap: 12px;
-		padding-bottom: 16px;
-		position: relative;
-
-		// connecting line between markers
-		&:not(:last-child)::before {
-			content: '';
-			position: absolute;
-			inset-inline-start: 13px;
-			top: 26px;
-			bottom: 0;
-			width: 2px;
-			background: var(--color-border);
-		}
-	}
-
-	&__marker {
-		flex: 0 0 auto;
-		width: 28px;
-		height: 28px;
-		border-radius: 50%;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 0.95rem;
-		background: var(--color-background-hover);
-		z-index: 1;
-	}
-
-	&__body {
-		flex: 1;
-		min-width: 0;
-	}
-
-	&__head {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 8px;
-	}
-
-	&__time {
-		font-size: var(--font-size-small);
-		color: var(--color-text-maxcontrast);
-		white-space: nowrap;
-	}
-
-	&__who {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-size: var(--font-size-small);
-		color: var(--color-text-maxcontrast);
-		margin-top: 2px;
-	}
-
-	&__detail {
-		margin: 6px 0 0;
-		padding: 6px 10px;
-		background: var(--color-background-hover);
-		border-radius: var(--border-radius, 8px);
-		font-size: var(--font-size-small);
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
 	}
 }
 </style>
