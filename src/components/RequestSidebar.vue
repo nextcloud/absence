@@ -345,9 +345,8 @@ import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
-import { formatRange } from '../utils/dates.ts'
+import { formatDateTime, formatRange } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
-import { locale } from '../utils/locale.ts'
 
 const emit = defineEmits<{
 	close: []
@@ -574,24 +573,6 @@ function eventMeta(type: RequestEventType): EventMeta {
 		comment_added: { label: t('absence', 'Comment'), icon: '💬' },
 	} satisfies Record<RequestEventType, EventMeta>
 	return map[type] || { label: type, icon: '•' }
-}
-
-/**
- * A timestamp as a short date and time in the user's locale.
- *
- * @param iso the ISO 8601 timestamp, empty when there is none
- */
-function formatDateTime(iso: string | null): string {
-	if (!iso) {
-		return ''
-	}
-	return new Date(iso).toLocaleString(locale(), {
-		year: 'numeric',
-		month: 'short',
-		day: 'numeric',
-		hour: '2-digit',
-		minute: '2-digit',
-	})
 }
 
 /**

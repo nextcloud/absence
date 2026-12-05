@@ -90,9 +90,10 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import api from '../services/api.ts'
+import { formatDateTime } from '../utils/dates.ts'
 import { entitlementPayload } from '../utils/entitlement.ts'
 import { serverMessage } from '../utils/errors.ts'
-import { formatNumber, locale } from '../utils/locale.ts'
+import { formatNumber } from '../utils/locale.ts'
 
 /**
  * HR's editor for one entitlement of one employee and year, with its change
@@ -210,13 +211,6 @@ function fieldLabel(field: EntitlementField): string {
 		carry_over_days: t('absence', 'Carry-over'),
 		manual_adjustment: t('absence', 'Adjustment'),
 	}[field] || field
-}
-
-/**
- * @param iso an ISO 8601 timestamp, null for none
- */
-function formatDateTime(iso: string | null): string {
-	return iso ? new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : ''
 }
 
 /**

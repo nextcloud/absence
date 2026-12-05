@@ -40,9 +40,8 @@ import { computed } from 'vue'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import StatusChip from './StatusChip.vue'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
-import { formatRange } from '../utils/dates.ts'
+import { formatDateTime, formatRange } from '../utils/dates.ts'
 import { waitingFor } from '../utils/decision.ts'
-import { locale } from '../utils/locale.ts'
 import { namesAndMore } from '../utils/people.ts'
 
 const props = withDefaults(defineProps<{
@@ -72,7 +71,7 @@ const waiting = computed(() => {
 	}
 	return {
 		label: waitingFor(since, new Date()),
-		title: new Date(since).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }),
+		title: formatDateTime(since),
 	}
 })
 

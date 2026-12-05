@@ -74,6 +74,16 @@ export function formatDate(iso: string | null | undefined): string {
 }
 
 /**
+ * A timestamp as a date and a time in the account locale: "Mar 7, 2026, 2:30 PM".
+ *
+ * @param iso an ISO 8601 timestamp, null or '' for none
+ * @return '' for none
+ */
+export function formatDateTime(iso: string | null | undefined): string {
+	return iso ? new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : ''
+}
+
+/**
  * Human range like "3 – 7 Mar 2026".
  *
  * @param startIso 'YYYY-MM-DD'

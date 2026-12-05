@@ -10,6 +10,7 @@ const {
 	addWorkingDaysByMonth,
 	countWorkingDays,
 	formatCountdown,
+	formatDateTime,
 	formatRange,
 	formatShortRange,
 	parseWeekdays,
@@ -69,6 +70,13 @@ describe('formatRange', () => {
 
 	it('renders a multi-day range with both ends', () => {
 		expect(formatRange('2026-03-02', '2026-03-04')).toBe('Mar 2, 2026 – Mar 4, 2026')
+	})
+})
+
+describe('formatDateTime', () => {
+	it('shows the date and the time, and nothing without a timestamp', () => {
+		expect(formatDateTime('2026-03-07T14:30:00').replace(/\s/g, ' ')).toBe('Mar 7, 2026, 2:30 PM')
+		expect(formatDateTime(null)).toBe('')
 	})
 })
 

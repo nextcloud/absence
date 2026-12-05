@@ -242,7 +242,7 @@
 				</p>
 				<ul class="holidays__history">
 					<li v-for="(change, i) in history" :key="i">
-						<span class="holidays__when">{{ formatWhen(change.at) }}</span>
+						<span class="holidays__when">{{ formatDateTime(change.at) }}</span>
 						{{ describeChange(change) }}
 					</li>
 				</ul>
@@ -276,11 +276,10 @@ import Upload from 'vue-material-design-icons/Upload.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
-import { formatDate, toIso } from '../utils/dates.ts'
+import { formatDate, formatDateTime, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { formatRegionCode } from '../utils/holidays.ts'
 import { latestOnly } from '../utils/latest.ts'
-import { locale } from '../utils/locale.ts'
 import { EVERYWHERE, holidayAppliesTo, holidaySources, regionFlag } from '../utils/regions.ts'
 
 const sessionStore = useSessionStore()
@@ -518,15 +517,6 @@ async function openHistory(): Promise<void> {
 	} catch {
 		showError(t('absence', 'Could not load the history'))
 	}
-}
-
-/**
- * Formats the time of a change.
- *
- * @param atom ISO 8601 timestamp
- */
-function formatWhen(atom: string): string {
-	return new Date(atom).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 /**

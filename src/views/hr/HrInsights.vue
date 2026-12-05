@@ -232,9 +232,10 @@ import MeterBar from '../../components/MeterBar.vue'
 import SkeletonList from '../../components/SkeletonList.vue'
 import StatTile from '../../components/StatTile.vue'
 import api from '../../services/api.ts'
+import { formatDate } from '../../utils/dates.ts'
 import { formatHours } from '../../utils/duration.ts'
 import { latestOnly } from '../../utils/latest.ts'
-import { formatNumber, locale } from '../../utils/locale.ts'
+import { formatNumber } from '../../utils/locale.ts'
 
 const now = new Date().getFullYear()
 
@@ -252,8 +253,7 @@ const expiryCaption = computed<string>(() => {
 	if (!d) {
 		return ''
 	}
-	const date = new Date(d + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
-	return t('absence', 'carry-over expires {date}', { date })
+	return t('absence', 'carry-over expires {date}', { date: formatDate(d) })
 })
 
 onMounted(() => {

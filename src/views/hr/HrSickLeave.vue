@@ -206,8 +206,9 @@ import SkeletonList from '../../components/SkeletonList.vue'
 import StatTile from '../../components/StatTile.vue'
 import api from '../../services/api.ts'
 import { useLeaveTypesStore } from '../../stores/leaveTypes.ts'
+import { formatDate } from '../../utils/dates.ts'
 import { latestOnly } from '../../utils/latest.ts'
-import { formatNumber, locale } from '../../utils/locale.ts'
+import { formatNumber } from '../../utils/locale.ts'
 
 const leaveTypesStore = useLeaveTypesStore()
 
@@ -295,15 +296,6 @@ function fmt(value: number | null | undefined): string {
 	return value === null || value === undefined
 		? '–'
 		: formatNumber(value)
-}
-
-/**
- * A day in the account's locale.
- *
- * @param iso the day as 'YYYY-MM-DD'
- */
-function formatDate(iso: string): string {
-	return new Date(iso + 'T00:00:00').toLocaleDateString(locale(), { dateStyle: 'medium' })
 }
 
 /**
