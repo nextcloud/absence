@@ -65,12 +65,14 @@ class CalendarController extends OCSController {
 		return $this->handle(function () use ($from, $to, $scope) {
 			$uids = $this->service->resolveScopeUids((string)$this->userId, $scope, withOwnManager: true);
 			$coverage = $this->service->getCoverage($uids, $from, $to, null, (string)$this->userId);
-			// The people on show are the ones with an absence: their own public
-			// holidays are shaded on their row (§15.2).
-			$shown = array_values(array_unique(array_column($coverage['events'], 'employeeUid')));
+			// A team is shown whole, the company only with who is off: their own
+			// public holidays are shaded on their row (§15.2).
+			$people = $this->service->teamPeople((string)$this->userId, $scope, $uids);
+			$shown = array_values(array_unique([...array_column($people, 'uid'), ...array_column($coverage['events'], 'employeeUid')]));
 			$holidays = $this->holidays->forPeople($shown, $from, $to);
 			return [
 				'events' => $coverage['events'],
+				'people' => $people,
 				// an object in JSON also when nobody has any
 				'holidays' => $holidays === [] ? new \stdClass() : $holidays,
 			];

@@ -206,6 +206,7 @@
                 "type": "object",
                 "required": [
                     "events",
+                    "people",
                     "holidays"
                 ],
                 "properties": {
@@ -213,6 +214,24 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/CoverageEvent"
+                        }
+                    },
+                    "people": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "uid",
+                                "displayName"
+                            ],
+                            "properties": {
+                                "uid": {
+                                    "type": "string"
+                                },
+                                "displayName": {
+                                    "type": "string"
+                                }
+                            }
                         }
                     },
                     "holidays": {

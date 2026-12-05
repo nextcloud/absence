@@ -599,6 +599,7 @@ namespace OCA\Absence;
  *
  * @psalm-type AbsenceCalendar = array{
  *     events: list<AbsenceCoverageEvent>,
+ *     people: list<array{uid: string, displayName: string}>,
  *     holidays: array<string, list<array{date: string, label: string}>>|\stdClass,
  * }
  *

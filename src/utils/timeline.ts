@@ -64,19 +64,24 @@ function segmentLook(typeId: number | null, look: LookUp): LeaveTypeLook {
 }
 
 /**
- * One row per person, sorted by name, with the absences that fall in the month.
+ * One row per person, sorted by name, with the absences that fall in the month:
+ * the people given, and whoever else has an absence.
  *
  * @param events the absences of the month
  * @param holidays each person's public holidays, by uid
  * @param year the year shown
  * @param month the month shown, 0 for January
  * @param look the leave type store's lookup
+ * @param people the people to list also without an absence
  */
-export function timelineRows(events: CoverageEvent[], holidays: JsonMap<PersonHoliday[]>, year: number, month: number, look: LookUp): TimelineRow[] {
+export function timelineRows(events: CoverageEvent[], holidays: JsonMap<PersonHoliday[]>, year: number, month: number, look: LookUp, people: { uid: string, displayName: string }[] = []): TimelineRow[] {
 	const byUid = new Map<string, TimelineRow>()
 	const monthStart = new Date(year, month, 1).getTime()
 	const lastIndex = new Date(year, month + 1, 0).getDate() - 1
 	const holidaysByUid = new Map(Array.isArray(holidays) ? [] : Object.entries(holidays))
+	for (const person of people) {
+		byUid.set(person.uid, { uid: person.uid, name: person.displayName, segments: [], holidays: labelsByDate(holidaysByUid.get(person.uid) ?? []) })
+	}
 	for (const ev of events) {
 		let row = byUid.get(ev.employeeUid)
 		if (row === undefined) {

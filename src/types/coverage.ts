@@ -59,6 +59,8 @@ export interface PersonHoliday {
 /** GET /ocs/v2.php/apps/absence/api/v1/calendar. */
 export interface CalendarResponse {
 	events: CoverageEvent[]
-	/** By uid, for the people in the events who have any in the range. */
+	/** The whole team by name, also without an absence; empty for the company scope. */
+	people: { uid: string, displayName: string }[]
+	/** By uid, for the people shown who have any in the range. */
 	holidays: JsonMap<PersonHoliday[]>
 }

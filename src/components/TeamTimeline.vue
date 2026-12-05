@@ -134,7 +134,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CoverageEvent, CoverageScope, JsonMap, PersonHoliday } from '../types/index.ts'
+import type { CalendarResponse, CoverageEvent, CoverageScope, JsonMap, PersonHoliday } from '../types/index.ts'
 import type { TimelineRow } from '../utils/timeline.ts'
 
 import { t } from '@nextcloud/l10n'
@@ -183,6 +183,7 @@ const today = new Date()
 const year = ref(today.getFullYear())
 const month = ref(today.getMonth())
 const events = shallowRef<CoverageEvent[]>([])
+const people = shallowRef<CalendarResponse['people']>([])
 const holidays = shallowRef<JsonMap<PersonHoliday[]>>([])
 const loading = ref(true)
 const loadError = ref(false)
@@ -214,7 +215,7 @@ const todayIndex = computed(() => {
 	return -1
 })
 
-const rows = computed(() => timelineRows(events.value, holidays.value, year.value, month.value, leaveTypesStore.leaveType))
+const rows = computed(() => timelineRows(events.value, holidays.value, year.value, month.value, leaveTypesStore.leaveType, people.value))
 
 const hasHolidays = computed(() => rows.value.some((row) => row.holidays.size > 0))
 
@@ -245,11 +246,13 @@ async function load() {
 		const fetched = await api.getCalendar(toIso(firstDay.value), toIso(lastDay.value), props.scope)
 		if (isLatest()) {
 			events.value = fetched.events
+			people.value = fetched.people
 			holidays.value = fetched.holidays
 		}
 	} catch {
 		if (isLatest()) {
 			events.value = []
+			people.value = []
 			holidays.value = []
 			loadError.value = true
 		}
