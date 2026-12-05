@@ -25,6 +25,10 @@ describe('parseWeekdays', () => {
 	it('returns an empty set for empty input', () => {
 		expect(parseWeekdays('').size).toBe(0)
 	})
+
+	it('drops what is not an ISO weekday', () => {
+		expect(parseWeekdays('0,1,7,8,x')).toEqual(new Set([1, 7]))
+	})
 })
 
 describe('countWorkingDays', () => {
@@ -69,14 +73,17 @@ describe('formatRange', () => {
 })
 
 describe('formatShortRange', () => {
+	// Intl puts thin spaces around the dash, depending on the ICU version
+	const shortRange = (start: string, end: string, year: number) => formatShortRange(start, end, year).replace(/\s/g, ' ')
+
 	it('leaves the current year out', () => {
-		expect(formatShortRange('2026-11-30', '2026-12-04', 2026)).not.toContain('2026')
-		expect(formatShortRange('2026-11-30', '2026-11-30', 2026)).not.toContain('2026')
+		expect(shortRange('2026-11-30', '2026-12-04', 2026)).toBe('Nov 30 – Dec 4')
+		expect(shortRange('2026-11-30', '2026-11-30', 2026)).toBe('Nov 30')
 	})
 
 	it('shows the year of a range that leaves the current year', () => {
-		expect(formatShortRange('2026-12-22', '2027-01-05', 2026)).toContain('2027')
-		expect(formatShortRange('2027-03-01', '2027-03-05', 2026)).toContain('2027')
+		expect(shortRange('2026-12-22', '2027-01-05', 2026)).toBe('Dec 22, 2026 – Jan 5, 2027')
+		expect(shortRange('2027-03-01', '2027-03-05', 2026)).toBe('Mar 1 – 5, 2027')
 	})
 })
 
@@ -112,6 +119,19 @@ describe('seasonOf', () => {
 		expect(seasonOf(new Date(2026, 11, 20), 'DE')).toBe('winter')
 	})
 
+	it.each([
+		[1, 'winter'],
+		[2, 'spring'],
+		[4, 'spring'],
+		[5, 'summer'],
+		[7, 'summer'],
+		[8, 'autumn'],
+		[10, 'autumn'],
+	])('starts and ends the seasons on the first and last day of their months (month %i)', (month, season) => {
+		expect(seasonOf(new Date(2026, month, 1), 'DE')).toBe(season)
+		expect(seasonOf(new Date(2026, month + 1, 0), 'DE')).toBe(season)
+	})
+
 	it('flips for the southern hemisphere', () => {
 		// Snow on the empty state in a Sydney January is the bug this prevents.
 		expect(seasonOf(new Date(2026, 0, 15), 'AU')).toBe('summer')
@@ -144,6 +164,13 @@ describe('addWorkingDaysByMonth', () => {
 		const buckets = empty()
 		addWorkingDaysByMonth(buckets, '2026-03-02', '2026-03-06', 5, 2026)
 		expect(buckets[2]).toBeCloseTo(5)
+	})
+
+	it('counts only the days of a request in the reported year', () => {
+		// 30-31 Dec 2026 and 1-2 Jan 2027: half of it in 2026
+		const buckets = empty()
+		addWorkingDaysByMonth(buckets, '2026-12-30', '2027-01-02', 4, 2026)
+		expect(buckets).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2])
 	})
 
 	it('ignores requests outside the reported year', () => {

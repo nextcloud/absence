@@ -35,6 +35,9 @@ describe('ringFigures', () => {
 
 	it('draws no arc without an entitlement', () => {
 		expect(ringFigures(balance(0, 2, 0))).toEqual({ value: -2, fraction: 0 })
+		expect(ringFigures(balance(0, 0, 0))).toEqual({ value: 0, fraction: 0 })
+		// A negative manual adjustment can take the entitlement below zero
+		expect(ringFigures({ entitlement: -5, available: -3 })).toEqual({ value: -3, fraction: 0 })
 	})
 })
 
@@ -45,8 +48,16 @@ describe('balanceTone', () => {
 		expect(balanceTone(balance(28, 15, 0))).toBe('')
 	})
 
+	it('calls a balance low below a fifth of the entitlement, and overdrawn below zero', () => {
+		expect(balanceTone({ entitlement: 30, available: 6 })).toBe('')
+		expect(balanceTone({ entitlement: 30, available: 5.5 })).toBe('low')
+		expect(balanceTone({ entitlement: 30, available: 0 })).toBe('low')
+		expect(balanceTone({ entitlement: 30, available: -0.5 })).toBe('neg')
+	})
+
 	it('says nothing without an entitlement', () => {
 		expect(balanceTone(null)).toBe('')
 		expect(balanceTone({ entitlement: null, available: null })).toBe('')
+		expect(balanceTone({ entitlement: 0, available: -2 })).toBe('')
 	})
 })
