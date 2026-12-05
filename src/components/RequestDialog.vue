@@ -160,19 +160,19 @@
 				</div>
 				<div class="preview__balance">
 					<span>{{ t('absence', 'Available') }}</span>
-					<strong>{{ formatDays(balanceRow.available) }} → {{ formatDays(projectedAvailable) }}</strong>
+					<strong>{{ formatDays(balanceRow.available) }} → {{ formatDays(projected) }}</strong>
 					<span class="preview__bar" role="presentation">
 						<span class="preview__bar-fill" :style="{ width: availablePct + '%' }" />
 					</span>
 				</div>
 			</div>
 
-			<NcNoteCard v-if="wouldGoNegative" type="warning">
+			<NcNoteCard v-if="goesNegative" type="warning">
 				{{ t('absence', 'Heads up: this goes beyond your available balance. You can still submit, HR may approve it.') }}
 			</NcNoteCard>
 
-			<NcNoteCard v-if="overlapCount" :type="coverageTight ? 'warning' : 'info'">
-				<template v-if="coverageTight">
+			<NcNoteCard v-if="overlapCount" :type="tight ? 'warning' : 'info'">
+				<template v-if="tight">
 					{{ n('absence', 'Heads up: %n colleague is already off then ({names}), so approving this would leave the team thin. You can still submit.', 'Heads up: %n colleagues are already off then ({names}), so approving this would leave the team thin. You can still submit.', overlapCount, { names: overlapLabel }, { escape: false, sanitize: false }) }}
 				</template>
 				<template v-else>
@@ -242,7 +242,6 @@ import type {
 	BalanceRow,
 	ContractPeriod,
 	Coverage,
-	CoverageEvent,
 	HolidayRecord,
 	LeaveRequest,
 	LeaveType,
@@ -279,6 +278,7 @@ import { categoriesOf, parentType, topLevelTypes } from '../utils/leaveTypeGroup
 import { formatNumber } from '../utils/locale.ts'
 import { namesAndMore, replacementSuggestions } from '../utils/people.ts'
 import { defaultLeaveType, estimateMismatch, isStoredRange, prefilledWorkingDays } from '../utils/prefill.ts'
+import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, wouldGoNegative } from '../utils/requestForm.ts'
 import { offeredLeaveTypes, requestChanges, requestCreation } from '../utils/requestPayload.ts'
 import { restAfter, splitAtYearEnd } from '../utils/yearSplit.ts'
 
@@ -566,41 +566,19 @@ const pendingRest = computed(() => restAfter(split.value, startIso.value, endIso
 const settingsUrl = computed(() => generateUrl('/settings/user/availability'))
 
 const balanceRow = computed<BalanceRow | null>(() => {
-	// The store holds the current user's balance, so only meaningful for
-	// self-service. Match the year the leave starts in — the balance list is
-	// sorted newest-year first, so taking the first type match would show
-	// next year's numbers as soon as any next-year data exists. When there is
-	// no row for that year yet (e.g. booking far ahead), show no preview
-	// rather than a wrong one.
+	// The store holds the current user's balance, so only meaningful for self-service
 	const type = selectedType.value
 	if (!type || props.hrMode || !startIso.value) {
 		return null
 	}
-	const year = parseInt(startIso.value.slice(0, 4), 10)
-	return requestsStore.balance.balances.find((b) => b.typeId === type.id && b.year === year && b.entitlement !== null) || null
+	return balanceRowFor(requestsStore.balance.balances, type.id, startIso.value)
 })
 
-const projectedAvailable = computed<number | null>(() => {
-	if (!balanceRow.value) {
-		return null
-	}
-	return Math.round(((balanceRow.value.available ?? 0) - workingDaysNum.value) * 10) / 10
-})
+const projected = computed<number | null>(() => balanceRow.value ? projectedAvailable(balanceRow.value, workingDaysNum.value) : null)
 
-const wouldGoNegative = computed<boolean>(() => {
-	return balanceRow.value !== null
-		&& selectedType.value !== null
-		&& selectedType.value.countsAgainstBalance
-		&& projectedAvailable.value !== null
-		&& projectedAvailable.value < 0
-})
+const goesNegative = computed<boolean>(() => wouldGoNegative(balanceRow.value, selectedType.value?.countsAgainstBalance ?? false, workingDaysNum.value))
 
-const availablePct = computed(() => {
-	if (!balanceRow.value || !balanceRow.value.entitlement) {
-		return 0
-	}
-	return Math.max(0, Math.min(100, ((projectedAvailable.value ?? 0) / balanceRow.value.entitlement) * 100))
-})
+const availablePct = computed(() => balanceRow.value ? availablePercent(balanceRow.value, projected.value ?? 0) : 0)
 
 /**
  * The coverage endpoint answers for *my* team, so the warning only means
@@ -610,17 +588,8 @@ const availablePct = computed(() => {
  */
 const coverageApplies = computed(() => !props.hrMode && subjectUid.value === sessionStore.session.uid)
 
-/** Colleagues off during the picked dates — excluding me and this very request. */
-const overlaps = computed<CoverageEvent[]>(() => {
-	if (!coverage.value) {
-		return []
-	}
-	return coverage.value.events.filter((ev) => ev.employeeUid !== sessionStore.session.uid
-		&& !(props.request && ev.requestId === props.request.id))
-})
-
-/** One entry per person: two requests from the same colleague are still one absence. */
-const overlapNames = computed(() => [...new Set(overlaps.value.map((ev) => ev.displayName))])
+/** Colleagues off during the picked dates, excluding me and this very request. */
+const overlapNames = computed(() => colleaguesOff(coverage.value, sessionStore.session.uid, props.request?.id ?? null))
 
 const overlapCount = computed(() => overlapNames.value.length)
 
@@ -629,33 +598,20 @@ const overlapLabel = computed(() => {
 	return namesAndMore({ count: names.length, names: names.slice(0, 3) })
 })
 
-/**
- * Whether submitting would push the team to the admin's concurrency limit —
- * the same arithmetic the manager sees when reviewing (CoverageService::
- * getRequestCoverage), shown here so it is known before the ask, not after.
- */
-const coverageTight = computed(() => {
-	if (!coverage.value || !coverage.value.threshold) {
-		return false
-	}
-	return coverage.value.maxConcurrent + 1 >= coverage.value.threshold
-})
+/** Whether submitting would push the team to the admin's concurrency limit, known before the ask, not after. */
+const tight = computed(() => coverageTight(coverage.value))
 
-const canSubmit = computed(() => {
-	if (!selectedType.value || !startIso.value || !endIso.value || workingDaysNum.value <= 0) {
-		return false
-	}
-	if (props.hrMode && !selectedEmployee.value) {
-		return false
-	}
-	if (replacementRequired.value && !selectedReplacement.value) {
-		return false
-	}
-	if (requiresNote.value && reason.value.trim() === '') {
-		return false
-	}
-	return true
-})
+const canSubmit = computed(() => canSubmitRequest({
+	type: selectedType.value,
+	startIso: startIso.value,
+	endIso: endIso.value,
+	workingDays: workingDaysNum.value,
+	hrMode: props.hrMode,
+	employee: selectedEmployee.value,
+	replacementRequired: replacementRequired.value,
+	replacement: selectedReplacement.value,
+	reason: reason.value,
+}))
 
 watch(selectedType, () => {
 	// Leaving sick or family leave abandons any picked confidential category;
