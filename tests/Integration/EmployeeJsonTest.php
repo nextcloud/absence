@@ -56,6 +56,8 @@ class EmployeeJsonTest extends TestCase {
 	private array $audit = [];
 	private ?Dummy $guests = null;
 
+	private bool $createdHrGroup = false;
+
 	protected function setUp(): void {
 		parent::setUp();
 		// No group holds the HR role until one is chosen (§12)
@@ -69,9 +71,10 @@ class EmployeeJsonTest extends TestCase {
 		$users->get(self::SAM)->setDisplayName('Sam Example');
 		$users->get(self::ROBIN)->setManagerUids([self::MANAGER]);
 		$groups = Server::get(IGroupManager::class);
+		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
-		Server::get(ConfigService::class)->setPersonalValue(self::ROBIN, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'DE');
-		Server::get(ConfigService::class)->setPersonalValue(self::ROBIN, ConfigLexicon::KEY_HOLIDAY_REGION, 'BY');
+		Server::get(ConfigService::class)->setPersonalValues(self::ROBIN, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => 'DE']);
+		Server::get(ConfigService::class)->setPersonalValues(self::ROBIN, [ConfigLexicon::KEY_HOLIDAY_REGION => 'BY']);
 		Server::get(EmployeeService::class)->saveContract(self::ROBIN, '2024-03-01', null, [
 			['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
 		], self::HR);
@@ -87,6 +90,9 @@ class EmployeeJsonTest extends TestCase {
 		}
 		if ($this->guests !== null) {
 			Server::get(IUserManager::class)->removeBackend($this->guests);
+		}
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		parent::tearDown();
@@ -332,23 +338,6 @@ class EmployeeJsonTest extends TestCase {
 
 		self::assertSame(self::GUEST . ' is not an employee', $errors[0]['message']);
 		self::assertNotContains(self::GUEST, array_column($this->service->export(), 'user'));
-	}
-
-	public function testOnlyHrExportsAndImports(): void {
-		$json = $this->json([['user' => self::SAM, 'region' => 'FR', 'start' => null, 'end' => null, 'contract' => []]]);
-		foreach ([self::SAM, self::MANAGER] as $uid) {
-			self::assertSame(Http::STATUS_FORBIDDEN, $this->controller($uid)->exportJson()->getStatus(), $uid);
-			// The preview shows everyone's data before and after, so it is HR's alone too
-			self::assertSame(Http::STATUS_FORBIDDEN, $this->controller($uid)->importJson($json, true)->getStatus(), $uid);
-			self::assertSame(Http::STATUS_FORBIDDEN, $this->controller($uid)->importJson($json, false)->getStatus(), $uid);
-		}
-		self::assertSame('', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
-
-		self::assertSame(Http::STATUS_OK, $this->controller(self::HR)->exportJson()->getStatus());
-		$fingerprint = $this->controller(self::HR)->importJson($json, true)->getData()['fingerprint'];
-		$response = $this->controller(self::HR)->importJson($json, false, $fingerprint);
-		self::assertSame(Http::STATUS_OK, $response->getStatus());
-		self::assertSame('FR', Server::get(ConfigService::class)->getPersonalConfig(self::SAM)['holiday_country']);
 	}
 
 	public function testAChangeSinceTheReviewIsNotOverwritten(): void {

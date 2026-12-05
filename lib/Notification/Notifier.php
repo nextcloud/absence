@@ -44,30 +44,13 @@ class Notifier implements INotifier {
 			throw new UnknownNotificationException('Notification not from Absence');
 		}
 		$l = $this->l10nFactory->get(ConfigService::APP_ID, $languageCode);
-		if ($notification->getSubject() === NotificationService::SUBJECT_MISSING_REGION) {
-			$code = (string)($notification->getSubjectParameters()['code'] ?? '');
-			$example = (string)($notification->getSubjectParameters()['example'] ?? '');
-			$incomplete = $code !== '';
-			return $notification->setParsedSubject($incomplete ? $l->t('Please complete your public holiday region code') : $l->t('Please set your public holiday region code'))
-				->setParsedMessage($incomplete
-					? $l->t('HR asks you to add your region on your profile: %1$s has regional public holidays, so a code like %2$s decides which days are off for you.', [$code, $example])
-					: $l->t('HR asks you to set it on your profile: it decides which public holidays are days off for you.'))
-				->setIcon($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(ConfigService::APP_ID, 'app-dark.svg')))
-				->setLink($this->urlGenerator->linkToRouteAbsolute('absence.page.index') . '#/profile');
-		}
-		if ($notification->getSubject() === NotificationService::SUBJECT_CARRYOVER_EXPIRING) {
-			$days = (float)($notification->getSubjectParameters()['days'] ?? 0.0);
-			$date = (string)($notification->getSubjectParameters()['date'] ?? '');
-			if ($days <= 0.0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-				throw new UnknownNotificationException('Incomplete carry-over reminder');
-			}
-			return $notification->setParsedSubject(CarryOverReminderService::sentence($l, $days, $date))
-				->setParsedMessage(CarryOverReminderService::hint($l))
-				->setIcon($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(ConfigService::APP_ID, 'app-dark.svg')))
-				->setLink($this->urlGenerator->linkToRouteAbsolute('absence.page.index') . '#/my');
-		}
-		if ($notification->getSubject() === NotificationService::SUBJECT_MANAGER_CHANGED) {
-			return $this->prepareManagerChange($notification, $l);
+		switch ($notification->getSubject()) {
+			case NotificationService::SUBJECT_MISSING_REGION:
+				return $this->prepareMissingRegion($notification, $l);
+			case NotificationService::SUBJECT_CARRYOVER_EXPIRING:
+				return $this->prepareCarryOverExpiring($notification, $l);
+			case NotificationService::SUBJECT_MANAGER_CHANGED:
+				return $this->prepareManagerChange($notification, $l);
 		}
 		$params = $notification->getSubjectParameters();
 		$employee = $this->displayName($l, (string)($params['employee'] ?? ''));
@@ -151,9 +134,9 @@ class Notifier implements INotifier {
 		if ($message !== '') {
 			$notification->setParsedMessage($message);
 		}
-		$notification->setIcon($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(ConfigService::APP_ID, 'app-dark.svg')));
+		$notification->setIcon($this->icon());
 
-		$link = $this->urlGenerator->linkToRouteAbsolute('absence.page.index') . '#/requests/' . $requestId;
+		$link = $this->appLink('#/requests/' . $requestId);
 		$notification->setLink($link);
 
 		$this->addDecisionActions($notification, $l, $requestId, $link, (string)($params['updatedAt'] ?? ''));
@@ -225,6 +208,39 @@ class Notifier implements INotifier {
 	 * notifications HR got read whose manager changed. All read who changed it,
 	 * from whom to whom.
 	 */
+	private function prepareMissingRegion(INotification $notification, IL10N $l): INotification {
+		$code = (string)($notification->getSubjectParameters()['code'] ?? '');
+		$example = (string)($notification->getSubjectParameters()['example'] ?? '');
+		$incomplete = $code !== '';
+		return $notification->setParsedSubject($incomplete ? $l->t('Please complete your public holiday region code') : $l->t('Please set your public holiday region code'))
+			->setParsedMessage($incomplete
+				? $l->t('HR asks you to add your region on your profile: %1$s has regional public holidays, so a code like %2$s decides which days are off for you.', [$code, $example])
+				: $l->t('HR asks you to set it on your profile: it decides which public holidays are days off for you.'))
+			->setIcon($this->icon())
+			->setLink($this->appLink('#/profile'));
+	}
+
+	private function prepareCarryOverExpiring(INotification $notification, IL10N $l): INotification {
+		$days = (float)($notification->getSubjectParameters()['days'] ?? 0.0);
+		$date = (string)($notification->getSubjectParameters()['date'] ?? '');
+		if ($days <= 0.0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+			throw new UnknownNotificationException('Incomplete carry-over reminder');
+		}
+		return $notification->setParsedSubject(CarryOverReminderService::sentence($l, $days, $date))
+			->setParsedMessage(CarryOverReminderService::hint($l))
+			->setIcon($this->icon())
+			->setLink($this->appLink('#/my'));
+	}
+
+	private function icon(): string {
+		return $this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(ConfigService::APP_ID, 'app-dark.svg'));
+	}
+
+	/** The app's page, opened at a route of its own like '#/my' */
+	private function appLink(string $fragment): string {
+		return $this->urlGenerator->linkToRouteAbsolute('absence.page.index') . $fragment;
+	}
+
 	private function prepareManagerChange(INotification $notification, IL10N $l): INotification {
 		$params = $notification->getSubjectParameters();
 		$employeeUid = (string)($params['employee'] ?? '');
@@ -249,8 +265,8 @@ class Notifier implements INotifier {
 				$this->names($l, $params['before'] ?? []),
 				$this->names($l, $params['after'] ?? []),
 			]))
-			->setIcon($this->urlGenerator->getAbsoluteURL($this->urlGenerator->imagePath(ConfigService::APP_ID, 'app-dark.svg')))
-			->setLink($this->urlGenerator->linkToRouteAbsolute('absence.page.index') . $link);
+			->setIcon($this->icon())
+			->setLink($this->appLink($link));
 	}
 
 	private function names(IL10N $l, mixed $uids): string {

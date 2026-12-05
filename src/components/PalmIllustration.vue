@@ -108,13 +108,6 @@ import { computed } from 'vue'
 import { useSessionStore } from '../stores/session.ts'
 import { seasonOf } from '../utils/dates.ts'
 
-const props = withDefaults(defineProps<{
-	/** Force a season; by default it follows today's date and the user's country. */
-	season?: Season | null
-}>(), {
-	season: null,
-})
-
 const sessionStore = useSessionStore()
 
 // Fixed rather than random so the illustration is identical on every render
@@ -135,7 +128,7 @@ const fallers = [
 	{ x: 128, delay: 2 },
 ]
 
-const resolvedSeason = computed<Season>(() => props.season || seasonOf(new Date(), sessionStore.session.holidayCountry))
+const resolvedSeason = computed<Season>(() => seasonOf(new Date(), sessionStore.session.holidayCountry))
 </script>
 
 <style scoped lang="scss">

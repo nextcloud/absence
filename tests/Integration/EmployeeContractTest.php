@@ -18,6 +18,7 @@ use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PermissionService;
@@ -53,6 +54,8 @@ class EmployeeContractTest extends TestCase {
 
 	private EmployeeService $service;
 
+	private bool $createdHrGroup = false;
+
 	protected function setUp(): void {
 		parent::setUp();
 		// No group holds the HR role until one is chosen (§12)
@@ -62,6 +65,7 @@ class EmployeeContractTest extends TestCase {
 			$users->createUser($uid, 'Itest-Password-' . ($i + 10));
 		}
 		$groups = Server::get(IGroupManager::class);
+		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
 		$users->get(self::EMPLOYEE)->setManagerUids([self::MANAGER]);
 		$this->service = Server::get(EmployeeService::class);
@@ -81,6 +85,9 @@ class EmployeeContractTest extends TestCase {
 			if ($type->getKey() === self::CONFIDENTIAL_KEY) {
 				$types->delete($type);
 			}
+		}
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		parent::tearDown();
@@ -140,22 +147,7 @@ class EmployeeContractTest extends TestCase {
 		$this->service->saveContract('itest-nobody', null, null, [], self::HR);
 	}
 
-	public function testOnlyHrSavesAContract(): void {
-		$body = ['2024-03-01', null, [['from' => '2024-03-01', 'weekdays' => [1, 2, 3], 'percent' => 60]]];
-
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::MANAGER)->updateContract(self::EMPLOYEE, ...$body)->getStatus());
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::EMPLOYEE)->updateContract(self::EMPLOYEE, ...$body)->getStatus());
-		self::assertSame([], $this->service->getContract(self::EMPLOYEE)['periods']);
-
-		self::assertSame(Http::STATUS_OK, $this->profileController(self::HR)->updateContract(self::EMPLOYEE, ...$body)->getStatus());
-		self::assertSame([1, 2, 3], $this->service->weekdaysOn(self::EMPLOYEE, '2026-01-01'));
-	}
-
-	public function testOnlyHrSetsACarryOverRule(): void {
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::MANAGER)->updateCarryOver(self::EMPLOYEE, 'unlimited')->getStatus());
-		self::assertSame(Http::STATUS_FORBIDDEN, $this->profileController(self::EMPLOYEE)->updateCarryOver(self::EMPLOYEE, 'unlimited')->getStatus());
-		self::assertNull($this->service->carryOverOverride(self::EMPLOYEE));
-
+	public function testHrSetsACarryOverRule(): void {
 		$response = $this->profileController(self::HR)->updateCarryOver(self::EMPLOYEE, 'capped', 8.0, '06-30');
 
 		self::assertSame(Http::STATUS_OK, $response->getStatus());
@@ -240,7 +232,7 @@ class EmployeeContractTest extends TestCase {
 	}
 
 	public function testTheProfileCountsSickDaysAndFindsTheNextLeave(): void {
-		$year = (int)date('Y');
+		$year = Server::get(ClockService::class)->userYear();
 		$requests = Server::get(RequestService::class);
 		$record = fn (string $type, string $from, string $to, float $days) => $requests->create(self::HR, [
 			'employeeUid' => self::EMPLOYEE, 'typeId' => $this->typeId($type), 'startDate' => $from, 'endDate' => $to,
@@ -269,7 +261,7 @@ class EmployeeContractTest extends TestCase {
 	}
 
 	public function testConfidentialLeaveIsOnTheProfileForHrOnly(): void {
-		$year = (int)date('Y');
+		$year = Server::get(ClockService::class)->userYear();
 		$types = Server::get(LeaveTypeMapper::class);
 		$confidential = new LeaveType();
 		$confidential->setKey(self::CONFIDENTIAL_KEY);

@@ -28,7 +28,6 @@ use OCP\IDBConnection;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
-use OCP\Notification\IManager;
 use OCP\Notification\INotification;
 use OCP\Server;
 use OCP\User\Events\UserDeletedEvent;
@@ -48,7 +47,6 @@ class UserDeletedPurgeTest extends TestCase {
 	private const ENTITLEMENT = 990017;
 	/** Named by a row, never an account */
 	private const ORPHAN = 'itest-purge-orphan';
-	private static bool $registered = false;
 
 	private IDBConnection $db;
 	private LeaveRequest $own;
@@ -56,11 +54,7 @@ class UserDeletedPurgeTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		if (!self::$registered) {
-			Server::get(IManager::class)->registerApp(RecordingNotifications::class);
-			self::$registered = true;
-		}
-		RecordingNotifications::$processed = [];
+		RecordingNotifications::register();
 		$this->db = Server::get(IDBConnection::class);
 		$users = Server::get(IUserManager::class);
 		$users->createUser(self::GONE, 'Itest-Password-purge-1');

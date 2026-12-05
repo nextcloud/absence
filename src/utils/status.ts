@@ -7,7 +7,7 @@ import type { ChipStatus } from '../types/index.ts'
 import { t } from '@nextcloud/l10n'
 
 /** How a request status shows */
-export interface StatusMeta {
+interface StatusMeta {
 	label: string
 	text: string
 	tint: string

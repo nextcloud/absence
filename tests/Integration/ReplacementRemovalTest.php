@@ -16,6 +16,7 @@ use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\RequestService;
+use OCA\Absence\Tests\Integration\Fixtures\NextYear;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
@@ -29,6 +30,8 @@ use PHPUnit\Framework\TestCase;
  * against a real server, on each path an edit can take (§5.3, §5.5).
  */
 class ReplacementRemovalTest extends TestCase {
+	use NextYear;
+
 	private const HR = 'itest-norep-hr';
 	private const EMPLOYEE = 'itest-norep-emp';
 	private const COLLEAGUE = 'itest-norep-colleague';
@@ -111,7 +114,7 @@ class ReplacementRemovalTest extends TestCase {
 	public function testTheEmployeeRemovesTheReplacementWhenEditingApprovedLeave(): void {
 		$request = $this->seed(LeaveRequest::STATUS_APPROVED);
 
-		$edit = $this->service->update(self::EMPLOYEE, $request->getId(), ['endDate' => '2027-06-10', 'workingDays' => 4, 'replacementUid' => '']);
+		$edit = $this->service->update(self::EMPLOYEE, $request->getId(), ['endDate' => self::nextYear(23, 4), 'workingDays' => 4, 'replacementUid' => '']);
 
 		self::assertSame($request->getId(), $edit->getSupersedesId());
 		self::assertNull($this->mapper->find($edit->getId())->getReplacementUid());
@@ -138,12 +141,12 @@ class ReplacementRemovalTest extends TestCase {
 		$request->setEmployeeUid(self::EMPLOYEE);
 		$request->setTypeId($this->type->getId());
 		$request->setStatus($status);
-		$request->setStartDate('2027-06-07');
-		$request->setEndDate('2027-06-11');
+		$request->setStartDate(self::nextYear(23));
+		$request->setEndDate(self::nextYear(23, 5));
 		$request->setWorkingDays(5.0);
 		$request->setReplacementUid(self::COLLEAGUE);
-		$request->setCreatedAt(new \DateTime('2027-01-04 09:00:00'));
-		$request->setUpdatedAt(new \DateTime('2027-01-04 09:00:00'));
+		$request->setCreatedAt(new \DateTime(self::nextYear(1) . ' 09:00:00'));
+		$request->setUpdatedAt(new \DateTime(self::nextYear(1) . ' 09:00:00'));
 		return $this->mapper->insert($request);
 	}
 }

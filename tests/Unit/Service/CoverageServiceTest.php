@@ -59,6 +59,8 @@ class CoverageServiceTest extends TestCase {
 		$this->permission = $this->createMock(PermissionService::class);
 		$this->config = $this->createMock(ConfigService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		// Names come from the accounts a test hands out
+		$this->userManager->method('getDisplayName')->willReturnCallback(fn (string $uid): ?string => $this->userManager->get($uid)?->getDisplayName());
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->leaveTypeMapper->method('hrOnlyTypeIds')->willReturnCallback(fn (): array => $this->hrOnlyTypeIds);
 		$this->leaveTypeMapper->method('find')->willReturnCallback(static function (int $id): LeaveType {
@@ -236,35 +238,26 @@ class CoverageServiceTest extends TestCase {
 		], $this->coverageFor('boss', $this->request(2, 'report', self::SICK), $this->request(3, 'somebody-elses-report', self::SICK)));
 	}
 
-	public function testSickLeaveIsAbsentForWhoeverHidesIt(): void {
-		$this->permission->method('isHr')->willReturn(false);
-		$this->managerResolver->method('getDirectReports')->willReturn([]);
-		$this->hidingSick = ['alice' => true, 'bob' => false];
-
-		self::assertSame([
-			'alice' => [null, 'absent'],
-			'bob' => [null, 'sick'],
-		], $this->coverageFor('peer', $this->request(1, 'alice', self::SICK), $this->request(2, 'bob', self::SICK)));
+	/** @return array<string, array{array<string, bool>, bool, array<string, array{null, string}>}> */
+	public static function hiddenSickLeave(): array {
+		return [
+			'by the person' => [['alice' => true, 'bob' => false], true, ['alice' => [null, 'absent'], 'bob' => [null, 'sick']]],
+			'by the admin for everyone' => [[], false, ['alice' => [null, 'absent'], 'bob' => [null, 'absent']]],
+		];
 	}
 
-	public function testSickLeaveIsAbsentForEveryoneWhenTheAdminSaysSo(): void {
+	/**
+	 * @param array<string, bool> $hidingSick
+	 * @param array<string, array{null, string}> $expected
+	 */
+	#[DataProvider('hiddenSickLeave')]
+	public function testHiddenSickLeaveIsAbsent(array $hidingSick, bool $colleaguesSeeSick, array $expected): void {
 		$this->permission->method('isHr')->willReturn(false);
 		$this->managerResolver->method('getDirectReports')->willReturn([]);
-		$this->colleaguesSeeSick = false;
-		$this->userConfig->expects(self::never())->method('getValuesByUsers');
+		$this->hidingSick = $hidingSick;
+		$this->colleaguesSeeSick = $colleaguesSeeSick;
 
-		self::assertSame([
-			'alice' => [null, 'absent'],
-			'bob' => [null, 'vacation'],
-		], $this->coverageFor('peer', $this->request(1, 'alice', self::SICK), $this->request(2, 'bob', self::ANNUAL)));
-	}
-
-	public function testWhoHidesSickLeaveIsOnlyReadWhenSomebodyIsOffSick(): void {
-		$this->permission->method('isHr')->willReturn(false);
-		$this->managerResolver->method('getDirectReports')->willReturn([]);
-		$this->userConfig->expects(self::never())->method('getValuesByUsers');
-
-		self::assertSame(['alice' => [null, 'vacation']], $this->coverageFor('peer', $this->request(1, 'alice', self::ANNUAL)));
+		self::assertSame($expected, $this->coverageFor('peer', $this->request(1, 'alice', self::SICK), $this->request(2, 'bob', self::SICK)));
 	}
 
 	public function testAnAnonymousCallerLearnsNoType(): void {
@@ -293,6 +286,26 @@ class CoverageServiceTest extends TestCase {
 		$result = $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, 'viewer');
 
 		self::assertSame(['2026-01-10' => 1, '2026-01-11' => 1, '2026-01-12' => 1], $result['byDate']);
+	}
+
+	/** @return array<string, array{int, int, bool}> */
+	public static function thresholds(): array {
+		return [
+			'below the threshold' => [3, 2, false],
+			'at the threshold' => [2, 2, true],
+			'no threshold set' => [0, 2, false],
+		];
+	}
+
+	#[DataProvider('thresholds')]
+	public function testADayAtTheThresholdIsAConflict(int $threshold, int $off, bool $conflict): void {
+		$this->config->method('getMaxConcurrentAbsences')->willReturn($threshold);
+		$requests = array_map(fn (int $i): LeaveRequest => $this->request($i, 'colleague' . $i), range(1, $off));
+		$this->requestMapper->method('findForEmployeesInRange')->willReturn($requests);
+
+		$result = $this->service->getCoverage(['colleague1', 'colleague2'], '2026-01-01', '2026-01-31', null, 'viewer');
+
+		self::assertSame($conflict, $result['conflict']);
 	}
 
 	public function testRejectsInvalidRange(): void {

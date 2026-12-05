@@ -21,7 +21,6 @@ use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
-use OCP\IL10N;
 use OCP\IRequest;
 
 /**
@@ -38,7 +37,6 @@ class ExportController extends OCSController {
 		private ExportService $service,
 		private PermissionService $permission,
 		private ClockService $clock,
-		private IL10N $l,
 		private EntitlementValidator $validator,
 	) {
 		parent::__construct($appName, $request);
@@ -63,10 +61,8 @@ class ExportController extends OCSController {
 	#[NoCSRFRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
 	public function requests(string $from, string $to, ?string $group = null): DataResponse|DataDownloadResponse {
-		if (!$this->permission->isHr((string)$this->userId)) {
-			return new DataResponse(['message' => $this->l->t('HR role required')], Http::STATUS_FORBIDDEN);
-		}
 		try {
+			$this->permission->assertHr((string)$this->userId);
 			$export = $this->service->requestsCsv($from, $to, $group);
 		} catch (AbsenceException $e) {
 			return new DataResponse(['message' => $e->getMessage()], $e->getHttpStatus());
@@ -92,10 +88,8 @@ class ExportController extends OCSController {
 	#[NoCSRFRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
 	public function balances(?int $year = null, ?string $group = null): DataResponse|DataDownloadResponse {
-		if (!$this->permission->isHr((string)$this->userId)) {
-			return new DataResponse(['message' => $this->l->t('HR role required')], Http::STATUS_FORBIDDEN);
-		}
 		try {
+			$this->permission->assertHr((string)$this->userId);
 			$year ??= $this->clock->userYear();
 			$this->validator->assertYear($year);
 			$export = $this->service->balancesCsv($year, $group);

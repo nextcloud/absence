@@ -15,6 +15,7 @@ use OCP\Config\IUserConfig;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -87,32 +88,25 @@ class ManagerResolverTest extends TestCase {
 		$this->assertSame('bob', $this->service->getManagerUid('alice'));
 	}
 
-	public function testEmployeeWithoutAManagerResolvesToNull(): void {
-		$this->directory(['alice' => [], 'bob' => []]);
-		$this->assertNull($this->service->getManagerUid('alice'));
+	/** @return array<string, array{array<string, list<string>>, string, ?string}> */
+	public static function managers(): array {
+		return [
+			'none' => [['alice' => [], 'bob' => []], 'alice', null],
+			'an unknown user' => [['bob' => []], 'ghost', null],
+			// Otherwise the employee could approve their own leave
+			'themselves' => [['alice' => ['alice'], 'bob' => []], 'alice', null],
+			// A manager who has left: the request escalates to HR rather than name a decider who cannot act
+			'a dangling uid' => [['alice' => ['departed']], 'alice', null],
+			'the first valid one' => [['alice' => ['departed', 'bob'], 'bob' => []], 'alice', 'bob'],
+			'blank uids' => [['alice' => ['', '  ', 'bob'], 'bob' => []], 'alice', 'bob'],
+		];
 	}
 
-	public function testUnknownUserResolvesToNull(): void {
-		$this->directory(['bob' => []]);
-		$this->assertNull($this->service->getManagerUid('ghost'));
-	}
-
-	public function testSelfManagementIsIgnored(): void {
-		// Otherwise the employee could approve their own leave.
-		$this->directory(['alice' => ['alice'], 'bob' => []]);
-		$this->assertNull($this->service->getManagerUid('alice'));
-	}
-
-	public function testDanglingManagerUidIsIgnored(): void {
-		// A manager who has left the company: the request must escalate to HR
-		// rather than name a decider who cannot act.
-		$this->directory(['alice' => ['departed']]);
-		$this->assertNull($this->service->getManagerUid('alice'));
-	}
-
-	public function testFirstValidManagerWins(): void {
-		$this->directory(['alice' => ['departed', 'bob'], 'bob' => []]);
-		$this->assertSame('bob', $this->service->getManagerUid('alice'));
+	/** @param array<string, list<string>> $managers */
+	#[DataProvider('managers')]
+	public function testTheManagerIsAValidOtherAccount(array $managers, string $uid, ?string $expected): void {
+		$this->directory($managers);
+		$this->assertSame($expected, $this->service->getManagerUid($uid));
 	}
 
 	public function testADisabledManagerIsIgnored(): void {
@@ -125,11 +119,6 @@ class ManagerResolverTest extends TestCase {
 		$this->assertSame([], $this->service->getDirectReports('bob'));
 		$this->assertSame(['alice'], $this->service->getDirectReports('carol'));
 		$this->assertFalse($this->service->isManagerOf('bob', 'dave'));
-	}
-
-	public function testBlankManagerUidIsIgnored(): void {
-		$this->directory(['alice' => ['', '  ', 'bob'], 'bob' => []]);
-		$this->assertSame('bob', $this->service->getManagerUid('alice'));
 	}
 
 	public function testABackendFailureResolvesToNullRatherThanThrowing(): void {

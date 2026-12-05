@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\ResponseDefinitions;
 use OCP\App\IAppManager;
@@ -31,7 +32,6 @@ class EmployeeListService {
 	public const MISSING_CONTRACT = 'contract';
 	public const MISSING_START = 'start';
 
-	private const ANNUAL = 'annual';
 	private const FULL_WEEK = 5;
 	private const FULL_TIME = 100;
 
@@ -91,7 +91,7 @@ class EmployeeListService {
 			$counting = array_values(array_filter($balances[$uid] ?? [], static fn (array $row): bool => $row['countsAgainstBalance'] === true));
 			$annual = null;
 			foreach ($counting as $row) {
-				if ($row['typeKey'] === self::ANNUAL) {
+				if ($row['typeKey'] === LeaveType::ANNUAL_KEY) {
 					$annual = $row;
 				}
 			}
@@ -132,7 +132,7 @@ class EmployeeListService {
 	 * @param Contract $contract
 	 * @return Period|null
 	 */
-	public static function currentPeriod(array $contract, string $day): ?array {
+	private static function currentPeriod(array $contract, string $day): ?array {
 		$current = $contract['periods'][0] ?? null;
 		foreach ($contract['periods'] as $period) {
 			if ($period['from'] <= $day) {
@@ -147,6 +147,6 @@ class EmployeeListService {
 	}
 
 	private function displayName(string $uid): string {
-		return $this->userManager->get($uid)?->getDisplayName() ?? $uid;
+		return $this->userManager->getDisplayName($uid) ?? $uid;
 	}
 }

@@ -59,7 +59,7 @@ class BalanceService {
 	 * the annual type in a year the person is employed in, 0 otherwise (§6.1).
 	 */
 	private function defaultBaseDays(string $employeeUid, int $year, LeaveType $type): float {
-		return $type->getKey() === 'annual' ? $this->defaultAnnualDays($employeeUid, $year) : 0.0;
+		return $type->getKey() === LeaveType::ANNUAL_KEY ? $this->defaultAnnualDays($employeeUid, $year) : 0.0;
 	}
 
 	/**

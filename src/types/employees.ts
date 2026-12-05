@@ -89,7 +89,7 @@ export interface CarryOverUpdateData {
 }
 
 /** A public holiday on a profile: only the day and its name. */
-export interface ProfileHoliday {
+interface ProfileHoliday {
 	/** 'YYYY-MM-DD'. */
 	date: string
 	label: string
@@ -157,8 +157,6 @@ export interface ProfileCarryOverChange extends ProfileChangeBase {
 
 /** One entry of someone's contract, carry-over rule, region code and manager history, from ProfileService::history(). */
 export type ProfileChange = ProfileContractChange | ProfileRegionChange | ProfileManagerChange | ProfileCarryOverChange
-
-export type ProfileChangeField = ProfileChange['field']
 
 /** GET /ocs/v2.php/apps/absence/api/v1/profiles/{uid}, from ProfileService::get(). Served to the person, their manager and HR. */
 export interface Profile {

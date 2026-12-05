@@ -17,6 +17,9 @@ use OCP\IL10N;
 class EntitlementValidator {
 	/** The largest whole value the DECIMAL(5,1) columns store. */
 	private const MAX_DAYS = 9999.0;
+	/** The years the app keeps leave, entitlements and public holidays for; anything else is a typo. */
+	public const MIN_YEAR = 2000;
+	public const MAX_YEAR = 2100;
 
 	public function __construct(
 		private IL10N $l,
@@ -27,7 +30,7 @@ class EntitlementValidator {
 	 * @throws ValidationException
 	 */
 	public function assertYear(int $year): void {
-		if ($year < 2000 || $year > 2100) {
+		if ($year < self::MIN_YEAR || $year > self::MAX_YEAR) {
 			throw new ValidationException($this->l->t('The year must be between 2000 and 2100.'));
 		}
 	}

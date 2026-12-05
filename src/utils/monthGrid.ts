@@ -9,14 +9,14 @@ import { weekdaysOn } from './contract.ts'
 import { toIso } from './dates.ts'
 
 /** A stretch of leave on the calendar: its first and last day, inclusive. */
-export interface CalendarLeave {
+interface CalendarLeave {
 	id: number
 	startDate: string
 	endDate: string
 }
 
 /** One day of the month grid, Monday first. */
-export interface CalendarDay<T extends CalendarLeave> {
+interface CalendarDay<T extends CalendarLeave> {
 	iso: string
 	day: number
 	inMonth: boolean

@@ -136,12 +136,6 @@
 		padding: calc(var(--default-grid-baseline, 4px) * 4);
 	}
 
-	/** A quieter surface for nested blocks that must not compete with the card. */
-	.surface--sunken {
-		background: var(--color-background-hover);
-		border-color: transparent;
-	}
-
 	/** Responsive tile row, for stat tiles and the export cards alike. */
 	.tiles {
 		display: grid;
@@ -227,12 +221,27 @@
 		}
 	}
 
-	/** Rows that open something. Pairs with a keyboard-reachable control inside. */
-	.tbl--interactive tbody tr {
-		cursor: pointer;
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.tbl tbody tr { transition: none; }
+	}
+
+	/*
+	 * How request rows enter, leave and move in a `<TransitionGroup name="rli">`.
+	 * `.rli` doubled up so these beat the row's own hover transition whatever
+	 * the stylesheet order.
+	 */
+	.rli.rli-enter-active,
+	.rli.rli-leave-active { transition: opacity 250ms ease, transform 250ms ease; }
+
+	.rli.rli-enter-from { opacity: 0; transform: translateY(8px); }
+
+	.rli.rli-leave-to { opacity: 0; transform: translateX(-12px); }
+
+	.rli.rli-move { transition: transform 250ms ease; }
+
+	@media (prefers-reduced-motion: reduce) {
+		.rli.rli-enter-active,
+		.rli.rli-leave-active,
+		.rli.rli-move { transition: none; }
 	}
 }

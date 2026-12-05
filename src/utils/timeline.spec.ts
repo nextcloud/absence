@@ -78,6 +78,28 @@ describe('timelineRows', () => {
 		])
 	})
 
+	it('clips to the length of the month and leaves out what falls outside it', () => {
+		const [row] = timelineRows([
+			absence('alice', 1, '2026-02-27', '2026-03-03'),
+			absence('alice', 1, '2026-03-02', '2026-03-03'),
+			absence('alice', 1, '2026-01-26', '2026-01-30'),
+		], [], 2026, 1, look)
+
+		expect(row?.segments.map(({ first, length }) => ({ first, length }))).toEqual([{ first: 26, length: 2 }])
+	})
+
+	it('marks an absence that is not approved yet, and says why in the title', () => {
+		const [row] = timelineRows([
+			absence('alice', 1),
+			{ ...absence('alice', 1, '2026-11-16', '2026-11-16'), status: 'PENDING' },
+		], [], 2026, 10, look)
+
+		expect(row?.segments.map(({ pending, title }) => ({ pending, title }))).toEqual([
+			{ pending: false, title: 'Vacation · Nov 9, 2026 – Nov 11, 2026' },
+			{ pending: true, title: 'Vacation · Nov 16, 2026 (Pending)' },
+		])
+	})
+
 	it('shows a withheld type as Absent, without an icon', () => {
 		const [row] = timelineRows([absence('bob', null)], [], 2026, 10, look)
 
@@ -130,5 +152,15 @@ describe('timelineLegend', () => {
 		], [annual, sick], look)
 
 		expect(legend.map(({ label }) => label)).toEqual(['Vacation'])
+	})
+
+	it('keeps a type that only shares its name with another one', () => {
+		const ownSick = { id: 3, label: 'Sick', color: '#123456', icon: '🤒' } as LeaveType
+		const legend = timelineLegend([
+			absence('robin', 3),
+			absence('bob', null, undefined, undefined, 'sick'),
+		], [annual, sick, ownSick], (event) => event.typeId === 3 ? ownSick : look(event))
+
+		expect(legend.map(({ key }) => key)).toEqual(['3', 'sick'])
 	})
 })

@@ -23,17 +23,6 @@ export interface YearSplit {
 }
 
 /**
- * Whether a range starts in one year and ends in a later one. Not while the
- * range is incomplete or ends before it starts.
- *
- * @param startIso 'YYYY-MM-DD'
- * @param endIso 'YYYY-MM-DD'
- */
-export function crossesYear(startIso: string | null, endIso: string | null): boolean {
-	return startIso !== null && endIso !== null && startIso.slice(0, 4) < endIso.slice(0, 4)
-}
-
-/**
  * Cut a range at the end of the year it starts in. Only the first year is
  * split off: the rest is one range, however many years it runs over.
  *
@@ -42,7 +31,8 @@ export function crossesYear(startIso: string | null, endIso: string | null): boo
  * @return the cut, null when the range stays within one year
  */
 export function splitAtYearEnd(startIso: string | null, endIso: string | null): YearSplit | null {
-	if (startIso === null || endIso === null || !crossesYear(startIso, endIso)) {
+	// Also null while the range is incomplete or ends before it starts
+	if (startIso === null || endIso === null || startIso.slice(0, 4) >= endIso.slice(0, 4)) {
 		return null
 	}
 	const year = Number(startIso.slice(0, 4))

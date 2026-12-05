@@ -11,6 +11,7 @@ namespace OCA\Absence\Tests\Integration;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\InsightsService;
@@ -63,7 +64,7 @@ class NumericUidTest extends TestCase {
 	}
 
 	public function testInsightsWithANumericUser(): void {
-		$insights = Server::get(InsightsService::class)->getInsights((int)date('Y'));
+		$insights = Server::get(InsightsService::class)->getInsights(Server::get(ClockService::class)->userYear());
 
 		self::assertContains(self::EMPLOYEE, array_column($insights['utilization']['neglected'], 'employeeUid'));
 	}

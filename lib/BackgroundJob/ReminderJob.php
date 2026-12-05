@@ -138,6 +138,7 @@ class ReminderJob extends TimedJob {
 			: max($before->setTimestamp($last), $before->modify('-' . self::MAX_CATCH_UP_DAYS . ' days'));
 		$withdrawals = $this->requestMapper->findWithdrawalsPendingBetween($after, $before);
 		$this->appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_WITHDRAWAL_CUTOFF, $before->getTimestamp());
+		$hrUids = null;
 		foreach ($withdrawals as $request) {
 			$managerUid = $this->managerResolver->getManagerUid($request->getEmployeeUid());
 			$day = \DateTimeImmutable::createFromInterface($request->getUpdatedAt() ?? $today)->setTimezone($today->getTimezone())->format('Y-m-d');
@@ -147,7 +148,8 @@ class ReminderJob extends TimedJob {
 				continue;
 			}
 			try {
-				$this->notifications->notifyWithdrawal($request, array_values(array_diff($this->permission->getHrUids(), [$request->getEmployeeUid()])));
+				$hrUids ??= $this->permission->getHrUids();
+				$this->notifications->notifyWithdrawal($request, array_values(array_diff($hrUids, [$request->getEmployeeUid()])));
 			} catch (\Throwable $e) {
 				$this->logger->error('Absence: failed to hand a withdrawal to HR', ['app' => 'absence', 'request' => $request->getId(), 'exception' => $e]);
 			}

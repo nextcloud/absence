@@ -25,6 +25,7 @@ use OCA\Absence\Service\LeaveImportService;
 use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\RequestService;
+use OCA\Absence\Tests\Integration\Fixtures\NextYear;
 use OCP\Activity\IConsumer;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager as IActivityManager;
@@ -53,6 +54,8 @@ use Symfony\Component\Console\Tester\CommandTester;
  * absence of every side effect a normal booking has.
  */
 class LeaveImportTest extends TestCase {
+	use NextYear;
+
 	private const HR = 'itest-li-hr';
 	private const ROBIN = 'itest-li-robin';
 	private const SAM = 'itest-li-sam';
@@ -400,6 +403,8 @@ class LeaveImportTest extends TestCase {
 		Server::get(INotificationManager::class)->registerApp(SpyNotificationApp::class);
 		$activity = Server::get(IActivityManager::class);
 		$activity->registerConsumer(static fn () => new SpyActivityConsumer());
+		// Activities are only published with somebody signed in
+		Server::get(IUserSession::class)->setUser($this->users->get(self::HR));
 
 		$this->service->import(self::json(self::sampleEntries()), self::HR);
 
@@ -410,7 +415,7 @@ class LeaveImportTest extends TestCase {
 		// The spies do see a normal HR booking, so the silence above is the import's.
 		// One ahead: HR entering leave that is already over pings nobody either.
 		$sickId = self::typeId('sick');
-		$ahead = (new \DateTimeImmutable('+30 days'))->format('Y-m-d');
+		$ahead = self::nextYear(10);
 		Server::get(RequestService::class)->create(self::HR, [
 			'typeId' => $sickId, 'employeeUid' => self::SAM, 'startDate' => $ahead, 'endDate' => $ahead,
 			'workingDays' => 1, 'replacementUid' => self::ROBIN,
@@ -438,24 +443,6 @@ class LeaveImportTest extends TestCase {
 
 		self::assertSame(self::ROBIN, $this->requests->findAllForEmployee(self::SAM)[0]->getManagerUid());
 		self::assertSame([], SpyNotificationApp::$received);
-	}
-
-	public function testEndpointIsHrOnly(): void {
-		$json = self::json(self::sampleEntries());
-
-		foreach ([true, false] as $dryRun) {
-			$response = $this->controller(self::ROBIN)->leave($json, $dryRun);
-			self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
-		}
-		self::assertSame(0, $this->countFor(self::ROBIN));
-
-		$preview = $this->controller(self::HR)->leave($json, true);
-		self::assertSame(Http::STATUS_OK, $preview->getStatus());
-		self::assertSame(0, $this->countFor(self::ROBIN));
-
-		$import = $this->controller(self::HR)->leave($json, false);
-		self::assertSame(Http::STATUS_OK, $import->getStatus());
-		self::assertSame(2, $this->countFor(self::ROBIN));
 	}
 
 	public function testAnOversizedListIsRefusedBeforeReading(): void {

@@ -453,7 +453,7 @@ class NotificationService {
 	}
 
 	private function displayName(\OCP\IL10N $l, string $uid): string {
-		return $this->userManager->get($uid)?->getDisplayName() ?? $l->t('Deleted account');
+		return $this->userManager->getDisplayName($uid) ?? $l->t('Deleted account');
 	}
 
 	/**

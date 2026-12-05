@@ -26,7 +26,6 @@ use OCP\IUserManager;
 class CoverageService {
 	use DateRangeTrait;
 
-	public const SCOPE_TEAM = 'team';
 	public const SCOPE_COMPANY = 'company';
 	/** The longest range the away check answers for: the longest request (§5.1). */
 	private const MAX_AWAY_SPAN_DAYS = 366;
@@ -301,7 +300,6 @@ class CoverageService {
 	}
 
 	private function displayName(string $uid): string {
-		$user = $this->userManager->get($uid);
-		return $user !== null ? $user->getDisplayName() : $uid;
+		return $this->userManager->getDisplayName($uid) ?? $uid;
 	}
 }

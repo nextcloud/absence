@@ -125,6 +125,7 @@ import StatTile from '../../components/StatTile.vue'
 import api from '../../services/api.ts'
 import { formatDate, toIso } from '../../utils/dates.ts'
 import { serverMessage } from '../../utils/errors.ts'
+import { latestOnly } from '../../utils/latest.ts'
 import { formatNumber, locale } from '../../utils/locale.ts'
 
 /** A point of the monthly line chart */
@@ -156,8 +157,8 @@ const MAX_MONTHS = 120
 const now = new Date()
 
 const loading = ref(true)
-// Bumped on every reload; a response whose seq is stale on return is discarded.
-let reloadSeq = 0
+// A response overtaken by a newer reload is discarded.
+const startReload = latestOnly()
 const from = ref<Date | null>(new Date(now.getFullYear(), 0, 1))
 const to = ref<Date | null>(new Date(now.getFullYear(), 11, 31))
 const trends = ref<Trends>({ byMonth: {}, byType: [], total: 0 })
@@ -310,7 +311,7 @@ async function reload(): Promise<void> {
 	}
 	// Guard against overlapping reloads (rapid from/to changes): a slow earlier
 	// response must not overwrite the figures of a newer one already on screen.
-	const seq = ++reloadSeq
+	const isLatest = startReload()
 	loading.value = true
 	try {
 		const year = to.value.getFullYear()
@@ -319,14 +320,14 @@ async function reload(): Promise<void> {
 			api.reportSickLeave(year),
 			api.reportBalances(year),
 		])
-		if (seq !== reloadSeq) {
+		if (!isLatest()) {
 			return
 		}
 		trends.value = trendsReport
 		sickTotals.value = sick.totals
 		balanceReport.value = balances
 	} catch (e) {
-		if (seq !== reloadSeq) {
+		if (!isLatest()) {
 			return
 		}
 		// Without this the view kept the previous range's figures on screen
@@ -336,7 +337,7 @@ async function reload(): Promise<void> {
 		balanceReport.value = []
 		showError(serverMessage(e) || t('absence', 'Could not load statistics'))
 	} finally {
-		if (seq === reloadSeq) {
+		if (isLatest()) {
 			loading.value = false
 		}
 	}

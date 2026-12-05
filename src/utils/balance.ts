@@ -8,7 +8,7 @@ import type { BalanceRow } from '../types/index.ts'
 const LOW_BALANCE_RATIO = 0.2
 
 /** The figures of a balance ring */
-export interface RingFigures {
+interface RingFigures {
 	/** The number in the centre */
 	value: number
 	/** The share of the circle the arc covers, 0 to 1 */

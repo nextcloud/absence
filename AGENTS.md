@@ -19,14 +19,15 @@ Frontend (Node 24 / npm 11):
 - `npm run watch` — development build with watch
 - `npm run lint` / `npm run lint:fix` — ESLint
 - `npm run stylelint` / `npm run stylelint:fix`
-- `npm run test` — Vitest (specs live next to sources, e.g. `src/utils/dates.spec.js`)
-- Single JS test: `npx vitest run src/utils/dates.spec.js`
+- `npm run test`: Vitest (specs live next to sources, e.g. `src/utils/dates.spec.ts`)
+- Single JS test: `npx vitest run src/utils/dates.spec.ts`
 
 PHP (via composer scripts):
 - `composer cs:check` / `composer cs:fix` — php-cs-fixer
 - `composer psalm` — static analysis (baseline in `tests/psalm-baseline.xml`)
 - `composer lint` — `php -l` over all PHP files
 - `composer test:unit` — PHPUnit (config `tests/phpunit.xml`)
+- `composer test:integration`: PHPUnit against a real server and database (config `tests/phpunit.integration.xml`)
 - Single PHP test: `vendor/bin/phpunit -c tests/phpunit.xml --filter BalanceServiceTest`
 
 **PHP tests require a Nextcloud server checkout**: `tests/bootstrap.php` requires `../../../lib/base.php`, i.e. the repo must sit at `apps/absence/` inside a Nextcloud server tree. Vitest, ESLint, psalm, and php-cs-fixer run standalone.
@@ -39,7 +40,7 @@ PHP (via composer scripts):
 - Conventional-commit style: `feat(scope): …`, `fix(scope): …`.
 - REUSE/SPDX compliance is CI-enforced: every file needs `SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors` and `SPDX-License-Identifier: AGPL-3.0-or-later` headers (or a `.license` sidecar / `REUSE.toml` entry).
 - Tabs for indentation in both PHP and JS (Nextcloud style).
-- Migration class prefixes are a running counter (`Version1000Date…` to `Version1010Date…`), and the server sorts on it before the date part. The next migration must be `Version1011Date<YYYYMMDDHHMMSS>` or higher: a lower prefix would run before the existing ones on a fresh install.
+- Migration class prefixes are a running counter (`Version1000Date…` upwards), and the server sorts on it before the date part. A new migration takes the next number after the highest one in `lib/Migration/`: a lower prefix would run before the existing ones on a fresh install.
 
 ## Architecture
 
@@ -48,7 +49,7 @@ PHP (via composer scripts):
 Request flow: `appinfo/routes.php` → thin `Controller` classes → `Service` classes (all business logic) → `Db` mappers (`OCP\AppFramework\Db\QBMapper` entities). Controllers share `ApiControllerTrait` for error mapping; services throw typed exceptions from `lib/Exception/` (ValidationException, ForbiddenException, ConflictException, NotFoundException).
 
 Key services and their responsibilities:
-- `RequestService` — the request lifecycle/state machine (statuses: PENDING, ESCALATED, APPROVED, REJECTED, CANCELLED, WITHDRAWAL_PENDING; see SPECIFICATION.md §4). Every important action goes through its `audit()` call site, which writes the per-request history (`absence_request_events`), the Activity stream, an admin audit log entry and an info-level `nextcloud.log` line (ids only).
+- `RequestService`: the request lifecycle/state machine (statuses: PENDING, ESCALATED, APPROVED, REJECTED, CANCELLED, WITHDRAWAL_PENDING; see SPECIFICATION.md §4). Every important action goes through its `audit()` call site, which writes the per-request history (`absence_request_events`), an admin audit log entry, an info-level `nextcloud.log` line (ids only) and the `LeaveRequestChangedEvent` for other apps; the Activity stream is published next to it through `ActivityPublisher`.
 - `PermissionService`: server-side role checks. Four roles: employee (any non-guest user), line manager (from `IUser::getManagerUids()`, resolved by `ManagerResolver` and denormalized onto each request as `manager_uid` at submission), HR (configurable Nextcloud group, none by default), admin.
 - `EmployeeDirectory` — the **only** component that enumerates users; it excludes Guests-app accounts (backend class `Guests`). Report/entitlement/coverage/manager code must go through it, never `IUserManager` directly.
 - `BalanceService` / `EntitlementService` — entitlement, used, pending, remaining, carry-over accounting. Pending-ish statuses reduce `available`; APPROVED reduces `remaining`; rejection/cancellation restores days. Entitlement changes are recorded as `EntitlementEvent` history.
@@ -57,15 +58,15 @@ Key services and their responsibilities:
 - `ConfigService` + `ConfigLexicon`: typed app config; HR and admins edit it on the in-app Settings page (`SettingsService`, `src/views/hr/HrSettings.vue`).
 - `ClockService` — injectable clock; unit tests mock time via `tests/Unit/ClockMockTrait.php`.
 
-Background jobs (`lib/BackgroundJob/`): `ReminderJob` (nudge managers), `EscalationJob` (auto-escalate stale PENDING requests to HR), `YearRolloverJob` (carry-over; for employees/types that already had an entitlement, and the annual type of employees on the default). Requests with no resolvable manager are created with `manager_uid = NULL` and treated as immediately escalated to HR.
+Background jobs (`lib/BackgroundJob/`, registered in `appinfo/info.xml`): `ReminderJob` (nudge managers), `EscalationJob` (auto-escalate stale PENDING requests to HR), `EscalationDigestJob`, `YearRolloverJob` (carry-over; for employees/types that already had an entitlement, and the annual type of employees on the default), `CommentMailJob`, `EncryptAttachmentsJob`, `RetentionJob`, `PurgeRetryJob` and `PresenceSyncJob`. Requests with no resolvable manager are created with `manager_uid = NULL` and treated as immediately escalated to HR.
 
 Leave-type semantics worth knowing: types carry `requires_approval` and `employee_requestable` flags. Sick leave is `requires_approval = false` + `employee_requestable = false`, so it is only ever recorded by HR on an employee's behalf (via `employeeUid` on create) and skips the approval flow. Working days are entered manually by the employee (validated > 0) — there is no automatic holiday/region calculation server-side.
 
 ### Frontend (`src/`)
 
-Vue 3 SPA with hash-based `vue-router` (`src/router.js`): `/my`, `/approvals`, `/team`, `/hr/*`, plus `/requests/:id` deep links from notifications. State is a single lightweight `reactive()` store in `src/store.js` (no Pinia/Vuex), bootstrapped from `@nextcloud/initial-state` (`session`, `leaveTypes`) and talking to the backend through `src/api.js`. Views live in `src/views/` (HR pages under `views/hr/`), shared components in `src/components/`.
+Vue 3 SPA in TypeScript with hash-based `vue-router` (`src/router.ts`): `/my`, `/approvals`, `/team`, `/hr/*`, plus `/requests/:id` deep links from notifications. Shared state lives in Pinia setup stores in `src/stores/`, bootstrapped from `@nextcloud/initial-state` (`session`, `leaveTypes`); the backend is reached through `src/services/api.ts`. Views live in `src/views/` (HR pages under `views/hr/`), shared components in `src/components/`.
 
-Two Vite entries (`vite.config.js`): `main` and `personal-settings`. CSS is inlined into the JS bundles (`inlineCSS: { relativeCSSInjection: true }`), so the PHP side only ever calls `Util::addScript` — never add a separate stylesheet.
+One Vite entry (`vite.config.js`): `main`. CSS is inlined into the JS bundles (`inlineCSS: { relativeCSSInjection: true }`), so the PHP side only ever calls `Util::addScript`: never add a separate stylesheet.
 
 UI is built from `@nextcloud/vue` components and must follow the design system in SPECIFICATION.md §15 (leave-type chips use the contrast-optimized `--color-*-text` variables, emoji icons per type, etc.). All user-facing strings go through `t('absence', '…')`.
 

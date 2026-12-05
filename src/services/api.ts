@@ -3,58 +3,78 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import type {
+	ApplyingHolidaysParams,
 	Attachment,
 	AttachmentDeleted,
+	BalanceParams,
+	BalancesReportParams,
 	CalendarResponse,
 	CarryOverUpdateData,
 	Contract,
 	ContractUpdateData,
 	Coverage,
+	CoverageParams,
 	CoverageScope,
 	EmployeeBalance,
 	EmployeeBalanceRow,
 	EmployeeList,
+	EmployeeListParams,
+	EmployeeSearchParams,
 	EmployeeSearchResult,
 	EmployeesJsonExport,
 	EmployeesJsonPlan,
 	EmployeesPreview,
+	EmployeesPreviewParams,
 	EmptyResponse,
 	Entitlement,
 	EntitlementBulkResult,
 	EntitlementCreateData,
 	EntitlementEvent,
+	EntitlementListParams,
 	EntitlementUpdateData,
 	Group,
 	Holiday,
 	HolidayChange,
 	HolidayData,
 	HolidayImportResult,
+	HolidayListParams,
 	HolidayRecord,
 	HolidayRegions,
 	Insights,
+	InsightsParams,
+	JsonImportData,
 	LeaveImportResult,
 	LeaveRequest,
 	LeaveRequestDetail,
 	LeaveRequestRecord,
 	LeaveType,
 	LeaveTypeCreateData,
+	LeaveTypeListParams,
 	LeaveTypeUpdateData,
 	PersonalConfig,
+	PersonalConfigUpdateData,
 	PersonalConfigValues,
 	Profile,
 	ProfileCarryOver,
 	ProRataSuggestion,
 	RegionReminder,
+	RegionReminderData,
+	RequestApproveData,
+	RequestCommentData,
 	RequestCommentRecord,
 	RequestCreateData,
 	RequestListParams,
+	RequestRejectData,
 	RequestUpdateData,
 	SessionInfo,
 	Settings,
 	SettingsGroupKind,
 	SettingsInput,
+	SettingsUpdateData,
+	SickLeaveParams,
 	SickLeaveReport,
 	Trends,
+	TrendsParams,
 	UserRef,
 } from '../types/index.ts'
 
@@ -114,7 +134,7 @@ function user(uid: string): string {
 export default {
 	// Session & config
 	getSession: () => ocsGet<SessionInfo>('/session'),
-	updatePersonalConfig: (values: PersonalConfigValues) => ocsPut<PersonalConfig>('/personal/config', { values }),
+	updatePersonalConfig: (values: PersonalConfigValues) => ocsPut<PersonalConfig>('/personal/config', { values } satisfies PersonalConfigUpdateData),
 
 	// Profiles (§6.4): the person, their manager and HR read, HR edits the contract and the carry-over rule
 	getProfile: (uid: string) => ocsGet<Profile>(`/profiles/${user(uid)}`),
@@ -123,11 +143,11 @@ export default {
 	updateCarryOver: (uid: string, rule: CarryOverUpdateData) => ocsPut<ProfileCarryOver>(`/profiles/${user(uid)}/carryover`, rule),
 	// App settings page (HR and admins)
 	getSettings: () => ocsGet<Settings>('/settings'),
-	updateSettings: (values: SettingsInput) => ocsPut<Settings>('/settings', { values }),
+	updateSettings: (values: SettingsInput) => ocsPut<Settings>('/settings', { values } satisfies SettingsUpdateData),
 	// Creates the HR or employees group and chooses it, admins only.
 	createSettingsGroup: (kind: SettingsGroupKind) => ocsPost<Settings>(`/settings/groups/${kind}`),
 	// Who leaves and who joins the employees if the employees group becomes `group` ('' = everyone).
-	previewEmployeesGroup: (group: string) => ocsGet<EmployeesPreview>('/settings/employees-preview', { group }),
+	previewEmployeesGroup: (group: string) => ocsGet<EmployeesPreview>('/settings/employees-preview', { group } satisfies EmployeesPreviewParams),
 
 	// Requests
 	listRequests: (params?: RequestListParams) => ocsGet<LeaveRequest[]>('/requests', params),
@@ -136,9 +156,9 @@ export default {
 	updateRequest: (id: number, data: RequestUpdateData) => ocsPut<LeaveRequest>(`/requests/${id}`, data),
 	cancelRequest: (id: number) => ocsPost<LeaveRequest>(`/requests/${id}/cancel`),
 	// `updatedAt` is the request as the decider saw it: the server answers 409 if it changed since
-	approveRequest: (id: number, comment: string | null | undefined, updatedAt: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/approve`, { comment, updatedAt }),
-	rejectRequest: (id: number, comment: string, updatedAt: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/reject`, { comment, updatedAt }),
-	addComment: (id: number, body: string) => ocsPost<RequestCommentRecord>(`/requests/${id}/comments`, { body }),
+	approveRequest: (id: number, comment: string | null | undefined, updatedAt: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/approve`, { comment, updatedAt } satisfies RequestApproveData),
+	rejectRequest: (id: number, comment: string, updatedAt: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/reject`, { comment, updatedAt } satisfies RequestRejectData),
+	addComment: (id: number, body: string) => ocsPost<RequestCommentRecord>(`/requests/${id}/comments`, { body } satisfies RequestCommentData),
 
 	// Attachments (doctor's notes etc.): HR and the employee only
 	uploadAttachment: (id: number, file: File) => {
@@ -150,11 +170,11 @@ export default {
 	attachmentUrl: (id: number) => ocsUrl(`/attachments/${id}`),
 
 	// Balances & entitlements
-	getMyBalance: (year?: number) => ocsGet<EmployeeBalance>('/balance', { year }),
+	getMyBalance: (year?: number) => ocsGet<EmployeeBalance>('/balance', { year } satisfies BalanceParams),
 	// Balances of the caller's own direct reports (empty for non-managers).
-	getTeamBalances: (year: number) => ocsGet<EmployeeBalanceRow[]>('/team/balances', { year }),
-	getEmployeeBalance: (uid: string, year: number) => ocsGet<EmployeeBalance>(`/employees/${user(uid)}/balance`, { year }),
-	listEntitlements: (employeeUid: string, year: number) => ocsGet<Entitlement[]>('/entitlements', { employeeUid, year }),
+	getTeamBalances: (year: number) => ocsGet<EmployeeBalanceRow[]>('/team/balances', { year } satisfies BalanceParams),
+	getEmployeeBalance: (uid: string, year: number) => ocsGet<EmployeeBalance>(`/employees/${user(uid)}/balance`, { year } satisfies BalanceParams),
+	listEntitlements: (employeeUid: string, year: number) => ocsGet<Entitlement[]>('/entitlements', { employeeUid, year } satisfies EntitlementListParams),
 	createEntitlement: (data: EntitlementCreateData) => ocsPost<Entitlement>('/entitlements', data),
 	updateEntitlement: (id: number, data: EntitlementUpdateData) => ocsPut<Entitlement>(`/entitlements/${id}`, data),
 	// A changed default can be handed on to the people who had the old one this year.
@@ -165,42 +185,42 @@ export default {
 	// Who changed an entitlement, which figure, from what to what, and why.
 	entitlementHistory: (id: number) => ocsGet<EntitlementEvent[]>(`/entitlements/${id}/history`),
 	// Past leave as approved, HR-recorded leave; with dryRun only the review.
-	importLeave: (json: string, dryRun: boolean) => ocsPost<LeaveImportResult>('/import/leave', { json, dryRun }),
+	importLeave: (json: string, dryRun: boolean) => ocsPost<LeaveImportResult>('/import/leave', { json, dryRun } satisfies JsonImportData),
 
 	// Coverage & calendar
-	getCoverage: (from: string, to: string, scope: CoverageScope) => ocsGet<Coverage>('/coverage', { from, to, scope }),
-	getCalendar: (from: string, to: string, scope: CoverageScope) => ocsGet<CalendarResponse>('/calendar', { from, to, scope }),
+	getCoverage: (from: string, to: string, scope: CoverageScope) => ocsGet<Coverage>('/coverage', { from, to, scope } satisfies CoverageParams),
+	getCalendar: (from: string, to: string, scope: CoverageScope) => ocsGet<CalendarResponse>('/calendar', { from, to, scope } satisfies CoverageParams),
 
 	// Reference data
-	listLeaveTypes: (onlyEnabled: boolean) => ocsGet<LeaveType[]>('/leave-types', { onlyEnabled }),
+	listLeaveTypes: (onlyEnabled: boolean) => ocsGet<LeaveType[]>('/leave-types', { onlyEnabled } satisfies LeaveTypeListParams),
 	createLeaveType: (data: LeaveTypeCreateData) => ocsPost<LeaveType>('/leave-types', data),
 	updateLeaveType: (id: number, data: LeaveTypeUpdateData) => ocsPut<LeaveType>(`/leave-types/${id}`, data),
 
 	// Public holidays (§7.2): everyone reads, HR maintains
-	listHolidays: (year: number, region?: string | null) => ocsGet<Holiday[]>('/holidays', { year, region }),
+	listHolidays: (year: number, region?: string | null) => ocsGet<Holiday[]>('/holidays', { year, region } satisfies HolidayListParams),
 	createHoliday: (data: HolidayData) => ocsPost<HolidayRecord>('/holidays', data),
 	updateHoliday: (id: number, data: HolidayData) => ocsPut<HolidayRecord>(`/holidays/${id}`, data),
 	deleteHoliday: (id: number) => ocsDelete<EmptyResponse>(`/holidays/${id}`),
 	holidayHistory: () => ocsGet<HolidayChange[]>('/holidays/history'),
 	// The days a region code gets: its own, its country's and the everywhere ones
-	listApplyingHolidays: (code: string, from: string, to: string) => ocsGet<HolidayRecord[]>('/holidays/applying', { code, from, to }),
+	listApplyingHolidays: (code: string, from: string, to: string) => ocsGet<HolidayRecord[]>('/holidays/applying', { code, from, to } satisfies ApplyingHolidaysParams),
 	listHolidayRegions: () => ocsGet<HolidayRegions>('/holidays/regions'),
-	importHolidays: (json: string, dryRun: boolean) => ocsPost<HolidayImportResult>('/holidays/import', { json, dryRun }),
+	importHolidays: (json: string, dryRun: boolean) => ocsPost<HolidayImportResult>('/holidays/import', { json, dryRun } satisfies JsonImportData),
 
 	// HR's list of every employee with their contract, manager and days of a year
-	listEmployees: (year: number) => ocsGet<EmployeeList>('/employees', { year }),
+	listEmployees: (year: number) => ocsGet<EmployeeList>('/employees', { year } satisfies EmployeeListParams),
 	// Everybody's region code, dates and contract as JSON, checked (dryRun) or written
 	exportEmployeesJson: () => ocsGet<EmployeesJsonExport>('/employees/json'),
 	// Applying sends the `fingerprint` of the review: the server answers 409 if the list or the data changed since
 	importEmployeesJson: (json: string, dryRun: boolean, fingerprint?: string) => ocsPost<EmployeesJsonPlan>('/employees/json', { json, dryRun, fingerprint }),
 	// HR reminds the people without a region code; dryRun only says who
-	remindMissingRegion: (dryRun: boolean) => ocsPost<RegionReminder>('/employees/remind', { dryRun }),
+	remindMissingRegion: (dryRun: boolean) => ocsPost<RegionReminder>('/employees/remind', { dryRun } satisfies RegionReminderData),
 
 	// Employee search for the people pickers. Deliberately not core's autocomplete:
 	// only the server can tell a guest account from a colleague, and guests are not
 	// employees (§2.2). The endpoint wraps the same collaborator search, so the
 	// admin's user-enumeration settings still apply.
-	searchUsers: (search: string) => ocsGet<EmployeeSearchResult[]>('/employees/search', { search }),
+	searchUsers: (search: string) => ocsGet<EmployeeSearchResult[]>('/employees/search', { search } satisfies EmployeeSearchParams),
 	// The teammates the replacement picker offers before anything is typed: mine, or an employee's for HR.
 	teammates: (uid?: string) => ocsGet<UserRef[]>('/employees/teammates', uid ? { uid } : {}),
 	// Whether a colleague is off on any day of the range, nothing more (§5.1).
@@ -210,12 +230,12 @@ export default {
 	listGroups: () => ocsGet<Group[]>('/groups'),
 
 	// Reports & export
-	reportBalances: (year: number, group?: string | null) => ocsGet<EmployeeBalanceRow[]>('/reports/balances', { year, group }),
-	reportTrends: (from: string, to: string) => ocsGet<Trends>('/reports/trends', { from, to }),
+	reportBalances: (year: number, group?: string | null) => ocsGet<EmployeeBalanceRow[]>('/reports/balances', { year, group } satisfies BalancesReportParams),
+	reportTrends: (from: string, to: string) => ocsGet<Trends>('/reports/trends', { from, to } satisfies TrendsParams),
 	// `typeId` overrides which leave type is counted; omitted, the server falls
 	// back to the type keyed "sick".
-	reportSickLeave: (year: number, group?: string | null, typeId?: number | null) => ocsGet<SickLeaveReport>('/reports/sick-leave', { year, group, typeId }),
-	reportInsights: (year: number) => ocsGet<Insights>('/reports/insights', { year }),
+	reportSickLeave: (year: number, group?: string | null, typeId?: number | null) => ocsGet<SickLeaveReport>('/reports/sick-leave', { year, group, typeId } satisfies SickLeaveParams),
+	reportInsights: (year: number) => ocsGet<Insights>('/reports/insights', { year } satisfies InsightsParams),
 	exportRequestsUrl: (from: string, to: string, group?: string | null) => {
 		const query = new URLSearchParams({ from, to })
 		if (group) {

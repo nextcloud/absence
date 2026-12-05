@@ -8,6 +8,15 @@ import { getLanguage, t } from '@nextcloud/l10n'
 export const EVERYWHERE = '*'
 
 /**
+ * A region code as the public holiday pages show it: * reads "Everywhere".
+ *
+ * @param code a region code, or * for everywhere
+ */
+export function regionLabel(code: string): string {
+	return code === EVERYWHERE ? t('absence', 'Everywhere') : code
+}
+
+/**
  * The two-letter country a region code starts with, upper case.
  *
  * @param code a region code
@@ -35,18 +44,13 @@ export function regionFlag(code: string | null | undefined): string {
 }
 
 /**
- * The country name of a region code in the user's language: "Germany" for `DE-BY`.
+ * The name of a country in the user's language: "Germany" for `DE`.
  *
- * @param code a region code
- * @return the name, or '' when the code has no country
+ * @param country a two-letter country, upper case
+ * @return '' for a country without a known name
  */
-export function regionCountryName(code: string | null | undefined): string {
-	const country = countryOf(code)
-	if (!country) {
-		return ''
-	}
-	const name = new Intl.DisplayNames([getLanguage().replace('_', '-'), 'en'], { type: 'region', fallback: 'none' }).of(country)
-	return name ?? ''
+function countryName(country: string): string {
+	return new Intl.DisplayNames([getLanguage().replace('_', '-'), 'en'], { type: 'region', fallback: 'none' }).of(country) ?? ''
 }
 
 /**
@@ -71,10 +75,10 @@ export function holidaySources(code: string): string {
 	if (!country) {
 		return ''
 	}
-	const countryName = regionCountryName(code) || country
+	const name = countryName(country) || country
 	return code === country
-		? t('absence', 'You get the public holidays of {country} and those for everyone.', { country: countryName }, undefined, { escape: false, sanitize: false })
-		: t('absence', 'You get the public holidays of {region}, of {country} and those for everyone.', { region: code, country: countryName }, undefined, { escape: false, sanitize: false })
+		? t('absence', 'You get the public holidays of {country} and those for everyone.', { country: name }, undefined, { escape: false, sanitize: false })
+		: t('absence', 'You get the public holidays of {region}, of {country} and those for everyone.', { region: code, country: name }, undefined, { escape: false, sanitize: false })
 }
 
 /** One entry of the region picker: a group heading or a region code */
@@ -131,7 +135,7 @@ export function regionName(code: string): string {
 	}
 	const region = code.slice(3).toUpperCase()
 	if (region === '') {
-		return regionCountryName(code) || code
+		return countryName(country) || code
 	}
 	return (country === 'DE' && germanStateName(region)) || code
 }
@@ -154,7 +158,7 @@ export function regionPickerItems(codes: string[], current: string): RegionPicke
 		heading: false,
 		label: regionName(code),
 		code,
-		country: code.length > 2 ? regionCountryName(code) : '',
+		country: code.length > 2 ? countryName(code.slice(0, 2)) : '',
 		flag: regionFlag(code),
 	})
 	const byName = (a: RegionPickerItem, b: RegionPickerItem) => collator.compare(a.label, b.label)

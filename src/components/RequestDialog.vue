@@ -160,19 +160,19 @@
 				</div>
 				<div class="preview__balance">
 					<span>{{ t('absence', 'Available') }}</span>
-					<strong>{{ formatDays(balanceRow.available) }} → {{ formatDays(projectedAvailable) }}</strong>
+					<strong>{{ formatDays(balanceRow.available) }} → {{ formatDays(projected) }}</strong>
 					<span class="preview__bar" role="presentation">
 						<span class="preview__bar-fill" :style="{ width: availablePct + '%' }" />
 					</span>
 				</div>
 			</div>
 
-			<NcNoteCard v-if="wouldGoNegative" type="warning">
+			<NcNoteCard v-if="goesNegative" type="warning">
 				{{ t('absence', 'Heads up: this goes beyond your available balance. You can still submit, HR may approve it.') }}
 			</NcNoteCard>
 
-			<NcNoteCard v-if="overlapCount" :type="coverageTight ? 'warning' : 'info'">
-				<template v-if="coverageTight">
+			<NcNoteCard v-if="overlapCount" :type="tight ? 'warning' : 'info'">
+				<template v-if="tight">
 					{{ n('absence', 'Heads up: %n colleague is already off then ({names}), so approving this would leave the team thin. You can still submit.', 'Heads up: %n colleagues are already off then ({names}), so approving this would leave the team thin. You can still submit.', overlapCount, { names: overlapLabel }, { escape: false, sanitize: false }) }}
 				</template>
 				<template v-else>
@@ -241,8 +241,6 @@
 import type {
 	BalanceRow,
 	ContractPeriod,
-	Coverage,
-	CoverageEvent,
 	HolidayRecord,
 	LeaveRequest,
 	LeaveType,
@@ -254,7 +252,7 @@ import type { DateRange, YearSplit } from '../utils/yearSplit.ts'
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
@@ -265,6 +263,8 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Send from 'vue-material-design-icons/Send.vue'
+import { useReplacementPicker } from '../composables/useReplacementPicker.ts'
+import { useTeamCoverage } from '../composables/useTeamCoverage.ts'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
@@ -277,8 +277,9 @@ import { missingYears } from '../utils/holidayYears.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { categoriesOf, parentType, topLevelTypes } from '../utils/leaveTypeGroups.ts'
 import { formatNumber } from '../utils/locale.ts'
-import { namesAndMore, replacementSuggestions } from '../utils/people.ts'
+import { namesAndMore } from '../utils/people.ts'
 import { defaultLeaveType, estimateMismatch, isStoredRange, prefilledWorkingDays } from '../utils/prefill.ts'
+import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, wouldGoNegative } from '../utils/requestForm.ts'
 import { offeredLeaveTypes, requestChanges, requestCreation } from '../utils/requestPayload.ts'
 import { restAfter, splitAtYearEnd } from '../utils/yearSplit.ts'
 
@@ -330,22 +331,6 @@ const isFollowUp = ref(false)
 const selectedEmployee = ref<UserRef | null>(null)
 const employeeOptions = ref<UserRef[]>([])
 const employeeLoading = ref(false)
-const selectedReplacement = ref<UserRef | null>(null)
-// The search results while at least two letters are typed, null otherwise.
-const replacementResults = ref<UserRef[] | null>(null)
-const replacementLoading = ref(false)
-// The absent person's teammates, offered before anything is typed (§5.1).
-const teammates = ref<UserRef[]>([])
-const startTeammatesLoad = latestOnly()
-// Whether the picked replacement is off during the picked dates, checked as they change.
-const replacementAway = ref(false)
-let awaySeq = 0
-let awayTimer: ReturnType<typeof setTimeout> | undefined
-// Who else on the team is off during the picked dates (§8), fetched as the
-// dates change. `coverageSeq` discards answers overtaken by a newer range.
-const coverage = ref<Coverage | null>(null)
-let coverageSeq = 0
-let coverageTimer: ReturnType<typeof setTimeout> | undefined
 
 // HR picking one employee after another: only the last one's data may land.
 const startSubjectLoad = latestOnly()
@@ -463,13 +448,15 @@ const replacementHint = computed(() => {
 		: t('absence', 'Optional. A colleague who covers these duties while this employee is away, and is notified once this is recorded.')
 })
 
-/** Typed search results, else the colleagues chosen before and the teammates. */
-const replacementOptions = computed<UserRef[]>(() => replacementResults.value ?? replacementSuggestions({
-	past: isOwnLeave.value ? pastReplacements() : [],
-	teammates: teammates.value,
-	selected: selectedReplacement.value,
-	subjectUid: subjectUid.value,
-}))
+const {
+	selected: selectedReplacement,
+	options: replacementOptions,
+	loading: replacementLoading,
+	away: replacementAway,
+	onSearch: onReplacementSearch,
+	loadTeammates,
+	pastReplacements,
+} = useReplacementPicker({ subjectUid, isOwnLeave, needsReplacement, startIso, endIso })
 
 // Bridge the native date pickers (Date objects) to our ISO string state.
 const startDate = computed<Date | null>({
@@ -566,41 +553,19 @@ const pendingRest = computed(() => restAfter(split.value, startIso.value, endIso
 const settingsUrl = computed(() => generateUrl('/settings/user/availability'))
 
 const balanceRow = computed<BalanceRow | null>(() => {
-	// The store holds the current user's balance, so only meaningful for
-	// self-service. Match the year the leave starts in — the balance list is
-	// sorted newest-year first, so taking the first type match would show
-	// next year's numbers as soon as any next-year data exists. When there is
-	// no row for that year yet (e.g. booking far ahead), show no preview
-	// rather than a wrong one.
+	// The store holds the current user's balance, so only meaningful for self-service
 	const type = selectedType.value
 	if (!type || props.hrMode || !startIso.value) {
 		return null
 	}
-	const year = parseInt(startIso.value.slice(0, 4), 10)
-	return requestsStore.balance.balances.find((b) => b.typeId === type.id && b.year === year && b.entitlement !== null) || null
+	return balanceRowFor(requestsStore.balance.balances, type.id, startIso.value)
 })
 
-const projectedAvailable = computed<number | null>(() => {
-	if (!balanceRow.value) {
-		return null
-	}
-	return Math.round(((balanceRow.value.available ?? 0) - workingDaysNum.value) * 10) / 10
-})
+const projected = computed<number | null>(() => balanceRow.value ? projectedAvailable(balanceRow.value, workingDaysNum.value) : null)
 
-const wouldGoNegative = computed<boolean>(() => {
-	return balanceRow.value !== null
-		&& selectedType.value !== null
-		&& selectedType.value.countsAgainstBalance
-		&& projectedAvailable.value !== null
-		&& projectedAvailable.value < 0
-})
+const goesNegative = computed<boolean>(() => wouldGoNegative(balanceRow.value, selectedType.value?.countsAgainstBalance ?? false, workingDaysNum.value))
 
-const availablePct = computed(() => {
-	if (!balanceRow.value || !balanceRow.value.entitlement) {
-		return 0
-	}
-	return Math.max(0, Math.min(100, ((projectedAvailable.value ?? 0) / balanceRow.value.entitlement) * 100))
-})
+const availablePct = computed(() => balanceRow.value ? availablePercent(balanceRow.value, projected.value ?? 0) : 0)
 
 /**
  * The coverage endpoint answers for *my* team, so the warning only means
@@ -610,17 +575,10 @@ const availablePct = computed(() => {
  */
 const coverageApplies = computed(() => !props.hrMode && subjectUid.value === sessionStore.session.uid)
 
-/** Colleagues off during the picked dates — excluding me and this very request. */
-const overlaps = computed<CoverageEvent[]>(() => {
-	if (!coverage.value) {
-		return []
-	}
-	return coverage.value.events.filter((ev) => ev.employeeUid !== sessionStore.session.uid
-		&& !(props.request && ev.requestId === props.request.id))
-})
+const coverage = useTeamCoverage(startIso, endIso, coverageApplies)
 
-/** One entry per person: two requests from the same colleague are still one absence. */
-const overlapNames = computed(() => [...new Set(overlaps.value.map((ev) => ev.displayName))])
+/** Colleagues off during the picked dates, excluding me and this very request. */
+const overlapNames = computed(() => colleaguesOff(coverage.value, sessionStore.session.uid, props.request?.id ?? null))
 
 const overlapCount = computed(() => overlapNames.value.length)
 
@@ -629,33 +587,20 @@ const overlapLabel = computed(() => {
 	return namesAndMore({ count: names.length, names: names.slice(0, 3) })
 })
 
-/**
- * Whether submitting would push the team to the admin's concurrency limit —
- * the same arithmetic the manager sees when reviewing (CoverageService::
- * getRequestCoverage), shown here so it is known before the ask, not after.
- */
-const coverageTight = computed(() => {
-	if (!coverage.value || !coverage.value.threshold) {
-		return false
-	}
-	return coverage.value.maxConcurrent + 1 >= coverage.value.threshold
-})
+/** Whether submitting would push the team to the admin's concurrency limit, known before the ask, not after. */
+const tight = computed(() => coverageTight(coverage.value))
 
-const canSubmit = computed(() => {
-	if (!selectedType.value || !startIso.value || !endIso.value || workingDaysNum.value <= 0) {
-		return false
-	}
-	if (props.hrMode && !selectedEmployee.value) {
-		return false
-	}
-	if (replacementRequired.value && !selectedReplacement.value) {
-		return false
-	}
-	if (requiresNote.value && reason.value.trim() === '') {
-		return false
-	}
-	return true
-})
+const canSubmit = computed(() => canSubmitRequest({
+	type: selectedType.value,
+	startIso: startIso.value,
+	endIso: endIso.value,
+	workingDays: workingDaysNum.value,
+	hrMode: props.hrMode,
+	employee: selectedEmployee.value,
+	replacementRequired: replacementRequired.value,
+	replacement: selectedReplacement.value,
+	reason: reason.value,
+}))
 
 watch(selectedType, () => {
 	// Leaving sick or family leave abandons any picked confidential category;
@@ -672,13 +617,11 @@ watch(selectedType, () => {
 watch(startIso, () => {
 	recomputePrefill()
 	loadHolidays()
-	scheduleCoverage()
 })
 
 watch(endIso, () => {
 	recomputePrefill()
 	loadHolidays()
-	scheduleCoverage()
 })
 
 watch([startIso, endIso], () => {
@@ -693,15 +636,6 @@ watch(subjectUid, () => {
 	loadTeammates()
 })
 
-watch([selectedReplacement, startIso, endIso], () => {
-	scheduleAway()
-})
-
-onBeforeUnmount(() => {
-	clearTimeout(coverageTimer)
-	clearTimeout(awayTimer)
-})
-
 onMounted(async () => {
 	await initFromProps()
 	loadSubject()
@@ -711,82 +645,6 @@ onMounted(async () => {
 		await requestsStore.loadMyBalance()
 	}
 })
-
-/** Debounced: the dates move a lot while a picker is being dragged. */
-function scheduleCoverage() {
-	clearTimeout(coverageTimer)
-	coverageTimer = setTimeout(() => loadCoverage(), 350)
-}
-
-/**
- * Load who else on my team is off during the picked dates.
- */
-async function loadCoverage() {
-	if (!coverageApplies.value || !startIso.value || !endIso.value || endIso.value < startIso.value) {
-		coverage.value = null
-		return
-	}
-	const seq = ++coverageSeq
-	try {
-		const data = await api.getCoverage(startIso.value, endIso.value, 'team')
-		if (seq === coverageSeq) {
-			coverage.value = data
-		}
-	} catch {
-		// Advisory only — a failed lookup must never stand between somebody and
-		// their holiday, so it just leaves the hint out.
-		if (seq === coverageSeq) {
-			coverage.value = null
-		}
-	}
-}
-
-/** Debounced like the coverage note: the dates move a lot while a picker is being dragged. */
-function scheduleAway() {
-	replacementAway.value = false
-	clearTimeout(awayTimer)
-	awayTimer = setTimeout(() => loadAway(), 350)
-}
-
-/**
- * Check whether the picked replacement is off on any of the picked days.
- */
-async function loadAway() {
-	const replacement = selectedReplacement.value
-	const seq = ++awaySeq
-	if (!needsReplacement.value || !replacement || !startIso.value || !endIso.value || endIso.value < startIso.value) {
-		return
-	}
-	try {
-		const { away } = await api.isAway(replacement.uid, startIso.value, endIso.value)
-		if (seq === awaySeq) {
-			replacementAway.value = away === true
-		}
-	} catch {
-		// Advisory only, like the coverage note: a failed check leaves the warning out.
-	}
-}
-
-/**
- * The teammates of the person whose absence this is: mine, or for HR the
- * employee's. Only the last person picked lands.
- */
-async function loadTeammates() {
-	const isLatest = startTeammatesLoad()
-	teammates.value = []
-	const uid = subjectUid.value
-	if (!uid) {
-		return
-	}
-	try {
-		const list = await api.teammates(isOwnLeave.value ? undefined : uid)
-		if (isLatest()) {
-			teammates.value = list
-		}
-	} catch {
-		// Suggestions only: typing still searches the whole company.
-	}
-}
 
 /**
  * Take a number typed into the working-days field.
@@ -954,26 +812,6 @@ async function initFromProps() {
 	}
 }
 
-// Distinct colleagues used as replacement in the user's past requests, newest first.
-/**
- * @return the colleagues, as options of the replacement picker
- */
-function pastReplacements(): UserRef[] {
-	const seen = new Set<string>()
-	const list: UserRef[] = []
-	const own = requestsStore.requests
-		.filter((r) => r.employeeUid === sessionStore.session.uid && r.replacementUid)
-		.sort((a, b) => b.id - a.id)
-	for (const r of own) {
-		const uid = r.replacementUid
-		if (uid && !seen.has(uid)) {
-			seen.add(uid)
-			list.push({ uid, displayName: r.replacementName || uid })
-		}
-	}
-	return list
-}
-
 /**
  * Search the employee HR records the absence for.
  *
@@ -990,28 +828,6 @@ async function onEmployeeSearch(query: string) {
 		employeeOptions.value = []
 	} finally {
 		employeeLoading.value = false
-	}
-}
-
-/**
- * Search the colleague who covers the absence.
- *
- * @param query what was typed into the picker
- */
-async function onReplacementSearch(query: string) {
-	if (!query || query.length < 2) {
-		replacementResults.value = null
-		return
-	}
-	replacementLoading.value = true
-	try {
-		const users = await api.searchUsers(query)
-		// A person can't be their own replacement.
-		replacementResults.value = users.filter((u) => u.uid !== subjectUid.value)
-	} catch {
-		replacementResults.value = []
-	} finally {
-		replacementLoading.value = false
 	}
 }
 

@@ -104,5 +104,3 @@ export interface HolidayEditorsChange extends HolidayChangeBase {
 
 /** One entry of GET /ocs/v2.php/apps/absence/api/v1/holidays/history, newest first (the last 200). */
 export type HolidayChange = HolidayAddedChange | HolidayChangedChange | HolidayImportedChange | HolidayEditorsChange
-
-export type HolidayChangeAction = HolidayChange['action']

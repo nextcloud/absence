@@ -195,12 +195,6 @@ class EmployeeDirectory {
 		return $canonical !== null && mb_strtolower($canonical) === mb_strtolower($uid) ? $canonical : null;
 	}
 
-	/** Whether this uid is a guest account specifically (an unknown uid is not). */
-	public function isGuest(string $uid): bool {
-		$user = $this->userManager->get($uid);
-		return $user !== null && $this->isGuestUser($user);
-	}
-
 	/**
 	 * Every employee whose account is enabled: the people who work here now.
 	 *

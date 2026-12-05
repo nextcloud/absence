@@ -7,17 +7,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const account = { locale: 'en-US' }
 vi.mock('@nextcloud/l10n', () => ({ getCanonicalLocale: () => account.locale }))
 
-const { formatNumber, locale } = await import('./locale.js')
+const { formatNumber } = await import('./locale.js')
 const { formatDate } = await import('./dates.js')
 
 describe('locale', () => {
 	beforeEach(() => {
 		account.locale = 'en-US'
-	})
-
-	it('is the locale of the Nextcloud account', () => {
-		account.locale = 'de-DE'
-		expect(locale()).toBe('de-DE')
 	})
 
 	it('formats numbers the way the account locale writes them', () => {

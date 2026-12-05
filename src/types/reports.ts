@@ -86,14 +86,7 @@ export interface InsightsParams {
 	year?: number | null
 }
 
-/** Query of the CSV at GET /ocs/v2.php/apps/absence/api/v1/export/requests. Dates are 'YYYY-MM-DD'. */
-export interface RequestsExportParams {
-	from: string
-	to: string
-	group?: string | null
-}
-
-export interface ManagerApprovalStats {
+interface ManagerApprovalStats {
 	managerUid: string
 	name: string
 	decided: number
@@ -122,14 +115,14 @@ export interface InsightsSickLeaveRow {
 	days: number
 }
 
-export interface UtilizationRate {
+interface UtilizationRate {
 	used: number
 	entitlement: number
 	/** used / entitlement, 0..1 (can exceed 1 when overdrawn). */
 	rate: number
 }
 
-export interface TeamUtilization extends UtilizationRate {
+interface TeamUtilization extends UtilizationRate {
 	name: string
 }
 
@@ -148,7 +141,7 @@ export interface Utilization {
 	neglected: NeglectedRow[]
 }
 
-export interface TeamLiability {
+interface TeamLiability {
 	name: string
 	outstanding: number
 	carryOverExposure: number

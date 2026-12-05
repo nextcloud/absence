@@ -11,7 +11,7 @@ export interface EntitlementForm {
 }
 
 /** What saving the entitlement dialog sends */
-export interface EntitlementPayload {
+interface EntitlementPayload {
 	adjustmentNote: string
 	baseDays?: number
 	adjustmentDelta?: number

@@ -63,17 +63,12 @@ class SessionService {
 			'hrHandbookUrl' => $isHr ? $this->config->getHrHandbookUrl() : '',
 			'isManager' => $isManager,
 			'managerUid' => $managerUid,
-			'managerName' => $managerUid !== null ? $this->displayName($managerUid) : null,
+			'managerName' => $managerUid !== null ? ($this->userManager->getDisplayName($managerUid) ?? $managerUid) : null,
 			// Bare COUNT(*) queries: this payload is fetched on every page load and
 			// after every action, so it must not hydrate rows it only counts.
 			'pendingApprovals' => $this->requestMapper->countPendingForEmployees($reports),
 			'escalatedCount' => $isHr ? $this->requestMapper->countEscalated() : 0,
 			'maxAttachmentBytes' => AttachmentService::MAX_SIZE_BYTES,
 		];
-	}
-
-	private function displayName(string $uid): string {
-		$user = $this->userManager->get($uid);
-		return $user !== null ? $user->getDisplayName() : $uid;
 	}
 }

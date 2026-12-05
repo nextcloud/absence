@@ -20,6 +20,7 @@ use OCA\Absence\Exception\ConflictException;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\RequestService;
+use OCA\Absence\Tests\Integration\Fixtures\NextYear;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
@@ -34,6 +35,8 @@ use PHPUnit\Framework\TestCase;
  * (§5.1) and which requests HR can still edit (§5.5).
  */
 class RequestRulesTest extends TestCase {
+	use NextYear;
+
 	private const HR = 'itest-rules-hr';
 	private const EMPLOYEE = 'itest-rules-emp';
 	private const HR_GROUP = 'itest-rules-hr';
@@ -145,17 +148,17 @@ class RequestRulesTest extends TestCase {
 		Server::get(LeaveTypeMapper::class)->update($this->noteType);
 
 		// Without the type, as the dialog sends an edit, and with it unchanged
-		$this->service->update(self::EMPLOYEE, $request->getId(), ['startDate' => '2027-06-08', 'workingDays' => 4]);
-		$this->service->update(self::EMPLOYEE, $request->getId(), ['typeId' => $this->noteType->getId(), 'endDate' => '2027-06-10', 'workingDays' => 3]);
+		$this->service->update(self::EMPLOYEE, $request->getId(), ['startDate' => self::nextYear(23, 2), 'workingDays' => 4]);
+		$this->service->update(self::EMPLOYEE, $request->getId(), ['typeId' => $this->noteType->getId(), 'endDate' => self::nextYear(23, 4), 'workingDays' => 3]);
 		$stored = $this->mapper->find($request->getId());
 		self::assertSame(
-			[$this->noteType->getId(), '2027-06-08', '2027-06-10', 3.0],
+			[$this->noteType->getId(), self::nextYear(23, 2), self::nextYear(23, 4), 3.0],
 			[$stored->getTypeId(), $stored->getStartDate(), $stored->getEndDate(), $stored->getWorkingDays()],
 		);
 
 		// Approved leave too: the edit waits for a decision in the same type
 		$approved = $this->service->approve(self::HR, $request->getId(), null, $stored->getUpdatedAt()->format(\DateTimeInterface::ATOM));
-		$edit = $this->service->update(self::EMPLOYEE, $approved->getId(), ['endDate' => '2027-06-09', 'workingDays' => 2]);
+		$edit = $this->service->update(self::EMPLOYEE, $approved->getId(), ['endDate' => self::nextYear(23, 3), 'workingDays' => 2]);
 		self::assertSame([$this->noteType->getId(), $approved->getId()], [$edit->getTypeId(), $edit->getSupersedesId()]);
 	}
 
@@ -185,8 +188,8 @@ class RequestRulesTest extends TestCase {
 		try {
 			$this->service->update(self::HR, $request->getId(), [
 				'typeId' => 1,
-				'startDate' => '2027-06-14',
-				'endDate' => '2027-06-25',
+				'startDate' => self::nextYear(24),
+				'endDate' => self::nextYear(25, 5),
 				'workingDays' => 10,
 				'reason' => 'Changed afterwards',
 			]);
@@ -196,7 +199,7 @@ class RequestRulesTest extends TestCase {
 
 		$stored = $this->mapper->find($request->getId());
 		self::assertSame(
-			[$status, $this->noteType->getId(), '2027-06-07', '2027-06-11', 5.0, 'Moving house'],
+			[$status, $this->noteType->getId(), self::nextYear(23), self::nextYear(23, 5), 5.0, 'Moving house'],
 			[$stored->getStatus(), $stored->getTypeId(), $stored->getStartDate(), $stored->getEndDate(), $stored->getWorkingDays(), $stored->getReason()],
 		);
 		self::assertEquals($request->getUpdatedAt(), $stored->getUpdatedAt());
@@ -215,15 +218,15 @@ class RequestRulesTest extends TestCase {
 		$request = $this->service->create(self::HR, $this->week(['employeeUid' => self::EMPLOYEE, 'reason' => 'Moving house']));
 
 		$edited = $this->service->update(self::HR, $request->getId(), [
-			'startDate' => '2027-06-14',
-			'endDate' => '2027-06-16',
+			'startDate' => self::nextYear(24),
+			'endDate' => self::nextYear(24, 3),
 			'workingDays' => 3,
 		]);
 
 		self::assertSame(LeaveRequest::STATUS_APPROVED, $edited->getStatus());
 		$stored = $this->mapper->find($request->getId());
 		self::assertSame(
-			[LeaveRequest::STATUS_APPROVED, '2027-06-14', '2027-06-16', 3.0, 'Moving house'],
+			[LeaveRequest::STATUS_APPROVED, self::nextYear(24), self::nextYear(24, 3), 3.0, 'Moving house'],
 			[$stored->getStatus(), $stored->getStartDate(), $stored->getEndDate(), $stored->getWorkingDays(), $stored->getReason()],
 		);
 		$history = array_map(
@@ -231,7 +234,7 @@ class RequestRulesTest extends TestCase {
 			Server::get(RequestEventMapper::class)->findForRequest($request->getId()),
 		);
 		self::assertSame(
-			['request_hr_edited', self::HR, 'Dates 2027-06-07 – 2027-06-11 → 2027-06-14 – 2027-06-16; Working days 5 days → 3 days (−2 days)'],
+			['request_hr_edited', self::HR, sprintf('Dates %s – %s → %s – %s; Working days 5 days → 3 days (−2 days)', self::nextYear(23), self::nextYear(23, 5), self::nextYear(24), self::nextYear(24, 3))],
 			end($history),
 		);
 	}
@@ -263,8 +266,8 @@ class RequestRulesTest extends TestCase {
 	private function week(array $data): array {
 		return $data + [
 			'typeId' => $this->noteType->getId(),
-			'startDate' => '2027-06-07',
-			'endDate' => '2027-06-11',
+			'startDate' => self::nextYear(23),
+			'endDate' => self::nextYear(23, 5),
 			'workingDays' => 5,
 		];
 	}
@@ -274,12 +277,12 @@ class RequestRulesTest extends TestCase {
 		$request->setEmployeeUid(self::EMPLOYEE);
 		$request->setTypeId($this->noteType->getId());
 		$request->setStatus($status);
-		$request->setStartDate('2027-06-07');
-		$request->setEndDate('2027-06-11');
+		$request->setStartDate(self::nextYear(23));
+		$request->setEndDate(self::nextYear(23, 5));
 		$request->setWorkingDays(5.0);
 		$request->setReason('Moving house');
-		$request->setCreatedAt(new \DateTime('2027-01-04 09:00:00'));
-		$request->setUpdatedAt(new \DateTime('2027-01-04 09:00:00'));
+		$request->setCreatedAt(new \DateTime(self::nextYear(1) . ' 09:00:00'));
+		$request->setUpdatedAt(new \DateTime(self::nextYear(1) . ' 09:00:00'));
 		return $this->mapper->insert($request);
 	}
 }

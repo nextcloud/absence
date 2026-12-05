@@ -78,9 +78,6 @@ class RequestService {
 	private const MAX_REASON_LENGTH = 2000;
 	private const MAX_COMMENT_LENGTH = 4000;
 
-	/** Leave starts and ends within these years; anything else is a typo. */
-	private const MIN_YEAR = 2000;
-	private const MAX_YEAR = 2100;
 	/** Longest leave somebody may apply for themselves, in days from start to end. */
 	private const MAX_SPAN_DAYS = 366;
 	/** HR records long leave too (parental leave); the coverage view reads this much. */
@@ -101,7 +98,6 @@ class RequestService {
 		private NoticeService $notice,
 		private NotificationService $notifications,
 		private ActivityPublisher $activity,
-		private ConfigService $config,
 		private EmployeeDirectory $employees,
 		private AttachmentService $attachments,
 		private \OCP\IUserManager $userManager,
@@ -567,7 +563,7 @@ class RequestService {
 
 	/** A user's display name, or "Deleted account" when no account has the uid. */
 	private function displayName(string $uid): string {
-		return $this->userManager->get($uid)?->getDisplayName() ?? $this->l->t('Deleted account');
+		return $this->userManager->getDisplayName($uid) ?? $this->l->t('Deleted account');
 	}
 
 	/**
@@ -726,13 +722,10 @@ class RequestService {
 				$request->setDecidedBy($actorUid);
 				$request->setDecidedAt($now);
 				$request->setEscalated(false);
-			} elseif ($managerUid === null) {
-				$request->setStatus(LeaveRequest::STATUS_ESCALATED);
-				$request->setEscalated(true);
-			} elseif ($this->managerCurrentlyAway($managerUid)) {
-				// §5.4a: the decider is on approved leave right now. Waiting the
-				// full escalation window to tell HR what the app already knows
-				// would only delay the answer.
+			} elseif ($managerUid === null || $this->managerCurrentlyAway($managerUid)) {
+				// Nobody to decide, or the decider is on approved leave right now
+				// (§5.4a): waiting the full escalation window to tell HR what the app
+				// already knows would only delay the answer.
 				$request->setStatus(LeaveRequest::STATUS_ESCALATED);
 				$request->setEscalated(true);
 			} else {
@@ -755,15 +748,15 @@ class RequestService {
 			if ($onBehalf && !$correction && $managerUid !== null && $managerUid !== $actorUid) {
 				$this->notifications->notifyAbsenceRecorded($request, $managerUid);
 			}
-			$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($request), [$employeeUid, $actorUid], $request);
+			$audience = [$actorUid];
 		} elseif ($request->getStatus() === LeaveRequest::STATUS_ESCALATED) {
-			$hrUids = $this->permission->getHrUids();
-			$this->notifications->notifyEscalation($request, $hrUids);
-			$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($request), [$employeeUid, ...$hrUids], $request);
+			$audience = $this->permission->getHrUids();
+			$this->notifications->notifyEscalation($request, $audience);
 		} else {
 			$this->notifications->notifyNewRequest($request, (string)$managerUid);
-			$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($request), [$employeeUid, (string)$managerUid], $request);
+			$audience = [(string)$managerUid];
 		}
+		$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($request), [$employeeUid, ...$audience], $request);
 		$this->audit('request_created', $request, [
 			'actor' => $actorUid,
 			'detail' => $this->createdDetail($request, $type, $onBehalf, false),
@@ -942,7 +935,7 @@ class RequestService {
 		}
 
 		$status = $request->getStatus();
-		if (in_array($status, [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_ESCALATED], true)) {
+		if (in_array($status, LeaveRequest::PENDING_STATUSES, true)) {
 			return $this->editInPlace($actorUid, $request, $data);
 		}
 		if ($status === LeaveRequest::STATUS_APPROVED) {
@@ -1161,7 +1154,7 @@ class RequestService {
 		// only an undecided request for the employee.
 		$cancellable = $isHrOverride ? LeaveRequest::ACTIVE_STATUSES : LeaveRequest::PENDING_STATUSES;
 
-		if (in_array($status, [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_ESCALATED], true)) {
+		if (in_array($status, LeaveRequest::PENDING_STATUSES, true)) {
 			return $this->transitionToCancelled($actorUid, $request, $cancellable);
 		}
 
@@ -1208,12 +1201,7 @@ class RequestService {
 			// covers. WITHDRAWAL_PENDING counts too: it is approved leave awaiting a
 			// withdrawal decision, so the replacement was told they cover (§5.1).
 			$wasApproved = in_array($request->getStatus(), LeaveRequest::USED_STATUSES, true);
-			$now = $this->clock->now();
-			$request->setStatus(LeaveRequest::STATUS_CANCELLED);
-			$request->setDecidedBy($actorUid);
-			$request->setDecidedAt($now);
-			$request->setUpdatedAt($now);
-			return [$this->requestMapper->update($request), $wasApproved];
+			return [$this->decided($request, LeaveRequest::STATUS_CANCELLED, $actorUid), $wasApproved];
 		}, $this->db));
 		$this->notifications->dismiss($request);
 		if ($wasApproved) {
@@ -1228,10 +1216,13 @@ class RequestService {
 	// ------------------------------------------------------------- decisions ----
 
 	/**
-	 * @param ?string $updatedAt the request's `updatedAt` as the decider last saw it,
-	 *                           required: a request changed since is not decided (409)
+	 * The request a decision is about, and the version the decider saw, once
+	 * they may decide it.
+	 *
+	 * @return array{LeaveRequest, \DateTimeImmutable}
+	 * @throws ValidationException|ForbiddenException|NotFoundException
 	 */
-	public function approve(string $actorUid, int $id, #[\SensitiveParameter] ?string $comment, ?string $updatedAt): LeaveRequest {
+	private function loadForDecision(string $actorUid, int $id, #[\SensitiveParameter] ?string $comment, ?string $updatedAt): array {
 		if ($comment !== null && mb_strlen($comment) > self::MAX_COMMENT_LENGTH) {
 			throw new ValidationException($this->l->t('Comment is too long.'));
 		}
@@ -1240,10 +1231,28 @@ class RequestService {
 		if (!$this->permission->canDecide($actorUid, $request)) {
 			throw new ForbiddenException($this->l->t('Not allowed to decide this request'));
 		}
-		$seen = $this->requireSeen($seen);
+		return [$request, $this->requireSeen($seen)];
+	}
+
+	/** Saves $request as decided by $actorUid now, in $status */
+	private function decided(LeaveRequest $request, string $status, string $actorUid): LeaveRequest {
+		$now = $this->clock->now();
+		$request->setStatus($status);
+		$request->setDecidedBy($actorUid);
+		$request->setDecidedAt($now);
+		$request->setUpdatedAt($now);
+		return $this->requestMapper->update($request);
+	}
+
+	/**
+	 * @param ?string $updatedAt the request's `updatedAt` as the decider last saw it,
+	 *                           required: a request changed since is not decided (409)
+	 */
+	public function approve(string $actorUid, int $id, #[\SensitiveParameter] ?string $comment, ?string $updatedAt): LeaveRequest {
+		[$request, $seen] = $this->loadForDecision($actorUid, $id, $comment, $updatedAt);
 		$status = $request->getStatus();
 
-		if (in_array($status, [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_ESCALATED], true)) {
+		if (in_array($status, LeaveRequest::PENDING_STATUSES, true)) {
 			// Approving an edit both approves the new request and retires the one it
 			// supersedes. If only the first half committed, the employee would hold two
 			// overlapping approved requests and be charged for both — so the two writes
@@ -1253,13 +1262,8 @@ class RequestService {
 				$request->getEmployeeUid(),
 				fn (): array => $this->atomic(function () use ($actorUid, $id, $comment, $seen): array {
 					$request = $this->freshForTransition($id, LeaveRequest::PENDING_STATUSES, $seen);
-					$now = $this->clock->now();
-					$request->setStatus(LeaveRequest::STATUS_APPROVED);
-					$request->setDecidedBy($actorUid);
-					$request->setDecidedAt($now);
 					$request->setDecisionComment($comment);
-					$request->setUpdatedAt($now);
-					$request = $this->requestMapper->update($request);
+					$request = $this->decided($request, LeaveRequest::STATUS_APPROVED, $actorUid);
 					return [$request, $this->retireSuperseded($request)];
 				}, $this->db),
 			);
@@ -1307,27 +1311,14 @@ class RequestService {
 		if (trim($comment) === '') {
 			throw new ValidationException($this->l->t('A comment is required when rejecting.'));
 		}
-		if (mb_strlen($comment) > self::MAX_COMMENT_LENGTH) {
-			throw new ValidationException($this->l->t('Comment is too long.'));
-		}
-		$seen = $this->seenUpdatedAt($updatedAt);
-		$request = $this->get($actorUid, $id);
-		if (!$this->permission->canDecide($actorUid, $request)) {
-			throw new ForbiddenException($this->l->t('Not allowed to decide this request'));
-		}
-		$seen = $this->requireSeen($seen);
+		[$request, $seen] = $this->loadForDecision($actorUid, $id, $comment, $updatedAt);
 		$status = $request->getStatus();
 
-		if (in_array($status, [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_ESCALATED], true)) {
+		if (in_array($status, LeaveRequest::PENDING_STATUSES, true)) {
 			$request = $this->withEmployeeLock($request->getEmployeeUid(), fn (): LeaveRequest => $this->atomic(function () use ($actorUid, $id, $comment, $seen): LeaveRequest {
 				$request = $this->freshForTransition($id, LeaveRequest::PENDING_STATUSES, $seen);
-				$now = $this->clock->now();
-				$request->setStatus(LeaveRequest::STATUS_REJECTED);
-				$request->setDecidedBy($actorUid);
-				$request->setDecidedAt($now);
 				$request->setDecisionComment($comment);
-				$request->setUpdatedAt($now);
-				return $this->requestMapper->update($request);
+				return $this->decided($request, LeaveRequest::STATUS_REJECTED, $actorUid);
 			}, $this->db));
 			$this->notifications->dismiss($request);
 			$this->notifications->notifyDecision($request, false);
@@ -1497,7 +1488,7 @@ class RequestService {
 	 */
 	private function audit(string $action, LeaveRequest $request, #[\SensitiveParameter] array $extra = [], #[\SensitiveParameter] ?array $before = null, bool $history = true): void {
 		$actor = (string)($extra['actor'] ?? RequestEvent::ACTOR_SYSTEM);
-		$detail = isset($extra['detail']) && $extra['detail'] !== null && $extra['detail'] !== ''
+		$detail = isset($extra['detail']) && $extra['detail'] !== ''
 			? (string)$extra['detail']
 			: null;
 		$hrDetail = isset($extra['hrDetail']) && $extra['hrDetail'] !== ''
@@ -1679,7 +1670,7 @@ class RequestService {
 		$dt = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
 		// The round trip refuses what the parser would roll over, like 31 February.
 		if ($dt === false || $dt->format('Y-m-d') !== $date
-			|| (int)$dt->format('Y') < self::MIN_YEAR || (int)$dt->format('Y') > self::MAX_YEAR) {
+			|| (int)$dt->format('Y') < EntitlementValidator::MIN_YEAR || (int)$dt->format('Y') > EntitlementValidator::MAX_YEAR) {
 			throw new ValidationException($this->l->t('Invalid date: %s', [$date]));
 		}
 		return $date;

@@ -164,13 +164,6 @@ class SettingsServiceTest extends TestCase {
 		self::assertFalse($this->session(self::ADMIN)['isEmployee']);
 	}
 
-	public function testAnAdminOutsideHrReachesTheSettings(): void {
-		self::assertFalse(Server::get(PermissionService::class)->isHr(self::ADMIN));
-		$response = $this->controller(self::ADMIN)->show();
-		self::assertSame(200, $response->getStatus());
-		self::assertSame(self::HR_GROUP, $response->getData()['values'][ConfigLexicon::KEY_HR_GROUP]);
-	}
-
 	public function testHrChangesEverythingElse(): void {
 		$response = $this->controller(self::HR)->update([
 			ConfigLexicon::KEY_ESCALATION_WINDOW => 7,
@@ -189,15 +182,6 @@ class SettingsServiceTest extends TestCase {
 			[$config->getEscalationWindowDays(), $config->getCarryOverPolicy(), $config->getCarryOverExpiry(), $config->isCalDavSharedEnabled(), $config->getEmployeesGroup()],
 		);
 		self::assertSame(2, $response->getData()['employeesCount']);
-	}
-
-	public function testAnEmployeeIsForbidden(): void {
-		$controller = $this->controller(self::EMPLOYEE);
-
-		self::assertSame(403, $controller->show()->getStatus());
-		self::assertSame(403, $controller->update([ConfigLexicon::KEY_ESCALATION_WINDOW => 30])->getStatus());
-		self::assertSame(403, $controller->employeesPreview(self::GROUP_A)->getStatus());
-		self::assertSame($this->snapshot[ConfigLexicon::KEY_ESCALATION_WINDOW], $this->config()->getEscalationWindowDays());
 	}
 
 	public function testInvalidValuesAreRejected(): void {

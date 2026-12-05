@@ -61,7 +61,7 @@ export interface Entitlement {
 export type EntitlementField = 'base_days' | 'carry_over_days' | 'manual_adjustment'
 
 /** One change to an entitlement figure, from EntitlementEvent::jsonSerialize(). */
-export interface EntitlementEventRecord {
+interface EntitlementEventRecord {
 	id: number
 	entitlementId: number
 	employeeUid: string
@@ -108,14 +108,6 @@ export interface EntitlementCreateData extends EntitlementUpdateData {
 	employeeUid: string
 	year: number
 	typeId: number
-}
-
-/** Body of POST /ocs/v2.php/apps/absence/api/v1/entitlements/bulk. */
-export interface EntitlementBulkData {
-	year: number
-	typeId: number
-	baseDays: number
-	group?: string | null
 }
 
 /** Answer of POST /ocs/v2.php/apps/absence/api/v1/entitlements/bulk. */

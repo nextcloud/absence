@@ -21,6 +21,7 @@ use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\RequestService;
+use OCA\Absence\Tests\Integration\Fixtures\NextYear;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
@@ -36,6 +37,8 @@ use PHPUnit\Framework\TestCase;
  * an account under another letter case, and under its e-mail address.
  */
 class CanonicalUidTest extends TestCase {
+	use NextYear;
+
 	private const HR = 'itest-cu-hr';
 	private const MANAGER = 'itest-cu-mgr';
 	private const EMPLOYEE = 'Itest-Cu-Emp';
@@ -98,14 +101,14 @@ class CanonicalUidTest extends TestCase {
 
 	public function testOnesOwnUidInAnotherCaseIsNoReplacementForANewRequest(): void {
 		self::assertSame(
-			$this->refusal(fn () => $this->service->create(self::EMPLOYEE, $this->leave('2027-02-01', ['replacementUid' => self::EMPLOYEE]))),
-			$this->refusal(fn () => $this->service->create(self::EMPLOYEE, $this->leave('2027-02-01', ['replacementUid' => self::EMPLOYEE_TYPED]))),
+			$this->refusal(fn () => $this->service->create(self::EMPLOYEE, $this->leave(self::nextYear(5), ['replacementUid' => self::EMPLOYEE]))),
+			$this->refusal(fn () => $this->service->create(self::EMPLOYEE, $this->leave(self::nextYear(5), ['replacementUid' => self::EMPLOYEE_TYPED]))),
 		);
 		self::assertSame([], $this->service->list(self::EMPLOYEE, [], null, null));
 	}
 
 	public function testOnesOwnUidInAnotherCaseIsNoReplacementForAPendingRequest(): void {
-		$request = $this->service->create(self::EMPLOYEE, $this->leave('2027-02-01'));
+		$request = $this->service->create(self::EMPLOYEE, $this->leave(self::nextYear(5)));
 
 		self::assertSame(
 			$this->refusal(fn () => $this->service->update(self::EMPLOYEE, $request->getId(), ['replacementUid' => self::EMPLOYEE])),
@@ -114,7 +117,7 @@ class CanonicalUidTest extends TestCase {
 	}
 
 	public function testOnesOwnUidInAnotherCaseIsNoReplacementForAnApprovedRequest(): void {
-		$request = $this->service->create(self::EMPLOYEE, $this->leave('2027-02-01'));
+		$request = $this->service->create(self::EMPLOYEE, $this->leave(self::nextYear(5)));
 		$this->service->approve(self::MANAGER, $request->getId(), null, $request->getUpdatedAt()->format(\DateTimeInterface::ATOM));
 
 		self::assertSame(
@@ -124,7 +127,7 @@ class CanonicalUidTest extends TestCase {
 	}
 
 	public function testHrCannotNameTheEmployeeInAnotherCaseAsTheirReplacement(): void {
-		$request = $this->service->create(self::EMPLOYEE, $this->leave('2027-02-01'));
+		$request = $this->service->create(self::EMPLOYEE, $this->leave(self::nextYear(5)));
 
 		self::assertSame(
 			$this->refusal(fn () => $this->service->update(self::HR, $request->getId(), ['replacementUid' => self::EMPLOYEE])),
@@ -133,13 +136,13 @@ class CanonicalUidTest extends TestCase {
 	}
 
 	public function testAReplacementIsStoredUnderTheAccountsOwnSpelling(): void {
-		$request = $this->service->create(self::COLLEAGUE, $this->leave('2027-02-01', ['replacementUid' => self::EMPLOYEE_TYPED]));
+		$request = $this->service->create(self::COLLEAGUE, $this->leave(self::nextYear(5), ['replacementUid' => self::EMPLOYEE_TYPED]));
 
 		self::assertSame(self::EMPLOYEE, $request->getReplacementUid());
 	}
 
 	public function testLeaveRecordedForAnEmployeeInAnotherCaseIsTheirs(): void {
-		$request = $this->service->create(self::HR, $this->leave('2027-03-01', ['employeeUid' => self::EMPLOYEE_TYPED]));
+		$request = $this->service->create(self::HR, $this->leave(self::nextYear(9), ['employeeUid' => self::EMPLOYEE_TYPED]));
 
 		self::assertSame(self::EMPLOYEE, $request->getEmployeeUid());
 		self::assertSame(self::MANAGER, $request->getManagerUid());
@@ -150,8 +153,8 @@ class CanonicalUidTest extends TestCase {
 	}
 
 	public function testHrNamingThemselvesInAnotherCaseIsNotOnBehalf(): void {
-		$own = $this->service->create(self::HR, $this->leave('2027-04-05'));
-		$named = $this->service->create(self::HR, $this->leave('2027-04-12', ['employeeUid' => strtoupper(self::HR)]));
+		$own = $this->service->create(self::HR, $this->leave(self::nextYear(14)));
+		$named = $this->service->create(self::HR, $this->leave(self::nextYear(15), ['employeeUid' => strtoupper(self::HR)]));
 
 		self::assertNotSame(LeaveRequest::STATUS_APPROVED, $own->getStatus());
 		self::assertSame($own->getStatus(), $named->getStatus());
@@ -172,7 +175,7 @@ class CanonicalUidTest extends TestCase {
 	#[DataProvider('notAUid')]
 	public function testLeaveIsOnlyRecordedForAUid(string $employeeUid): void {
 		try {
-			$this->service->create(self::HR, $this->leave('2027-03-01', ['employeeUid' => $employeeUid]));
+			$this->service->create(self::HR, $this->leave(self::nextYear(9), ['employeeUid' => $employeeUid]));
 			self::fail('Leave was recorded for ' . $employeeUid);
 		} catch (ValidationException $e) {
 			self::assertSame('Leave can only be recorded for an employee.', $e->getMessage());

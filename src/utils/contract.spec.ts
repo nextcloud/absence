@@ -45,15 +45,9 @@ describe('contractDiff', () => {
 })
 
 describe('patternSince', () => {
-	it('dates a pattern that began after the start', () => {
+	it('dates a pattern that began after the start or without one, not on the start date', () => {
 		expect(patternSince(fourDays.from, fullTime.from)).toBe('2026-07-01')
-	})
-
-	it('leaves the date out when the pattern began on the start date', () => {
-		expect(patternSince(fullTime.from, '2024-03-01')).toBeNull()
-	})
-
-	it('dates the pattern when there is no start date', () => {
 		expect(patternSince(fullTime.from, null)).toBe('2024-03-01')
+		expect(patternSince(fullTime.from, '2024-03-01')).toBeNull()
 	})
 })

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Tests\Unit\Controller;
 
 use OCA\Absence\Controller\HolidayController;
+use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
@@ -39,6 +40,7 @@ class HolidayControllerTest extends TestCase {
 			'itest-employee',
 			$this->service,
 			$this->permission,
+			new EntitlementValidator($this->l10nMock()),
 			$this->l10nMock(),
 			$this->userManager,
 			$this->createMock(LoggerInterface::class),
@@ -93,7 +95,9 @@ class HolidayControllerTest extends TestCase {
 	#[DataProvider('rejectedYears')]
 	public function testIndexRejectsTheYear(int $year): void {
 		$this->service->expects(self::never())->method('listForYear');
-		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $this->controller->index($year)->getStatus());
+		$response = $this->controller->index($year);
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		self::assertSame(['message' => 'The year must be between 2000 and 2100.'], $response->getData());
 	}
 
 	public function testIndexAcceptsTheBoundaryYears(): void {

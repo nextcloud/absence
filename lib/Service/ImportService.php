@@ -8,8 +8,10 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ValidationException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 
@@ -36,6 +38,8 @@ use OCP\IUserManager;
  * company imported" is the worst possible outcome of a typo.
  */
 class ImportService {
+	use TTransactional;
+
 	public function __construct(
 		private EntitlementService $entitlements,
 		private EntitlementValidator $validator,
@@ -80,7 +84,7 @@ class ImportService {
 				$errors[] = "line $line: '$uid' is not an employee";
 				continue;
 			}
-			$typeKey = trim($row['type'] ?? '') ?: 'annual';
+			$typeKey = trim($row['type'] ?? '') ?: LeaveType::ANNUAL_KEY;
 			$type = $typesByKey[$typeKey] ?? null;
 			if ($type === null || !$type->getCountsAgainstBalance()) {
 				$errors[] = "line $line: unknown or non-counting leave type '$typeKey'";
@@ -148,21 +152,18 @@ class ImportService {
 		// All-or-nothing (see the class docstring): if any row fails part-way through
 		// — a transient DB error, or a type deleted between plan() and apply() — the
 		// whole batch rolls back rather than leaving "half the company imported".
-		$this->db->beginTransaction();
 		try {
-			$applied = 0;
-			foreach ($plan as $row) {
-				$this->entitlements->setForEmployee($actorUid, $row['uid'], $row['year'], $row['typeId'], $row['data']);
-				$applied++;
-			}
-			$this->db->commit();
-			$this->audit->flush();
-			return $applied;
+			$this->atomic(function () use ($plan, $actorUid): void {
+				foreach ($plan as $row) {
+					$this->entitlements->setForEmployee($actorUid, $row['uid'], $row['year'], $row['typeId'], $row['data']);
+				}
+			}, $this->db);
 		} catch (\Throwable $e) {
-			$this->db->rollBack();
 			$this->audit->discard();
 			throw $e;
 		}
+		$this->audit->flush();
+		return count($plan);
 	}
 
 	/**

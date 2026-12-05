@@ -118,6 +118,8 @@ class RequestServiceTest extends TestCase {
 		);
 		$this->employees->method('canonicalUid')->willReturnArgument(0);
 		$this->userManager = $this->createMock(IUserManager::class);
+		// Names come from the accounts a test hands out
+		$this->userManager->method('getDisplayName')->willReturnCallback(fn (string $uid): ?string => $this->userManager->get($uid)?->getDisplayName());
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->rebuildService();
@@ -144,7 +146,6 @@ class RequestServiceTest extends TestCase {
 			$this->notice,
 			$this->notifications,
 			$this->activity,
-			$this->config,
 			$this->employees,
 			$this->attachments,
 			$this->userManager,
@@ -585,8 +586,22 @@ class RequestServiceTest extends TestCase {
 		$this->assertSame(LeaveRequest::STATUS_CANCELLED, $original->getStatus());
 	}
 
-	public function testOtherAppsHearAboutADecisionOnlyOnceItIsCommitted(): void {
-		// A listener that reads the request back must see the committed state.
+	/** @return array<string, array{int, list<array{string, string, bool}>}> */
+	public static function openTransactions(): array {
+		return [
+			'its own transaction' => [0, [['request_approved', 'approved', false]]],
+			// The caller's commit is still to come, so nothing is announced yet
+			'inside the caller\'s transaction' => [1, []],
+		];
+	}
+
+	/**
+	 * A listener that reads the request back must see the committed state.
+	 *
+	 * @param list<array{string, string, bool}> $expected
+	 */
+	#[DataProvider('openTransactions')]
+	public function testOtherAppsHearAboutADecisionOnlyOnceItIsCommitted(int $depth, array $expected): void {
 		$request = $this->pendingOwnRequest();
 		$request->setId(6);
 		$request->setStatus(LeaveRequest::STATUS_PENDING);
@@ -595,28 +610,28 @@ class RequestServiceTest extends TestCase {
 		$this->permission->method('canDecide')->willReturn(true);
 		$this->requestMapper->method('update')->willReturnArgument(0);
 
-		$inTransaction = false;
-		$this->db->method('beginTransaction')->willReturnCallback(function () use (&$inTransaction): void {
-			$inTransaction = true;
+		$this->db->method('beginTransaction')->willReturnCallback(function () use (&$depth): void {
+			$depth++;
 		});
-		$this->db->method('commit')->willReturnCallback(function () use (&$inTransaction): void {
-			$inTransaction = false;
+		$this->db->method('commit')->willReturnCallback(function () use (&$depth): void {
+			$depth--;
 		});
-		$this->db->method('inTransaction')->willReturnCallback(fn (): bool => $inTransaction);
+		$this->db->method('inTransaction')->willReturnCallback(function () use (&$depth): bool {
+			return $depth > 0;
+		});
 
+		// Recorded, not asserted, in the listener: a failing listener is caught
 		$dispatched = [];
-		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event) use (&$dispatched, &$inTransaction): void {
-			if (!$event instanceof LeaveRequestChangedEvent) {
-				return;
+		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event) use (&$dispatched, &$depth): void {
+			if ($event instanceof LeaveRequestChangedEvent) {
+				$dispatched[] = [$event->getAction(), $event->getAbsence()->status, $depth > 0];
 			}
-			self::assertFalse($inTransaction, 'dispatched before the commit');
-			$dispatched[] = [$event->getAction(), $event->getAbsence()->status];
 		});
 		$this->rebuildService();
 
 		$this->service->approve('boss', 6, null, self::SEEN);
 
-		self::assertSame([['request_approved', 'approved']], $dispatched);
+		self::assertSame($expected, $dispatched);
 	}
 
 	public function testTheChangeEventNamesNoTypeColleaguesSeeAsAbsent(): void {
@@ -1298,12 +1313,16 @@ class RequestServiceTest extends TestCase {
 		$this->requestMapper->method('find')->with(5)->willReturn($request);
 		$this->permission->method('canView')->willReturn(true);
 		$this->commentMapper->method('insert')->willReturnArgument(0);
-		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event): void {
-			self::assertNotInstanceOf(LeaveRequestChangedEvent::class, $event);
+		$events = [];
+		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event) use (&$events): void {
+			$events[] = $event::class;
 		});
 		$this->rebuildService();
 
 		$this->service->addComment($request->getEmployeeUid(), 5, 'See you next week');
+
+		self::assertNotContains(LeaveRequestChangedEvent::class, $events);
+		self::assertContains(CriticalActionPerformedEvent::class, $events);
 	}
 
 	public function testAnActionGoesToTheAuditLogWithItsActorAndRequest(): void {
@@ -1833,6 +1852,108 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(['dismiss', 'notify'], $order);
 	}
 
+	// -------------------------------------------------------------- guards ----
+
+	/** @return array<string, array{string, array<string, mixed>, bool, class-string<\Throwable>, string}> */
+	public static function refusedRequests(): array {
+		return [
+			'leave for somebody else, not from HR' => ['emp', ['employeeUid' => 'other'], true, ForbiddenException::class, 'Only HR can record leave for another employee.'],
+			'a type HR records' => ['emp', [], false, ForbiddenException::class, 'This leave type is recorded by HR, not self-requested.'],
+			'leave entirely in the past' => ['emp', ['startDate' => '2020-01-06', 'endDate' => '2020-01-06'], true, ValidationException::class, 'You cannot request leave entirely in the past.'],
+			'an overlong reason' => ['emp', ['reason' => str_repeat('x', 2001)], true, ValidationException::class, 'The reason is too long.'],
+			'no working days' => ['emp', ['workingDays' => 0], true, ValidationException::class, 'The number of working days must be greater than zero.'],
+			'more working days than a request holds' => ['hr', ['employeeUid' => 'emp', 'startDate' => '2090-01-02', 'endDate' => '2091-02-05', 'workingDays' => 367], true, ValidationException::class, 'That is too many working days for a single request.'],
+			'a year past the last supported' => ['hr', ['employeeUid' => 'emp', 'startDate' => '2101-01-03', 'endDate' => '2101-01-03'], true, ValidationException::class, 'Invalid date: 2101-01-03'],
+			'a year before the first supported' => ['hr', ['employeeUid' => 'emp', 'startDate' => '1999-12-31', 'endDate' => '1999-12-31'], true, ValidationException::class, 'Invalid date: 1999-12-31'],
+		];
+	}
+
+	/**
+	 * @param array<string, mixed> $data
+	 * @param class-string<\Throwable> $refusal
+	 */
+	#[DataProvider('refusedRequests')]
+	public function testARequestIsRefusedBeforeAnythingIsWritten(string $actor, array $data, bool $requestable, string $refusal, string $message): void {
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, $requestable));
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->expects(self::never())->method('insert');
+
+		$this->expectException($refusal);
+		$this->expectExceptionMessage($message);
+		$start = date('Y-m-d', strtotime('+30 days'));
+		$this->service->create($actor, $data + ['typeId' => 1, 'startDate' => $start, 'endDate' => $start, 'workingDays' => 1]);
+	}
+
+	public function testLeaveOverlappingLeaveInForceIsRefused(): void {
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, true));
+		$this->permission->method('isHr')->willReturn(false);
+		$this->requestMapper->method('findOverlapping')->willReturn([$this->pendingOwnRequest()]);
+		$this->requestMapper->expects(self::never())->method('insert');
+
+		$this->expectException(ConflictException::class);
+		$this->expectExceptionMessage('You already have a leave request overlapping these dates.');
+		$start = date('Y-m-d', strtotime('+30 days'));
+		$this->service->create('emp', ['typeId' => 1, 'startDate' => $start, 'endDate' => $start, 'workingDays' => 1]);
+	}
+
+	/** @return array<string, array{\Closure(RequestService): mixed, string}> */
+	public static function refusedDecisions(): array {
+		return [
+			'a rejection without a comment' => [static fn (RequestService $s) => $s->reject('mgr', 5, '  ', self::SEEN), 'A comment is required when rejecting.'],
+			'an overlong rejection comment' => [static fn (RequestService $s) => $s->reject('mgr', 5, str_repeat('x', 4001), self::SEEN), 'Comment is too long.'],
+			'an overlong approval comment' => [static fn (RequestService $s) => $s->approve('mgr', 5, str_repeat('x', 4001), self::SEEN), 'Comment is too long.'],
+			'an approval without the version' => [static fn (RequestService $s) => $s->approve('mgr', 5, null, null), 'updatedAt is missing: reload the request and decide again.'],
+			'a rejection without the version' => [static fn (RequestService $s) => $s->reject('mgr', 5, 'No', null), 'updatedAt is missing: reload the request and decide again.'],
+		];
+	}
+
+	/** @param \Closure(RequestService): mixed $decide */
+	#[DataProvider('refusedDecisions')]
+	public function testADecisionIsRefusedBeforeAnythingIsWritten(\Closure $decide, string $message): void {
+		$this->decidable($this->pendingOwnRequest());
+		$this->requestMapper->expects(self::never())->method('update');
+
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage($message);
+		$decide($this->service);
+	}
+
+	/** @return array<string, array{string, string, bool, string}> */
+	public static function cancellations(): array {
+		return [
+			'the employee asks to withdraw approved leave' => ['emp', 'emp', true, LeaveRequest::STATUS_WITHDRAWAL_PENDING],
+			'HR asks to withdraw their own approved leave' => ['hr', 'hr', true, LeaveRequest::STATUS_WITHDRAWAL_PENDING],
+			'HR cancels somebody else\'s approved leave' => ['hr', 'emp', true, LeaveRequest::STATUS_CANCELLED],
+			'HR cancels their own recorded absence' => ['hr', 'hr', false, LeaveRequest::STATUS_CANCELLED],
+		];
+	}
+
+	#[DataProvider('cancellations')]
+	public function testCancellingApprovedLeaveAsksForAWithdrawalUnlessHrOverrides(string $actor, string $employee, bool $requestable, string $status): void {
+		$request = $this->pendingOwnRequest();
+		$request->setEmployeeUid($employee);
+		$request->setStatus(LeaveRequest::STATUS_APPROVED);
+		$this->decidable($request);
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, $requestable));
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+		$this->requestMapper->method('update')->willReturnArgument(0);
+
+		self::assertSame($status, $this->service->cancel($actor, 5)->getStatus());
+	}
+
+	public function testHrCannotEditAClosedRequest(): void {
+		$request = $this->pendingOwnRequest();
+		$request->setStatus(LeaveRequest::STATUS_CANCELLED);
+		$this->decidable($request);
+		$this->permission->method('isHr')->willReturn(true);
+		$this->requestMapper->expects(self::never())->method('update');
+
+		$this->expectException(ConflictException::class);
+		$this->expectExceptionMessage('This request can no longer be edited.');
+		$this->service->update('hr', 5, ['reason' => 'Changed afterwards']);
+	}
+
 	// ------------------------------------------------------ dates and span ----
 
 	/** @return array<string,array{0:string,1:string}> */
@@ -2086,48 +2207,29 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(['Reason changed', 'Reason “Moving” → “Moving house”'], self::details($events, 'request_updated'));
 	}
 
-	public function testARejectionCommentIsInTheHistoryForHrOnly(): void {
-		$events = $this->writtenHistory();
-		$pending = $this->pendingOwnRequest();
-		$this->decidable($pending);
-		$this->requestMapper->method('update')->willReturnArgument(0);
-
-		$this->service->reject('mgr', 5, 'Too thin that week', self::SEEN);
-
-		self::assertSame([null, 'Too thin that week'], self::details($events, 'request_rejected'));
+	/** @return array<string, array{string, \Closure(RequestService): mixed, string, string}> */
+	public static function commentsInTheHistory(): array {
+		return [
+			'a rejection' => [LeaveRequest::STATUS_PENDING, static fn (RequestService $s) => $s->reject('mgr', 5, 'Too thin that week', self::SEEN), 'request_rejected', 'Too thin that week'],
+			'an approval' => [LeaveRequest::STATUS_PENDING, static fn (RequestService $s) => $s->approve('mgr', 5, 'Enjoy', self::SEEN), 'request_approved', 'Enjoy'],
+			'a declined withdrawal' => [LeaveRequest::STATUS_WITHDRAWAL_PENDING, static fn (RequestService $s) => $s->reject('mgr', 5, 'Nobody to cover', self::SEEN), 'withdrawal_rejected', 'Nobody to cover'],
+			'a comment' => [LeaveRequest::STATUS_PENDING, static fn (RequestService $s) => $s->addComment('emp', 5, 'MRI on Monday'), 'comment_added', 'MRI on Monday'],
+		];
 	}
 
-	public function testAnApprovalCommentIsInTheHistoryForHrOnly(): void {
-		$events = $this->writtenHistory();
-		$this->decidable($this->pendingOwnRequest());
-		$this->requestMapper->method('update')->willReturnArgument(0);
-
-		$this->service->approve('mgr', 5, 'Enjoy', self::SEEN);
-
-		self::assertSame([null, 'Enjoy'], self::details($events, 'request_approved'));
-	}
-
-	public function testADeclinedWithdrawalKeepsItsCommentForHr(): void {
+	/** @param \Closure(RequestService): mixed $action */
+	#[DataProvider('commentsInTheHistory')]
+	public function testWhatIsWrittenIsInTheHistoryForHrOnly(string $status, \Closure $action, string $eventType, string $text): void {
 		$events = $this->writtenHistory();
 		$request = $this->pendingOwnRequest();
-		$request->setStatus(LeaveRequest::STATUS_WITHDRAWAL_PENDING);
+		$request->setStatus($status);
 		$this->decidable($request);
 		$this->requestMapper->method('update')->willReturnArgument(0);
-
-		$this->service->reject('mgr', 5, 'Nobody to cover', self::SEEN);
-
-		self::assertSame([null, 'Nobody to cover'], self::details($events, 'withdrawal_rejected'));
-	}
-
-	public function testACommentIsInTheHistoryForHrOnly(): void {
-		$events = $this->writtenHistory();
-		$this->requestMapper->method('find')->with(5)->willReturn($this->pendingOwnRequest());
-		$this->permission->method('canView')->willReturn(true);
 		$this->commentMapper->method('insert')->willReturnArgument(0);
 
-		$this->service->addComment('emp', 5, 'MRI on Monday');
+		$action($this->service);
 
-		self::assertSame([null, 'MRI on Monday'], self::details($events, 'comment_added'));
+		self::assertSame([null, $text], self::details($events, $eventType));
 	}
 
 	public function testOnlyHrReadsTheFreeTextOfTheHistory(): void {

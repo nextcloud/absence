@@ -214,7 +214,6 @@ The central table: one row per leave request.
 | `decision_comment` | text, nullable | Rejection reason / approval note. |
 | `escalated` | boolean, default false | True once auto-escalated to HR (§5.4). |
 | `supersedes_id` | bigint, nullable | For the edit workflow: points to the request this one replaces (§5.3). |
-| `calendar_event_uri` | string(255), nullable | Unused: earlier versions kept the reference to the request's event in the stored team calendar here, which `Version1019…` cleared (§10). |
 | `created_at` | datetime | |
 | `updated_at` | datetime | |
 
@@ -1400,7 +1399,7 @@ refused.
   event written per approval and referenced in `calendar_event_uri`. The
   `Version1019…` migration deletes it for good, with its events, those in the trash
   bin and its shares, clears `calendar_event_uri`, and removes `CalendarSyncJob` and
-  its `calendar_sync_cursor`. It marks the calendar as in the trash bin first, so the
+  its `calendar_sync_cursor`; `Version1031…` then drops the column. It marks the calendar as in the trash bin first, so the
   dav app deletes it without an activity for every member of those groups.
 - **The stored personal calendars of 1.0.12** lived in each employee's calendar
   home under the uri `absence`, with one event per approval named
@@ -2711,7 +2710,7 @@ Recorded during the build so the spec matches the code:
   three calendar years, current titles, transparent, and read by its owner only.
   `Version1019…` deletes the stored calendar; `CalendarSyncJob`, the
   `ShareTeamCalendar` repair step and the `calendar_sync_cursor` key are gone, and
-  `calendar_event_uri` is no longer used.
+  `Version1031…` drops `calendar_event_uri`, which nothing wrote since.
 - **Coverage counts the current team** (§8): the coverage of a request and the
   decision queue's list of who else is off counted the team of the manager stored on
   the request, and its cancellation showed in that manager's activity. After a change

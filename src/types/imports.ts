@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import type { CarryOverRuleValues, ContractPeriod, ContractPeriodData } from './employees.ts'
+import type { CarryOverRuleValues, ContractPeriod } from './employees.ts'
 import type { HolidayDescription } from './holidays.ts'
 
 /**
@@ -20,14 +20,6 @@ export interface JsonImportData {
 	dryRun?: boolean
 }
 
-/** One entry of the list POST /ocs/v2.php/apps/absence/api/v1/holidays/import takes. */
-export interface HolidayImportEntry {
-	date: string
-	region: string
-	label: string
-	recurring?: boolean
-}
-
 /**
  * POST /ocs/v2.php/apps/absence/api/v1/holidays/import (HR only), from HolidayService::plan(): what would
  * be added with dryRun, what was added without. An invalid entry fails the
@@ -37,19 +29,6 @@ export interface HolidayImportResult {
 	new: HolidayDescription[]
 	/** Entries skipped because the region already has a holiday on that date. */
 	existing: number
-}
-
-/** One entry of the list POST /ocs/v2.php/apps/absence/api/v1/import/leave takes. */
-export interface LeaveImportEntry {
-	/** A uid or an e-mail address. */
-	user: string
-	/** Key of a leave type, 'annual' when left out. */
-	type?: string
-	/** 'YYYY-MM-DD', like `to`. */
-	from: string
-	to: string
-	workingDays: number
-	note?: string
 }
 
 export interface LeaveImportPerson {
@@ -84,28 +63,9 @@ export interface LeaveImportResult {
 	errors: LeaveImportError[]
 }
 
-/**
- * One employee in the list GET /ocs/v2.php/apps/absence/api/v1/employees/json exports and
- * POST /ocs/v2.php/apps/absence/api/v1/employees/json takes (EmployeeJsonService, psalm type Entry).
- */
-export interface EmployeeJsonEntry {
-	/** Uid. */
-	user: string
-	/** Only there for the reader: ignored on import. */
-	name: string
-	/** Holiday region code, null for none. */
-	region: string | null
-	/** 'YYYY-MM-DD', like `end`. */
-	start: string | null
-	end: string | null
-	contract: ContractPeriodData[]
-	/** Annual leave base days by year, such as { "2026": 28 }. */
-	vacation: Record<string, number>
-}
-
 /** GET /ocs/v2.php/apps/absence/api/v1/employees/json (HR only). */
 export interface EmployeesJsonExport {
-	/** The list of EmployeeJsonEntry as formatted text, ready to edit. */
+	/** The employees as formatted JSON text, ready to edit. */
 	json: string
 	count: number
 }

@@ -41,7 +41,7 @@ export interface TimelineRow {
 }
 
 /** One entry of the legend under the timeline */
-export interface TimelineLegendItem {
+interface TimelineLegendItem {
 	key: string
 	label: string
 	color: string

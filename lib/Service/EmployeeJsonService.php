@@ -10,9 +10,11 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\EntitlementMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ConflictException;
 use OCA\Absence\Exception\ValidationException;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUserManager;
@@ -39,12 +41,13 @@ use OCP\IUserManager;
  * @psalm-type Plan = array{changes: list<Change>, unchanged: int, errors: list<Problem>, fingerprint: ?string}
  */
 class EmployeeJsonService {
+	use TTransactional;
+
 	public const FIELDS = ['region', 'start', 'end', 'contract'];
 	private const IMPORT_LIMIT = 5000;
 	// A full list of IMPORT_LIMIT employees is far below this; refused before decoding,
 	// as are the leave and holiday lists
 	public const SIZE_LIMIT = 5 * 1024 * 1024;
-	private const ANNUAL = 'annual';
 	// Years HR may set vacation days for, around the current one
 	private const PAST_YEARS = 2;
 	private const FUTURE_YEARS = 1;
@@ -162,27 +165,26 @@ class EmployeeJsonService {
 		if ($plan['fingerprint'] === null || !hash_equals($plan['fingerprint'], $reviewed)) {
 			throw new ConflictException($this->l->t('Nothing was saved: the data of these employees changed since your review. Review the changes again.'));
 		}
-		$this->db->beginTransaction();
 		try {
-			foreach ($writes as $uid => $write) {
-				// PHP turns numeric uids used as keys into integers
-				$uid = (string)$uid;
-				if ($write['contract'] !== null) {
-					$this->employees->saveContract($uid, $write['contract']['start'], $write['contract']['end'], $write['contract']['periods'], $actor);
+			$this->atomic(function () use ($writes, $actor): void {
+				foreach ($writes as $uid => $write) {
+					// PHP turns numeric uids used as keys into integers
+					$uid = (string)$uid;
+					if ($write['contract'] !== null) {
+						$this->employees->saveContract($uid, $write['contract']['start'], $write['contract']['end'], $write['contract']['periods'], $actor);
+					}
+					if ($write['region'] !== null) {
+						$this->employees->saveRegion($uid, $write['region'], $actor);
+					}
+					if ($write['carryOver'] !== false) {
+						$this->employees->saveCarryOver($uid, $write['carryOver'], $actor);
+					}
+					foreach ($write['vacation'] as $year => $days) {
+						$this->entitlements->setForEmployee($actor, $uid, $year, $this->annualTypeId(), ['baseDays' => $days]);
+					}
 				}
-				if ($write['region'] !== null) {
-					$this->employees->saveRegion($uid, $write['region'], $actor);
-				}
-				if ($write['carryOver'] !== false) {
-					$this->employees->saveCarryOver($uid, $write['carryOver'], $actor);
-				}
-				foreach ($write['vacation'] as $year => $days) {
-					$this->entitlements->setForEmployee($actor, $uid, $year, $this->annualTypeId(), ['baseDays' => $days]);
-				}
-			}
-			$this->db->commit();
+			}, $this->db);
 		} catch (\Throwable $e) {
-			$this->db->rollBack();
 			$this->audit->discard();
 			throw $e;
 		}
@@ -527,7 +529,7 @@ class EmployeeJsonService {
 
 	private function annualTypeId(): int {
 		foreach ($this->leaveTypes->findAll() as $type) {
-			if ($type->getKey() === self::ANNUAL) {
+			if ($type->getKey() === LeaveType::ANNUAL_KEY) {
 				return $type->getId();
 			}
 		}
@@ -535,6 +537,6 @@ class EmployeeJsonService {
 	}
 
 	private function displayName(string $uid): string {
-		return $this->userManager->get($uid)?->getDisplayName() ?? $uid;
+		return $this->userManager->getDisplayName($uid) ?? $uid;
 	}
 }

@@ -37,6 +37,8 @@ class AvailabilityApiTest extends TestCase {
 	/** @var list<LeaveRequest> */
 	private array $requests = [];
 
+	private bool $createdHrGroup = false;
+
 	protected function setUp(): void {
 		parent::setUp();
 		Server::get(IAppConfig::class)->setValueString(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP, 'hr');
@@ -45,12 +47,13 @@ class AvailabilityApiTest extends TestCase {
 			$users->createUser($uid, 'Itest-Password-avail-1');
 		}
 		$groups = Server::get(IGroupManager::class);
+		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
 		$users->get(self::LEFT)->setEnabled(false);
 
 		// Monday to Thursday from Tuesday 6 May 2031, in a region with a holiday on the Wednesday
 		Server::get(EmployeeService::class)->saveContract(self::ROBIN, '2031-05-06', null, [['from' => '2031-01-01', 'weekdays' => [1, 2, 3, 4], 'percent' => 80]], self::HR);
-		Server::get(ConfigService::class)->setPersonalValue(self::ROBIN, ConfigLexicon::KEY_HOLIDAY_COUNTRY, self::REGION);
+		Server::get(ConfigService::class)->setPersonalValues(self::ROBIN, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => self::REGION]);
 		Server::get(HolidayService::class)->create('2031-05-07', self::REGION, 'itest Availability day');
 		$this->leave('2031-05-08', LeaveRequest::STATUS_APPROVED);
 		$this->leave('2031-05-06', LeaveRequest::STATUS_PENDING);
@@ -66,6 +69,9 @@ class AvailabilityApiTest extends TestCase {
 		}
 		foreach ([self::HR, self::ROBIN, self::LEFT] as $uid) {
 			Server::get(IUserManager::class)->get($uid)?->delete();
+		}
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_WORKING_TIME_APPS);

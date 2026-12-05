@@ -10,9 +10,9 @@ declare(strict_types=1);
 namespace OCA\Absence\Controller;
 
 use OCA\Absence\Db\Holiday;
-use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\DateRangeTrait;
+use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PermissionService;
 use OCP\AppFramework\Http;
@@ -44,8 +44,6 @@ class HolidayController extends OCSController {
 
 	// The request dialog asks for last year to next year in one call.
 	private const MAX_RANGE_DAYS = 1096;
-	private const MIN_YEAR = 2000;
-	private const MAX_YEAR = 2100;
 
 	public function __construct(
 		string $appName,
@@ -53,6 +51,7 @@ class HolidayController extends OCSController {
 		private ?string $userId,
 		private HolidayService $service,
 		private PermissionService $permission,
+		private EntitlementValidator $validator,
 		private IL10N $l,
 		private IUserManager $userManager,
 		private LoggerInterface $logger,
@@ -81,9 +80,7 @@ class HolidayController extends OCSController {
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function index(int $year, ?string $region = null): DataResponse {
 		return $this->handle(function () use ($year, $region) {
-			if ($year < self::MIN_YEAR || $year > self::MAX_YEAR) {
-				throw new ValidationException($this->l->t('The year must be between %1$d and %2$d.', [self::MIN_YEAR, self::MAX_YEAR]));
-			}
+			$this->validator->assertYear($year);
 			return array_map(
 				function (Holiday $h): array {
 					$holiday = $this->serialize($h);

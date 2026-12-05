@@ -40,6 +40,8 @@ use OCP\AppFramework\Db\Entity;
  * @psalm-import-type AbsenceLeaveType from ResponseDefinitions
  */
 class LeaveType extends Entity implements \JsonSerializable {
+	/** The seeded vacation type, whose balance the app shows by default */
+	public const ANNUAL_KEY = 'annual';
 	/** The type counted as sickness by default (sick-leave report, profile, insights). */
 	public const SICK_KEY = 'sick';
 	public const FAMILY_KEY = 'family';

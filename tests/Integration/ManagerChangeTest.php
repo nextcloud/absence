@@ -35,6 +35,7 @@ use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Service\SessionService;
+use OCA\Absence\Tests\Integration\Fixtures\NextYear;
 use OCA\Absence\Tests\Integration\Fixtures\RecordingNotifications;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Config\IUserConfig;
@@ -58,6 +59,7 @@ use Psr\Log\LoggerInterface;
  * follows a change of manager, and a manager who cannot act is passed over.
  */
 class ManagerChangeTest extends TestCase {
+	use NextYear;
 	use WorkingDaysTrait;
 
 	private const EMPLOYEE = 'itest-managers-emp';
@@ -140,7 +142,7 @@ class ManagerChangeTest extends TestCase {
 
 	public function testCommentsAndWithdrawalsAreSentToTheNewManager(): void {
 		$pending = $this->seed(LeaveRequest::STATUS_PENDING);
-		$approved = $this->seed(LeaveRequest::STATUS_APPROVED, '2027-07-05', '2027-07-09');
+		$approved = $this->seed(LeaveRequest::STATUS_APPROVED, self::nextYear(27), self::nextYear(27, 5));
 		Server::get(IUserManager::class)->get(self::EMPLOYEE)->setManagerUids([self::CURRENT]);
 		$service = $this->requestService($this->resolver());
 
@@ -187,8 +189,8 @@ class ManagerChangeTest extends TestCase {
 
 		$request = $this->requestService($this->resolver())->create(self::EMPLOYEE, [
 			'typeId' => $this->typeId,
-			'startDate' => '2027-08-02',
-			'endDate' => '2027-08-06',
+			'startDate' => self::nextYear(31),
+			'endDate' => self::nextYear(31, 5),
 			'workingDays' => 5.0,
 		]);
 
@@ -228,15 +230,15 @@ class ManagerChangeTest extends TestCase {
 		self::assertSame([self::HR], $this->recipients(NotificationService::SUBJECT_ESCALATION, $request));
 	}
 
-	private function seed(string $status, string $start = '2027-06-07', string $end = '2027-06-11', ?\DateTimeImmutable $created = null): LeaveRequest {
+	private function seed(string $status, ?string $start = null, ?string $end = null, ?\DateTimeImmutable $created = null): LeaveRequest {
 		$created = \DateTime::createFromImmutable($created ?? new \DateTimeImmutable('-1 hour'));
 		$request = new LeaveRequest();
 		$request->setEmployeeUid(self::EMPLOYEE);
 		// Who the manager was when the request was made
 		$request->setManagerUid(self::FORMER);
 		$request->setTypeId($this->typeId);
-		$request->setStartDate($start);
-		$request->setEndDate($end);
+		$request->setStartDate($start ?? self::nextYear(23));
+		$request->setEndDate($end ?? self::nextYear(23, 5));
 		$request->setWorkingDays(5.0);
 		$request->setStatus($status);
 		$request->setCreatedAt($created);
@@ -267,7 +269,7 @@ class ManagerChangeTest extends TestCase {
 			Server::get(LeaveTypeMapper::class), $resolver, $this->permission($resolver), Server::get(ClockService::class),
 			Server::get(CoverageService::class), Server::get(BalanceService::class), Server::get(NoticeService::class),
 			Server::get(NotificationService::class), Server::get(ActivityPublisher::class),
-			Server::get(ConfigService::class), $this->directory(), Server::get(AttachmentService::class), Server::get(IUserManager::class),
+			$this->directory(), Server::get(AttachmentService::class), Server::get(IUserManager::class),
 			Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(IDBConnection::class),
 			Server::get(ILockingProvider::class), Server::get(AbsenceProvider::class), Server::get(IEventDispatcher::class));
 	}
