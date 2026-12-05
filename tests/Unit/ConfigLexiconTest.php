@@ -59,7 +59,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_WITHDRAWAL_CUTOFF,
 			ConfigLexicon::KEY_ESCALATION_DIGEST_DAY,
 			ConfigLexicon::KEY_REMINDER_LEAD,
-			ConfigLexicon::KEY_SHARED_VISIBILITY,
+			ConfigLexicon::KEY_COLLEAGUES_SEE_SICK,
 			ConfigLexicon::KEY_WORKING_TIME_APPS,
 			ConfigLexicon::KEY_PRESENCE_SYNC,
 		];
@@ -93,7 +93,9 @@ class ConfigLexiconTest extends TestCase {
 		$this->assertSame('3', $entries[ConfigLexicon::KEY_ESCALATION_WINDOW]->getDefault(Preset::NONE));
 
 		$this->assertSame(ConfigService::CARRYOVER_CAPPED, $entries[ConfigLexicon::KEY_CARRYOVER_POLICY]->getDefault(Preset::NONE));
-		$this->assertSame(ConfigService::VISIBILITY_NEUTRAL, $entries[ConfigLexicon::KEY_SHARED_VISIBILITY]->getDefault(Preset::NONE));
+		// Colleagues see sick leave as "Sick" on a new install, unless the person hides theirs
+		$this->assertSame(ValueType::BOOL, $entries[ConfigLexicon::KEY_COLLEAGUES_SEE_SICK]->getValueType());
+		$this->assertSame('1', $entries[ConfigLexicon::KEY_COLLEAGUES_SEE_SICK]->getDefault(Preset::NONE));
 
 		// Two weeks, the notice period the app documents as its default.
 		$this->assertSame(ValueType::INT, $entries[ConfigLexicon::KEY_NOTICE_PERIOD]->getValueType());

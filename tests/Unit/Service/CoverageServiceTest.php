@@ -10,14 +10,18 @@ namespace OCA\Absence\Tests\Unit\Service;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
+use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\Config\IUserConfig;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -27,6 +31,13 @@ use PHPUnit\Framework\TestCase;
 
 class CoverageServiceTest extends TestCase {
 	use L10nMockTrait;
+
+	private const ANNUAL = 1;
+	private const SICK = 2;
+	private const UNPAID = 3;
+	private const DOCTORS_NOTE = 4;
+	private const TYPE_KEYS = [self::ANNUAL => 'annual', self::SICK => 'sick', self::UNPAID => 'unpaid', self::DOCTORS_NOTE => 'doctors_note'];
+
 	private LeaveRequestMapper&MockObject $requestMapper;
 	private ManagerResolver&MockObject $managerResolver;
 	private PermissionService&MockObject $permission;
@@ -35,6 +46,10 @@ class CoverageServiceTest extends TestCase {
 	private LeaveTypeMapper&MockObject $leaveTypeMapper;
 	/** @var int[] type ids the mapper reports as confidential for this test */
 	private array $hrOnlyTypeIds = [];
+	private bool $colleaguesSeeSick = true;
+	/** @var array<string, bool> uid => whether they hide their sick leave, for those who chose */
+	private array $hidingSick = [];
+	private IUserConfig&MockObject $userConfig;
 	private CoverageService $service;
 
 	protected function setUp(): void {
@@ -46,12 +61,23 @@ class CoverageServiceTest extends TestCase {
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->leaveTypeMapper->method('hrOnlyTypeIds')->willReturnCallback(fn (): array => $this->hrOnlyTypeIds);
+		$this->leaveTypeMapper->method('find')->willReturnCallback(static function (int $id): LeaveType {
+			$type = new LeaveType();
+			$type->setId($id);
+			$type->setKey(self::TYPE_KEYS[$id] ?? throw new DoesNotExistException('none'));
+			$type->setHrOnly($id === self::DOCTORS_NOTE);
+			return $type;
+		});
+		$this->config->method('colleaguesSeeSickLeave')->willReturnCallback(fn (): bool => $this->colleaguesSeeSick);
+		$this->userConfig = $this->createMock(IUserConfig::class);
+		$this->userConfig->method('getValuesByUsers')->willReturnCallback(fn (): array => $this->hidingSick);
 		$this->service = new CoverageService(
 			$this->requestMapper,
 			$this->leaveTypeMapper,
 			$this->managerResolver,
 			$this->permission,
 			$this->config,
+			new LeaveVisibility($this->leaveTypeMapper, $this->config, $this->userConfig),
 			new EmployeeDirectory(
 				$this->userManager,
 				$this->createMock(IGroupManager::class),
@@ -63,11 +89,11 @@ class CoverageServiceTest extends TestCase {
 		);
 	}
 
-	private function request(int $id, string $employeeUid): LeaveRequest {
+	private function request(int $id, string $employeeUid, int $typeId = self::UNPAID): LeaveRequest {
 		$r = new LeaveRequest();
 		$r->setId($id);
 		$r->setEmployeeUid($employeeUid);
-		$r->setTypeId(3);
+		$r->setTypeId($typeId);
 		$r->setStartDate('2026-01-10');
 		$r->setEndDate('2026-01-12');
 		$r->setStatus(LeaveRequest::STATUS_APPROVED);
@@ -150,114 +176,102 @@ class CoverageServiceTest extends TestCase {
 		self::assertSame([], $this->service->othersOffFor([]));
 	}
 
-	public function testNeutralPolicyHidesOthersTypeButKeepsOwn(): void {
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_NEUTRAL);
+	/**
+	 * @return array<string, array{?int, string}> by employee: typeId and shownAs
+	 */
+	private function coverageFor(?string $viewer, LeaveRequest ...$requests): array {
 		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
-		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
-			$this->request(1, 'viewer'),
-			$this->request(2, 'colleague'),
-		]);
-
-		$result = $this->service->getCoverage(['viewer', 'colleague'], '2026-01-01', '2026-01-31', null, 'viewer');
+		$this->requestMapper->method('findForEmployeesInRange')->willReturn($requests);
+		$result = $this->service->getCoverage(array_map(static fn (LeaveRequest $r): string => $r->getEmployeeUid(), $requests), '2026-01-01', '2026-01-31', null, $viewer);
 		$byUid = [];
 		foreach ($result['events'] as $event) {
-			$byUid[$event['employeeUid']] = $event['typeId'];
+			$byUid[$event['employeeUid']] = [$event['typeId'], $event['shownAs']];
 		}
-
-		self::assertSame(3, $byUid['viewer'], 'The viewer sees their own leave type');
-		self::assertNull($byUid['colleague'], 'A colleague\'s leave type is withheld under the neutral policy');
+		return $byUid;
 	}
 
-	public function testRevealPolicyExposesType(): void {
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_REVEAL);
-		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
-		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
-			$this->request(2, 'colleague'),
-		]);
+	public function testAColleagueSeesVacationSickOrAbsentAndNoType(): void {
+		$this->permission->method('isHr')->willReturn(false);
+		$this->managerResolver->method('getDirectReports')->willReturn([]);
 
-		$result = $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, 'viewer');
-
-		self::assertSame(3, $result['events'][0]['typeId']);
+		self::assertSame([
+			'alice' => [null, 'vacation'],
+			'bob' => [null, 'sick'],
+			'charlie' => [null, 'absent'],
+			'dave' => [null, 'absent'],
+		], $this->coverageFor(
+			'peer',
+			$this->request(1, 'alice', self::ANNUAL),
+			$this->request(2, 'bob', self::SICK),
+			$this->request(3, 'charlie', self::UNPAID),
+			$this->request(4, 'dave', self::DOCTORS_NOTE),
+		));
 	}
 
-	public function testHrSeesTheTypeUnderTheNeutralPolicy(): void {
+	public function testOwnLeaveKeepsItsType(): void {
+		$this->permission->method('isHr')->willReturn(false);
+		$this->managerResolver->method('getDirectReports')->willReturn([]);
+
+		self::assertSame([
+			'viewer' => [self::UNPAID, 'absent'],
+			'colleague' => [null, 'absent'],
+		], $this->coverageFor('viewer', $this->request(1, 'viewer'), $this->request(2, 'colleague')));
+	}
+
+	public function testHrSeesTheType(): void {
 		// HR record sick leave and can open any request to read its type, so hiding it
-		// on the who's-off timeline protects nothing — it only leaves the client with
-		// no type to label the absence with, which used to render as a holiday.
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_NEUTRAL);
-		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
+		// on the who's-off timeline protects nothing
 		$this->permission->method('isHr')->with('viewer')->willReturn(true);
-		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
-			$this->request(2, 'colleague'),
-		]);
 
-		$result = $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, 'viewer');
-
-		self::assertSame(3, $result['events'][0]['typeId']);
+		self::assertSame(['colleague' => [self::SICK, 'sick']], $this->coverageFor('viewer', $this->request(2, 'colleague', self::SICK)));
 	}
 
 	public function testAManagerSeesTheTypeOfTheirOwnReports(): void {
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_NEUTRAL);
-		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
 		$this->permission->method('isHr')->willReturn(false);
 		$this->managerResolver->method('getDirectReports')->with('boss')->willReturn(['report']);
-		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
-			$this->request(2, 'report'),
-			$this->request(3, 'somebody-elses-report'),
-		]);
 
-		$result = $this->service->getCoverage(['report', 'somebody-elses-report'], '2026-01-01', '2026-01-31', null, 'boss');
-		$byUid = [];
-		foreach ($result['events'] as $event) {
-			$byUid[$event['employeeUid']] = $event['typeId'];
-		}
-
-		self::assertSame(3, $byUid['report'], 'Their own report, whose requests they decide');
-		self::assertNull($byUid['somebody-elses-report'], 'Not their report — still withheld');
+		self::assertSame([
+			'report' => [self::SICK, 'sick'],
+			'somebody-elses-report' => [null, 'sick'],
+		], $this->coverageFor('boss', $this->request(2, 'report', self::SICK), $this->request(3, 'somebody-elses-report', self::SICK)));
 	}
 
-	public function testAPeerStillLearnsNothingAboutAColleague(): void {
-		// The protection the policy exists for: a plain colleague sees that somebody is
-		// away and nothing about why.
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_NEUTRAL);
-		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
+	public function testSickLeaveIsAbsentForWhoeverHidesIt(): void {
 		$this->permission->method('isHr')->willReturn(false);
 		$this->managerResolver->method('getDirectReports')->willReturn([]);
-		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
-			$this->request(2, 'colleague'),
-		]);
+		$this->hidingSick = ['alice' => true, 'bob' => false];
 
-		$result = $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, 'peer');
-
-		self::assertNull($result['events'][0]['typeId']);
+		self::assertSame([
+			'alice' => [null, 'absent'],
+			'bob' => [null, 'sick'],
+		], $this->coverageFor('peer', $this->request(1, 'alice', self::SICK), $this->request(2, 'bob', self::SICK)));
 	}
 
-	public function testAnAnonymousCallerLearnsNothing(): void {
+	public function testSickLeaveIsAbsentForEveryoneWhenTheAdminSaysSo(): void {
+		$this->permission->method('isHr')->willReturn(false);
+		$this->managerResolver->method('getDirectReports')->willReturn([]);
+		$this->colleaguesSeeSick = false;
+		$this->userConfig->expects(self::never())->method('getValuesByUsers');
+
+		self::assertSame([
+			'alice' => [null, 'absent'],
+			'bob' => [null, 'vacation'],
+		], $this->coverageFor('peer', $this->request(1, 'alice', self::SICK), $this->request(2, 'bob', self::ANNUAL)));
+	}
+
+	public function testWhoHidesSickLeaveIsOnlyReadWhenSomebodyIsOffSick(): void {
+		$this->permission->method('isHr')->willReturn(false);
+		$this->managerResolver->method('getDirectReports')->willReturn([]);
+		$this->userConfig->expects(self::never())->method('getValuesByUsers');
+
+		self::assertSame(['alice' => [null, 'vacation']], $this->coverageFor('peer', $this->request(1, 'alice', self::ANNUAL)));
+	}
+
+	public function testAnAnonymousCallerLearnsNoType(): void {
 		// No viewer to check permissions against, so fail closed rather than reveal.
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_NEUTRAL);
-		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
 		$this->permission->expects(self::never())->method('isHr');
-		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
-			$this->request(2, 'colleague'),
-		]);
 
-		$result = $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, null);
-
-		self::assertNull($result['events'][0]['typeId']);
-	}
-
-	public function testTheRevealPolicyDoesNotBotherResolvingPermissions(): void {
-		// Everyone sees every non-confidential type anyway, so resolving the
-		// viewer's reports would be waste. (The single isHr check stays: it also
-		// decides confidential visibility, which "reveal" does not extend to.)
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_REVEAL);
-		$this->config->method('getMaxConcurrentAbsences')->willReturn(0);
-		$this->managerResolver->expects(self::never())->method('getDirectReports');
-		$this->requestMapper->method('findForEmployeesInRange')->willReturn([
-			$this->request(2, 'colleague'),
-		]);
-
-		self::assertSame(3, $this->service->getCoverage(['colleague'], '2026-01-01', '2026-01-31', null, 'viewer')['events'][0]['typeId']);
+		self::assertSame(['colleague' => [null, 'vacation']], $this->coverageFor(null, $this->request(2, 'colleague', self::ANNUAL)));
 	}
 
 	public function testTheDaysAreAnObjectInJsonAlsoWhenNobodyIsOff(): void {
@@ -286,11 +300,10 @@ class CoverageServiceTest extends TestCase {
 		$this->service->getCoverage(['viewer'], '2026-13-99', '2026-01-31', null, 'viewer');
 	}
 
-	public function testAConfidentialTypeIsNeutralEvenInRevealModeAndForOneself(): void {
-		// §5.7: the admin's "reveal" setting, self-view and the manager
-		// relationship stop mattering for confidential categories.
+	public function testAConfidentialTypeIsNeutralEvenForOneself(): void {
+		// §5.7: self-view and the manager relationship stop mattering for
+		// confidential categories.
 		$this->hrOnlyTypeIds = [3];
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_REVEAL);
 		$this->permission->method('isHr')->willReturn(false);
 		$this->requestMapper->method('findForEmployeesInRange')->willReturn([$this->request(1, 'viewer')]);
 
@@ -301,7 +314,6 @@ class CoverageServiceTest extends TestCase {
 
 	public function testAConfidentialTypeIsVisibleToHr(): void {
 		$this->hrOnlyTypeIds = [3];
-		$this->config->method('getSharedCalendarVisibility')->willReturn(ConfigService::VISIBILITY_NEUTRAL);
 		$this->permission->method('isHr')->with('hr')->willReturn(true);
 		$this->requestMapper->method('findForEmployeesInRange')->willReturn([$this->request(1, 'colleague')]);
 

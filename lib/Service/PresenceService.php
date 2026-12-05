@@ -11,7 +11,6 @@ namespace OCA\Absence\Service;
 use OCA\Absence\Db\ContractPeriodMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
-use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Db\Presence;
 use OCA\Absence\Db\PresenceMapper;
 use OCP\App\IAppManager;
@@ -31,18 +30,10 @@ use Psr\Log\LoggerInterface;
  * the leave on its days and catches up on what the first missed.
  */
 class PresenceService {
-	/** Leave types shown as vacation */
-	private const VACATION_KEYS = ['annual'];
-	/** Leave types shown as sick: sick leave and its confidential kinds (§5.7) */
-	private const SICK_KEYS = ['sick', 'doctors_note', 'child_sick', 'work_prohibition'];
-
-	/** @var array<int, string>|null leave type id => key */
-	private ?array $typeKeys = null;
-
 	public function __construct(
 		private ConfigService $config,
 		private LeaveRequestMapper $requests,
-		private LeaveTypeMapper $types,
+		private LeaveVisibility $visibility,
 		private PresenceMapper $presences,
 		private EmployeeDirectory $directory,
 		private IAppManager $appManager,
@@ -184,25 +175,12 @@ class PresenceService {
 		return null;
 	}
 
-	/** The predefined status a leave shows as */
+	/** The predefined status a leave shows as: what colleagues see of it (§8) */
 	private function kindOf(string $uid, LeaveRequest $request): string {
-		$key = $this->typeKey($request->getTypeId());
-		if (in_array($key, self::VACATION_KEYS, true)) {
-			return UserStatusSync::VACATIONING;
-		}
-		if (in_array($key, self::SICK_KEYS, true) && !$this->config->isSickShownAsOutOfOffice($uid)) {
-			return UserStatusSync::SICK_LEAVE;
-		}
-		return UserStatusSync::OUT_OF_OFFICE;
-	}
-
-	private function typeKey(int $typeId): string {
-		if ($this->typeKeys === null) {
-			$this->typeKeys = [];
-			foreach ($this->types->findAll() as $type) {
-				$this->typeKeys[(int)$type->getId()] = $type->getKey();
-			}
-		}
-		return $this->typeKeys[$typeId] ?? '';
+		return match ($this->visibility->shownAs($request->getTypeId(), $uid)) {
+			LeaveVisibility::VACATION => UserStatusSync::VACATIONING,
+			LeaveVisibility::SICK => UserStatusSync::SICK_LEAVE,
+			default => UserStatusSync::OUT_OF_OFFICE,
+		};
 	}
 }

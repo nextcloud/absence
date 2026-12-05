@@ -138,15 +138,28 @@ class PresenceStatusTest extends TestCase {
 		self::assertSame(['online', '🏡', 'Working from home'], $this->shown(true));
 	}
 
-	public function testSickLeaveShowsAsSickOrAsOutOfOfficeWhenThePersonChoseThat(): void {
+	public function testACategoryOfSickLeaveShowsAsOutOfOffice(): void {
 		$this->leave('doctors_note', LeaveRequest::STATUS_APPROVED);
+
+		$this->presence()->reconcile(self::ROBIN);
+
+		self::assertSame(['dnd', '🛑'], $this->shown());
+	}
+
+	public function testSickLeaveShowsAsOutOfOfficeWhileTheAdminKeepsItFromColleagues(): void {
+		$this->leave('sick', LeaveRequest::STATUS_APPROVED);
+		$appConfig = Server::get(IAppConfig::class);
+		$before = $appConfig->getValueBool(ConfigService::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK);
+		$appConfig->setValueBool(ConfigService::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK, false);
+		try {
+			$this->presence()->reconcile(self::ROBIN);
+			self::assertSame(['dnd', '🛑'], $this->shown());
+		} finally {
+			$appConfig->setValueBool(ConfigService::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK, $before);
+		}
+
 		$this->presence()->reconcile(self::ROBIN);
 		self::assertSame(['dnd', '🤒'], $this->shown());
-
-		Server::get(ConfigService::class)->setSickShownAsOutOfOffice(self::ROBIN, true);
-		$this->presence()->reconcile(self::ROBIN);
-		self::assertSame(['dnd', '🛑'], $this->shown());
-		Server::get(ConfigService::class)->setSickShownAsOutOfOffice(self::ROBIN, false);
 	}
 
 	public function testThePrivacyChoiceOnTheProfileAppliesAtOnce(): void {

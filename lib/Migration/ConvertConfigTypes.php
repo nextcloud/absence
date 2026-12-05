@@ -34,7 +34,6 @@ class ConvertConfigTypes implements IRepairStep {
 		ConfigLexicon::KEY_MAX_CONCURRENT => 'int',
 		ConfigLexicon::KEY_CALDAV_PERSONAL => 'bool',
 		ConfigLexicon::KEY_CALDAV_SHARED => 'bool',
-		ConfigLexicon::KEY_SHARED_VISIBILITY => 'string',
 		ConfigLexicon::KEY_LAST_ROLLOVER_YEAR => 'int',
 	];
 

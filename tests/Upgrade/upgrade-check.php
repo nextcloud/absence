@@ -102,6 +102,8 @@ function seed(IDBConnection $db): void {
 	$appConfig->setValueFloat(APP, 'default_entitlement', 28.0);
 	$appConfig->setValueInt(APP, 'max_concurrent_absences', 3);
 	$appConfig->setValueString(APP, 'carryover_expiry', '03-31', lazy: true);
+	// Leave types shown to colleagues: sick leave stays visible to them after the upgrade
+	$appConfig->setValueString(APP, 'shared_calendar_visibility', 'reveal', lazy: true);
 
 	$types = typeIds($db);
 	insert($db, 'absence_leave_types', [
@@ -463,7 +465,20 @@ function before(IDBConnection $db): array {
 		'hrGroup' => $appConfig->hasKey(APP, 'hr_group') ? $appConfig->getValueString(APP, 'hr_group') : null,
 		'hrGroupExists' => Server::get(IGroupManager::class)->groupExists('hr'),
 		'calendarEvents' => storedCalendarEvents($db),
+		'sharedVisibility' => oldAppValue($db, 'shared_calendar_visibility'),
 	];
+}
+
+/** Read from the table: newer versions no longer know the key */
+function oldAppValue(IDBConnection $db, string $key): ?string {
+	$qb = $db->getQueryBuilder();
+	$qb->select('configvalue')->from('appconfig')
+		->where($qb->expr()->eq('appid', $qb->createNamedParameter(APP)))
+		->andWhere($qb->expr()->eq('configkey', $qb->createNamedParameter($key)));
+	$result = $qb->executeQuery();
+	$value = $result->fetchOne();
+	$result->closeCursor();
+	return $value === false || $value === null ? null : (string)$value;
 }
 
 /** @return list<array{employee: string, from: ?string, weekdays: string, percent: ?int}> */
@@ -531,6 +546,11 @@ function verify(IDBConnection $db, array $before): int {
 	$check($leaveLeft === [], 'stored personal calendars of 1.0.12: none of their leave left', [], $leaveLeft);
 	$lost = array_values(array_filter($own, static fn (string $e): bool => !ownEventExists($db, ...explode(' ', $e, 2))));
 	$check($lost === [], 'stored personal calendars of 1.0.12: every event of their own kept', [], $lost);
+
+	// Revealed leave types become sick leave colleagues may see; hidden ones keep it hidden
+	$seesSick = ($before['sharedVisibility'] ?? null) === 'reveal';
+	$check(oldAppValue($db, 'colleagues_see_sick_leave') === ($seesSick ? '1' : '0'), 'colleagues see sick leave: ' . ($seesSick ? 'yes' : 'no') . ', from the old type setting', $seesSick ? '1' : '0', oldAppValue($db, 'colleagues_see_sick_leave'));
+	$check(oldAppValue($db, 'shared_calendar_visibility') === null, 'old type setting: gone', null, oldAppValue($db, 'shared_calendar_visibility'));
 
 	$wrong = [];
 	foreach (rows($db, 'absence_comments', ['id', 'request_id', 'confidential']) as $i => $row) {

@@ -85,10 +85,10 @@ class ConfigController extends OCSController {
 	}
 
 	/**
-	 * Save the current user's holiday region code and status privacy
+	 * Save the current user's holiday region code and sick leave privacy
 	 *
-	 * The country and the region; the change goes to their history. Whether their
-	 * status shows sick leave as out of office.
+	 * The country and the region; the change goes to their history. Whether they
+	 * hide their sick leave from colleagues and other apps.
 	 *
 	 * @param array<string, mixed> $values `holiday_country`, `holiday_region` and `sick_as_out_of_office`; other keys are ignored
 	 * @return DataResponse<Http::STATUS_OK, AbsencePersonalSettings, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>

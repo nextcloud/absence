@@ -97,7 +97,7 @@ class PresenceOutOfOfficeTest extends TestCase {
 
 		$absence = Server::get(AbsenceService::class)->getAbsence(self::ROBIN);
 		self::assertNotNull($absence);
-		self::assertSame([$request->getStartDate(), $request->getEndDate(), 'Vacations', self::KIM, 'Itest Kim'],
+		self::assertSame([$request->getStartDate(), $request->getEndDate(), 'Vacation', self::KIM, 'Itest Kim'],
 			[$absence->getFirstDay(), $absence->getLastDay(), $absence->getStatus(), $absence->getReplacementUserId(), $absence->getReplacementUserDisplayName()]);
 		$lastDay = (new \DateTimeImmutable($request->getEndDate()))->format('F j, Y');
 		self::assertSame('I\'m out of office until ' . $lastDay . '. Please contact Itest Kim instead.', $absence->getMessage());
@@ -152,18 +152,39 @@ class PresenceOutOfOfficeTest extends TestCase {
 		self::assertSame($this->day(6), Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getLastDay());
 	}
 
-	public function testSickLeaveIsAPlainOutOfOfficeWhateverThePrivacyChoice(): void {
+	public function testACategoryOfSickLeaveSaysAbsent(): void {
 		$this->leave('child_sick', 0, 1);
 		$this->presence()->reconcile(self::ROBIN);
 		$absence = Server::get(AbsenceService::class)->getAbsence(self::ROBIN);
-		self::assertSame('Out of office', $absence?->getStatus());
+		self::assertSame('Absent', $absence?->getStatus());
 		self::assertStringNotContainsStringIgnoringCase('child', $absence->getMessage());
+		self::assertStringNotContainsStringIgnoringCase('sick', $absence->getMessage());
+	}
+
+	public function testSickLeaveSaysSickUnlessHidden(): void {
+		$this->leave('sick', 0, 1);
+		$this->presence()->reconcile(self::ROBIN);
+		$absence = Server::get(AbsenceService::class)->getAbsence(self::ROBIN);
+		self::assertSame('Sick', $absence?->getStatus());
 		self::assertStringNotContainsStringIgnoringCase('sick', $absence->getMessage());
 
 		Server::get(ConfigService::class)->setSickShownAsOutOfOffice(self::ROBIN, true);
-		$this->presence()->reconcile(self::ROBIN);
-		self::assertSame('Out of office', Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getStatus());
-		Server::get(ConfigService::class)->setSickShownAsOutOfOffice(self::ROBIN, false);
+		try {
+			$this->presence()->reconcile(self::ROBIN);
+			self::assertSame('Absent', Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getStatus(), 'the person hides it');
+		} finally {
+			Server::get(ConfigService::class)->setSickShownAsOutOfOffice(self::ROBIN, false);
+		}
+
+		$appConfig = Server::get(IAppConfig::class);
+		$before = $appConfig->getValueBool(ConfigService::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK);
+		$appConfig->setValueBool(ConfigService::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK, false);
+		try {
+			$this->presence()->reconcile(self::ROBIN);
+			self::assertSame('Absent', Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getStatus(), 'the admin keeps it from colleagues');
+		} finally {
+			$appConfig->setValueBool(ConfigService::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK, $before);
+		}
 	}
 
 	public function testALeaveFurtherAheadLeavesTheOutOfOfficeFree(): void {
@@ -176,7 +197,7 @@ class PresenceOutOfOfficeTest extends TestCase {
 		$request->setStartDate($this->day(1));
 		Server::get(LeaveRequestMapper::class)->update($request);
 		$this->presence()->reconcile(self::ROBIN);
-		self::assertSame('Vacations', Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getStatus());
+		self::assertSame('Vacation', Server::get(AbsenceService::class)->getAbsence(self::ROBIN)?->getStatus());
 
 		$request->setStartDate($this->day(3));
 		Server::get(LeaveRequestMapper::class)->update($request);
@@ -193,7 +214,7 @@ class PresenceOutOfOfficeTest extends TestCase {
 
 		$this->presence()->reconcile(self::ROBIN);
 
-		self::assertSame('Vacations', $service->getAbsence(self::ROBIN)?->getStatus());
+		self::assertSame('Vacation', $service->getAbsence(self::ROBIN)?->getStatus());
 	}
 
 	public function testAnOutOfOfficeTheyRemovedDuringTheLeaveStaysOff(): void {
@@ -225,14 +246,14 @@ class PresenceOutOfOfficeTest extends TestCase {
 
 		$this->presence()->reconcile(self::ROBIN);
 
-		self::assertSame('Vacations', $service->getAbsence(self::ROBIN)?->getStatus());
+		self::assertSame('Vacation', $service->getAbsence(self::ROBIN)?->getStatus());
 	}
 
 	public function testTheirChangesToTheAppsOutOfOfficeMakeItTheirs(): void {
 		$request = $this->leave('annual', 1, 5);
 		$this->presence()->reconcile(self::ROBIN);
 		$service = Server::get(AbsenceService::class);
-		$service->createOrUpdateAbsence($this->robin(), $this->day(1), $this->day(5), 'Vacations', 'Back on Monday, no laptop');
+		$service->createOrUpdateAbsence($this->robin(), $this->day(1), $this->day(5), 'Vacation', 'Back on Monday, no laptop');
 
 		$this->presence()->reconcile(self::ROBIN);
 		self::assertSame('Back on Monday, no laptop', $service->getAbsence(self::ROBIN)?->getMessage(), 'not overwritten');

@@ -46,7 +46,7 @@ Directory already fills in.
 **For administrators**
 
 * ⚙️ Settings inside the app for HR and admins: HR and employees groups, entitlements, escalation window, carry-over policy, notice period, coverage threshold and leave types
-* 📅 Approved leave synced to Nextcloud Calendar (personal and shared team calendar), with configurable type visibility
+* 📅 Approved leave synced to Nextcloud Calendar (personal and shared team calendar), where colleagues only see "Vacation", "Sick" or "Absent"
 * 🔔 Notifications, email and Activity for every step — quoting what people actually wrote, so nobody has to open the app to find out
 * 🔒 Strict server-side permissions, rate limiting and GDPR deletion handling
 * 📝 Every important action recorded in the admin audit log when the Auditing / Logging app is enabled

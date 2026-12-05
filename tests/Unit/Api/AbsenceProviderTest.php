@@ -18,9 +18,13 @@ use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
+use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -32,26 +36,32 @@ class AbsenceProviderTest extends TestCase {
 	private EmployeeDirectory&MockObject $directory;
 	private IEventDispatcher&MockObject $dispatcher;
 	private AbsenceProvider $provider;
+	private bool $colleaguesSeeSick = true;
+	/** @var list<string> */
+	private array $hidingSick = [];
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->requestMapper = $this->createMock(LeaveRequestMapper::class);
+		$types = [
+			1 => $this->type(1, 'annual', false),
+			2 => $this->type(2, 'sick', false),
+			3 => $this->type(3, 'unpaid', false),
+			4 => $this->type(4, 'doctors_note', true),
+			8 => $this->type(8, 'parental', true),
+		];
 		$leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
-		$leaveTypeMapper->method('findAll')->willReturn([
-			$this->type(1, 'annual', false),
-			$this->type(2, 'sick', false),
-			$this->type(8, 'parental', true),
-		]);
+		$leaveTypeMapper->method('findAll')->willReturn(array_values($types));
+		$leaveTypeMapper->method('find')->willReturnCallback(static fn (int $id): LeaveType => $types[$id] ?? throw new DoesNotExistException('none'));
 		$this->personalDefaults = $this->createMock(PersonalDefaultsService::class);
 		$this->config = $this->createMock(ConfigService::class);
 		$this->employees = $this->createMock(EmployeeService::class);
 		$this->directory = $this->createMock(EmployeeDirectory::class);
 		$this->dispatcher = $this->createMock(IEventDispatcher::class);
-		$this->provider = new AbsenceProvider($this->requestMapper, $leaveTypeMapper, $this->personalDefaults, $this->createMock(HolidayService::class), $this->employees, $this->config, $this->directory, $this->dispatcher);
-	}
-
-	private function visibility(string $visibility): void {
-		$this->config->method('getSharedCalendarVisibility')->willReturn($visibility);
+		$this->config->method('colleaguesSeeSickLeave')->willReturnCallback(fn (): bool => $this->colleaguesSeeSick);
+		$this->config->method('isSickShownAsOutOfOffice')->willReturnCallback(fn (string $uid): bool => in_array($uid, $this->hidingSick, true));
+		$visibility = new LeaveVisibility($leaveTypeMapper, $this->config, $this->createMock(IUserConfig::class));
+		$this->provider = new AbsenceProvider($this->requestMapper, $leaveTypeMapper, $this->personalDefaults, $this->createMock(HolidayService::class), $this->employees, $this->config, $this->directory, $visibility, $this->dispatcher);
 	}
 
 	private function type(int $id, string $key, bool $hrOnly): LeaveType {
@@ -80,39 +90,49 @@ class AbsenceProviderTest extends TestCase {
 		self::assertSame(['2026-03-02', '2026-03-04', 3.0], [$absence->startDate, $absence->endDate, $absence->workingDays]);
 	}
 
-	public function testNeutralVisibilityNamesNoType(): void {
-		// A colleague's sick leave stays "Absent" for other apps as on the shared calendar
-		$this->visibility(ConfigService::VISIBILITY_NEUTRAL);
-		$absence = $this->provider->toAbsence($this->request(5, 2, '2026-02-02', LeaveRequest::STATUS_APPROVED));
-		self::assertNull($absence->typeKey);
-		self::assertNull($absence->typeLabel);
-		self::assertSame(['2026-02-02', Absence::STATUS_APPROVED], [$absence->startDate, $absence->status]);
-		self::assertSame([null, null], [$absence->jsonSerialize()['typeKey'], $absence->jsonSerialize()['typeLabel']]);
+	public function testVacationIsNamed(): void {
+		$absence = $this->provider->toAbsence($this->request(5, 1, '2026-02-02', LeaveRequest::STATUS_APPROVED));
+		self::assertSame(['annual', 'Annual'], [$absence->typeKey, $absence->typeLabel]);
 	}
 
-	public function testRevealNamesTheType(): void {
-		$this->visibility(ConfigService::VISIBILITY_REVEAL);
+	public function testSickLeaveIsNamedWhileColleaguesMaySeeIt(): void {
 		$absence = $this->provider->toAbsence($this->request(5, 2, '2026-02-02', LeaveRequest::STATUS_APPROVED));
 		self::assertSame(['sick', 'Sick'], [$absence->typeKey, $absence->typeLabel]);
 	}
 
-	public function testRevealNeverNamesAConfidentialCategory(): void {
-		// §5.7: nobody outside HR learns that this is parental leave
-		$this->visibility(ConfigService::VISIBILITY_REVEAL);
-		$absence = $this->provider->toAbsence($this->request(5, 8, '2026-02-02', LeaveRequest::STATUS_APPROVED));
-		self::assertNull($absence->typeKey);
-		self::assertNull($absence->typeLabel);
-		self::assertSame(Absence::STATUS_APPROVED, $absence->status);
+	public function testSickLeaveTheAdminKeepsFromColleaguesIsNotNamed(): void {
+		$this->colleaguesSeeSick = false;
+		$absence = $this->provider->toAbsence($this->request(5, 2, '2026-02-02', LeaveRequest::STATUS_APPROVED));
+		self::assertSame([null, null], [$absence->typeKey, $absence->typeLabel]);
+		self::assertSame(['2026-02-02', Absence::STATUS_APPROVED], [$absence->startDate, $absence->status]);
+		self::assertSame([null, null], [$absence->jsonSerialize()['typeKey'], $absence->jsonSerialize()['typeLabel']]);
 	}
 
-	public function testRevealNamesNoUnknownType(): void {
-		$this->visibility(ConfigService::VISIBILITY_REVEAL);
-		$absence = $this->provider->toAbsence($this->request(6, 99, '2026-02-02', LeaveRequest::STATUS_APPROVED));
-		self::assertNull($absence->typeKey);
+	public function testSickLeaveThePersonHidesIsNotNamed(): void {
+		$this->hidingSick = ['alice'];
+		$absence = $this->provider->toAbsence($this->request(5, 2, '2026-02-02', LeaveRequest::STATUS_APPROVED));
+		self::assertSame([null, null], [$absence->typeKey, $absence->typeLabel]);
+	}
+
+	/**
+	 * @return array<string, array{int}>
+	 */
+	public static function absentTypes(): array {
+		return [
+			'unpaid' => [3],
+			'a category of sick leave' => [4],
+			'confidential' => [8],
+			'unknown' => [99],
+		];
+	}
+
+	#[DataProvider('absentTypes')]
+	public function testEveryOtherTypeIsNotNamed(int $typeId): void {
+		$absence = $this->provider->toAbsence($this->request(5, $typeId, '2026-02-02', LeaveRequest::STATUS_APPROVED));
+		self::assertSame([null, null], [$absence->typeKey, $absence->typeLabel]);
 	}
 
 	public function testTheTypeBeforeAnEditFollowsTheSameRule(): void {
-		$this->visibility(ConfigService::VISIBILITY_REVEAL);
 		$request = $this->request(5, 1, '2026-02-02', LeaveRequest::STATUS_APPROVED);
 		self::assertNull($this->provider->toAbsence($request, ['typeId' => 8])->typeKey);
 		self::assertSame('sick', $this->provider->toAbsence($request, ['typeId' => 2])->typeKey);

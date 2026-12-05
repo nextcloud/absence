@@ -36,7 +36,7 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_NOTICE_PERIOD = 'notice_period_days';
 	public const KEY_CALDAV_PERSONAL = 'caldav_personal';
 	public const KEY_CALDAV_SHARED = 'caldav_shared';
-	public const KEY_SHARED_VISIBILITY = 'shared_calendar_visibility';
+	public const KEY_COLLEAGUES_SEE_SICK = 'colleagues_see_sick_leave';
 	public const KEY_HOLIDAYS_EVERYONE = 'holidays_everyone_edits';
 	public const KEY_HANDBOOK_URL = 'handbook_url';
 	public const KEY_HR_HANDBOOK_URL = 'hr_handbook_url';
@@ -57,7 +57,7 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_HOLIDAY_COUNTRY = 'holiday_country';
 	public const KEY_HOLIDAY_REGION = 'holiday_region';
 	public const KEY_REGION_REMINDED_AT = 'region_reminded_at';
-	// Shown as out of office rather than sick during sick leave (§10.1).
+	// The person hides their sick leave from colleagues: "Absent" instead of "Sick" (§8).
 	public const KEY_SICK_AS_OUT_OF_OFFICE = 'sick_as_out_of_office';
 	public const KEY_CARRYOVER_REMINDED_YEAR = 'carryover_reminded_year';
 
@@ -99,8 +99,8 @@ class ConfigLexicon implements ILexicon {
 				'Link to the handbook for everyone (for example a Collectives page); empty hides it', lazy: true),
 			new Entry(self::KEY_HR_HANDBOOK_URL, ValueType::STRING, '',
 				'Link to the handbook for HR; empty hides it', lazy: true),
-			new Entry(self::KEY_SHARED_VISIBILITY, ValueType::STRING, ConfigService::VISIBILITY_NEUTRAL,
-				'Shared-calendar event titles: neutral ("Absent") or reveal the leave type', lazy: true),
+			new Entry(self::KEY_COLLEAGUES_SEE_SICK, ValueType::BOOL, true,
+				'Colleagues and other apps may see sick leave as "Sick", unless the person hides theirs; off shows it as "Absent" for everyone', lazy: true),
 			new Entry(self::KEY_MAIL_QUOTE_TEXT, ValueType::BOOL, true,
 				'Quote reasons, decision comments and comments in emails; off sends the summary and the link to the request only', lazy: true),
 			new Entry(self::KEY_LEAVE_RETENTION, ValueType::INT, 0,
@@ -134,7 +134,7 @@ class ConfigLexicon implements ILexicon {
 			new Entry(self::KEY_REGION_REMINDED_AT, ValueType::INT, 0,
 				'When HR last reminded the person to set their region code (Unix time)', lazy: true),
 			new Entry(self::KEY_SICK_AS_OUT_OF_OFFICE, ValueType::BOOL, false,
-				'Show "Out of office" instead of "Sick" as the status during sick leave'),
+				'Hide the person\'s sick leave from colleagues and other apps: "Absent" instead of "Sick" in the status, out-of-office, team timeline and team calendar'),
 			new Entry(self::KEY_CARRYOVER_REMINDED_YEAR, ValueType::INT, 0,
 				'Internal marker: last year the person was reminded of their carry-over expiring, for a carry-over rule of their own', lazy: true),
 		];
