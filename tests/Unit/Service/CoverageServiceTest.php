@@ -59,6 +59,8 @@ class CoverageServiceTest extends TestCase {
 		$this->permission = $this->createMock(PermissionService::class);
 		$this->config = $this->createMock(ConfigService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		// Names come from the accounts a test hands out
+		$this->userManager->method('getDisplayName')->willReturnCallback(fn (string $uid): ?string => $this->userManager->get($uid)?->getDisplayName());
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->leaveTypeMapper->method('hrOnlyTypeIds')->willReturnCallback(fn (): array => $this->hrOnlyTypeIds);
 		$this->leaveTypeMapper->method('find')->willReturnCallback(static function (int $id): LeaveType {

@@ -118,6 +118,8 @@ class RequestServiceTest extends TestCase {
 		);
 		$this->employees->method('canonicalUid')->willReturnArgument(0);
 		$this->userManager = $this->createMock(IUserManager::class);
+		// Names come from the accounts a test hands out
+		$this->userManager->method('getDisplayName')->willReturnCallback(fn (string $uid): ?string => $this->userManager->get($uid)?->getDisplayName());
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->rebuildService();

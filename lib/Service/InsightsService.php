@@ -432,7 +432,6 @@ class InsightsService {
 	}
 
 	private function displayName(string $uid): string {
-		$user = $this->userManager->get($uid);
-		return $user !== null ? $user->getDisplayName() : $uid;
+		return $this->userManager->getDisplayName($uid) ?? $uid;
 	}
 }

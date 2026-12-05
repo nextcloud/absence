@@ -563,7 +563,7 @@ class RequestService {
 
 	/** A user's display name, or "Deleted account" when no account has the uid. */
 	private function displayName(string $uid): string {
-		return $this->userManager->get($uid)?->getDisplayName() ?? $this->l->t('Deleted account');
+		return $this->userManager->getDisplayName($uid) ?? $this->l->t('Deleted account');
 	}
 
 	/**

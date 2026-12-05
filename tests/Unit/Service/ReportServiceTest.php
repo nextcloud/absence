@@ -41,6 +41,8 @@ class ReportServiceTest extends TestCase {
 		$this->requestMapper = $this->createMock(LeaveRequestMapper::class);
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		// Names come from the accounts a test hands out
+		$this->userManager->method('getDisplayName')->willReturnCallback(fn (string $uid): ?string => $this->userManager->get($uid)?->getDisplayName());
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->managerResolver = $this->createMock(ManagerResolver::class);
 		$this->service = new ReportService(

@@ -74,6 +74,8 @@ class NotificationServiceTest extends TestCase {
 		$this->notificationManager = $this->createMock(INotificationManager::class);
 		$this->mailer = $this->createMock(IMailer::class);
 		$this->userManager = $this->createMock(IUserManager::class);
+		// Names come from the accounts a test hands out
+		$this->userManager->method('getDisplayName')->willReturnCallback(fn (string $uid): ?string => $this->userManager->get($uid)?->getDisplayName());
 		// Everyone has the app but the accounts whose uid ends in `-noapp`
 		$this->appManager = $this->createMock(IAppManager::class);
 		$this->appManager->method('isEnabledForUser')->willReturnCallback(

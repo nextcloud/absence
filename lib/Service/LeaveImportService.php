@@ -112,7 +112,7 @@ class LeaveImportService {
 						$booked[$uid][] = ['key' => $this->key($request->getTypeId(), $request->getStartDate(), $request->getEndDate()), 'from' => $request->getStartDate(), 'to' => $request->getEndDate(), 'entry' => null];
 					}
 				}
-				$people[$uid] = ['uid' => $uid, 'name' => $this->displayName($uid), 'entries' => 0, 'days' => 0.0, 'skipped' => 0];
+				$people[$uid] = ['uid' => $uid, 'name' => $this->userManager->getDisplayName($uid) ?? $uid, 'entries' => 0, 'days' => 0.0, 'skipped' => 0];
 			}
 			$key = $this->key((int)$row['type']->getId(), $row['from'], $row['to']);
 			$overlapped = null;
@@ -298,9 +298,5 @@ class LeaveImportService {
 		}
 		$parts[] = 'Imported by HR';
 		return implode(' · ', $parts);
-	}
-
-	private function displayName(string $uid): string {
-		return $this->userManager->get($uid)?->getDisplayName() ?? $uid;
 	}
 }

@@ -537,6 +537,6 @@ class EmployeeJsonService {
 	}
 
 	private function displayName(string $uid): string {
-		return $this->userManager->get($uid)?->getDisplayName() ?? $uid;
+		return $this->userManager->getDisplayName($uid) ?? $uid;
 	}
 }
