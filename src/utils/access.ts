@@ -2,10 +2,16 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-/** What a route asks of the person opening it */
-interface RouteAccess {
-	hr?: boolean
-	admin?: boolean
+import type { RouteMeta } from 'vue-router'
+
+// What a route asks of the person opening it
+declare module 'vue-router' {
+	interface RouteMeta {
+		/** For HR only */
+		hr?: boolean
+		/** Also open to admins, who set the app up before HR exists */
+		admin?: boolean
+	}
 }
 
 /** The part of the session that decides which pages are open */
@@ -23,7 +29,7 @@ interface AccessRoles {
  * @param meta the route's meta
  * @param session the current session
  */
-export function canOpenRoute(meta: RouteAccess, session: AccessRoles): boolean {
+export function canOpenRoute(meta: RouteMeta, session: AccessRoles): boolean {
 	if (!meta.hr) {
 		return true
 	}

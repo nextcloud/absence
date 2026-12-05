@@ -24,15 +24,6 @@ import { useSessionStore } from './stores/session.ts'
 import { canOpenRoute } from './utils/access.ts'
 import { requestPage } from './utils/decision.ts'
 
-declare module 'vue-router' {
-	interface RouteMeta {
-		/** For HR only */
-		hr?: boolean
-		/** Also open to admins, who set the app up before HR exists */
-		admin?: boolean
-	}
-}
-
 /**
  * Select the linked request and show the page behind it. A request that cannot
  * be read opens over My leave, where the sidebar says why.
