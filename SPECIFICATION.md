@@ -245,7 +245,7 @@ Configurable leave types. Seeded with defaults on install; HR/admin can add/edit
 
 | key | label | counts_against_balance | requires_approval | requires_note | requires_replacement | employee_requestable |
 |-----|-------|------------------------|-------------------|---------------|----------------------|----------------------|
-| `annual` | Annual leave | true | true | false | true | true |
+| `annual` | Vacation | true | true | false | true | true |
 | `sick` | Sick leave | false | false | false | false | **false** (HR-recorded) |
 | `unpaid` | Unpaid leave | false | true | false | true | true |
 | `special` | Special leave | false | true | false | true | true |
@@ -268,6 +268,10 @@ HR-recorded, no approval, no note, no replacement, not against the balance, and
 not `hr_only`, so the person and their manager see "Family leave" where they
 would see "Sick leave"; colleagues see "Absent" (§8). These seven are added idempotently on update too (`SeedConfidentialLeaveTypes`),
 so existing installations receive them without touching HR customisations.
+
+The `annual` type was seeded as "Annual leave" until 1.0.0-beta.11; the
+`Version1030…` migration renames it "Vacation", the word colleagues see for it
+(§8), where it still has that name. A name HR chose stays.
 
 The parent is no column: `LeaveType::getParentKey()` maps the seeded keys above,
 any other `hr_only` type HR adds sits under `sick`, and a type that is not
@@ -2805,4 +2809,5 @@ Recorded during the build so the spec matches the code:
   status. Colleagues now see "Vacation", "Sick" or "Absent" everywhere, the status
   and the out-of-office included; the setting became whether colleagues may see
   sick leave (`Version1029…`), and the person's switch hides their sick leave
-  everywhere colleagues look.
+  everywhere colleagues look. The seeded `annual` type is called "Vacation"
+  (`Version1030…`).

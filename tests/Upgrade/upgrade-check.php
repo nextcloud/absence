@@ -506,6 +506,12 @@ function verify(IDBConnection $db, array $before): int {
 	$check(array_diff($added, $seeded) === [], 'leaveTypes: only the seeded ones added', $seeded, $added);
 	$after['leaveTypes'] = array_values(array_filter($after['leaveTypes'] ?? [], static fn (array $type): bool => !in_array($type['key'], $added, true)));
 
+	// The seeded name of the annual type is now "Vacation"; a name HR chose stays
+	$before['kept']['leaveTypes'] = array_map(
+		static fn (array $type): array => $type['key'] === 'annual' && $type['label'] === 'Annual leave' ? [...$type, 'label' => 'Vacation'] : $type,
+		$before['kept']['leaveTypes'] ?? [],
+	);
+
 	foreach ($before['kept'] as $section => $data) {
 		$check($data === ($after[$section] ?? null), "$section: the same before and after", $data, $after[$section] ?? null);
 	}
