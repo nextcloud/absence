@@ -346,6 +346,7 @@ import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { formatDateTime, formatRange } from '../utils/dates.ts'
+import { WAITING } from '../utils/decision.ts'
 import { serverMessage } from '../utils/errors.ts'
 
 const emit = defineEmits<{
@@ -426,7 +427,7 @@ const withheld = computed(() => detail.value?.typeId === null)
 /** Leave HR booked without an approval: there are no steps to show */
 const recorded = computed(() => detail.value !== null && leaveTypesStore.displayStatus(detail.value) === 'RECORDED')
 
-const isDecidable = computed(() => detail.value !== null && ['PENDING', 'ESCALATED', 'WITHDRAWAL_PENDING'].includes(detail.value.status))
+const isDecidable = computed(() => detail.value !== null && WAITING.includes(detail.value.status))
 
 const isModifiable = computed(() => detail.value !== null && !['REJECTED', 'CANCELLED'].includes(detail.value.status))
 

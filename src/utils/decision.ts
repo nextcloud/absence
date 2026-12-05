@@ -6,8 +6,8 @@ import type { LeaveRequestDetail, RequestStatus } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
 
-/** The statuses the Approvals queues list */
-const WAITING: RequestStatus[] = ['PENDING', 'ESCALATED', 'WITHDRAWAL_PENDING']
+/** The statuses that wait for a decision, the ones the Approvals queues list */
+export const WAITING: RequestStatus[] = ['PENDING', 'ESCALATED', 'WITHDRAWAL_PENDING']
 
 /** The pages a request can open over */
 type RequestPage = 'my' | 'approvals' | 'hr-absences' | 'team'
