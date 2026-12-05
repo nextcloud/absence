@@ -339,12 +339,12 @@ const teammates = ref<UserRef[]>([])
 const startTeammatesLoad = latestOnly()
 // Whether the picked replacement is off during the picked dates, checked as they change.
 const replacementAway = ref(false)
-let awaySeq = 0
+const startAwayLoad = latestOnly()
 let awayTimer: ReturnType<typeof setTimeout> | undefined
 // Who else on the team is off during the picked dates (§8), fetched as the
-// dates change. `coverageSeq` discards answers overtaken by a newer range.
+// dates change. Answers overtaken by a newer range are discarded.
 const coverage = ref<Coverage | null>(null)
-let coverageSeq = 0
+const startCoverageLoad = latestOnly()
 let coverageTimer: ReturnType<typeof setTimeout> | undefined
 
 // HR picking one employee after another: only the last one's data may land.
@@ -726,16 +726,16 @@ async function loadCoverage() {
 		coverage.value = null
 		return
 	}
-	const seq = ++coverageSeq
+	const isLatest = startCoverageLoad()
 	try {
 		const data = await api.getCoverage(startIso.value, endIso.value, 'team')
-		if (seq === coverageSeq) {
+		if (isLatest()) {
 			coverage.value = data
 		}
 	} catch {
 		// Advisory only — a failed lookup must never stand between somebody and
 		// their holiday, so it just leaves the hint out.
-		if (seq === coverageSeq) {
+		if (isLatest()) {
 			coverage.value = null
 		}
 	}
@@ -753,13 +753,13 @@ function scheduleAway() {
  */
 async function loadAway() {
 	const replacement = selectedReplacement.value
-	const seq = ++awaySeq
+	const isLatest = startAwayLoad()
 	if (!needsReplacement.value || !replacement || !startIso.value || !endIso.value || endIso.value < startIso.value) {
 		return
 	}
 	try {
 		const { away } = await api.isAway(replacement.uid, startIso.value, endIso.value)
-		if (seq === awaySeq) {
+		if (isLatest()) {
 			replacementAway.value = away === true
 		}
 	} catch {

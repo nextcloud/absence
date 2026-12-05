@@ -148,6 +148,7 @@ import { useLeaveTypesStore } from '../../stores/leaveTypes.ts'
 import { useRequestsStore } from '../../stores/requests.ts'
 import { useSessionStore } from '../../stores/session.ts'
 import { openRecordKey } from '../../utils/injectionKeys.ts'
+import { latestOnly } from '../../utils/latest.ts'
 import { yearFromQuery } from '../../utils/numbers.ts'
 import { statusMeta } from '../../utils/status.ts'
 
@@ -187,8 +188,10 @@ const presetYear = yearFromQuery(q.year, thisYear)
 const loading = ref(true)
 const loadingMore = ref(false)
 const importing = ref(false)
-// Bumped on every reload; a fetch whose seq is stale on return is discarded.
-let reloadSeq = 0
+// A fetch overtaken by a newer reload is discarded.
+const startReload = latestOnly()
+// Whether the list a page was asked for is still the one on show
+let isCurrentList = (): boolean => true
 // employeeUid|typeId => available days, for the selected year.
 const rows = shallowRef<LeaveRequest[]>([])
 const hasMore = ref(false)
@@ -315,11 +318,12 @@ async function onEmployeeSearch(search: string): Promise<void> {
 async function reload(): Promise<void> {
 	// Guard against overlapping reloads (rapid filter changes): a slow earlier
 	// fetch must not overwrite the rows of a newer one that already resolved.
-	const seq = ++reloadSeq
+	const isLatest = startReload()
+	isCurrentList = isLatest
 	loading.value = true
 	try {
 		const page = await fetchPage(0)
-		if (seq !== reloadSeq) {
+		if (!isLatest()) {
 			return
 		}
 		rows.value = page
@@ -331,14 +335,14 @@ async function reload(): Promise<void> {
 			employee.value = { ...employee.value, displayName: first.employeeName }
 		}
 	} catch {
-		if (seq !== reloadSeq) {
+		if (!isLatest()) {
 			return
 		}
 		rows.value = []
 		hasMore.value = false
 		showError(t('absence', 'Could not load the absences'))
 	} finally {
-		if (seq === reloadSeq) {
+		if (isLatest()) {
 			loading.value = false
 		}
 	}
@@ -349,11 +353,11 @@ async function reload(): Promise<void> {
  */
 async function loadMore(): Promise<void> {
 	// A page asked for before the filters changed belongs to the old list.
-	const seq = reloadSeq
+	const isSameList = isCurrentList
 	loadingMore.value = true
 	try {
 		const next = await fetchPage(rows.value.length)
-		if (seq !== reloadSeq) {
+		if (!isSameList()) {
 			return
 		}
 		rows.value = [...rows.value, ...next]

@@ -233,12 +233,13 @@ import SkeletonList from '../../components/SkeletonList.vue'
 import StatTile from '../../components/StatTile.vue'
 import api from '../../services/api.ts'
 import { formatHours } from '../../utils/duration.ts'
+import { latestOnly } from '../../utils/latest.ts'
 import { formatNumber, locale } from '../../utils/locale.ts'
 
 const now = new Date().getFullYear()
 
 const loading = ref(true)
-let reloadSeq = 0
+const startReload = latestOnly()
 const year = ref(now)
 const yearOptions = [now + 1, now, now - 1, now - 2, now - 3]
 const data = ref<Insights | null>(null)
@@ -270,20 +271,20 @@ onBeforeUnmount(() => {
 async function reload(): Promise<void> {
 	// Guard overlapping loads (rapid year changes) — a slow earlier response
 	// must not overwrite a newer one already on screen.
-	const seq = ++reloadSeq
+	const isLatest = startReload()
 	loading.value = true
 	try {
 		const insights = await api.reportInsights(year.value)
-		if (seq !== reloadSeq) {
+		if (!isLatest()) {
 			return
 		}
 		data.value = insights
 	} catch {
-		if (seq === reloadSeq) {
+		if (isLatest()) {
 			showError(t('absence', 'Could not load insights'))
 		}
 	} finally {
-		if (seq === reloadSeq) {
+		if (isLatest()) {
 			loading.value = false
 		}
 	}

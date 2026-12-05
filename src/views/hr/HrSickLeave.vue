@@ -206,6 +206,7 @@ import SkeletonList from '../../components/SkeletonList.vue'
 import StatTile from '../../components/StatTile.vue'
 import api from '../../services/api.ts'
 import { useLeaveTypesStore } from '../../stores/leaveTypes.ts'
+import { latestOnly } from '../../utils/latest.ts'
 import { formatNumber, locale } from '../../utils/locale.ts'
 
 const leaveTypesStore = useLeaveTypesStore()
@@ -216,8 +217,8 @@ const y = new Date().getFullYear()
 
 const loading = ref(true)
 const loadError = ref(false)
-// Bumped on every reload; a response whose seq is stale on return is discarded.
-let reloadSeq = 0
+// A response overtaken by a newer reload is discarded.
+const startReload = latestOnly()
 const rows = shallowRef<SickLeaveRow[]>([])
 const types = ref<SickLeaveType[]>([])
 const totals = ref<SickLeaveTotals>({ employees: 0, affected: 0, days: 0, episodes: 0 })
@@ -334,24 +335,24 @@ function openRecords(row: SickLeaveRow): void {
 async function reload(): Promise<void> {
 	// Guard against overlapping reloads (rapid year/type changes): a slow earlier
 	// response must not overwrite the rows of a newer one already on screen.
-	const seq = ++reloadSeq
+	const isLatest = startReload()
 	loading.value = true
 	loadError.value = false
 	try {
 		const report = await api.reportSickLeave(year.value, null, type.value?.id ?? null)
-		if (seq !== reloadSeq) {
+		if (!isLatest()) {
 			return
 		}
 		rows.value = report.rows
 		types.value = report.types
 		totals.value = report.totals
 	} catch {
-		if (seq === reloadSeq) {
+		if (isLatest()) {
 			loadError.value = true
 			showError(t('absence', 'Could not load the sick leave overview'))
 		}
 	} finally {
-		if (seq === reloadSeq) {
+		if (isLatest()) {
 			loading.value = false
 		}
 	}
