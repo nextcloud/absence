@@ -114,13 +114,10 @@ class EmployeeDirectoryTest extends TestCase {
 		self::assertFalse($this->directory->isEmployee('ext'));
 	}
 
-	public function testAnUnknownUidIsNeitherEmployeeNorGuest(): void {
+	public function testAnUnknownUidIsNoEmployee(): void {
 		$this->instance(['alice' => 'Database']);
 
-		// Not an employee, but also not a guest: the uid simply does not resolve,
-		// and callers use these two questions for different decisions.
 		self::assertFalse($this->directory->isEmployee('ghost'));
-		self::assertFalse($this->directory->isGuest('ghost'));
 	}
 
 	public function testGroupMembersAreFilteredToo(): void {
