@@ -241,7 +241,6 @@
 import type {
 	BalanceRow,
 	ContractPeriod,
-	Coverage,
 	HolidayRecord,
 	LeaveRequest,
 	LeaveType,
@@ -253,7 +252,7 @@ import type { DateRange, YearSplit } from '../utils/yearSplit.ts'
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
@@ -264,6 +263,8 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Send from 'vue-material-design-icons/Send.vue'
+import { useReplacementPicker } from '../composables/useReplacementPicker.ts'
+import { useTeamCoverage } from '../composables/useTeamCoverage.ts'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
@@ -276,7 +277,7 @@ import { missingYears } from '../utils/holidayYears.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { categoriesOf, parentType, topLevelTypes } from '../utils/leaveTypeGroups.ts'
 import { formatNumber } from '../utils/locale.ts'
-import { namesAndMore, replacementSuggestions } from '../utils/people.ts'
+import { namesAndMore } from '../utils/people.ts'
 import { defaultLeaveType, estimateMismatch, isStoredRange, prefilledWorkingDays } from '../utils/prefill.ts'
 import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, wouldGoNegative } from '../utils/requestForm.ts'
 import { offeredLeaveTypes, requestChanges, requestCreation } from '../utils/requestPayload.ts'
@@ -330,22 +331,6 @@ const isFollowUp = ref(false)
 const selectedEmployee = ref<UserRef | null>(null)
 const employeeOptions = ref<UserRef[]>([])
 const employeeLoading = ref(false)
-const selectedReplacement = ref<UserRef | null>(null)
-// The search results while at least two letters are typed, null otherwise.
-const replacementResults = ref<UserRef[] | null>(null)
-const replacementLoading = ref(false)
-// The absent person's teammates, offered before anything is typed (§5.1).
-const teammates = ref<UserRef[]>([])
-const startTeammatesLoad = latestOnly()
-// Whether the picked replacement is off during the picked dates, checked as they change.
-const replacementAway = ref(false)
-const startAwayLoad = latestOnly()
-let awayTimer: ReturnType<typeof setTimeout> | undefined
-// Who else on the team is off during the picked dates (§8), fetched as the
-// dates change. Answers overtaken by a newer range are discarded.
-const coverage = ref<Coverage | null>(null)
-const startCoverageLoad = latestOnly()
-let coverageTimer: ReturnType<typeof setTimeout> | undefined
 
 // HR picking one employee after another: only the last one's data may land.
 const startSubjectLoad = latestOnly()
@@ -463,13 +448,15 @@ const replacementHint = computed(() => {
 		: t('absence', 'Optional. A colleague who covers these duties while this employee is away, and is notified once this is recorded.')
 })
 
-/** Typed search results, else the colleagues chosen before and the teammates. */
-const replacementOptions = computed<UserRef[]>(() => replacementResults.value ?? replacementSuggestions({
-	past: isOwnLeave.value ? pastReplacements() : [],
-	teammates: teammates.value,
-	selected: selectedReplacement.value,
-	subjectUid: subjectUid.value,
-}))
+const {
+	selected: selectedReplacement,
+	options: replacementOptions,
+	loading: replacementLoading,
+	away: replacementAway,
+	onSearch: onReplacementSearch,
+	loadTeammates,
+	pastReplacements,
+} = useReplacementPicker({ subjectUid, isOwnLeave, needsReplacement, startIso, endIso })
 
 // Bridge the native date pickers (Date objects) to our ISO string state.
 const startDate = computed<Date | null>({
@@ -588,6 +575,8 @@ const availablePct = computed(() => balanceRow.value ? availablePercent(balanceR
  */
 const coverageApplies = computed(() => !props.hrMode && subjectUid.value === sessionStore.session.uid)
 
+const coverage = useTeamCoverage(startIso, endIso, coverageApplies)
+
 /** Colleagues off during the picked dates, excluding me and this very request. */
 const overlapNames = computed(() => colleaguesOff(coverage.value, sessionStore.session.uid, props.request?.id ?? null))
 
@@ -628,13 +617,11 @@ watch(selectedType, () => {
 watch(startIso, () => {
 	recomputePrefill()
 	loadHolidays()
-	scheduleCoverage()
 })
 
 watch(endIso, () => {
 	recomputePrefill()
 	loadHolidays()
-	scheduleCoverage()
 })
 
 watch([startIso, endIso], () => {
@@ -649,15 +636,6 @@ watch(subjectUid, () => {
 	loadTeammates()
 })
 
-watch([selectedReplacement, startIso, endIso], () => {
-	scheduleAway()
-})
-
-onBeforeUnmount(() => {
-	clearTimeout(coverageTimer)
-	clearTimeout(awayTimer)
-})
-
 onMounted(async () => {
 	await initFromProps()
 	loadSubject()
@@ -667,82 +645,6 @@ onMounted(async () => {
 		await requestsStore.loadMyBalance()
 	}
 })
-
-/** Debounced: the dates move a lot while a picker is being dragged. */
-function scheduleCoverage() {
-	clearTimeout(coverageTimer)
-	coverageTimer = setTimeout(() => loadCoverage(), 350)
-}
-
-/**
- * Load who else on my team is off during the picked dates.
- */
-async function loadCoverage() {
-	if (!coverageApplies.value || !startIso.value || !endIso.value || endIso.value < startIso.value) {
-		coverage.value = null
-		return
-	}
-	const isLatest = startCoverageLoad()
-	try {
-		const data = await api.getCoverage(startIso.value, endIso.value, 'team')
-		if (isLatest()) {
-			coverage.value = data
-		}
-	} catch {
-		// Advisory only — a failed lookup must never stand between somebody and
-		// their holiday, so it just leaves the hint out.
-		if (isLatest()) {
-			coverage.value = null
-		}
-	}
-}
-
-/** Debounced like the coverage note: the dates move a lot while a picker is being dragged. */
-function scheduleAway() {
-	replacementAway.value = false
-	clearTimeout(awayTimer)
-	awayTimer = setTimeout(() => loadAway(), 350)
-}
-
-/**
- * Check whether the picked replacement is off on any of the picked days.
- */
-async function loadAway() {
-	const replacement = selectedReplacement.value
-	const isLatest = startAwayLoad()
-	if (!needsReplacement.value || !replacement || !startIso.value || !endIso.value || endIso.value < startIso.value) {
-		return
-	}
-	try {
-		const { away } = await api.isAway(replacement.uid, startIso.value, endIso.value)
-		if (isLatest()) {
-			replacementAway.value = away === true
-		}
-	} catch {
-		// Advisory only, like the coverage note: a failed check leaves the warning out.
-	}
-}
-
-/**
- * The teammates of the person whose absence this is: mine, or for HR the
- * employee's. Only the last person picked lands.
- */
-async function loadTeammates() {
-	const isLatest = startTeammatesLoad()
-	teammates.value = []
-	const uid = subjectUid.value
-	if (!uid) {
-		return
-	}
-	try {
-		const list = await api.teammates(isOwnLeave.value ? undefined : uid)
-		if (isLatest()) {
-			teammates.value = list
-		}
-	} catch {
-		// Suggestions only: typing still searches the whole company.
-	}
-}
 
 /**
  * Take a number typed into the working-days field.
@@ -910,26 +812,6 @@ async function initFromProps() {
 	}
 }
 
-// Distinct colleagues used as replacement in the user's past requests, newest first.
-/**
- * @return the colleagues, as options of the replacement picker
- */
-function pastReplacements(): UserRef[] {
-	const seen = new Set<string>()
-	const list: UserRef[] = []
-	const own = requestsStore.requests
-		.filter((r) => r.employeeUid === sessionStore.session.uid && r.replacementUid)
-		.sort((a, b) => b.id - a.id)
-	for (const r of own) {
-		const uid = r.replacementUid
-		if (uid && !seen.has(uid)) {
-			seen.add(uid)
-			list.push({ uid, displayName: r.replacementName || uid })
-		}
-	}
-	return list
-}
-
 /**
  * Search the employee HR records the absence for.
  *
@@ -946,28 +828,6 @@ async function onEmployeeSearch(query: string) {
 		employeeOptions.value = []
 	} finally {
 		employeeLoading.value = false
-	}
-}
-
-/**
- * Search the colleague who covers the absence.
- *
- * @param query what was typed into the picker
- */
-async function onReplacementSearch(query: string) {
-	if (!query || query.length < 2) {
-		replacementResults.value = null
-		return
-	}
-	replacementLoading.value = true
-	try {
-		const users = await api.searchUsers(query)
-		// A person can't be their own replacement.
-		replacementResults.value = users.filter((u) => u.uid !== subjectUid.value)
-	} catch {
-		replacementResults.value = []
-	} finally {
-		replacementLoading.value = false
 	}
 }
 
