@@ -51,6 +51,8 @@ class RegionReminderTest extends TestCase {
 	/** @var list<int> */
 	private array $holidays = [];
 
+	private bool $createdHrGroup = false;
+
 	protected function setUp(): void {
 		parent::setUp();
 		// No group holds the HR role until one is chosen (§12)
@@ -61,6 +63,7 @@ class RegionReminderTest extends TestCase {
 			$users->createUser($uid, 'Itest-Password-remind-' . $uid);
 		}
 		$groups = Server::get(IGroupManager::class);
+		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
 		Server::get(ConfigService::class)->setPersonalValue(self::WITH_CODE, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'FR');
 	}
@@ -71,6 +74,9 @@ class RegionReminderTest extends TestCase {
 		}
 		foreach ([self::HR, self::WITH_CODE, self::WITHOUT_CODE, self::COUNTRY_ONLY] as $uid) {
 			Server::get(IUserManager::class)->get($uid)?->delete();
+		}
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		parent::tearDown();

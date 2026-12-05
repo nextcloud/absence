@@ -71,18 +71,18 @@ class EmployeeControllerTest extends TestCase {
 	 */
 	public function testSearchIncludesTheSigningInUserWhenTheyMatch(): void {
 		$this->collaboratorSearchReturns([]);
-		$this->selfIs('Frank Karlitschek');
+		$this->selfIs('Robin Sample');
 		$this->employees->method('isEmployee')->willReturn(true);
 		$this->employees->method('isActive')->willReturn(true);
 
-		$data = $this->controller->search('frank')->getData();
+		$data = $this->controller->search('robin')->getData();
 
-		self::assertSame([['uid' => 'hr-user', 'displayName' => 'Frank Karlitschek']], $data);
+		self::assertSame([['uid' => 'hr-user', 'displayName' => 'Robin Sample']], $data);
 	}
 
 	public function testSearchMatchesTheSigningInUserByUid(): void {
 		$this->collaboratorSearchReturns([]);
-		$this->selfIs('Frank Karlitschek');
+		$this->selfIs('Robin Sample');
 		$this->employees->method('isEmployee')->willReturn(true);
 		$this->employees->method('isActive')->willReturn(true);
 
@@ -91,15 +91,15 @@ class EmployeeControllerTest extends TestCase {
 
 	public function testSearchLeavesTheSigningInUserOutWhenTheyDoNotMatch(): void {
 		$this->collaboratorSearchReturns([
-			['label' => 'Lea Meyer', 'value' => ['shareWith' => 'lea']],
+			['label' => 'Kim Example', 'value' => ['shareWith' => 'kim']],
 		]);
-		$this->selfIs('Frank Karlitschek');
+		$this->selfIs('Robin Sample');
 		$this->employees->method('isEmployee')->willReturn(true);
 		$this->employees->method('isActive')->willReturn(true);
 
-		$data = $this->controller->search('lea')->getData();
+		$data = $this->controller->search('kim')->getData();
 
-		self::assertSame([['uid' => 'lea', 'displayName' => 'Lea Meyer']], $data);
+		self::assertSame([['uid' => 'kim', 'displayName' => 'Kim Example']], $data);
 	}
 
 	public function testSearchNeverOffersTheSigningInUserWhenTheyAreAGuest(): void {
@@ -115,12 +115,12 @@ class EmployeeControllerTest extends TestCase {
 	public function testSearchDoesNotListTheSigningInUserTwice(): void {
 		// Should core ever stop filtering self out, the dedup must still hold.
 		$this->collaboratorSearchReturns([
-			['label' => 'Frank Karlitschek', 'value' => ['shareWith' => 'hr-user']],
+			['label' => 'Robin Sample', 'value' => ['shareWith' => 'hr-user']],
 		]);
-		$this->selfIs('Frank Karlitschek');
+		$this->selfIs('Robin Sample');
 		$this->employees->method('isEmployee')->willReturn(true);
 		$this->employees->method('isActive')->willReturn(true);
 
-		self::assertCount(1, $this->controller->search('frank')->getData());
+		self::assertCount(1, $this->controller->search('robin')->getData());
 	}
 }

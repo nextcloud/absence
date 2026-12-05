@@ -52,6 +52,8 @@ class EmployeeListTest extends TestCase {
 	/** @var list<string> */
 	private array $created = [];
 
+	private bool $createdHrGroup = false;
+
 	protected function setUp(): void {
 		parent::setUp();
 		// No group holds the HR role until one is chosen (§12)
@@ -60,6 +62,7 @@ class EmployeeListTest extends TestCase {
 			$this->createUser($uid);
 		}
 		$groups = Server::get(IGroupManager::class);
+		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser(Server::get(IUserManager::class)->get(self::HR));
 		$this->fill(self::PART_TIME);
 	}
@@ -67,6 +70,9 @@ class EmployeeListTest extends TestCase {
 	protected function tearDown(): void {
 		foreach ($this->created as $uid) {
 			Server::get(IUserManager::class)->get($uid)?->delete();
+		}
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		parent::tearDown();

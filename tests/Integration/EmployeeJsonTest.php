@@ -56,6 +56,8 @@ class EmployeeJsonTest extends TestCase {
 	private array $audit = [];
 	private ?Dummy $guests = null;
 
+	private bool $createdHrGroup = false;
+
 	protected function setUp(): void {
 		parent::setUp();
 		// No group holds the HR role until one is chosen (§12)
@@ -69,6 +71,7 @@ class EmployeeJsonTest extends TestCase {
 		$users->get(self::SAM)->setDisplayName('Sam Example');
 		$users->get(self::ROBIN)->setManagerUids([self::MANAGER]);
 		$groups = Server::get(IGroupManager::class);
+		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
 		Server::get(ConfigService::class)->setPersonalValue(self::ROBIN, ConfigLexicon::KEY_HOLIDAY_COUNTRY, 'DE');
 		Server::get(ConfigService::class)->setPersonalValue(self::ROBIN, ConfigLexicon::KEY_HOLIDAY_REGION, 'BY');
@@ -87,6 +90,9 @@ class EmployeeJsonTest extends TestCase {
 		}
 		if ($this->guests !== null) {
 			Server::get(IUserManager::class)->removeBackend($this->guests);
+		}
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		parent::tearDown();

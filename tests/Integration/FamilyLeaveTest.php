@@ -15,6 +15,7 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Migration\SeedConfidentialLeaveTypes;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\ProfileService;
 use OCA\Absence\Service\ReportService;
@@ -40,6 +41,8 @@ class FamilyLeaveTest extends TestCase {
 	private LeaveTypeMapper $types;
 	private string $employeesGroup;
 
+	private bool $createdHrGroup = false;
+
 	protected function setUp(): void {
 		parent::setUp();
 		$appConfig = Server::get(IAppConfig::class);
@@ -50,6 +53,7 @@ class FamilyLeaveTest extends TestCase {
 		$users->createUser(self::HR, 'Itest-Password-31');
 		$users->createUser(self::EMPLOYEE, 'Itest-Password-32');
 		$groups = Server::get(IGroupManager::class);
+		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
 		($groups->get(self::GROUP) ?? $groups->createGroup(self::GROUP))->addUser($users->get(self::EMPLOYEE));
 		$this->types = Server::get(LeaveTypeMapper::class);
@@ -73,6 +77,9 @@ class FamilyLeaveTest extends TestCase {
 			}
 		}
 		$appConfig = Server::get(IAppConfig::class);
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
+		}
 		$appConfig->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		if ($this->employeesGroup === '') {
 			$appConfig->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_EMPLOYEES_GROUP);
@@ -123,7 +130,7 @@ class FamilyLeaveTest extends TestCase {
 	}
 
 	public function testFamilyLeaveIsNotSickLeave(): void {
-		$year = (int)date('Y');
+		$year = Server::get(ClockService::class)->userYear();
 		foreach ([$year - 1, $year] as $y) {
 			$this->leave('sick', $y . '-02-02', $y . '-02-03', 2.0);
 			$this->leave('family', $y . '-03-02', $y . '-03-03', 2.0);

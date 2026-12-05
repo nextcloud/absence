@@ -18,6 +18,7 @@ use OCA\Absence\Db\RequestEventMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\RequestService;
+use OCA\Absence\Tests\Integration\Fixtures\NextYear;
 use OCA\Absence\Tests\Integration\Fixtures\RecordingNotifications;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
@@ -31,6 +32,8 @@ use PHPUnit\Framework\TestCase;
  * server: leave that has to be requested stays with a second person.
  */
 class HrOwnLeaveTest extends TestCase {
+	use NextYear;
+
 	private const HR = 'itest-own-hr';
 	private const OTHER_HR = 'itest-own-hr2';
 	private const EMPLOYEE = 'itest-own-emp';
@@ -97,10 +100,10 @@ class HrOwnLeaveTest extends TestCase {
 	public function testAnHrMemberChangesTheirOwnRecordToAnotherRecordedType(): void {
 		$record = $this->record(self::HR);
 
-		$changed = $this->service->update(self::HR, $record->getId(), ['typeId' => $this->alsoRecorded->getId(), 'endDate' => '2027-05-04', 'workingDays' => 2]);
+		$changed = $this->service->update(self::HR, $record->getId(), ['typeId' => $this->alsoRecorded->getId(), 'endDate' => self::nextYear(18, 2), 'workingDays' => 2]);
 
 		self::assertSame($this->alsoRecorded->getId(), $changed->getTypeId());
-		self::assertSame('2027-05-04', $changed->getEndDate());
+		self::assertSame(self::nextYear(18, 2), $changed->getEndDate());
 	}
 
 	public function testAnotherHrMemberChangesTheRecordToLeaveThatIsRequested(): void {
@@ -138,8 +141,8 @@ class HrOwnLeaveTest extends TestCase {
 		RecordingNotifications::register();
 		$ahead = $this->service->create(self::HR, [
 			'typeId' => $this->requested->getId(),
-			'startDate' => '2027-06-07',
-			'endDate' => '2027-06-07',
+			'startDate' => self::nextYear(23),
+			'endDate' => self::nextYear(23),
 			'workingDays' => 1,
 			'replacementUid' => self::EMPLOYEE,
 		]);
@@ -157,8 +160,8 @@ class HrOwnLeaveTest extends TestCase {
 		return $this->service->create(self::HR, [
 			'typeId' => $this->recorded->getId(),
 			'employeeUid' => $employeeUid,
-			'startDate' => '2027-05-03',
-			'endDate' => '2027-05-03',
+			'startDate' => self::nextYear(18),
+			'endDate' => self::nextYear(18),
 			'workingDays' => 1,
 		]);
 	}

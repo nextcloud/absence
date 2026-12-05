@@ -585,8 +585,22 @@ class RequestServiceTest extends TestCase {
 		$this->assertSame(LeaveRequest::STATUS_CANCELLED, $original->getStatus());
 	}
 
-	public function testOtherAppsHearAboutADecisionOnlyOnceItIsCommitted(): void {
-		// A listener that reads the request back must see the committed state.
+	/** @return array<string, array{int, list<array{string, string, bool}>}> */
+	public static function openTransactions(): array {
+		return [
+			'its own transaction' => [0, [['request_approved', 'approved', false]]],
+			// The caller's commit is still to come, so nothing is announced yet
+			'inside the caller\'s transaction' => [1, []],
+		];
+	}
+
+	/**
+	 * A listener that reads the request back must see the committed state.
+	 *
+	 * @param list<array{string, string, bool}> $expected
+	 */
+	#[DataProvider('openTransactions')]
+	public function testOtherAppsHearAboutADecisionOnlyOnceItIsCommitted(int $depth, array $expected): void {
 		$request = $this->pendingOwnRequest();
 		$request->setId(6);
 		$request->setStatus(LeaveRequest::STATUS_PENDING);
@@ -595,28 +609,28 @@ class RequestServiceTest extends TestCase {
 		$this->permission->method('canDecide')->willReturn(true);
 		$this->requestMapper->method('update')->willReturnArgument(0);
 
-		$inTransaction = false;
-		$this->db->method('beginTransaction')->willReturnCallback(function () use (&$inTransaction): void {
-			$inTransaction = true;
+		$this->db->method('beginTransaction')->willReturnCallback(function () use (&$depth): void {
+			$depth++;
 		});
-		$this->db->method('commit')->willReturnCallback(function () use (&$inTransaction): void {
-			$inTransaction = false;
+		$this->db->method('commit')->willReturnCallback(function () use (&$depth): void {
+			$depth--;
 		});
-		$this->db->method('inTransaction')->willReturnCallback(fn (): bool => $inTransaction);
+		$this->db->method('inTransaction')->willReturnCallback(function () use (&$depth): bool {
+			return $depth > 0;
+		});
 
+		// Recorded, not asserted, in the listener: a failing listener is caught
 		$dispatched = [];
-		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event) use (&$dispatched, &$inTransaction): void {
-			if (!$event instanceof LeaveRequestChangedEvent) {
-				return;
+		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event) use (&$dispatched, &$depth): void {
+			if ($event instanceof LeaveRequestChangedEvent) {
+				$dispatched[] = [$event->getAction(), $event->getAbsence()->status, $depth > 0];
 			}
-			self::assertFalse($inTransaction, 'dispatched before the commit');
-			$dispatched[] = [$event->getAction(), $event->getAbsence()->status];
 		});
 		$this->rebuildService();
 
 		$this->service->approve('boss', 6, null, self::SEEN);
 
-		self::assertSame([['request_approved', 'approved']], $dispatched);
+		self::assertSame($expected, $dispatched);
 	}
 
 	public function testTheChangeEventNamesNoTypeColleaguesSeeAsAbsent(): void {
@@ -1298,12 +1312,16 @@ class RequestServiceTest extends TestCase {
 		$this->requestMapper->method('find')->with(5)->willReturn($request);
 		$this->permission->method('canView')->willReturn(true);
 		$this->commentMapper->method('insert')->willReturnArgument(0);
-		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event): void {
-			self::assertNotInstanceOf(LeaveRequestChangedEvent::class, $event);
+		$events = [];
+		$this->eventDispatcher->method('dispatchTyped')->willReturnCallback(function (object $event) use (&$events): void {
+			$events[] = $event::class;
 		});
 		$this->rebuildService();
 
 		$this->service->addComment($request->getEmployeeUid(), 5, 'See you next week');
+
+		self::assertNotContains(LeaveRequestChangedEvent::class, $events);
+		self::assertContains(CriticalActionPerformedEvent::class, $events);
 	}
 
 	public function testAnActionGoesToTheAuditLogWithItsActorAndRequest(): void {

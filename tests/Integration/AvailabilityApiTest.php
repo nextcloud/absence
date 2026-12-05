@@ -37,6 +37,8 @@ class AvailabilityApiTest extends TestCase {
 	/** @var list<LeaveRequest> */
 	private array $requests = [];
 
+	private bool $createdHrGroup = false;
+
 	protected function setUp(): void {
 		parent::setUp();
 		Server::get(IAppConfig::class)->setValueString(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP, 'hr');
@@ -45,6 +47,7 @@ class AvailabilityApiTest extends TestCase {
 			$users->createUser($uid, 'Itest-Password-avail-1');
 		}
 		$groups = Server::get(IGroupManager::class);
+		$this->createdHrGroup = !$groups->groupExists('hr');
 		($groups->get('hr') ?? $groups->createGroup('hr'))->addUser($users->get(self::HR));
 		$users->get(self::LEFT)->setEnabled(false);
 
@@ -66,6 +69,9 @@ class AvailabilityApiTest extends TestCase {
 		}
 		foreach ([self::HR, self::ROBIN, self::LEFT] as $uid) {
 			Server::get(IUserManager::class)->get($uid)?->delete();
+		}
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
 		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_WORKING_TIME_APPS);

@@ -42,6 +42,7 @@ class HolidayServiceTest extends TestCase {
 	private HolidayService $service;
 	/** History entries after this one are the test's own */
 	private int $historyFrom = 0;
+	private bool $createdHrGroup = false;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -68,6 +69,9 @@ class HolidayServiceTest extends TestCase {
 		$qb->delete('absence_holiday_history')
 			->where($qb->expr()->gt('id', $qb->createNamedParameter($this->historyFrom, IQueryBuilder::PARAM_INT)))
 			->executeStatement();
+		if ($this->createdHrGroup) {
+			Server::get(IGroupManager::class)->get('hr')?->delete();
+		}
 		Server::get(IAppConfig::class)->deleteKey(ConfigService::APP_ID, ConfigLexicon::KEY_HR_GROUP);
 		parent::tearDown();
 	}
@@ -189,8 +193,8 @@ class HolidayServiceTest extends TestCase {
 
 	private function createPeople(): void {
 		$groups = Server::get(IGroupManager::class);
-		$hrGroupId = Server::get(ConfigService::class)->getHrGroup();
-		$hrGroup = $groups->get($hrGroupId) ?? $groups->createGroup($hrGroupId);
+		$this->createdHrGroup = !$groups->groupExists('hr');
+		$hrGroup = $groups->get('hr') ?? $groups->createGroup('hr');
 		$users = Server::get(IUserManager::class);
 		$hrGroup->addUser($users->createUser(self::HR, 'Itest-Password-1'));
 		$users->createUser(self::EMPLOYEE, 'Itest-Password-2');

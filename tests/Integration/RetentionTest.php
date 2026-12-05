@@ -10,9 +10,22 @@ namespace OCA\Absence\Tests\Integration;
 
 use OCA\Absence\Command\Retention;
 use OCA\Absence\ConfigLexicon;
+use OCA\Absence\Db\AttachmentMapper;
+use OCA\Absence\Db\CarryOverRuleMapper;
+use OCA\Absence\Db\CommentMailMapper;
+use OCA\Absence\Db\ContractPeriodMapper;
+use OCA\Absence\Db\EmployeeChangeMapper;
+use OCA\Absence\Db\EmploymentMapper;
+use OCA\Absence\Db\EntitlementEventMapper;
+use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\RequestCommentMapper;
+use OCA\Absence\Db\RequestEventMapper;
+use OCA\Absence\Service\AttachmentService;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\RetentionService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -23,12 +36,14 @@ use OCP\IDBConnection;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
 /**
- * The retention settings (§12) on a real database, with the longest period so
- * that only this test's rows are old enough: leave and a contract that ended
- * the day before the cutoff go, the ones that ended on it stay.
+ * The retention settings (§12) on a real database, with the longest period and
+ * a frozen clock so that only this test's rows are old enough: leave and a
+ * contract that ended the day before the cutoff go, the ones that ended on it
+ * stay.
  */
 class RetentionTest extends TestCase {
 	private const OWN = 'itest-retention-own';
@@ -37,11 +52,14 @@ class RetentionTest extends TestCase {
 	/** Left long ago, and only the contract dates are left of them */
 	private const DATES_ONLY = 'itest-retention-dates-only';
 	private const UIDS = [self::OWN, self::LEFT, self::STAYED, self::DATES_ONLY];
+	/** Today on the frozen clock, and the day the longest period reaches back to */
+	private const TODAY = '2026-06-15';
+	private const CUTOFF = '1996-06-15';
 
 	private IDBConnection $db;
 	/** @var array{0: int, 1: int} */
 	private array $retention = [0, 0];
-	private string $cutoff = '';
+	private RetentionService $service;
 	private int $old = 0;
 	private int $kept = 0;
 	private int $leftLeave = 0;
@@ -56,11 +74,18 @@ class RetentionTest extends TestCase {
 		$appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LEAVE_RETENTION, ConfigService::MAX_RETENTION_YEARS);
 		$appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_FORMER_EMPLOYEE_RETENTION, ConfigService::MAX_RETENTION_YEARS);
 
-		$this->cutoff = (string)Server::get(RetentionService::class)->leaveCutoff();
+		$clock = $this->createStub(ClockService::class);
+		$clock->method('serverToday')->willReturn(self::TODAY);
+		$this->service = new RetentionService($config, $clock,
+			Server::get(LeaveRequestMapper::class), Server::get(RequestCommentMapper::class), Server::get(RequestEventMapper::class),
+			Server::get(CommentMailMapper::class), Server::get(AttachmentMapper::class), Server::get(AttachmentService::class),
+			Server::get(NotificationService::class), Server::get(EntitlementMapper::class), Server::get(EntitlementEventMapper::class),
+			Server::get(EmploymentMapper::class), Server::get(ContractPeriodMapper::class), Server::get(CarryOverRuleMapper::class),
+			Server::get(EmployeeChangeMapper::class), $this->db, Server::get(IEventDispatcher::class), Server::get(LoggerInterface::class));
 		$dayBefore = $this->dayBefore();
 
 		$this->old = $this->request(self::OWN, $dayBefore);
-		$this->kept = $this->request(self::OWN, $this->cutoff);
+		$this->kept = $this->request(self::OWN, self::CUTOFF);
 		// Leave of a former employee goes with them, however recent
 		$this->leftLeave = $this->request(self::LEFT, '2026-03-03');
 		$commentId = $this->insert('absence_comments', ['request_id' => $this->old, 'author_uid' => self::OWN, 'body' => 'itest', 'created_at' => '2026-03-01 09:00:00']);
@@ -70,7 +95,7 @@ class RetentionTest extends TestCase {
 		$this->attachments()->newFile((string)$this->attachment, 'itest');
 
 		$this->insert('absence_employments', ['employee_uid' => self::LEFT, 'start_date' => '1990-01-01', 'end_date' => $dayBefore]);
-		$this->insert('absence_employments', ['employee_uid' => self::STAYED, 'start_date' => '1990-01-01', 'end_date' => $this->cutoff]);
+		$this->insert('absence_employments', ['employee_uid' => self::STAYED, 'start_date' => '1990-01-01', 'end_date' => self::CUTOFF]);
 		$this->insert('absence_employments', ['employee_uid' => self::DATES_ONLY, 'start_date' => '1980-01-01', 'end_date' => '1985-12-31']);
 		foreach ([self::LEFT, self::STAYED] as $uid) {
 			$entitlement = $this->insert('absence_entitlements', ['employee_uid' => $uid, 'year' => 1995, 'type_id' => 1, 'base_days' => 28, 'created_at' => '1995-01-01 00:00:00', 'updated_at' => '1995-01-01 00:00:00']);
@@ -99,12 +124,12 @@ class RetentionTest extends TestCase {
 	}
 
 	public function testTheDryRunCountsWhatWouldGoAndDeletesNothing(): void {
-		$tester = new CommandTester(Server::get(Retention::class));
+		$tester = new CommandTester(new Retention($this->service));
 
 		self::assertSame(0, $tester->execute(['--dry-run' => true]));
 
 		$output = $tester->getDisplay();
-		self::assertStringContainsString('Leave: what ended before ' . $this->cutoff . ' goes.', $output);
+		self::assertStringContainsString('Leave: what ended before ' . self::CUTOFF . ' goes.', $output);
 		self::assertStringContainsString('Would delete:', $output);
 		self::assertStringContainsString('2 requests', $output);
 		self::assertStringContainsString('1 attachments', $output);
@@ -117,7 +142,7 @@ class RetentionTest extends TestCase {
 	}
 
 	public function testLeaveThatEndedBeforeTheCutoffGoesWithEverythingOnIt(): void {
-		$counts = Server::get(RetentionService::class)->apply();
+		$counts = $this->service->apply();
 
 		self::assertSame(['requests' => 2, 'attachments' => 1, 'entitlements' => 1, 'people' => 1], $counts);
 		self::assertSame([$this->kept], array_map(intval(...), $this->column('absence_requests', 'id', 'employee_uid', self::UIDS)));
@@ -133,7 +158,7 @@ class RetentionTest extends TestCase {
 			$messages->append(vsprintf($event->getLogMessage(), $event->getParameters()));
 		});
 
-		Server::get(RetentionService::class)->apply();
+		$this->service->apply();
 
 		foreach (['absence_entitlements', 'absence_ent_events', 'absence_periods', 'absence_emp_history'] as $table) {
 			self::assertSame([self::STAYED], $this->column($table, 'employee_uid', 'employee_uid', [self::LEFT, self::STAYED]), $table);
@@ -141,23 +166,22 @@ class RetentionTest extends TestCase {
 		self::assertSame(0, $this->rows('absence_requests', 'employee_uid', [self::LEFT]));
 		// Without the dates, someone still in the employees group would be a current employee again
 		self::assertSame(['1990-01-01', $this->dayBefore()], $this->dates(self::LEFT));
-		self::assertSame(['1990-01-01', $this->cutoff], $this->dates(self::STAYED));
+		self::assertSame(['1990-01-01', self::CUTOFF], $this->dates(self::STAYED));
 		self::assertSame(['1980-01-01', '1985-12-31'], $this->dates(self::DATES_ONLY));
 		self::assertContains('Absence retention deleted 2 requests, 1 attachments, 1 entitlements and the data of 1 former employees', $messages->getArrayCopy());
 	}
 
 	public function testSomeoneWithOnlyTheirContractDatesLeftIsNotCountedAgain(): void {
-		$retention = Server::get(RetentionService::class);
-		$retention->apply();
+		$this->service->apply();
 
 		$none = ['requests' => 0, 'attachments' => 0, 'entitlements' => 0, 'people' => 0];
-		self::assertSame($none, $retention->apply(true));
-		self::assertSame($none, $retention->apply());
+		self::assertSame($none, $this->service->apply(true));
+		self::assertSame($none, $this->service->apply());
 		self::assertSame(3, $this->rows('absence_employments', 'employee_uid', self::UIDS));
 	}
 
 	private function dayBefore(): string {
-		return (new \DateTimeImmutable($this->cutoff))->modify('-1 day')->format('Y-m-d');
+		return (new \DateTimeImmutable(self::CUTOFF))->modify('-1 day')->format('Y-m-d');
 	}
 
 	/**

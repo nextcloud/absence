@@ -131,6 +131,8 @@ class ConfigServiceTest extends TestCase {
 	}
 
 	public function testEmptyHrGroupIsRejected(): void {
+		// Even where a backend answers that a group without a name exists
+		$this->groupManager->method('groupExists')->willReturn(true);
 		$this->appConfig->expects($this->never())->method('setValueString');
 		$this->expectException(ValidationException::class);
 		$this->service->setAdminValue(ConfigLexicon::KEY_HR_GROUP, '');
