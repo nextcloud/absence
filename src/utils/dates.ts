@@ -47,7 +47,7 @@ export function parseWeekdays(csv: string | null | undefined): Set<number> {
  * @param isHoliday optional public-holiday predicate
  */
 export function countWorkingDays(startIso: string, endIso: string, weekdays: Set<number> | null, isHoliday?: ((iso: string) => boolean) | null): number {
-	if (!startIso || !endIso || !weekdays || weekdays.size === 0) {
+	if (!weekdays) {
 		return 0
 	}
 	const end = new Date(endIso + 'T00:00:00')
@@ -193,9 +193,6 @@ export function addWorkingDaysByMonth(buckets: number[], startIso: string, endIs
 	const start = new Date(startIso + 'T00:00:00')
 	const end = new Date(endIso + 'T00:00:00')
 	const totalDays = Math.round((end.getTime() - start.getTime()) / dayMs) + 1
-	if (totalDays <= 0 || !workingDays) {
-		return
-	}
 	for (let month = 0; month < 12; month++) {
 		const monthStart = new Date(year, month, 1)
 		const monthEnd = new Date(year, month + 1, 0)
