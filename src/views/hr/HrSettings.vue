@@ -391,7 +391,6 @@
 
 <script setup lang="ts">
 import type {
-	CarryOverPolicy,
 	DefaultEntitlementChange,
 	Group,
 	LeaveType,
@@ -401,7 +400,7 @@ import type {
 	SettingsKey,
 	SettingsValues,
 } from '../../types/index.ts'
-import type { SettingsSection } from '../../utils/settingsSections.ts'
+import type { ApprovalField, CarryOverOption, RetentionField, SavedSection, SettingsSection } from '../../utils/settingsSections.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -426,22 +425,13 @@ import { useLeaveTypesStore } from '../../stores/leaveTypes.ts'
 import { useSessionStore } from '../../stores/session.ts'
 import { serverMessage } from '../../utils/errors.ts'
 import { isNumeric } from '../../utils/numbers.ts'
-import { sectionFromQuery } from '../../utils/settingsSections.ts'
+import { isSettingsKey, MAX_RETENTION_YEARS, SECTION_OF, sectionFromQuery, settingsTables } from '../../utils/settingsSections.ts'
 import { keepUnsaved } from '../../utils/unsaved.ts'
 
 const sessionStore = useSessionStore()
 const leaveTypesStore = useLeaveTypesStore()
 const route = useRoute()
 const router = useRouter()
-
-/** The sections that hold settings saved from the page */
-type Section = Exclude<SettingsSection, 'leave-types'>
-
-/** A link of the list of sections */
-interface SectionLink {
-	id: SettingsSection
-	label: string
-}
 
 /** The settings a text field edits */
 type TextKey = 'default_entitlement' | 'carryover_cap' | 'carryover_expiry' | 'handbook_url' | 'hr_handbook_url' | ApprovalField['key'] | RetentionField['key']
@@ -453,55 +443,6 @@ type SettingsForm = {
 
 /** The settings a save sends */
 type SettingsPatch = Partial<SettingsForm>
-
-/** A choice of the carry-over select */
-interface CarryOverOption {
-	id: CarryOverPolicy
-	label: string
-}
-
-/** A number field of the approvals section */
-interface ApprovalField {
-	key: 'escalation_window_days' | 'reminder_lead_days' | 'max_concurrent_absences' | 'notice_period_days'
-	label: string
-	max: number
-	hint?: string
-}
-
-/** A number field of the retention section */
-interface RetentionField {
-	key: 'leave_retention_years' | 'former_employee_retention_years'
-	label: string
-	hint: string
-}
-
-// The section each setting is shown in, to flash its check once saved
-const SECTION_OF: Record<SettingsKey, Section> = {
-	hr_group: 'who',
-	employees_group: 'who',
-	default_entitlement: 'vacation',
-	carryover_policy: 'vacation',
-	carryover_cap: 'vacation',
-	carryover_expiry: 'vacation',
-	escalation_window_days: 'approvals',
-	reminder_lead_days: 'approvals',
-	max_concurrent_absences: 'approvals',
-	notice_period_days: 'approvals',
-	caldav_personal: 'calendar',
-	caldav_shared: 'calendar',
-	colleagues_see_sick_leave: 'colleagues',
-	mail_quote_text: 'emails',
-	presence_sync: 'status',
-	holidays_everyone_edits: 'holidays',
-	handbook_url: 'handbooks',
-	hr_handbook_url: 'handbooks',
-	leave_retention_years: 'retention',
-	former_employee_retention_years: 'retention',
-	working_time_apps: 'other-apps',
-}
-
-// ConfigService::MAX_RETENTION_YEARS
-const MAX_RETENTION_YEARS = 30
 
 // Not written in the template: vue-tsc 3.3 takes the `//` of a static attribute for a comment and breaks its generated code
 const URL_PLACEHOLDER = 'https://'
@@ -518,47 +459,8 @@ const pendingEmployeesGroup = ref<Group | null>(null)
 const managingTypes = ref(false)
 const changedDefault = ref<DefaultEntitlementChange | null>(null)
 // Section → when it was last saved
-const savedAt = ref<Partial<Record<Section, number>>>({})
-const carryOverOptions: CarryOverOption[] = [
-	{ id: 'none', label: t('absence', 'No carry-over') },
-	{ id: 'capped', label: t('absence', 'Up to a limit') },
-	{ id: 'unlimited', label: t('absence', 'Unlimited') },
-]
-
-const approvalFields: ApprovalField[] = [
-	{ key: 'escalation_window_days', label: t('absence', 'Escalate to HR after (working days)'), max: 365 },
-	{ key: 'reminder_lead_days', label: t('absence', 'Remind the manager (days before)'), max: 365 },
-	{ key: 'max_concurrent_absences', label: t('absence', 'Too many people off at once (per team)'), max: 9999 },
-	{ key: 'notice_period_days', label: t('absence', 'Short notice under (days)'), max: 365, hint: t('absence', '0 switches the warning off.') },
-]
-
-const retentionFields: RetentionField[] = [
-	{
-		key: 'leave_retention_years',
-		label: t('absence', 'Delete leave after (years)'),
-		hint: t('absence', 'Counted from the last day of the leave. Its comments, history and attachments go with it.'),
-	},
-	{
-		key: 'former_employee_retention_years',
-		label: t('absence', 'Delete former employees after (years)'),
-		hint: t('absence', 'Counted from the contract end date. All their leave, days and contract history go, only the contract dates stay. People without an end date are never deleted.'),
-	},
-]
-
-const sections: SectionLink[] = [
-	{ id: 'who', label: t('absence', 'Who is who') },
-	{ id: 'vacation', label: t('absence', 'Vacation') },
-	{ id: 'approvals', label: t('absence', 'Approvals') },
-	{ id: 'colleagues', label: t('absence', 'What colleagues see') },
-	{ id: 'calendar', label: t('absence', 'Calendar') },
-	{ id: 'status', label: t('absence', 'Status and out-of-office') },
-	{ id: 'emails', label: t('absence', 'Emails') },
-	{ id: 'holidays', label: t('absence', 'Public holidays') },
-	{ id: 'handbooks', label: t('absence', 'Handbooks') },
-	{ id: 'other-apps', label: t('absence', 'Other apps') },
-	{ id: 'retention', label: t('absence', 'Retention') },
-	{ id: 'leave-types', label: t('absence', 'Leave types') },
-]
+const savedAt = ref<Partial<Record<SavedSection, number>>>({})
+const { sections, carryOverOptions, approvalFields, retentionFields } = settingsTables()
 
 const session = computed(() => sessionStore.session)
 
@@ -612,15 +514,6 @@ function jumpTo(section: SettingsSection): void {
 	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 	element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
 	element.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true })
-}
-
-/**
- * Whether a string names a setting.
- *
- * @param key the string to check
- */
-function isSettingsKey(key: string): key is SettingsKey {
-	return key in SECTION_OF
 }
 
 /**
