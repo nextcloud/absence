@@ -131,7 +131,7 @@
 				</div>
 
 				<div class="actions">
-					<template v-if="detail.canDecide && isDecidable">
+					<template v-if="detail.canDecide && decidable">
 						<NcButton variant="success" :disabled="busy" @click="approve">
 							<template #icon>
 								<Check :size="20" />
@@ -145,7 +145,7 @@
 							{{ decideLabelReject }}
 						</NcButton>
 					</template>
-					<template v-if="detail.canModify && isModifiable">
+					<template v-if="detail.canModify && modifiable">
 						<NcButton
 							v-if="canEdit"
 							variant="secondary"
@@ -160,7 +160,7 @@
 							<template #icon>
 								<CancelIcon :size="20" />
 							</template>
-							{{ cancelLabel }}
+							{{ cancelText }}
 						</NcButton>
 					</template>
 				</div>
@@ -346,8 +346,8 @@ import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { formatDateTime, formatRange } from '../utils/dates.ts'
-import { WAITING } from '../utils/decision.ts'
 import { serverMessage } from '../utils/errors.ts'
+import { cancelLabel, canEditStatus, isDecidable, isHrOverride, isModifiable } from '../utils/requestActions.ts'
 
 const emit = defineEmits<{
 	close: []
@@ -427,11 +427,11 @@ const withheld = computed(() => detail.value?.typeId === null)
 /** Leave HR booked without an approval: there are no steps to show */
 const recorded = computed(() => detail.value !== null && leaveTypesStore.displayStatus(detail.value) === 'RECORDED')
 
-const isDecidable = computed(() => detail.value !== null && WAITING.includes(detail.value.status))
+const decidable = computed(() => detail.value !== null && isDecidable(detail.value.status))
 
-const isModifiable = computed(() => detail.value !== null && !['REJECTED', 'CANCELLED'].includes(detail.value.status))
+const modifiable = computed(() => detail.value !== null && isModifiable(detail.value.status))
 
-const canEdit = computed(() => detail.value !== null && ['PENDING', 'ESCALATED', 'APPROVED'].includes(detail.value.status))
+const canEdit = computed(() => detail.value !== null && canEditStatus(detail.value.status))
 
 const isWithdrawal = computed(() => detail.value?.status === 'WITHDRAWAL_PENDING')
 
@@ -439,21 +439,11 @@ const decideLabelApprove = computed(() => isWithdrawal.value ? t('absence', 'App
 
 const decideLabelReject = computed(() => isWithdrawal.value ? t('absence', 'Keep leave') : t('absence', 'Decline'))
 
-/**
- * HR cancelling somebody else's leave — or their own HR-recorded leave —
- * takes effect immediately, with no withdrawal-approval step (§5.6). Mirrors
- * the same condition in `RequestService::cancel`.
- */
-const hrOverride = computed(() => !!sessionStore.session.isHr
-	&& detail.value !== null
-	&& (detail.value.employeeUid !== sessionStore.session.uid || leaveTypesStore.isHrRecorded(detail.value)))
+/** HR cancelling outright, with no withdrawal-approval step (§5.6) */
+const hrOverride = computed(() => detail.value !== null
+	&& isHrOverride(sessionStore.session, detail.value.employeeUid, leaveTypesStore.isHrRecorded(detail.value)))
 
-const cancelLabel = computed(() => {
-	if (detail.value?.status === 'APPROVED' && !hrOverride.value) {
-		return t('absence', 'Request withdrawal')
-	}
-	return hrOverride.value ? t('absence', 'Cancel absence') : t('absence', 'Cancel request')
-})
+const cancelText = computed(() => detail.value ? cancelLabel(detail.value.status, hrOverride.value) : '')
 
 onMounted(() => {
 	// App.vue remounts this component (via :key="requestsStore.selectedId") whenever the
@@ -631,7 +621,7 @@ function applyDecideIntent() {
 		return
 	}
 	router.replace({ path: route.path })
-	if (detail.value?.canDecide && isDecidable.value) {
+	if (detail.value?.canDecide && decidable.value) {
 		rejecting.value = true
 	}
 }
