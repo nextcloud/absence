@@ -62,11 +62,12 @@ class CoverageService {
 			return $this->employees->listActive();
 		}
 		// Team scope: the actor's reports if they manage, otherwise their peers + self.
-		$reports = $this->managerResolver->getDirectReports($actorUid);
+		// Disabled accounts are former colleagues: they are left out, like from HR's company view.
+		$reports = array_filter($this->managerResolver->getDirectReports($actorUid), $this->employees->isActive(...));
 		if ($reports !== []) {
 			return array_values(array_unique([...$reports, $actorUid]));
 		}
-		$team = [...$this->managerResolver->getPeers($actorUid), $actorUid];
+		$team = [...array_filter($this->managerResolver->getPeers($actorUid), $this->employees->isActive(...)), $actorUid];
 		$managerUid = $withOwnManager ? $this->managerResolver->getManagerUid($actorUid) : null;
 		if ($managerUid !== null) {
 			$team[] = $managerUid;
