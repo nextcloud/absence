@@ -86,6 +86,9 @@ class RequestServiceTest extends TestCase {
 	/** @var array<int,LeaveRequest> rows somebody else changed after the service loaded them, by id */
 	private array $changedSince = [];
 
+	/** @var list<string> accounts disabled in a test */
+	private array $disabledUids = [];
+
 	protected function setUp(): void {
 		parent::setUp();
 		$this->db = $this->createMock(IDBConnection::class);
@@ -115,6 +118,9 @@ class RequestServiceTest extends TestCase {
 		$this->employees = $this->createMock(EmployeeDirectory::class);
 		$this->employees->method('isEmployee')->willReturnCallback(
 			fn (string $uid): bool => !in_array($uid, $this->guestUids, true),
+		);
+		$this->employees->method('isActive')->willReturnCallback(
+			fn (string $uid): bool => !in_array($uid, [...$this->guestUids, ...$this->disabledUids], true),
 		);
 		$this->employees->method('canonicalUid')->willReturnArgument(0);
 		$this->userManager = $this->createMock(IUserManager::class);
@@ -985,6 +991,25 @@ class RequestServiceTest extends TestCase {
 		$this->service->escalate($request);
 
 		self::assertSame(LeaveRequest::STATUS_PENDING, $request->getStatus());
+	}
+
+	public function testTheRequestOfSomebodyWhoLeftIsNotEscalated(): void {
+		$this->disabledUids = ['emp'];
+		$this->requestMapper->expects(self::never())->method('markEscalated');
+		$this->notifications->expects(self::never())->method('notifyEscalation');
+
+		$this->service->escalate($this->pendingOwnRequest());
+	}
+
+	public function testNobodyRecordsLeaveForSomebodyWhoLeft(): void {
+		$this->disabledUids = ['emp'];
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, true));
+		$this->permission->method('isHr')->willReturn(true);
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->expectException(ValidationException::class);
+
+		$start = date('Y-m-d', strtotime('+30 days'));
+		$this->service->create('hr', ['typeId' => 1, 'employeeUid' => 'emp', 'startDate' => $start, 'endDate' => $start, 'workingDays' => 1]);
 	}
 
 	public function testEscalationFlipsAndNotifiesWhenStillPending(): void {

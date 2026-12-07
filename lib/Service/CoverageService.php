@@ -62,12 +62,11 @@ class CoverageService {
 			return $this->employees->listActive();
 		}
 		// Team scope: the actor's reports if they manage, otherwise their peers + self.
-		// Disabled accounts are former colleagues: they are left out, like from HR's company view.
-		$reports = array_filter($this->managerResolver->getDirectReports($actorUid), $this->employees->isActive(...));
+		$reports = $this->managerResolver->getDirectReports($actorUid);
 		if ($reports !== []) {
 			return array_values(array_unique([...$reports, $actorUid]));
 		}
-		$team = [...array_filter($this->managerResolver->getPeers($actorUid), $this->employees->isActive(...)), $actorUid];
+		$team = [...$this->managerResolver->getPeers($actorUid), $actorUid];
 		$managerUid = $withOwnManager ? $this->managerResolver->getManagerUid($actorUid) : null;
 		if ($managerUid !== null) {
 			$team[] = $managerUid;
@@ -258,7 +257,7 @@ class CoverageService {
 			throw new ForbiddenException($this->l->t('Only employees and HR can see this.'));
 		}
 		[$from, $to] = $this->assertValidRange($from, $to, self::MAX_AWAY_SPAN_DAYS);
-		if (!$this->employees->isEmployee($uid)) {
+		if (!$this->employees->isActive($uid)) {
 			return null;
 		}
 		if ($this->permission->isHr($actorUid) || in_array($uid, $this->teammateUids($actorUid), true)) {

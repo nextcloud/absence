@@ -174,12 +174,15 @@ calendar forever, with an empty allowance and nothing to show.
 - **Disabled accounts are people who left.** They stay employees for their records:
   HR still sees them on the Employees page under their own *Account disabled*
   filter (the other filters and their counts leave them out, and their rows are
-  dimmed), can open, correct and record their leave, finds them in the people
-  picker, and exports them with the requests. Nothing about the people working here
-  now counts them: they are left out of Insights and every report (balances
-  included), coverage, the team calendar, the pickers of everyone but HR, the
-  region and carry-over reminders, a change of the default vacation days, the bulk
-  entitlement edit and the year rollover. Their row never shows missing data.
+  dimmed), can open their profile and correct or cancel their leave from there,
+  and finds their past leave in the absences list and the requests export.
+  Everywhere else they are gone: Insights and every report (balances included),
+  coverage, the team timeline and calendar, the people pickers (HR's included),
+  nobody's direct report or peer, no new leave recorded for them, no replacement,
+  nobody decides their pending requests (no reminder, no escalation, no digest, no
+  dashboard entry), the region and carry-over reminders, a change of the default
+  vacation days, the bulk entitlement edit, the employees group preview and the
+  year rollover. Their row never shows missing data.
   `EmployeeDirectory::listActive()` and friends read the disabled accounts once per
   request (`IUserManager::getDisabledUsers()`), not account by account. Retention
   still counts from the contract end date only, so disabling an account by mistake

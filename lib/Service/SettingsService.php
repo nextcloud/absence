@@ -160,8 +160,9 @@ class SettingsService {
 		if ($group === '' || !$this->groupManager->groupExists($group)) {
 			throw new ValidationException($this->l->t('The chosen employees group does not exist.'));
 		}
-		$current = $this->employees->listAll();
-		$next = $this->employees->listForEmployeesGroup($group);
+		// Who leaves or joins among the people working here: disabled accounts are not
+		$current = $this->employees->listActive();
+		$next = array_values(array_filter($this->employees->listForEmployeesGroup($group), fn (string $uid): bool => !$this->employees->isDisabled($uid)));
 		return [
 			'leaving' => $this->summarize(array_diff($current, $next)),
 			'joining' => $this->summarize(array_diff($next, $current)),

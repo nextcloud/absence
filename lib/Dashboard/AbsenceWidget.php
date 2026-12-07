@@ -165,6 +165,9 @@ class AbsenceWidget implements IAPIWidget, IAPIWidgetV2, IIconWidget {
 		// 4. HR: escalated queue across the company.
 		if ($isHr) {
 			foreach ($this->requestMapper->findEscalated() as $r) {
+				if (!$this->permission->canDecide($userId, $r)) {
+					continue;
+				}
 				$items[] = new WidgetItem(
 					$this->displayName($r->getEmployeeUid()) . ' · ' . $this->typeLabel($r, $types, $hrOnlyIds),
 					$this->l->t('Escalated, needs HR · %s', [$this->range($r)]),

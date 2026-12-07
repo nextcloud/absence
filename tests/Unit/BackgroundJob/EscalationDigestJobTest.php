@@ -41,6 +41,8 @@ class EscalationDigestJobTest extends TestCase {
 		});
 		$permission = $this->createMock(PermissionService::class);
 		$permission->method('getHrUids')->willReturn(['hr1', 'hr2']);
+		// Nobody decides their own request
+		$permission->method('canDecide')->willReturnCallback(static fn (string $uid, LeaveRequest $r): bool => $r->getEmployeeUid() !== $uid);
 		$appConfig = $this->createMock(IAppConfig::class);
 		$appConfig->method('getValueString')->willReturnCallback(fn (): string => $this->sentDay);
 		$appConfig->method('setValueString')->willReturnCallback(function (string $app, string $key, string $value): bool {

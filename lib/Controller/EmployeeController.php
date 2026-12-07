@@ -226,9 +226,7 @@ class EmployeeController extends OCSController {
 				$results['users'] ?? [],
 			);
 
-			// HR may still record or correct the leave of somebody who left; for
-			// everyone else a disabled account is nobody to pick.
-			$isHr = $this->permission->isHr((string)$this->userId);
+			// A disabled account is somebody who left: nobody to pick, HR included.
 			$employees = [];
 			// First, because somebody typing their own name has matched it exactly and
 			// should not be pushed below looser matches on it.
@@ -242,7 +240,7 @@ class EmployeeController extends OCSController {
 				if ($uid === '' || isset($employees[$uid])) {
 					continue;
 				}
-				if (!($isHr ? $this->employees->isEmployee($uid) : $this->employees->isActive($uid))) {
+				if (!$this->employees->isActive($uid)) {
 					continue;
 				}
 				$employees[$uid] = [
