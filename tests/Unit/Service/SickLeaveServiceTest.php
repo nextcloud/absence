@@ -293,7 +293,10 @@ class SickLeaveServiceTest extends TestCase {
 	public function testAManagerSeesTheirReportsOnly(): void {
 		$this->sickToday();
 
-		self::assertSame(['emp'], array_column($this->service->offSickToday('boss'), 'employeeUid'));
+		$today = $this->service->offSickToday('boss');
+
+		self::assertSame(['emp'], array_column($today, 'employeeUid'));
+		self::assertNull($today[0]['hasNote'], 'documents stay with the person and HR');
 	}
 
 	public function testAnyoneElseSeesNobody(): void {

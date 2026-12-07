@@ -59,7 +59,8 @@ class SickLeaveService {
 	/**
 	 * Who is off sick today (§5.6): everybody for HR, their reports for a
 	 * manager, nobody for anyone else. A confidential category is HR's alone.
-	 * Whether a doctor's note is attached says nothing about what it says.
+	 * Whether a doctor's note is attached is for HR only (null for a manager):
+	 * documents stay with the person and HR.
 	 *
 	 * @return list<AbsenceSickToday>
 	 */
@@ -82,10 +83,10 @@ class SickLeaveService {
 				&& isset($types[$r->getTypeId()])
 				&& ($isHr || in_array($r->getEmployeeUid(), $reports, true)),
 		));
-		$withNote = array_flip(array_map(
+		$withNote = $isHr ? array_flip(array_map(
 			static fn (Attachment $a): int => $a->getRequestId(),
 			$this->attachments->findForRequests(array_map(static fn (LeaveRequest $r): int => (int)$r->getId(), $sick)),
-		));
+		)) : [];
 		return array_map(fn (LeaveRequest $r): array => [
 			'requestId' => (int)$r->getId(),
 			'employeeUid' => $r->getEmployeeUid(),
@@ -94,7 +95,7 @@ class SickLeaveService {
 			'startDate' => $r->getStartDate(),
 			'endDate' => $r->getEndDate(),
 			'openEnded' => $r->getOpenEnded(),
-			'hasNote' => isset($withNote[(int)$r->getId()]),
+			'hasNote' => $isHr ? isset($withNote[(int)$r->getId()]) : null,
 		], $sick);
 	}
 
