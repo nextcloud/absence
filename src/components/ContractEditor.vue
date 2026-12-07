@@ -222,11 +222,12 @@ async function save() {
 
 	&__days {
 		display: flex;
+		flex-wrap: nowrap;
 		gap: 4px;
 
 		:deep(.button-vue) {
 			min-width: auto;
-			padding-inline: 8px;
+			padding-inline: 0;
 		}
 	}
 
@@ -270,7 +271,10 @@ async function save() {
 				border-bottom: 1px solid var(--color-border);
 			}
 
-			td {
+			// .tbl pads the first and last cells of a row: as blocks, they line up with the others
+			&.tbl td,
+			&.tbl td:first-child,
+			&.tbl td:last-child {
 				padding: 0;
 				border: 0;
 			}
@@ -279,10 +283,6 @@ async function save() {
 				grid-column: 1 / -1;
 				grid-row: 2;
 			}
-		}
-
-		&__days {
-			flex-wrap: wrap;
 		}
 	}
 }
