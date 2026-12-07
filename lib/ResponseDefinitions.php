@@ -577,6 +577,8 @@ namespace OCA\Absence;
  *     caldav_shared: bool,
  *     holidays_everyone_edits: bool,
  *     colleagues_see_sick_leave: bool,
+ *     sick_self_report: bool,
+ *     sick_report_days_back: int,
  *     mail_quote_text: bool,
  *     handbook_url: string,
  *     hr_handbook_url: string,

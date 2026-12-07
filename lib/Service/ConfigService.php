@@ -167,6 +167,16 @@ class ConfigService {
 		return $this->appConfig->getValueBool(self::APP_ID, ConfigLexicon::KEY_COLLEAGUES_SEE_SICK);
 	}
 
+	/** Whether employees may report their own sick leave (§5.6). */
+	public function canEmployeesReportSick(): bool {
+		return $this->appConfig->getValueBool(self::APP_ID, ConfigLexicon::KEY_SICK_SELF_REPORT);
+	}
+
+	/** How many days before today an employee's own sick leave report may start (§5.6). */
+	public function getSickReportDaysBack(): int {
+		return max(0, min(self::MAX_PERIOD_DAYS, $this->appConfig->getValueInt(self::APP_ID, ConfigLexicon::KEY_SICK_REPORT_DAYS_BACK)));
+	}
+
 	/** Whether emails quote what people wrote on a request: reasons, decision comments, comments (§11). */
 	public function isMailQuoteTextEnabled(): bool {
 		return $this->appConfig->getValueBool(self::APP_ID, ConfigLexicon::KEY_MAIL_QUOTE_TEXT);
@@ -255,6 +265,8 @@ class ConfigService {
 			ConfigLexicon::KEY_CALDAV_SHARED => $this->isCalDavSharedEnabled(),
 			ConfigLexicon::KEY_HOLIDAYS_EVERYONE => $this->canEveryoneEditHolidays(),
 			ConfigLexicon::KEY_COLLEAGUES_SEE_SICK => $this->colleaguesSeeSickLeave(),
+			ConfigLexicon::KEY_SICK_SELF_REPORT => $this->canEmployeesReportSick(),
+			ConfigLexicon::KEY_SICK_REPORT_DAYS_BACK => $this->getSickReportDaysBack(),
 			ConfigLexicon::KEY_MAIL_QUOTE_TEXT => $this->isMailQuoteTextEnabled(),
 			ConfigLexicon::KEY_HANDBOOK_URL => $this->getHandbookUrl(),
 			ConfigLexicon::KEY_HR_HANDBOOK_URL => $this->getHrHandbookUrl(),
@@ -380,6 +392,7 @@ class ConfigService {
 			case ConfigLexicon::KEY_REMINDER_LEAD:
 			case ConfigLexicon::KEY_MAX_CONCURRENT:
 			case ConfigLexicon::KEY_NOTICE_PERIOD:
+			case ConfigLexicon::KEY_SICK_REPORT_DAYS_BACK:
 			case ConfigLexicon::KEY_LEAVE_RETENTION:
 			case ConfigLexicon::KEY_FORMER_EMPLOYEE_RETENTION:
 				$int = filter_var($value, FILTER_VALIDATE_INT);
@@ -405,6 +418,7 @@ class ConfigService {
 			case ConfigLexicon::KEY_MAIL_QUOTE_TEXT:
 			case ConfigLexicon::KEY_PRESENCE_SYNC:
 			case ConfigLexicon::KEY_COLLEAGUES_SEE_SICK:
+			case ConfigLexicon::KEY_SICK_SELF_REPORT:
 				if (!is_bool($value)) {
 					throw new ValidationException($this->l->t('This setting must be on or off.'));
 				}

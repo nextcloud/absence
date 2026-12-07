@@ -193,6 +193,36 @@
 				</div>
 			</section>
 
+			<section id="settings-sick-leave" class="settings">
+				<div class="settings__intro">
+					<h3 class="settings__title" tabindex="-1">
+						{{ t('absence', 'Sick leave') }}
+						<SavedCheck :savedAt="savedAt['sick-leave']" />
+					</h3>
+					<p>{{ t('absence', 'When this is on, employees report their own sick leave. It is booked at once, without approval, and their manager and HR are told. Older days are recorded by HR.') }}</p>
+				</div>
+				<div class="settings__fields settings__fields--stacked">
+					<NcCheckboxRadioSwitch
+						type="switch"
+						:modelValue="form.sick_self_report"
+						:disabled="saving"
+						@update:modelValue="(on: boolean) => save({ sick_self_report: on })">
+						{{ t('absence', 'Employees can report their own sick leave') }}
+					</NcCheckboxRadioSwitch>
+					<NcTextField
+						v-model="form.sick_report_days_back"
+						class="settings__field"
+						type="number"
+						min="0"
+						max="365"
+						step="1"
+						:disabled="!form.sick_self_report"
+						:label="t('absence', 'Report up to (days back)')"
+						:helperText="t('absence', '0 allows today and later only.')"
+						@change="saveField('sick_report_days_back')" />
+				</div>
+			</section>
+
 			<section id="settings-calendar" class="settings">
 				<div class="settings__intro">
 					<h3 class="settings__title" tabindex="-1">
@@ -434,7 +464,7 @@ const route = useRoute()
 const router = useRouter()
 
 /** The settings a text field edits */
-type TextKey = 'default_entitlement' | 'carryover_cap' | 'carryover_expiry' | 'handbook_url' | 'hr_handbook_url' | ApprovalField['key'] | RetentionField['key']
+type TextKey = 'default_entitlement' | 'carryover_cap' | 'carryover_expiry' | 'handbook_url' | 'hr_handbook_url' | 'sick_report_days_back' | ApprovalField['key'] | RetentionField['key']
 
 /** The settings as the fields hold them: a text field hands back a string or a number, whatever the setting is */
 type SettingsForm = {

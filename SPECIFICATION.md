@@ -706,6 +706,15 @@ employees — sick leave is the canonical example (`employee_requestable = false
 
 - **Employees never request it.** They notify HR through their normal channel
   (out of band); the type does not appear in the employee's "New request" type picker.
+- **Unless they may report their own sick leave.** With the HR setting
+  `sick_self_report` on (off by default), an employee may create plain sick leave
+  (`key = 'sick'`) for themselves. It is booked straight to `APPROVED` with
+  `decided_by` = the employee, like any non-requestable type. It may start up to
+  `sick_report_days_back` days before today (2 by default; 0 = today and later),
+  older days stay with HR. The employee's line manager and every HR member except
+  the employee are notified and e-mailed at once that the person reported sick
+  leave, with the dates and the message the employee left; HR alone is told when
+  there is no line manager. Other HR-recorded types stay HR's, setting or not.
 - **HR records it on the employee's behalf.** A `create` call may include an
   `employeeUid`; only HR may set it. The `PermissionService` rejects (403) any attempt
   by a non-HR user to record on behalf of someone else, or to create a

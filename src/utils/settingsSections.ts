@@ -7,7 +7,7 @@ import type { CarryOverPolicy, SettingsKey } from '../types/index.ts'
 import { t } from '@nextcloud/l10n'
 
 /** The sections of the settings page, in page order. */
-export const SETTINGS_SECTIONS = ['who', 'vacation', 'approvals', 'colleagues', 'calendar', 'status', 'emails', 'holidays', 'handbooks', 'other-apps', 'retention', 'leave-types'] as const
+export const SETTINGS_SECTIONS = ['who', 'vacation', 'approvals', 'colleagues', 'sick-leave', 'calendar', 'status', 'emails', 'holidays', 'handbooks', 'other-apps', 'retention', 'leave-types'] as const
 
 export type SettingsSection = typeof SETTINGS_SECTIONS[number]
 
@@ -68,6 +68,8 @@ export const SECTION_OF: Record<SettingsKey, SavedSection> = {
 	caldav_personal: 'calendar',
 	caldav_shared: 'calendar',
 	colleagues_see_sick_leave: 'colleagues',
+	sick_self_report: 'sick-leave',
+	sick_report_days_back: 'sick-leave',
 	mail_quote_text: 'emails',
 	presence_sync: 'status',
 	holidays_everyone_edits: 'holidays',
@@ -124,6 +126,7 @@ export function settingsTables() {
 		{ id: 'vacation', label: t('absence', 'Vacation') },
 		{ id: 'approvals', label: t('absence', 'Approvals') },
 		{ id: 'colleagues', label: t('absence', 'What colleagues see') },
+		{ id: 'sick-leave', label: t('absence', 'Sick leave') },
 		{ id: 'calendar', label: t('absence', 'Calendar') },
 		{ id: 'status', label: t('absence', 'Status and out-of-office') },
 		{ id: 'emails', label: t('absence', 'Emails') },

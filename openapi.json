@@ -3084,6 +3084,8 @@
                     "caldav_shared",
                     "holidays_everyone_edits",
                     "colleagues_see_sick_leave",
+                    "sick_self_report",
+                    "sick_report_days_back",
                     "mail_quote_text",
                     "handbook_url",
                     "hr_handbook_url",
@@ -3140,6 +3142,13 @@
                     },
                     "colleagues_see_sick_leave": {
                         "type": "boolean"
+                    },
+                    "sick_self_report": {
+                        "type": "boolean"
+                    },
+                    "sick_report_days_back": {
+                        "type": "integer",
+                        "format": "int64"
                     },
                     "mail_quote_text": {
                         "type": "boolean"

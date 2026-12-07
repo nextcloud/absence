@@ -109,6 +109,7 @@ class RequestService {
 		private AbsenceProvider $absenceProvider,
 		private IEventDispatcher $eventDispatcher,
 		private ReplacementService $replacements,
+		private ConfigService $config,
 	) {
 	}
 
@@ -642,8 +643,10 @@ class RequestService {
 		if ($employeeUid === null || !$this->employees->isActive($employeeUid)) {
 			throw new ValidationException($this->l->t('Leave can only be recorded for an employee.'));
 		}
-		// Some types (e.g. sick leave) are recorded by HR, not self-requested (§5.6).
-		if (!$type->getEmployeeRequestable() && !$isHr) {
+		// Some types (e.g. sick leave) are recorded by HR, not self-requested (§5.6),
+		// unless employees may report their own sick leave.
+		$selfReportedSick = !$isHr && $this->isSelfReportableSick($type);
+		if (!$type->getEmployeeRequestable() && !$isHr && !$selfReportedSick) {
 			throw new ForbiddenException($this->l->t('This leave type is recorded by HR, not self-requested.'));
 		}
 
@@ -725,6 +728,17 @@ class RequestService {
 				$this->notifications->notifyAbsenceRecorded($request, $managerUid);
 			}
 			$audience = [$actorUid];
+			// Nobody approves sick leave, so the report is the news (§5.6): the
+			// manager and HR hear of it at once, HR in the manager's place when
+			// there is none.
+			if ($selfReportedSick) {
+				$told = array_values(array_unique(array_filter(
+					[$managerUid, ...$this->permission->getHrUids()],
+					static fn (?string $uid): bool => $uid !== null && $uid !== $employeeUid,
+				)));
+				$this->notifications->notifySickReported($request, $told);
+				$audience = [$actorUid, ...$told];
+			}
 		} elseif ($request->getStatus() === LeaveRequest::STATUS_ESCALATED) {
 			$audience = $this->permission->getHrUids();
 			$this->notifications->notifyEscalation($request, $audience);
@@ -1707,7 +1721,17 @@ class RequestService {
 		$this->assertValidRange($start, $end, $isHr ? self::MAX_HR_SPAN_DAYS : self::MAX_SPAN_DAYS);
 		// the employee's own today, not UTC's — see ClockService
 		$today = $this->clock->userToday();
-		if ($end < $today && !$isHr) {
+		if (!$isHr && $this->isSelfReportableSick($type)) {
+			// "I was sick yesterday" is a report like any other, for a few days (§5.6)
+			$daysBack = $this->config->getSickReportDaysBack();
+			if ($start < (new \DateTimeImmutable($today))->modify("-{$daysBack} days")->format('Y-m-d')) {
+				throw new ValidationException($this->l->n(
+					'Sick leave can be reported up to %n day back. Ask HR to record older days.',
+					'Sick leave can be reported up to %n days back. Ask HR to record older days.',
+					$daysBack,
+				));
+			}
+		} elseif ($end < $today && !$isHr) {
 			throw new ValidationException($this->l->t('You cannot request leave entirely in the past.'));
 		}
 		if ($type->getRequiresNote() && trim($reason) === '') {
@@ -1716,6 +1740,13 @@ class RequestService {
 		if (mb_strlen($reason) > self::MAX_REASON_LENGTH) {
 			throw new ValidationException($this->l->t('The reason is too long.'));
 		}
+	}
+
+	/**
+	 * Plain sick leave, when employees may report their own (§5.6).
+	 */
+	private function isSelfReportableSick(LeaveType $type): bool {
+		return $type->getKey() === LeaveType::SICK_KEY && $this->config->canEmployeesReportSick();
 	}
 
 	/**

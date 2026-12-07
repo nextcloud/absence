@@ -37,6 +37,8 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_CALDAV_PERSONAL = 'caldav_personal';
 	public const KEY_CALDAV_SHARED = 'caldav_shared';
 	public const KEY_COLLEAGUES_SEE_SICK = 'colleagues_see_sick_leave';
+	public const KEY_SICK_SELF_REPORT = 'sick_self_report';
+	public const KEY_SICK_REPORT_DAYS_BACK = 'sick_report_days_back';
 	public const KEY_HOLIDAYS_EVERYONE = 'holidays_everyone_edits';
 	public const KEY_HANDBOOK_URL = 'handbook_url';
 	public const KEY_HR_HANDBOOK_URL = 'hr_handbook_url';
@@ -101,6 +103,10 @@ class ConfigLexicon implements ILexicon {
 				'Link to the handbook for HR; empty hides it', lazy: true),
 			new Entry(self::KEY_COLLEAGUES_SEE_SICK, ValueType::BOOL, true,
 				'Colleagues and other apps may see sick leave as "Sick", unless the person hides theirs; off shows it as "Absent" for everyone', lazy: true),
+			new Entry(self::KEY_SICK_SELF_REPORT, ValueType::BOOL, false,
+				'Employees may report their own sick leave: it is booked at once, without approval, and their manager and HR are told', lazy: true),
+			new Entry(self::KEY_SICK_REPORT_DAYS_BACK, ValueType::INT, 2,
+				'How many days back employees may report their own sick leave; older days are recorded by HR', lazy: true),
 			new Entry(self::KEY_MAIL_QUOTE_TEXT, ValueType::BOOL, true,
 				'Quote reasons, decision comments and comments in emails; off sends the summary and the link to the request only', lazy: true),
 			new Entry(self::KEY_LEAVE_RETENTION, ValueType::INT, 0,
