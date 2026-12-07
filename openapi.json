@@ -1790,7 +1790,8 @@
                     "hrOnly",
                     "enabled",
                     "sortOrder",
-                    "parentKey"
+                    "parentKey",
+                    "description"
                 ],
                 "properties": {
                     "id": {
@@ -1837,6 +1838,9 @@
                     "parentKey": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "description": {
+                        "type": "string"
                     }
                 }
             },
@@ -15635,6 +15639,11 @@
                                         "format": "int64",
                                         "default": 0,
                                         "description": "Where it is listed"
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "default": "",
+                                        "description": "When to pick it, shown to people choosing a type; empty for none"
                                     }
                                 }
                             }
@@ -15984,6 +15993,12 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "Where it is listed"
+                                    },
+                                    "description": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "When to pick it, shown to people choosing a type; empty for none"
                                     }
                                 }
                             }

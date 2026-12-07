@@ -36,6 +36,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setEnabled(bool $enabled)
  * @method int getSortOrder()
  * @method void setSortOrder(int $sortOrder)
+ * @method ?string getDescription()
+ * @method void setDescription(?string $description)
  *
  * @psalm-import-type AbsenceLeaveType from ResponseDefinitions
  */
@@ -79,6 +81,8 @@ class LeaveType extends Entity implements \JsonSerializable {
 	protected bool $hrOnly = false;
 	protected bool $enabled = true;
 	protected int $sortOrder = 0;
+	/** A line HR writes to tell people when to pick this type; null for none. */
+	protected ?string $description = null;
 
 	public function __construct() {
 		$this->addType('countsAgainstBalance', 'boolean');
@@ -111,6 +115,7 @@ class LeaveType extends Entity implements \JsonSerializable {
 			'enabled' => $this->enabled,
 			'sortOrder' => $this->sortOrder,
 			'parentKey' => $this->getParentKey(),
+			'description' => (string)$this->description,
 		];
 	}
 

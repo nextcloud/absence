@@ -24,6 +24,7 @@ function type(id: number, enabled: boolean): LeaveType {
 		enabled,
 		sortOrder: id,
 		parentKey: null,
+		description: '',
 	}
 }
 const annual = type(1, true)

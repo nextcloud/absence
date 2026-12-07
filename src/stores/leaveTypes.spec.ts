@@ -33,6 +33,7 @@ function leaveType(values: Partial<LeaveType>): LeaveType {
 		enabled: true,
 		sortOrder: 0,
 		parentKey: null,
+		description: '',
 		...values,
 	}
 }

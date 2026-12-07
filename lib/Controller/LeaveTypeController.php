@@ -37,6 +37,7 @@ class LeaveTypeController extends OCSController {
 	private const MAX_KEY_LENGTH = 32;
 	private const MAX_LABEL_LENGTH = 128;
 	private const MAX_ICON_LENGTH = 16;
+	private const MAX_DESCRIPTION_LENGTH = 500;
 
 	public function __construct(
 		string $appName,
@@ -93,6 +94,7 @@ class LeaveTypeController extends OCSController {
 	 * @param bool $employeeRequestable Whether employees ask for it themselves, rather than HR recording it
 	 * @param bool $hrOnly Whether the type is confidential, only visible to HR
 	 * @param int $sortOrder Where it is listed
+	 * @param string $description When to pick it, shown to people choosing a type; empty for none
 	 * @return DataResponse<Http::STATUS_OK, AbsenceLeaveType, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The leave type as stored
@@ -105,13 +107,14 @@ class LeaveTypeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function create(string $key, string $label, string $color = '#0082c9', string $icon = '🌴', bool $countsAgainstBalance = false, bool $requiresApproval = true, bool $requiresNote = false, bool $requiresReplacement = false, bool $employeeRequestable = true, bool $hrOnly = false, int $sortOrder = 0): DataResponse {
-		return $this->handle(function () use ($key, $label, $color, $icon, $countsAgainstBalance, $requiresApproval, $requiresNote, $requiresReplacement, $employeeRequestable, $hrOnly, $sortOrder) {
+	public function create(string $key, string $label, string $color = '#0082c9', string $icon = '🌴', bool $countsAgainstBalance = false, bool $requiresApproval = true, bool $requiresNote = false, bool $requiresReplacement = false, bool $employeeRequestable = true, bool $hrOnly = false, int $sortOrder = 0, string $description = ''): DataResponse {
+		return $this->handle(function () use ($key, $label, $color, $icon, $countsAgainstBalance, $requiresApproval, $requiresNote, $requiresReplacement, $employeeRequestable, $hrOnly, $sortOrder, $description) {
 			$this->permission->assertHr((string)$this->userId);
 			$this->assertValidColor($color);
 			$this->assertValidText('key', $key, self::MAX_KEY_LENGTH, required: true);
 			$this->assertValidText('label', $label, self::MAX_LABEL_LENGTH, required: true);
 			$this->assertValidText('icon', $icon, self::MAX_ICON_LENGTH, required: false);
+			$this->assertValidText('description', $description, self::MAX_DESCRIPTION_LENGTH, required: false);
 			// The key is unique in the schema; check first so a duplicate is a clean
 			// 422 instead of a database exception surfacing as a 500.
 			foreach ($this->mapper->findAll() as $existing) {
@@ -132,6 +135,7 @@ class LeaveTypeController extends OCSController {
 			$type->setHrOnly($hrOnly);
 			$type->setEnabled(true);
 			$type->setSortOrder($sortOrder);
+			$type->setDescription(self::storedDescription($description));
 			$this->assertConfidentialIsHrRecorded($type);
 			$type = $this->mapper->insert($type);
 			$this->logger->info('Absence action: leave_type_created', ['app' => 'absence', 'action' => 'leave_type_created', 'actor' => $this->userId, 'typeId' => $type->getId(), 'key' => $type->getKey()]);
@@ -157,6 +161,7 @@ class LeaveTypeController extends OCSController {
 	 * @param ?bool $hrOnly Whether the type is confidential, only visible to HR
 	 * @param ?bool $enabled Whether it can be chosen
 	 * @param ?int $sortOrder Where it is listed
+	 * @param ?string $description When to pick it, shown to people choosing a type; empty for none
 	 * @return DataResponse<Http::STATUS_OK, AbsenceLeaveType, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The leave type as stored
@@ -169,8 +174,8 @@ class LeaveTypeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function update(int $id, ?string $label = null, ?string $color = null, ?string $icon = null, ?bool $countsAgainstBalance = null, ?bool $requiresApproval = null, ?bool $requiresNote = null, ?bool $requiresReplacement = null, ?bool $employeeRequestable = null, ?bool $hrOnly = null, ?bool $enabled = null, ?int $sortOrder = null): DataResponse {
-		return $this->handle(function () use ($id, $label, $color, $icon, $countsAgainstBalance, $requiresApproval, $requiresNote, $requiresReplacement, $employeeRequestable, $hrOnly, $enabled, $sortOrder) {
+	public function update(int $id, ?string $label = null, ?string $color = null, ?string $icon = null, ?bool $countsAgainstBalance = null, ?bool $requiresApproval = null, ?bool $requiresNote = null, ?bool $requiresReplacement = null, ?bool $employeeRequestable = null, ?bool $hrOnly = null, ?bool $enabled = null, ?int $sortOrder = null, ?string $description = null): DataResponse {
+		return $this->handle(function () use ($id, $label, $color, $icon, $countsAgainstBalance, $requiresApproval, $requiresNote, $requiresReplacement, $employeeRequestable, $hrOnly, $enabled, $sortOrder, $description) {
 			$this->permission->assertHr((string)$this->userId);
 			try {
 				$type = $this->mapper->find($id);
@@ -214,6 +219,10 @@ class LeaveTypeController extends OCSController {
 			if ($sortOrder !== null) {
 				$type->setSortOrder($sortOrder);
 			}
+			if ($description !== null) {
+				$this->assertValidText('description', $description, self::MAX_DESCRIPTION_LENGTH, required: false);
+				$type->setDescription(self::storedDescription($description));
+			}
 			$type = $this->mapper->update($type);
 			$this->logger->info('Absence action: leave_type_updated', ['app' => 'absence', 'action' => 'leave_type_updated', 'actor' => $this->userId, 'typeId' => $type->getId(), 'key' => $type->getKey(), 'enabled' => $type->getEnabled()]);
 			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent('Absence leave type %s updated by %s', [(string)$type->getId(), (string)$this->userId]));
@@ -254,6 +263,12 @@ class LeaveTypeController extends OCSController {
 	 *
 	 * @throws ValidationException
 	 */
+	/** Null rather than '', which Oracle stores as NULL anyway */
+	private static function storedDescription(string $description): ?string {
+		$description = trim($description);
+		return $description === '' ? null : $description;
+	}
+
 	private function assertValidText(string $field, string $value, int $maxLength, bool $required): void {
 		if ($required && trim($value) === '') {
 			throw new ValidationException($this->l->t('The %s cannot be empty.', [$field]));

@@ -73,6 +73,30 @@ class LeaveTypeControllerTest extends TestCase {
 		self::assertSame('annual', $response->getData()['key']);
 	}
 
+	public function testADescriptionIsTrimmedAndAnEmptyOneStoredAsNone(): void {
+		$type = new LeaveType();
+		$type->setId(3);
+		$type->setKey('child_sick');
+		$type->setDescription('Old text');
+		$this->mapper->method('find')->willReturn($type);
+		$this->mapper->method('update')->willReturnArgument(0);
+
+		$response = $this->controller->update(3, description: "  Stay home with a sick child.  \n");
+		self::assertSame('Stay home with a sick child.', $response->getData()['description']);
+
+		$this->controller->update(3, description: '   ');
+		self::assertNull($type->getDescription());
+		self::assertSame('', $type->jsonSerialize()['description']);
+	}
+
+	public function testAnOverlongDescriptionIsRefused(): void {
+		$this->mapper->expects(self::never())->method('insert');
+
+		$response = $this->controller->create('training', 'Training', description: str_repeat('a', 501));
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+	}
+
 	public function testANewLeaveTypeGoesToTheAuditLog(): void {
 		$this->mapper->method('insert')->willReturnCallback(static function (LeaveType $t): LeaveType {
 			$t->setId(4);
