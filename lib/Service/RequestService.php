@@ -1744,10 +1744,11 @@ class RequestService {
 	}
 
 	/**
-	 * Plain sick leave, when employees may report their own (§5.6).
+	 * Sick leave or one of its categories the person may see, when employees may
+	 * report their own (§5.6).
 	 */
 	private function isSelfReportableSick(LeaveType $type): bool {
-		return $type->getKey() === LeaveType::SICK_KEY && $this->config->canEmployeesReportSick();
+		return ($type->getKey() === LeaveType::SICK_KEY || $type->isSickCategory()) && $this->config->canEmployeesReportSick();
 	}
 
 	/**

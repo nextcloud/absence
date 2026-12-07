@@ -707,8 +707,8 @@ employees — sick leave is the canonical example (`employee_requestable = false
 - **Employees never request it.** They notify HR through their normal channel
   (out of band); the type does not appear in the employee's "New request" type picker.
 - **Unless they may report their own sick leave.** With the HR setting
-  `sick_self_report` on (off by default), an employee may create plain sick leave
-  (`key = 'sick'`) for themselves. It is booked straight to `APPROVED` with
+  `sick_self_report` on (off by default), an employee may create sick leave
+  (`key = 'sick'`) or one of its categories that is not `hr_only` (§5.7) for themselves. It is booked straight to `APPROVED` with
   `decided_by` = the employee, like any non-requestable type. It may start up to
   `sick_report_days_back` days before today (2 by default; 0 = today and later),
   older days stay with HR. The employee's line manager and every HR member except
@@ -765,10 +765,16 @@ employees — sick leave is the canonical example (`employee_requestable = false
 ### 5.7 Confidential leave types (HR-only visibility)
 
 Some absence categories are nobody's business but HR's: **maternity leave**,
-**parental leave**, **caregiver leave**, **child sick leave**, a **medical work
-prohibition** (Beschäftigungsverbot) and a **doctor's note** are seeded (§3.2), all flagged `hr_only`. HR can add, rename or disable such
+**parental leave** and **caregiver leave** are seeded (§3.2), flagged `hr_only`. HR can add, rename or disable such
 types like any other; the API refuses an `hr_only` type that is self-requestable
 (the invariant is what makes the visibility rules below coherent).
+
+The categories of sick leave, **child sick leave**, a **medical work prohibition**
+(Beschäftigungsverbot) and a **doctor's note**, are seeded too, nested under sick
+leave but not `hr_only`: the person, their line manager and HR see the category,
+colleagues see "Absent" (§8), and the person may report them like sick leave
+(§5.6). They used to be `hr_only`; what was written while they were
+stays with HR. HR can flag one `hr_only` again, and it follows the rules below.
 
 Rules, enforced server-side at every surface:
 
