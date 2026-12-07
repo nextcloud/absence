@@ -54,7 +54,7 @@ class LeaveTypeTest extends TestCase {
 			// only confidential types are categories, and a parent never nests
 			'maternity leave made public' => ['maternity', false, null],
 			// the categories of sick leave stay under it when the person may see them
-			'child sick leave, not confidential' => ['child_sick', false, 'sick'],
+			'child sick leave, not HR-only' => ['child_sick', false, 'sick'],
 			'sick leave' => ['sick', false, null],
 			'confidential sick leave' => ['sick', true, null],
 			'confidential family leave' => ['family', true, null],

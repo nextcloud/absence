@@ -20,7 +20,7 @@
 							<span aria-hidden="true">{{ type.icon }}</span>
 							{{ type.label }}
 							<span v-if="!type.enabled" class="types__muted">{{ t('absence', '(disabled)') }}</span>
-							<span v-if="type.hrOnly" class="types__muted">{{ t('absence', '(confidential)') }}</span>
+							<span v-if="type.hrOnly" class="types__muted">{{ t('absence', '(HR only)') }}</span>
 						</NcButton>
 					</li>
 				</ul>
@@ -127,7 +127,7 @@ const flags: Flag[] = [
 	{ key: 'requiresNote', label: t('absence', 'Needs a note') },
 	{ key: 'requiresReplacement', label: t('absence', 'Needs a replacement') },
 	{ key: 'employeeRequestable', label: t('absence', 'Employees can request it (otherwise HR records it)') },
-	{ key: 'hrOnly', label: t('absence', 'Confidential: only HR sees the type') },
+	{ key: 'hrOnly', label: t('absence', 'HR only: not even the person or their manager sees the type') },
 ]
 
 const types = computed(() => [...leaveTypesStore.leaveTypes].sort((a, b) => a.sortOrder - b.sortOrder))

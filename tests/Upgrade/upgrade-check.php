@@ -531,7 +531,7 @@ function verify(IDBConnection $db, array $before): int {
 	$after['leaveTypes'] = array_values(array_filter($after['leaveTypes'] ?? [], static fn (array $type): bool => !in_array($type['key'], $added, true)));
 
 	// The seeded name of the annual type is now "Vacation"; a name HR chose stays.
-	// The categories of sick leave stop being confidential (Version1032).
+	// The categories of sick leave are no longer HR-only (Version1032).
 	$before['kept']['leaveTypes'] = array_map(
 		static function (array $type): array {
 			if ($type['key'] === 'annual' && $type['label'] === 'Annual leave') {

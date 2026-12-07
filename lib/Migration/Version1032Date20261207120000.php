@@ -15,9 +15,10 @@ use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
 /**
- * The seeded categories of sick leave stop being confidential (§5.7): the person
- * and their manager see them, colleagues still see "Absent". What was written
- * while they were confidential stays with HR. HR can make one confidential again.
+ * The seeded categories of sick leave stay confidential but are no longer HR's
+ * alone (§5.7): the person and their manager see them too, nobody else does,
+ * colleagues and other managers still see "Absent". What was written while they
+ * were HR-only stays with HR. HR can make one HR-only again.
  */
 class Version1032Date20261207120000 extends SimpleMigrationStep {
 	private const SICK_CATEGORIES = ['child_sick', 'doctors_note', 'work_prohibition'];

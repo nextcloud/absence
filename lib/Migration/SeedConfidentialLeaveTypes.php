@@ -29,7 +29,7 @@ class SeedConfidentialLeaveTypes implements IRepairStep {
 	private const TYPES = [
 		['key' => LeaveType::FAMILY_KEY, 'label' => 'Family leave', 'color' => '#a3367a', 'icon' => '👪', 'hrOnly' => false],
 		['key' => 'maternity', 'label' => 'Maternity leave', 'color' => '#8e44ad', 'icon' => '🤱', 'hrOnly' => true],
-		// The categories of sick leave are the person's and their manager's to see too, colleagues see "Absent"
+		// The categories of sick leave are confidential too, but the person and their manager see them besides HR
 		['key' => 'work_prohibition', 'label' => 'Medical work prohibition', 'color' => '#a04545', 'icon' => '⚕️', 'hrOnly' => false],
 		['key' => 'doctors_note', 'label' => "Doctor's note", 'color' => '#2e7da6', 'icon' => '🩺', 'hrOnly' => false],
 		['key' => 'parental', 'label' => 'Parental leave', 'color' => '#0e7d6e', 'icon' => '🍼', 'hrOnly' => true],

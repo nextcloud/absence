@@ -39,7 +39,8 @@ class SeedConfidentialLeaveTypesTest extends TestCase {
 		));
 		foreach ($inserted as $type) {
 			// Family leave is the parent, shown like sick leave, and what is nested
-			// under it is confidential; the categories of sick leave are not.
+			// under it is HR-only; the categories of sick leave are seen by the
+			// person and their manager too.
 			self::assertSame(in_array($type->getKey(), ['maternity', 'parental', 'caregiver'], true), $type->getHrOnly());
 			self::assertFalse($type->getEmployeeRequestable());
 			self::assertFalse($type->getRequiresApproval());

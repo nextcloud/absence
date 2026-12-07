@@ -771,10 +771,11 @@ types like any other; the API refuses an `hr_only` type that is self-requestable
 
 The categories of sick leave, **child sick leave**, a **medical work prohibition**
 (Beschäftigungsverbot) and a **doctor's note**, are seeded too, nested under sick
-leave but not `hr_only`: the person, their line manager and HR see the category,
-colleagues see "Absent" (§8), and the person may report them like sick leave
-(§5.6). They used to be `hr_only`; what was written while they were
-stays with HR. HR can flag one `hr_only` again, and it follows the rules below.
+leave, and confidential at a second level: not `hr_only`, so the person and their
+line manager see the category besides HR, and nobody else does (colleagues and
+other managers see "Absent", §8). The person may report them like sick leave
+(§5.6). They used to be `hr_only`; what was written while they were stays with
+HR. HR can flag one `hr_only` again, and it follows the rules below.
 
 Rules, enforced server-side at every surface:
 

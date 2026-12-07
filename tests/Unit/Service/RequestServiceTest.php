@@ -2180,11 +2180,11 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(LeaveRequest::STATUS_APPROVED, $request->getStatus());
 	}
 
-	public function testAConfidentialCategoryStaysWithHr(): void {
-		$confidential = $this->type(4, false);
-		$confidential->setKey('child_sick');
-		$confidential->setHrOnly(true);
-		$this->leaveTypeMapper->method('find')->willReturn($confidential);
+	public function testAnHrOnlyCategoryStaysWithHr(): void {
+		$hrOnly = $this->type(4, false);
+		$hrOnly->setKey('child_sick');
+		$hrOnly->setHrOnly(true);
+		$this->leaveTypeMapper->method('find')->willReturn($hrOnly);
 		$this->config->method('canEmployeesReportSick')->willReturn(true);
 		$this->requestMapper->expects(self::never())->method('insert');
 		$this->rebuildService();
