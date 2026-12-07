@@ -273,7 +273,7 @@ class ManagerChangeTest extends TestCase {
 			$this->directory(), Server::get(AttachmentService::class), Server::get(IUserManager::class),
 			Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(IDBConnection::class),
 			Server::get(ILockingProvider::class), Server::get(AbsenceProvider::class), Server::get(IEventDispatcher::class),
-			Server::get(ReplacementService::class));
+			Server::get(ReplacementService::class), Server::get(ConfigService::class));
 	}
 
 	/**
