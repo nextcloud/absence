@@ -152,6 +152,23 @@ class ReplacementService {
 	}
 
 	/**
+	 * The replacements that cover days from $first to $last, trimmed to them: for
+	 * what is left of a leave once sick leave took some of its days (§5.6).
+	 *
+	 * @param list<Replacement> $replacements in the order they cover
+	 * @return list<Replacement> new rows, for {@see save()}
+	 */
+	public static function within(array $replacements, string $first, string $last): array {
+		$kept = [];
+		foreach ($replacements as $replacement) {
+			if ($replacement->getLastDay() >= $first && $replacement->getFirstDay() <= $last) {
+				$kept[] = Replacement::covering($replacement->getReplacementUid(), max($replacement->getFirstDay(), $first), min($replacement->getLastDay(), $last));
+			}
+		}
+		return $kept;
+	}
+
+	/**
 	 * The one covering on a day: the first before the leave starts, the last after it.
 	 *
 	 * @param list<Replacement> $replacements in the order they cover
