@@ -69,7 +69,7 @@
 					size="small"
 					:pressed="filter === option.id"
 					@update:pressed="filter = option.id">
-					{{ option.label }}
+					{{ option.label }} · {{ formatNumber(option.count) }}
 				</NcButton>
 			</div>
 		</div>
@@ -247,6 +247,7 @@
 
 <script setup lang="ts">
 import type { BalanceRow, EmployeeRow } from '../../types/index.ts'
+import type { EmployeeFilterId } from '../../utils/employeeFilters.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -277,18 +278,18 @@ import { useSessionStore } from '../../stores/session.ts'
 import { canEditEntitlementOf } from '../../utils/access.ts'
 import { balanceTone } from '../../utils/balance.ts'
 import { formatDate } from '../../utils/dates.ts'
+import { employeeFilters } from '../../utils/employeeFilters.ts'
 import { serverMessage } from '../../utils/errors.ts'
 import { latestOnly } from '../../utils/latest.ts'
 import { formatNumber } from '../../utils/locale.ts'
 import { regionFlag } from '../../utils/regions.ts'
 import { formatWeekdays } from '../../utils/weekdays.ts'
 
-type FilterId = 'all' | 'missing' | 'partTime' | 'startsOrLeaves' | 'disabled'
-
 /** A chip of the filter row */
 interface FilterOption {
-	id: FilterId
+	id: EmployeeFilterId
 	label: string
+	count: number
 }
 
 /** The balance row whose entitlement is being edited, and whose it is */
@@ -302,15 +303,6 @@ const FIRST_PAGE = 200
 /** Rows "Load more" adds */
 const PAGE = 50
 
-// Disabled accounts only show under their own filter: they are former employees, mostly
-const matches: Record<FilterId, (row: EmployeeRow) => boolean> = {
-	all: (row) => !row.disabled,
-	missing: (row) => !row.disabled && row.missing.length > 0,
-	partTime: (row) => !row.disabled && row.partTime,
-	startsOrLeaves: (row) => !row.disabled && row.startsOrLeaves,
-	disabled: (row) => row.disabled,
-}
-
 const currentYear = new Date().getFullYear()
 
 const loading = ref(true)
@@ -318,7 +310,7 @@ const rows = shallowRef<EmployeeRow[]>([])
 const employeesGroupName = ref('')
 const contacts = ref(false)
 const search = ref('')
-const filter = ref<FilterId>('all')
+const filter = ref<EmployeeFilterId>('all')
 const limit = ref(FIRST_PAGE)
 const year = ref(currentYear)
 const years = [currentYear - 1, currentYear, currentYear + 1]
@@ -333,19 +325,21 @@ const startReload = latestOnly()
 const withoutRegion = computed(() => rows.value.filter((row) => row.missing.includes('region')).length)
 
 const filters = computed<FilterOption[]>(() => {
-	const count = (test: (row: EmployeeRow) => boolean) => rows.value.filter(test).length
+	const chip = (id: EmployeeFilterId, label: string) => ({ id, label, count: rows.value.filter(employeeFilters[id]).length })
+	const disabled = chip('disabled', t('absence', 'Account disabled'))
 	return [
-		{ id: 'all', label: n('absence', 'All {count}', 'All {count}', count(matches.all), { count: count(matches.all) }) },
-		{ id: 'missing', label: `⚠️ ${n('absence', 'Missing data {count}', 'Missing data {count}', count(matches.missing), { count: count(matches.missing) })}` },
-		{ id: 'partTime', label: n('absence', 'Part-time {count}', 'Part-time {count}', count(matches.partTime), { count: count(matches.partTime) }) },
-		{ id: 'startsOrLeaves', label: n('absence', 'Starts or leaves in {year} {count}', 'Starts or leaves in {year} {count}', count(matches.startsOrLeaves), { year: year.value, count: count(matches.startsOrLeaves) }) },
-		...(count(matches.disabled) > 0 ? [{ id: 'disabled' as const, label: n('absence', 'Account disabled {count}', 'Account disabled {count}', count(matches.disabled), { count: count(matches.disabled) }) }] : []),
+		chip('all', t('absence', 'All')),
+		chip('missing', `⚠️ ${t('absence', 'Missing data')}`),
+		chip('missingContract', `⚠️ ${t('absence', 'Missing contract data')}`),
+		chip('partTime', t('absence', 'Part-time')),
+		chip('startsOrLeaves', t('absence', 'Starts or leaves in {year}', { year: year.value })),
+		...(disabled.count > 0 ? [disabled] : []),
 	]
 })
 
 const filtered = computed(() => {
 	const q = search.value.trim().toLowerCase()
-	return rows.value.filter((row) => matches[filter.value](row)
+	return rows.value.filter((row) => employeeFilters[filter.value](row)
 		&& (!q || row.displayName.toLowerCase().includes(q) || row.uid.toLowerCase().includes(q)))
 })
 
