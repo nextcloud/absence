@@ -7,6 +7,30 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-beta.12 – 2026-12-07
+
+> [!IMPORTANT]
+> Colleagues and other apps now only see "Vacation", "Sick" or "Absent" for
+> somebody's leave; the person, their manager and HR still see the real type.
+> The admin setting that revealed every leave type is replaced by "Colleagues
+> may see sick leave", and the seeded "Annual leave" type is renamed "Vacation"
+> unless HR renamed it already.
+
+### Added
+* feat(team): list the whole team on the timeline by @skjnldsv in [#330](https://github.com/nextcloud/absence/pull/330)
+* feat(employees): filter people with missing contract data by @skjnldsv in [#335](https://github.com/nextcloud/absence/pull/335)
+
+### Changed
+* feat(visibility): colleagues see "Vacation", "Sick" or "Absent" by @skjnldsv in [#331](https://github.com/nextcloud/absence/pull/331)
+
+### Fixed
+* fix(contract): no stray padding before the change date, weekdays on one line by @skjnldsv in [#336](https://github.com/nextcloud/absence/pull/336)
+* fix(team): centre the icon of a one-day leave by @skjnldsv in [#337](https://github.com/nextcloud/absence/pull/337)
+
+### Other
+* refactor: clean up dead code and duplication, audit the tests by @skjnldsv in [#332](https://github.com/nextcloud/absence/pull/332)
+* Fix npm audit
+
 ## 1.0.0-beta.11 – 2026-12-04
 
 > [!IMPORTANT]
