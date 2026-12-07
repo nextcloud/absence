@@ -30,6 +30,7 @@ return [
 		['name' => 'sick#back', 'url' => '/api/v1/requests/{id}/back', 'verb' => 'POST'],
 		['name' => 'sick#extend', 'url' => '/api/v1/requests/{id}/extend', 'verb' => 'POST'],
 		['name' => 'sick#confirm', 'url' => '/api/v1/requests/{id}/confirm', 'verb' => 'POST'],
+		['name' => 'sick#today', 'url' => '/api/v1/sick/today', 'verb' => 'GET'],
 
 		// Attachments (doctor's notes etc., §3.8): HR and the employee only
 		['name' => 'attachment#index', 'url' => '/api/v1/requests/{id}/attachments', 'verb' => 'GET'],

@@ -15,6 +15,7 @@
 				{{ t('absence', 'Record sick leave') }}
 			</NcButton>
 		</header>
+		<SickTodayList v-if="sickReports.length" />
 		<TeamTimeline scope="team" />
 
 		<!-- The number a manager needs while deciding: how many days each report
@@ -87,6 +88,7 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import Thermometer from 'vue-material-design-icons/Thermometer.vue'
 import EmployeeName from '../components/EmployeeName.vue'
+import SickTodayList from '../components/SickTodayList.vue'
 import TeamTimeline from '../components/TeamTimeline.vue'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
