@@ -177,6 +177,11 @@ class ConfigService {
 		return max(0, min(self::MAX_PERIOD_DAYS, $this->appConfig->getValueInt(self::APP_ID, ConfigLexicon::KEY_SICK_REPORT_DAYS_BACK)));
 	}
 
+	/** Weeks of sick leave within 12 months after which HR and the manager are told, 0 for never (§5.6). */
+	public function getSickAlertWeeks(): int {
+		return max(0, min(52, $this->appConfig->getValueInt(self::APP_ID, ConfigLexicon::KEY_SICK_ALERT_WEEKS)));
+	}
+
 	/** Every how many days the manager and HR confirm that open-ended sick leave goes on, 0 for never (§5.6). */
 	public function getSickConfirmDays(): int {
 		return max(0, min(self::MAX_PERIOD_DAYS, $this->appConfig->getValueInt(self::APP_ID, ConfigLexicon::KEY_SICK_CONFIRM_DAYS)));
@@ -273,6 +278,7 @@ class ConfigService {
 			ConfigLexicon::KEY_SICK_SELF_REPORT => $this->canEmployeesReportSick(),
 			ConfigLexicon::KEY_SICK_REPORT_DAYS_BACK => $this->getSickReportDaysBack(),
 			ConfigLexicon::KEY_SICK_CONFIRM_DAYS => $this->getSickConfirmDays(),
+			ConfigLexicon::KEY_SICK_ALERT_WEEKS => $this->getSickAlertWeeks(),
 			ConfigLexicon::KEY_MAIL_QUOTE_TEXT => $this->isMailQuoteTextEnabled(),
 			ConfigLexicon::KEY_HANDBOOK_URL => $this->getHandbookUrl(),
 			ConfigLexicon::KEY_HR_HANDBOOK_URL => $this->getHrHandbookUrl(),
@@ -400,6 +406,7 @@ class ConfigService {
 			case ConfigLexicon::KEY_NOTICE_PERIOD:
 			case ConfigLexicon::KEY_SICK_REPORT_DAYS_BACK:
 			case ConfigLexicon::KEY_SICK_CONFIRM_DAYS:
+			case ConfigLexicon::KEY_SICK_ALERT_WEEKS:
 			case ConfigLexicon::KEY_LEAVE_RETENTION:
 			case ConfigLexicon::KEY_FORMER_EMPLOYEE_RETENTION:
 				$int = filter_var($value, FILTER_VALIDATE_INT);

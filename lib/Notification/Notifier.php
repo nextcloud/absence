@@ -125,6 +125,10 @@ class Notifier implements INotifier {
 				$l->t('%s is expected back today', [$employee]),
 				$l->t('Still off? Extend their sick leave after you hear from them.'),
 			],
+			NotificationService::SUBJECT_SICK_LONG => [
+				$l->t('Long sick leave: %s', [$employee]),
+				$l->t('Their sick leave within the last 12 months passed the limit HR set. A return-to-work talk may be due.'),
+			],
 			NotificationService::SUBJECT_SICK_STILL_OPEN => [
 				$l->t('Is %s still on sick leave?', [$employee]),
 				$l->t('Their sick leave has no end date. Confirm it goes on, or say they are back.'),
