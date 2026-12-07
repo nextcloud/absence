@@ -3405,7 +3405,8 @@
                         "type": "boolean"
                     },
                     "hasNote": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     }
                 }
             },

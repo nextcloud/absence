@@ -229,7 +229,7 @@ namespace OCA\Absence;
  *     startDate: string,
  *     endDate: string,
  *     openEnded: bool,
- *     hasNote: bool,
+ *     hasNote: ?bool,
  * }
  *
  * @psalm-type AbsenceUserRef = array{uid: string, displayName: string}
