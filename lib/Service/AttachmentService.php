@@ -12,6 +12,7 @@ use OCA\Absence\Db\Attachment;
 use OCA\Absence\Db\AttachmentMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
@@ -31,17 +32,18 @@ use Psr\Log\LoggerInterface;
  * The bytes live in the app's own appdata storage, never in anybody's Files:
  * a document in a user's home could be renamed, shared or deleted underneath
  * the record, and its visibility could not be governed by this app. Here the
- * API is the only door, and it opens for exactly two parties:
+ * API is the only door, and it opens for:
  *
  *  - **HR** always;
  *  - **the employee** on their own request — unless the request is of a
  *    confidential type (§5.7), which is withheld from them like everything
- *    else about it.
+ *    else about it;
+ *  - **the current line manager** on the sick leave of their own reports
+ *    (§5.6), the doctor's note being what they follow it up with; never on
+ *    other leave, nor on a confidential category.
  *
- * The line manager deliberately has no access: they see the reason, but a
- * medical document is a step further than a sentence the employee chose to
- * write. Attachments never appear in the request history either — the
- * timeline is manager-visible, and "a file was added" already says too much.
+ * Attachments never appear in the request history: the timeline is seen more
+ * widely, and "a file was added" already says too much.
  *
  * Server-side encryption never covers appdata, so the bytes are encrypted
  * here with {@see ICrypto}, keyed on the instance secret, and stored as
@@ -67,6 +69,8 @@ class AttachmentService {
 		private LoggerInterface $logger,
 		private IEventDispatcher $dispatcher,
 		private ICrypto $crypto,
+		private ManagerResolver $managers,
+		private LeaveTypeMapper $types,
 	) {
 	}
 
@@ -96,9 +100,21 @@ class AttachmentService {
 		// leave, which is exactly where a doctor's note belongs — but not to
 		// confidential requests (they cannot see what is on them) and not to
 		// closed ones (a rejected request needs no paperwork).
-		return $actorUid === $request->getEmployeeUid()
+		return ($actorUid === $request->getEmployeeUid() || $this->isManagerOfSickLeave($actorUid, $request))
 			&& !$this->permission->isHrOnlyRequest($request)
 			&& !in_array($request->getStatus(), LeaveRequest::TERMINAL_STATUSES, true);
+	}
+
+	/** Whether the actor is the current line manager of the person on this sick leave (§5.6) */
+	private function isManagerOfSickLeave(string $actorUid, LeaveRequest $request): bool {
+		if ($this->managers->getManagerUid($request->getEmployeeUid()) !== $actorUid) {
+			return false;
+		}
+		try {
+			return RequestService::isSickLeave($this->types->find($request->getTypeId()));
+		} catch (DoesNotExistException) {
+			return false;
+		}
 	}
 
 	/**
@@ -289,15 +305,16 @@ class AttachmentService {
 	}
 
 	/**
-	 * Who may see the files: HR, and the employee on their own non-confidential
-	 * request. Deliberately narrower than canView() — the manager reads the
-	 * request, not the medical documents on it.
+	 * Who may see the files: HR, the employee on their own non-confidential
+	 * request, and the line manager on the sick leave of their reports.
+	 * Narrower than canView(): the manager reads any request of their team,
+	 * but the documents only on sick leave.
 	 */
 	public function canSee(string $actorUid, LeaveRequest $request): bool {
 		if ($this->permission->isHr($actorUid)) {
 			return true;
 		}
-		return $actorUid === $request->getEmployeeUid()
+		return ($actorUid === $request->getEmployeeUid() || $this->isManagerOfSickLeave($actorUid, $request))
 			&& !$this->permission->isHrOnlyRequest($request);
 	}
 

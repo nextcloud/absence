@@ -8,6 +8,12 @@
 			<h2 class="page__title">
 				{{ t('absence', 'Team') }}
 			</h2>
+			<NcButton v-if="sickReports.length" class="team-record" @click="openSickRecord?.()">
+				<template #icon>
+					<Thermometer :size="20" />
+				</template>
+				{{ t('absence', 'Record sick leave') }}
+			</NcButton>
 		</header>
 		<TeamTimeline scope="team" />
 
@@ -76,12 +82,19 @@ import type { EmployeeBalanceRow } from '../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
-import { onMounted, shallowRef } from 'vue'
+import { computed, inject, onMounted, shallowRef } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import Thermometer from 'vue-material-design-icons/Thermometer.vue'
 import EmployeeName from '../components/EmployeeName.vue'
 import TeamTimeline from '../components/TeamTimeline.vue'
 import api from '../services/api.ts'
+import { useSessionStore } from '../stores/session.ts'
+import { openSickRecordKey } from '../utils/injectionKeys.ts'
 import { formatNumber } from '../utils/locale.ts'
+
+const openSickRecord = inject(openSickRecordKey, undefined)
+const sickReports = computed(() => useSessionStore().session.sickReports ?? [])
 
 const year = new Date().getFullYear()
 const balances = shallowRef<EmployeeBalanceRow[]>([])
@@ -116,6 +129,10 @@ function availableClass(row: EmployeeBalanceRow): string {
 </script>
 
 <style scoped lang="scss">
+.team-record {
+	margin-inline-start: auto;
+}
+
 .team-balances {
 	margin-top: 24px;
 

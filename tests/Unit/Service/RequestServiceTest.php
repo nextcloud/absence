@@ -41,6 +41,7 @@ use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
 use OCA\Absence\Service\ReplacementService;
 use OCA\Absence\Service\RequestService;
+use OCA\Absence\Service\WorkingDayCounter;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCA\Absence\Tests\Unit\TraceArgumentsTrait;
@@ -94,6 +95,7 @@ class RequestServiceTest extends TestCase {
 
 	/** @var list<string> accounts disabled in a test */
 	private array $disabledUids = [];
+	private WorkingDayCounter&MockObject $workingDayCounter;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -134,6 +136,7 @@ class RequestServiceTest extends TestCase {
 		$this->userManager->method('getDisplayName')->willReturnCallback(fn (string $uid): ?string => $this->userManager->get($uid)?->getDisplayName());
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->workingDayCounter = $this->createMock(WorkingDayCounter::class);
 		$this->rebuildService();
 	}
 
@@ -173,6 +176,7 @@ class RequestServiceTest extends TestCase {
 			$this->eventDispatcher,
 			new ReplacementService($this->replacementMapper, $this->employees, $this->userManager, $this->l10nMock()),
 			$this->config,
+			$this->workingDayCounter,
 		);
 	}
 
@@ -2168,6 +2172,56 @@ class RequestServiceTest extends TestCase {
 		$this->expectException(ValidationException::class);
 
 		$this->reportSick(2, open: true, endDaysAgo: 1);
+	}
+
+	/** `boss` records sick leave for $employee, from three days ago, without a working-day count. */
+	private function managerRecordsSick(string $employee, string $typeKey = LeaveType::SICK_KEY): LeaveRequest {
+		$sick = $this->type(3, false);
+		$sick->setKey($typeKey);
+		$sick->setRequiresApproval(false);
+		$this->leaveTypeMapper->method('find')->willReturn($sick);
+		$this->permission->method('getHrUids')->willReturn(['hr']);
+		$this->managerResolver->method('getManagerUid')->willReturnCallback(static fn (string $uid): ?string => $uid === 'emp' ? 'boss' : 'someone-else');
+		$this->config->method('canEmployeesReportSick')->willReturn(true);
+		$this->config->method('getSickReportDaysBack')->willReturn(2);
+		$this->workingDayCounter->method('count')->willReturn(4);
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->method('insert')->willReturnArgument(0);
+		$this->rebuildService();
+
+		return $this->service->create('boss', [
+			'typeId' => 3,
+			'employeeUid' => $employee,
+			'startDate' => date('Y-m-d', strtotime('-3 days')),
+			'endDate' => date('Y-m-d'),
+		]);
+	}
+
+	public function testAManagerRecordsTheSickLeaveOfTheirReportAndHrHearsOfIt(): void {
+		$this->notifications->expects(self::once())->method('notifySickReported')
+			->with(self::isInstanceOf(LeaveRequest::class), ['hr']);
+		$this->notifications->expects(self::never())->method('notifyAbsenceRecorded');
+
+		$request = $this->managerRecordsSick('emp');
+
+		self::assertSame('emp', $request->getEmployeeUid());
+		self::assertSame(LeaveRequest::STATUS_APPROVED, $request->getStatus());
+		// Counted on the server, and further back than the person could report themselves
+		self::assertSame(4.0, $request->getWorkingDays());
+	}
+
+	public function testAManagerCannotRecordForSomeoneElsesReport(): void {
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->expectException(ForbiddenException::class);
+
+		$this->managerRecordsSick('stranger');
+	}
+
+	public function testAManagerRecordsSickLeaveOnly(): void {
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->expectException(ForbiddenException::class);
+
+		$this->managerRecordsSick('emp', 'unpaid');
 	}
 
 	public function testHrIsToldAloneWhenTheReporterHasNoManager(): void {

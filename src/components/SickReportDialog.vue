@@ -7,7 +7,7 @@
 -->
 <template>
 	<NcDialog
-		:name="t('absence', 'Report sick leave')"
+		:name="forReport ? t('absence', 'Record sick leave') : t('absence', 'Report sick leave')"
 		size="normal"
 		isForm
 		@submit="submit"
@@ -16,6 +16,15 @@
 			<p class="sick__lead">
 				{{ told }}
 			</p>
+
+			<NcSelect
+				v-if="forReport"
+				v-model="report"
+				:options="session.sickReports ?? []"
+				label="displayName"
+				:inputLabel="t('absence', 'Who is sick?')"
+				:clearable="false"
+				required />
 
 			<fieldset v-if="types.length > 1" class="sick__field">
 				<legend class="sick__label">
@@ -43,7 +52,7 @@
 					v-model="startDate"
 					type="date"
 					:label="t('absence', 'From')"
-					:min="earliest"
+					:min="forReport ? undefined : earliest"
 					required />
 				<NcDateTimePickerNative
 					v-model="backDate"
@@ -83,12 +92,12 @@
 						tabindex="-1"
 						@change="onFile">
 				</div>
-				<span class="sick__optional">{{ t('absence', 'Only you and HR see it.') }}</span>
+				<span class="sick__optional">{{ forReport ? t('absence', 'Only they, you and HR see it.') : t('absence', 'Only you, your manager and HR see it.') }}</span>
 			</div>
 
 			<NcTextArea
 				v-model="message"
-				:label="t('absence', 'Message to your manager (optional)')"
+				:label="forReport ? t('absence', 'Message to HR (optional)') : t('absence', 'Message to your manager (optional)')"
 				:placeholder="t('absence', 'Who covers what while you are away')"
 				maxlength="2000"
 				resize="vertical" />
@@ -113,6 +122,8 @@
 </template>
 
 <script setup lang="ts">
+import type { UserRef } from '../types/index.ts'
+
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, ref, useTemplateRef } from 'vue'
@@ -122,6 +133,7 @@ import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNa
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import Close from 'vue-material-design-icons/Close.vue'
 import Paperclip from 'vue-material-design-icons/Paperclip.vue'
@@ -134,6 +146,12 @@ import { toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { earliestSickDay, reportableSickTypes } from '../utils/sickReport.ts'
 
+const props = withDefaults(defineProps<{
+	// A manager records the sick leave of one of their reports (§5.6)
+	forReport?: boolean
+}>(), {
+	forReport: false,
+})
 const emit = defineEmits<{
 	close: []
 	saved: []
@@ -144,6 +162,7 @@ const requestsStore = useRequestsStore()
 const types = computed(() => reportableSickTypes(useLeaveTypesStore().leaveTypes))
 
 const today = new Date()
+const report = ref<UserRef | null>(null)
 const earliest = new Date(earliestSickDay(today, session.sickReportDaysBack ?? 0) + 'T00:00:00')
 
 const typeId = ref<number | null>(types.value[0]?.id ?? null)
@@ -176,9 +195,14 @@ const { workingDays } = useOwnWorkingDays(startIso, endIso)
 
 const selectedType = computed(() => types.value.find((type) => type.id === typeId.value) ?? null)
 
-const told = computed(() => session.managerName
-	? t('absence', 'Get well soon. {manager} and HR are told right away.', { manager: session.managerName })
-	: t('absence', 'Get well soon. HR is told right away.'))
+const told = computed(() => {
+	if (props.forReport) {
+		return t('absence', 'HR is told right away. The working days are counted from their week and public holidays.')
+	}
+	return session.managerName
+		? t('absence', 'Get well soon. {manager} and HR are told right away.', { manager: session.managerName })
+		: t('absence', 'Get well soon. HR is told right away.')
+})
 
 const workingDaysText = computed(() => {
 	if (!startIso.value || !endIso.value) {
@@ -186,6 +210,10 @@ const workingDaysText = computed(() => {
 	}
 	if (endIso.value < startIso.value) {
 		return t('absence', 'The first day back comes after the first sick day.')
+	}
+	// Somebody else's week is the server's to count
+	if (props.forReport) {
+		return openEnded.value ? t('absence', 'Leave the day back empty when you do not know it: it runs on until somebody says they are back.') : ''
 	}
 	if (workingDays.value === 0) {
 		return t('absence', 'These dates hold no working day of yours.')
@@ -195,7 +223,8 @@ const workingDaysText = computed(() => {
 		: n('absence', '{days} working day', '{days} working days', workingDays.value, { days: workingDays.value })
 })
 
-const canSubmit = computed(() => typeId.value !== null && !!startIso.value && !!endIso.value && endIso.value >= startIso.value && workingDays.value > 0)
+const canSubmit = computed(() => typeId.value !== null && !!startIso.value && !!endIso.value && endIso.value >= startIso.value
+	&& (props.forReport ? report.value !== null : workingDays.value > 0))
 
 /**
  * Keeps the picked file, when it is small enough to upload.
@@ -229,9 +258,10 @@ async function submit(): Promise<void> {
 			typeId: typeId.value,
 			startDate: startIso.value,
 			endDate: endIso.value,
-			workingDays: workingDays.value,
+			workingDays: props.forReport ? null : workingDays.value,
 			reason: message.value.trim() || null,
 			openEnded: openEnded.value,
+			employeeUid: props.forReport ? report.value?.uid ?? null : null,
 		})
 		if (note.value) {
 			try {
@@ -240,7 +270,7 @@ async function submit(): Promise<void> {
 				showError(serverMessage(e) || t('absence', 'Your sick leave is reported, but the doctor\'s note could not be attached. Add it from the request.'))
 			}
 		}
-		showSuccess(t('absence', 'Get well soon. Your sick leave is reported.'))
+		showSuccess(props.forReport ? t('absence', 'Sick leave recorded') : t('absence', 'Get well soon. Your sick leave is reported.'))
 		emit('saved')
 		emit('close')
 	} catch (e) {

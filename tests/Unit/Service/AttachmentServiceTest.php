@@ -12,6 +12,9 @@ use OCA\Absence\Db\Attachment;
 use OCA\Absence\Db\AttachmentMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
+use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
@@ -50,6 +53,10 @@ class AttachmentServiceTest extends TestCase {
 	private ISimpleFolder&MockObject $folder;
 	private LoggerInterface&MockObject $logger;
 	private IEventDispatcher&MockObject $dispatcher;
+	private ManagerResolver&MockObject $managers;
+	private LeaveTypeMapper&MockObject $types;
+	/** The key of the type of the request under test */
+	private string $typeKey = 'annual';
 	private AttachmentService $service;
 	/** @var array<string, string> the stored files by name, once {@see storeInMemory()} is called */
 	private array $files = [];
@@ -77,6 +84,14 @@ class AttachmentServiceTest extends TestCase {
 			}
 			return strrev($plaintext);
 		});
+		$this->managers = $this->createMock(ManagerResolver::class);
+		$this->managers->method('getManagerUid')->willReturnCallback(static fn (string $uid): ?string => $uid === 'emp' ? 'boss' : null);
+		$this->types = $this->createMock(LeaveTypeMapper::class);
+		$this->types->method('find')->willReturnCallback(function (): LeaveType {
+			$type = new LeaveType();
+			$type->setKey($this->typeKey);
+			return $type;
+		});
 		$this->service = new AttachmentService(
 			$this->attachmentMapper,
 			$this->requestMapper,
@@ -87,6 +102,8 @@ class AttachmentServiceTest extends TestCase {
 			$this->logger,
 			$this->dispatcher,
 			$crypto,
+			$this->managers,
+			$this->types,
 		);
 	}
 
@@ -242,13 +259,33 @@ class AttachmentServiceTest extends TestCase {
 		self::assertSame([], $this->files);
 	}
 
-	public function testTheManagerMayNeitherSeeNorAttach(): void {
+	public function testTheManagerMayNeitherSeeNorAttachOnOtherLeave(): void {
 		$request = $this->request();
 		$this->permission->method('isHr')->willReturn(false);
 
 		self::assertFalse($this->service->canSee('boss', $request));
 		self::assertFalse($this->service->canAttach('boss', $request));
 		self::assertSame([], $this->service->listForRequest('boss', 5));
+	}
+
+	public function testTheManagerSeesAndAddsTheDoctorsNoteOnSickLeaveOfTheirReport(): void {
+		$this->typeKey = 'sick';
+		$request = $this->request();
+		$this->permission->method('isHr')->willReturn(false);
+
+		self::assertTrue($this->service->canSee('boss', $request));
+		self::assertTrue($this->service->canAttach('boss', $request));
+		// Somebody else's manager does not
+		self::assertFalse($this->service->canSee('other-boss', $request));
+	}
+
+	public function testAConfidentialSickCategoryStaysClosedToTheManager(): void {
+		$this->typeKey = 'child_sick';
+		$request = $this->request(hrOnly: true);
+		$this->permission->method('isHr')->willReturn(false);
+
+		self::assertFalse($this->service->canSee('boss', $request));
+		self::assertFalse($this->service->canAttach('boss', $request));
 	}
 
 	public function testConfidentialRequestsHideAttachmentsEvenFromTheEmployee(): void {

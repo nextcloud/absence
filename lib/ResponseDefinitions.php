@@ -43,6 +43,7 @@ namespace OCA\Absence;
  *     escalatedCount: int,
  *     maxAttachmentBytes: int,
  *     canReportSick: bool,
+ *     sickReports: list<AbsenceUserRef>,
  *     sickReportDaysBack: int,
  * }
  *
