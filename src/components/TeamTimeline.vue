@@ -95,6 +95,7 @@
 							class="gantt__pill"
 							:class="{
 								'gantt__pill--pending': seg.pending,
+								'gantt__pill--single': seg.length === 1,
 								'gantt__pill--clickable': selectable,
 								'gantt__pill--active': selectable && requestsStore.selectedId === seg.requestId,
 							}"
@@ -463,6 +464,17 @@ $day-min-w: 24px;
 		overflow: hidden;
 		z-index: 1;
 		animation: pill-in 300ms ease both;
+
+		// One day is barely wider than the icon: centre it instead of padding it off-centre
+		&--single {
+			justify-content: center;
+			padding: 0;
+		}
+
+		// The line box of the small font sits the emoji above the middle
+		&-icon {
+			line-height: 1;
+		}
 
 		&--pending {
 			background: repeating-linear-gradient(
