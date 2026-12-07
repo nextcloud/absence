@@ -224,6 +224,8 @@ async function save() {
 		display: flex;
 		flex-wrap: nowrap;
 		gap: 4px;
+		// Lines the first day up with the date field above
+		padding-inline-start: 2px;
 
 		:deep(.button-vue) {
 			min-width: auto;
