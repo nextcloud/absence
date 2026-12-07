@@ -2126,6 +2126,14 @@ class RequestServiceTest extends TestCase {
 		self::assertSame('emp', $request->getDecidedBy());
 	}
 
+	public function testTheHistorySaysTheEmployeeReportedIt(): void {
+		$this->eventMapper->expects(self::once())->method('insert')->with(self::callback(
+			static fn (\OCA\Absence\Db\RequestEvent $event): bool => str_ends_with((string)$event->getDetail(), 'Reported by the employee'),
+		))->willReturnArgument(0);
+
+		$this->reportSick(0);
+	}
+
 	public function testHrIsToldAloneWhenTheReporterHasNoManager(): void {
 		$this->notifications->expects(self::once())->method('notifySickReported')
 			->with(self::isInstanceOf(LeaveRequest::class), ['hr']);

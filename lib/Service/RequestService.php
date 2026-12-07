@@ -749,8 +749,8 @@ class RequestService {
 		$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($request), [$employeeUid, ...$audience], $request);
 		$this->audit('request_created', $request, [
 			'actor' => $actorUid,
-			'detail' => $this->createdDetail($request, $type, $onBehalf, false),
-			'hrDetail' => $this->createdDetail($request, $type, $onBehalf, true),
+			'detail' => $this->createdDetail($request, $type, $onBehalf, false, $selfReportedSick),
+			'hrDetail' => $this->createdDetail($request, $type, $onBehalf, true, $selfReportedSick),
 		]);
 		if ($request->getDisability()) {
 			$this->recordDisability($request, $actorUid);
@@ -761,7 +761,7 @@ class RequestService {
 	/**
 	 * @param bool $withReason whether to quote the reason, which only HR is shown (§3.7)
 	 */
-	private function createdDetail(LeaveRequest $request, LeaveType $type, bool $onBehalf, bool $withReason): ?string {
+	private function createdDetail(LeaveRequest $request, LeaveType $type, bool $onBehalf, bool $withReason, bool $selfReported = false): ?string {
 		// Lead with what was actually asked for. The history is the one place the
 		// original ask survives: the request itself only ever shows its *current*
 		// state, so once HR corrects the dates or the reason, nothing else can say
@@ -772,6 +772,7 @@ class RequestService {
 			$parts[] = 'Reason: ' . $this->quote($reason);
 		}
 		$how = match (true) {
+			$selfReported => 'Reported by the employee',
 			!$type->getEmployeeRequestable() => 'Recorded by HR',
 			$onBehalf => 'Recorded by HR on behalf',
 			$request->getStatus() === LeaveRequest::STATUS_APPROVED => 'Automatically approved',
