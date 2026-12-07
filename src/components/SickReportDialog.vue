@@ -1,0 +1,295 @@
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+  -
+  - "I'm sick": an employee reports their own sick leave (§5.6). Booked at once,
+  - their manager and HR are told; nothing to approve.
+-->
+<template>
+	<NcDialog
+		:name="t('absence', 'Report sick leave')"
+		size="normal"
+		isForm
+		@submit="submit"
+		@update:open="(open) => !open && $emit('close')">
+		<div class="sick">
+			<p class="sick__lead">
+				{{ told }}
+			</p>
+
+			<fieldset v-if="types.length > 1" class="sick__field">
+				<legend class="sick__label">
+					{{ t('absence', 'Type') }}
+				</legend>
+				<NcCheckboxRadioSwitch
+					v-for="type in types"
+					:key="type.id"
+					v-model="typeId"
+					type="radio"
+					:value="type.id"
+					name="sick-type">
+					{{ type.icon }} {{ type.label }}
+					<template v-if="type.description" #description>
+						{{ type.description }}
+					</template>
+				</NcCheckboxRadioSwitch>
+			</fieldset>
+			<p v-else-if="selectedType?.description" class="sick__description">
+				{{ selectedType.description }}
+			</p>
+
+			<div class="sick__dates">
+				<NcDateTimePickerNative
+					v-model="startDate"
+					type="date"
+					:label="t('absence', 'From')"
+					:min="earliest"
+					required />
+				<NcDateTimePickerNative
+					v-model="endDate"
+					type="date"
+					:label="t('absence', 'Until')"
+					:min="startDate ?? earliest"
+					required />
+			</div>
+			<p class="sick__hint" :class="{ 'sick__hint--error': startIso && endIso && workingDays === 0 }">
+				{{ workingDaysText }}
+			</p>
+
+			<div class="sick__field">
+				<span class="sick__label">
+					{{ t('absence', 'Doctor\'s note') }}
+					<span class="sick__optional">{{ t('absence', '(optional, you can add it later)') }}</span>
+				</span>
+				<div class="sick__note">
+					<NcButton v-if="!note" @click="fileInput?.click()">
+						<template #icon>
+							<Paperclip :size="20" />
+						</template>
+						{{ t('absence', 'Add a doctor\'s note') }}
+					</NcButton>
+					<template v-else>
+						<span class="sick__file">{{ note.name }}</span>
+						<NcButton variant="tertiary" :aria-label="t('absence', 'Remove the doctor\'s note')" @click="note = null">
+							<template #icon>
+								<Close :size="20" />
+							</template>
+						</NcButton>
+					</template>
+					<input
+						ref="fileInput"
+						class="hidden-visually"
+						type="file"
+						accept="image/*,application/pdf"
+						tabindex="-1"
+						@change="onFile">
+				</div>
+				<span class="sick__optional">{{ t('absence', 'Only you and HR see it.') }}</span>
+			</div>
+
+			<NcTextArea
+				v-model="message"
+				:label="t('absence', 'Message to your manager (optional)')"
+				:placeholder="t('absence', 'Who covers what while you are away')"
+				maxlength="2000"
+				resize="vertical" />
+
+			<NcNoteCard type="info">
+				{{ t('absence', 'Please do not share medical details here. Colleagues only ever see "Sick" or "Absent".') }}
+			</NcNoteCard>
+		</div>
+
+		<template #actions>
+			<NcButton variant="tertiary" @click="$emit('close')">
+				{{ t('absence', 'Cancel') }}
+			</NcButton>
+			<NcButton variant="primary" type="submit" :disabled="!canSubmit || submitting">
+				<template #icon>
+					<NcLoadingIcon v-if="submitting" :size="20" />
+				</template>
+				{{ t('absence', 'Report') }}
+			</NcButton>
+		</template>
+	</NcDialog>
+</template>
+
+<script setup lang="ts">
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { n, t } from '@nextcloud/l10n'
+import { computed, ref, useTemplateRef } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import Close from 'vue-material-design-icons/Close.vue'
+import Paperclip from 'vue-material-design-icons/Paperclip.vue'
+import { useOwnWorkingDays } from '../composables/useOwnWorkingDays.ts'
+import api from '../services/api.ts'
+import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
+import { useRequestsStore } from '../stores/requests.ts'
+import { useSessionStore } from '../stores/session.ts'
+import { toIso } from '../utils/dates.ts'
+import { serverMessage } from '../utils/errors.ts'
+import { earliestSickDay, reportableSickTypes } from '../utils/sickReport.ts'
+
+const emit = defineEmits<{
+	close: []
+	saved: []
+}>()
+
+const session = useSessionStore().session
+const requestsStore = useRequestsStore()
+const types = computed(() => reportableSickTypes(useLeaveTypesStore().leaveTypes))
+
+const today = new Date()
+const earliest = new Date(earliestSickDay(today, session.sickReportDaysBack ?? 0) + 'T00:00:00')
+
+const typeId = ref<number | null>(types.value[0]?.id ?? null)
+const startDate = ref<Date | null>(new Date(today.getFullYear(), today.getMonth(), today.getDate()))
+const endDate = ref<Date | null>(new Date(today.getFullYear(), today.getMonth(), today.getDate()))
+const message = ref('')
+const note = ref<File | null>(null)
+const submitting = ref(false)
+const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
+
+const startIso = computed(() => startDate.value ? toIso(startDate.value) : null)
+const endIso = computed(() => endDate.value ? toIso(endDate.value) : null)
+const { workingDays } = useOwnWorkingDays(startIso, endIso)
+
+const selectedType = computed(() => types.value.find((type) => type.id === typeId.value) ?? null)
+
+const told = computed(() => session.managerName
+	? t('absence', 'Get well soon. {manager} and HR are told right away.', { manager: session.managerName })
+	: t('absence', 'Get well soon. HR is told right away.'))
+
+const workingDaysText = computed(() => {
+	if (!startIso.value || !endIso.value) {
+		return ''
+	}
+	if (workingDays.value === 0) {
+		return t('absence', 'These dates hold no working day of yours.')
+	}
+	return n('absence', '{days} working day', '{days} working days', workingDays.value, { days: workingDays.value })
+})
+
+const canSubmit = computed(() => typeId.value !== null && workingDays.value > 0)
+
+/**
+ * Keeps the picked file, when it is small enough to upload.
+ *
+ * @param event the change of the file input
+ */
+function onFile(event: Event): void {
+	const input = event.target as HTMLInputElement
+	const file = input.files?.[0] ?? null
+	if (file && file.size > (session.maxAttachmentBytes ?? 0)) {
+		showError(t('absence', 'This file is too large.'))
+		input.value = ''
+		note.value = null
+		return
+	}
+	note.value = file
+	// Picking the same file again after removing it must still fire a change
+	input.value = ''
+}
+
+/**
+ * Books the sick leave, then attaches the doctor's note when there is one.
+ */
+async function submit(): Promise<void> {
+	if (!canSubmit.value || typeId.value === null || !startIso.value || !endIso.value) {
+		return
+	}
+	submitting.value = true
+	try {
+		const created = await requestsStore.createRequest({
+			typeId: typeId.value,
+			startDate: startIso.value,
+			endDate: endIso.value,
+			workingDays: workingDays.value,
+			reason: message.value.trim() || null,
+		})
+		if (note.value) {
+			try {
+				await api.uploadAttachment(created.id, note.value)
+			} catch (e) {
+				showError(serverMessage(e) || t('absence', 'Your sick leave is reported, but the doctor\'s note could not be attached. Add it from the request.'))
+			}
+		}
+		showSuccess(t('absence', 'Get well soon. Your sick leave is reported.'))
+		emit('saved')
+		emit('close')
+	} catch (e) {
+		showError(serverMessage(e) || t('absence', 'Could not report your sick leave'))
+	} finally {
+		submitting.value = false
+	}
+}
+</script>
+
+<style scoped lang="scss">
+.sick {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline, 4px) * 3);
+	padding: var(--default-grid-baseline, 4px);
+
+	&__lead {
+		color: var(--color-text-maxcontrast);
+		margin: 0;
+	}
+
+	&__field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		border: 0;
+		padding: 0;
+		margin: 0;
+	}
+
+	&__label {
+		font-weight: 600;
+	}
+
+	&__optional {
+		font-weight: normal;
+		color: var(--color-text-maxcontrast);
+	}
+
+	&__note {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	&__file {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	&__description {
+		margin: -4px 0 0;
+		color: var(--color-text-maxcontrast);
+	}
+
+	&__dates {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+		gap: 12px;
+	}
+
+	&__hint {
+		margin: -4px 0 0;
+		color: var(--color-text-maxcontrast);
+
+		&--error {
+			color: var(--color-text-error, var(--color-error));
+		}
+	}
+}
+</style>

@@ -2134,6 +2134,25 @@ class RequestServiceTest extends TestCase {
 		$this->reportSick(0);
 	}
 
+	public function testHrReportingTheirOwnSickLeaveTellsTheirManagerAndTheRestOfHr(): void {
+		$sick = $this->type(3, false);
+		$sick->setKey(LeaveType::SICK_KEY);
+		$sick->setRequiresApproval(false);
+		$this->leaveTypeMapper->method('find')->willReturn($sick);
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => in_array($uid, ['hr', 'hr2'], true));
+		$this->permission->method('getHrUids')->willReturn(['hr', 'hr2']);
+		$this->managerResolver->method('getManagerUid')->with('hr')->willReturn('boss');
+		$this->config->method('canEmployeesReportSick')->willReturn(true);
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->method('insert')->willReturnArgument(0);
+		$this->notifications->expects(self::once())->method('notifySickReported')
+			->with(self::isInstanceOf(LeaveRequest::class), ['boss', 'hr2']);
+		$this->rebuildService();
+
+		$today = date('Y-m-d');
+		$this->service->create('hr', ['typeId' => 3, 'startDate' => $today, 'endDate' => $today, 'workingDays' => 1.0]);
+	}
+
 	public function testHrIsToldAloneWhenTheReporterHasNoManager(): void {
 		$this->notifications->expects(self::once())->method('notifySickReported')
 			->with(self::isInstanceOf(LeaveRequest::class), ['hr']);

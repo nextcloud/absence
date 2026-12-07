@@ -42,6 +42,8 @@ namespace OCA\Absence;
  *     pendingApprovals: int,
  *     escalatedCount: int,
  *     maxAttachmentBytes: int,
+ *     canReportSick: bool,
+ *     sickReportDaysBack: int,
  * }
  *
  * @psalm-type AbsenceAttachment = array{

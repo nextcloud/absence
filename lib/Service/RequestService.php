@@ -645,7 +645,8 @@ class RequestService {
 		}
 		// Some types (e.g. sick leave) are recorded by HR, not self-requested (§5.6),
 		// unless employees may report their own sick leave.
-		$selfReportedSick = !$isHr && $this->isSelfReportableSick($type);
+		// HR reporting their own is a report too: their manager and colleagues in HR hear of it
+		$selfReportedSick = !$onBehalf && $this->isSelfReportableSick($type);
 		if (!$type->getEmployeeRequestable() && !$isHr && !$selfReportedSick) {
 			throw new ForbiddenException($this->l->t('This leave type is recorded by HR, not self-requested.'));
 		}

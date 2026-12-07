@@ -2996,7 +2996,9 @@
                     "managerName",
                     "pendingApprovals",
                     "escalatedCount",
-                    "maxAttachmentBytes"
+                    "maxAttachmentBytes",
+                    "canReportSick",
+                    "sickReportDaysBack"
                 ],
                 "properties": {
                     "uid": {
@@ -3058,6 +3060,13 @@
                         "format": "int64"
                     },
                     "maxAttachmentBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "canReportSick": {
+                        "type": "boolean"
+                    },
+                    "sickReportDaysBack": {
                         "type": "integer",
                         "format": "int64"
                     }
