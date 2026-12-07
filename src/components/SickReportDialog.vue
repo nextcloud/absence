@@ -46,13 +46,12 @@
 					:min="earliest"
 					required />
 				<NcDateTimePickerNative
-					v-model="endDate"
+					v-model="backDate"
 					type="date"
-					:label="t('absence', 'Until')"
-					:min="startDate ?? earliest"
-					required />
+					:label="t('absence', 'Back at work on (optional)')"
+					:min="dayAfterStart" />
 			</div>
-			<p class="sick__hint" :class="{ 'sick__hint--error': startIso && endIso && workingDays === 0 }">
+			<p class="sick__hint" :class="{ 'sick__hint--error': startIso && endIso && (endIso < startIso || workingDays === 0) }">
 				{{ workingDaysText }}
 			</p>
 
@@ -149,14 +148,30 @@ const earliest = new Date(earliestSickDay(today, session.sickReportDaysBack ?? 0
 
 const typeId = ref<number | null>(types.value[0]?.id ?? null)
 const startDate = ref<Date | null>(new Date(today.getFullYear(), today.getMonth(), today.getDate()))
-const endDate = ref<Date | null>(new Date(today.getFullYear(), today.getMonth(), today.getDate()))
+// The first day back, when known: without it the leave runs on until the person says they are back
+const backDate = ref<Date | null>(null)
 const message = ref('')
 const note = ref<File | null>(null)
 const submitting = ref(false)
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
 const startIso = computed(() => startDate.value ? toIso(startDate.value) : null)
-const endIso = computed(() => endDate.value ? toIso(endDate.value) : null)
+const dayAfterStart = computed(() => startDate.value
+	? new Date(startDate.value.getFullYear(), startDate.value.getMonth(), startDate.value.getDate() + 1)
+	: earliest)
+const openEnded = computed(() => backDate.value === null)
+/** The last sick day: the day before the first day back, or for now today */
+const endIso = computed(() => {
+	if (!startIso.value) {
+		return null
+	}
+	if (backDate.value) {
+		const back = backDate.value
+		return toIso(new Date(back.getFullYear(), back.getMonth(), back.getDate() - 1))
+	}
+	const todayIso = toIso(today)
+	return startIso.value > todayIso ? startIso.value : todayIso
+})
 const { workingDays } = useOwnWorkingDays(startIso, endIso)
 
 const selectedType = computed(() => types.value.find((type) => type.id === typeId.value) ?? null)
@@ -169,13 +184,18 @@ const workingDaysText = computed(() => {
 	if (!startIso.value || !endIso.value) {
 		return ''
 	}
+	if (endIso.value < startIso.value) {
+		return t('absence', 'The first day back comes after the first sick day.')
+	}
 	if (workingDays.value === 0) {
 		return t('absence', 'These dates hold no working day of yours.')
 	}
-	return n('absence', '{days} working day', '{days} working days', workingDays.value, { days: workingDays.value })
+	return openEnded.value
+		? n('absence', '{days} working day so far. Leave the day back empty when you do not know it: it runs on until you say you are back.', '{days} working days so far. Leave the day back empty when you do not know it: it runs on until you say you are back.', workingDays.value, { days: workingDays.value })
+		: n('absence', '{days} working day', '{days} working days', workingDays.value, { days: workingDays.value })
 })
 
-const canSubmit = computed(() => typeId.value !== null && workingDays.value > 0)
+const canSubmit = computed(() => typeId.value !== null && !!startIso.value && !!endIso.value && endIso.value >= startIso.value && workingDays.value > 0)
 
 /**
  * Keeps the picked file, when it is small enough to upload.
@@ -211,6 +231,7 @@ async function submit(): Promise<void> {
 			endDate: endIso.value,
 			workingDays: workingDays.value,
 			reason: message.value.trim() || null,
+			openEnded: openEnded.value,
 		})
 		if (note.value) {
 			try {

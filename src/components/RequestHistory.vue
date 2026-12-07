@@ -72,6 +72,7 @@ function eventMeta(type: RequestEventType): EventMeta {
 		request_updated: { label: t('absence', 'Edited'), icon: '✏️' },
 		request_edited_superseding: { label: t('absence', 'Edited (needs re-approval)'), icon: '✏️' },
 		request_hr_edited: { label: t('absence', 'Adjusted by HR'), icon: '🛠️' },
+		request_sick_rescheduled: { label: t('absence', 'End of the sick leave moved'), icon: '🤒' },
 		disability_changed: { label: t('absence', 'Disability flag changed'), icon: '♿' },
 		withdrawal_requested: { label: t('absence', 'Withdrawal requested'), icon: '↩️' },
 		request_cancelled: { label: t('absence', 'Cancelled'), icon: '🚫' },

@@ -108,6 +108,8 @@
 					:canAttach="detail.canAttach"
 					:reload="load" />
 
+				<SickFollowUp :request="detail" @changed="onSickFollowUp" />
+
 				<div class="actions">
 					<template v-if="detail.canDecide && decidable">
 						<NcButton variant="success" :disabled="busy" @click="approve">
@@ -244,6 +246,7 @@ import RequestAttachments from './RequestAttachments.vue'
 import RequestComments from './RequestComments.vue'
 import RequestHistory from './RequestHistory.vue'
 import RequestStepper from './RequestStepper.vue'
+import SickFollowUp from './SickFollowUp.vue'
 import StatusChip from './StatusChip.vue'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
@@ -347,6 +350,17 @@ onMounted(() => {
 
 /**
  * Loads the selected request and resets the decline and cancel forms.
+ */
+/**
+ * Sick leave moved on: the sidebar and every open list show it
+ */
+async function onSickFollowUp() {
+	await load()
+	emit('changed')
+}
+
+/**
+ *
  */
 async function load() {
 	if (!requestsStore.selectedId) {

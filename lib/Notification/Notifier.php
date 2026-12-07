@@ -113,6 +113,22 @@ class Notifier implements INotifier {
 				$l->t('%s reported sick leave', [$employee]),
 				$this->absentSubject($l, $employee, (string)($params['start'] ?? ''), (string)($params['end'] ?? '')),
 			],
+			NotificationService::SUBJECT_SICK_OPEN => [
+				$l->t('You are on sick leave'),
+				$l->t('Get well soon. Click "I\'m back" when you return, nothing to do until then.'),
+			],
+			NotificationService::SUBJECT_SICK_BACK => [
+				$l->t('%s is back', [$employee]),
+				$this->absentSubject($l, $employee, (string)($params['start'] ?? ''), (string)($params['end'] ?? '')),
+			],
+			NotificationService::SUBJECT_SICK_EXPECTED_BACK => [
+				$l->t('%s is expected back today', [$employee]),
+				$l->t('Still off? Extend their sick leave after you hear from them.'),
+			],
+			NotificationService::SUBJECT_SICK_STILL_OPEN => [
+				$l->t('Is %s still on sick leave?', [$employee]),
+				$l->t('Their sick leave has no end date. Confirm it goes on, or say they are back.'),
+			],
 			NotificationService::SUBJECT_COMMENT => [
 				$noteAuthor !== ''
 					? $l->t('%s commented on a leave request', [$noteAuthor])
@@ -144,6 +160,7 @@ class Notifier implements INotifier {
 		$notification->setLink($link);
 
 		$this->addDecisionActions($notification, $l, $requestId, $link, (string)($params['updatedAt'] ?? ''));
+		$this->addSickActions($notification, $l, $requestId, $link);
 
 		return $notification;
 	}
@@ -203,6 +220,39 @@ class Notifier implements INotifier {
 			->setLink($link, 'WEB')
 			->setPrimary(false);
 		$notification->addParsedAction($open);
+	}
+
+	/**
+	 * The answers to the questions about sick leave (§5.6). Confirming that it
+	 * goes on needs nothing typed and happens in place; saying somebody is back
+	 * asks for their first day, so it opens the request with that question.
+	 */
+	private function addSickActions(INotification $notification, IL10N $l, string $requestId, string $link): void {
+		$subject = $notification->getSubject();
+		if ($subject === NotificationService::SUBJECT_SICK_STILL_OPEN) {
+			$confirm = $notification->createAction();
+			$confirm->setLabel('confirm')
+				->setParsedLabel($l->t('Still on sick leave'))
+				->setLink($this->urlGenerator->linkToRouteAbsolute('absence.sick.confirm', ['id' => $requestId]), 'POST')
+				->setPrimary(true);
+			$notification->addParsedAction($confirm);
+		}
+		if (in_array($subject, [NotificationService::SUBJECT_SICK_OPEN, NotificationService::SUBJECT_SICK_STILL_OPEN], true)) {
+			$back = $notification->createAction();
+			$back->setLabel('back')
+				->setParsedLabel($subject === NotificationService::SUBJECT_SICK_OPEN ? $l->t('I\'m back') : $l->t('They are back'))
+				->setLink($link . '?sick=back', 'WEB')
+				->setPrimary($subject === NotificationService::SUBJECT_SICK_OPEN);
+			$notification->addParsedAction($back);
+		}
+		if ($subject === NotificationService::SUBJECT_SICK_EXPECTED_BACK) {
+			$extend = $notification->createAction();
+			$extend->setLabel('extend')
+				->setParsedLabel($l->t('Extend'))
+				->setLink($link . '?sick=extend', 'WEB')
+				->setPrimary(true);
+			$notification->addParsedAction($extend);
+		}
 	}
 
 	/**

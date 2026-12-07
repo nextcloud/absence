@@ -26,6 +26,11 @@ return [
 		['name' => 'request#reject', 'url' => '/api/v1/requests/{id}/reject', 'verb' => 'POST'],
 		['name' => 'request#addComment', 'url' => '/api/v1/requests/{id}/comments', 'verb' => 'POST'],
 
+		// Sick leave after it is reported (§5.6)
+		['name' => 'sick#back', 'url' => '/api/v1/requests/{id}/back', 'verb' => 'POST'],
+		['name' => 'sick#extend', 'url' => '/api/v1/requests/{id}/extend', 'verb' => 'POST'],
+		['name' => 'sick#confirm', 'url' => '/api/v1/requests/{id}/confirm', 'verb' => 'POST'],
+
 		// Attachments (doctor's notes etc., §3.8): HR and the employee only
 		['name' => 'attachment#index', 'url' => '/api/v1/requests/{id}/attachments', 'verb' => 'GET'],
 		['name' => 'attachment#create', 'url' => '/api/v1/requests/{id}/attachments', 'verb' => 'POST'],

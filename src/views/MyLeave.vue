@@ -28,6 +28,9 @@
 					:role="nextBreak.live ? 'timer' : undefined">{{ nextBreak.headline }}</strong>
 				<span class="hero__sub">{{ nextBreak.sub }}</span>
 			</div>
+			<NcButton v-if="nextBreak.sickLeave" variant="primary" @click="backFrom = nextBreak.sickLeave">
+				{{ t('absence', 'I\'m back') }}
+			</NcButton>
 		</section>
 
 		<section v-if="rings.length" class="overview">
@@ -87,11 +90,19 @@
 				</template>
 			</NcEmptyContent>
 		</section>
+
+		<SickFollowUpDialog
+			v-if="backFrom"
+			:request="backFrom"
+			mode="back"
+			@close="backFrom = null"
+			@done="reload" />
 	</div>
 </template>
 
 <script setup lang="ts">
 import type { LeaveTypeLook } from '../stores/leaveTypes.ts'
+import type { LeaveRequest } from '../types/index.ts'
 
 import { showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -103,15 +114,17 @@ import BalanceCard from '../components/BalanceCard.vue'
 import BarChart from '../components/BarChart.vue'
 import PalmIllustration from '../components/PalmIllustration.vue'
 import RequestListItem from '../components/RequestListItem.vue'
+import SickFollowUpDialog from '../components/SickFollowUpDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 import YearInReview from '../components/YearInReview.vue'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { celebratedIds } from '../utils/celebrations.ts'
-import { addWorkingDaysByMonth, formatCountdown, formatRange, toIso } from '../utils/dates.ts'
+import { addWorkingDaysByMonth, formatCountdown, formatDate, formatRange, toIso } from '../utils/dates.ts'
 import { openNewKey } from '../utils/injectionKeys.ts'
 import { locale } from '../utils/locale.ts'
+import { isSickLeaveType } from '../utils/sickFollowUp.ts'
 
 const requestsStore = useRequestsStore()
 const leaveTypesStore = useLeaveTypesStore()
@@ -126,6 +139,8 @@ interface NextBreak {
 	sub: string
 	/** Whether the headline counts down in seconds */
 	live: boolean
+	/** The sick leave the person is on, to say they are back */
+	sickLeave?: LeaveRequest
 }
 
 /** One bar of a month chart */
@@ -150,6 +165,8 @@ const openNewRequest = inject(openNewKey)
 // the countdown re-renders — and so a tab left open overnight still rolls
 // its day count over at midnight instead of freezing on yesterday.
 const now = ref(Date.now())
+// The sick leave "I'm back" was clicked on
+const backFrom = ref<LeaveRequest | null>(null)
 let clock: ReturnType<typeof setInterval> | undefined
 
 const year = computed(() => new Date(now.value).getFullYear())
@@ -185,7 +202,8 @@ const nextBreak = computed<NextBreak | null>(() => {
 		// the palm that used to be baked into the string was a second, type-blind
 		// one — it wished a holiday on whatever the absence actually was. Sick
 		// leave is not something to enjoy, either.
-		const headline = type.key === 'sick'
+		const sick = isSickLeaveType(type)
+		const headline = sick
 			? t('absence', 'Get well soon.')
 			: t('absence', 'Enjoy your time off!')
 		return {
@@ -193,8 +211,11 @@ const nextBreak = computed<NextBreak | null>(() => {
 			color: type.color,
 			eyebrow: t('absence', 'You are off right now'),
 			headline,
-			sub: `${type.label} · ${range}`,
+			sub: r.openEnded
+				? `${type.label} · ${t('absence', 'since {date}, no end date yet', { date: formatDate(r.startDate) })}`
+				: `${type.label} · ${range}`,
 			live: false,
+			sickLeave: sick ? r : undefined,
 		}
 	}
 	const remaining = new Date(r.startDate + 'T00:00:00').getTime() - now.value
