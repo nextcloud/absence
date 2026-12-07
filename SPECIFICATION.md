@@ -720,8 +720,8 @@ employees — sick leave is the canonical example (`employee_requestable = false
   may see (§5.7), with `employeeUid` set to one of their direct reports, as far
   back as HR may. HR is notified and e-mailed. A count of working days left out
   of sick leave is made on the server, from the person's working weekdays and
-  public holidays. The manager sees and adds the attachments of their reports'
-  sick leave (§3.8), never of other leave or of a confidential category.
+  public holidays. Attachments stay with the person and HR (§3.8): the manager
+  records the sick leave, not the doctor's note.
 - **HR records it on the employee's behalf.** A `create` call may include an
   `employeeUid`; only HR may set it. The `PermissionService` rejects (403) any attempt
   by a non-HR user to record on behalf of someone else, or to create a

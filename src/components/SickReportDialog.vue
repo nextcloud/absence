@@ -64,7 +64,8 @@
 				{{ workingDaysText }}
 			</p>
 
-			<div class="sick__field">
+			<!-- A doctor's note stays with the person and HR: a manager recording for a report adds none -->
+			<div v-if="!forReport" class="sick__field">
 				<span class="sick__label">
 					{{ t('absence', 'Doctor\'s note') }}
 					<span class="sick__optional">{{ t('absence', '(optional, you can add it later)') }}</span>
@@ -92,7 +93,7 @@
 						tabindex="-1"
 						@change="onFile">
 				</div>
-				<span class="sick__optional">{{ forReport ? t('absence', 'Only they, you and HR see it.') : t('absence', 'Only you, your manager and HR see it.') }}</span>
+				<span class="sick__optional">{{ t('absence', 'Only you and HR see it.') }}</span>
 			</div>
 
 			<NcTextArea
