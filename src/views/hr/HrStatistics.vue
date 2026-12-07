@@ -98,6 +98,15 @@
 						</span>
 					</li>
 				</ol>
+				<NcButton
+					v-if="allVacationRows.length > UNPLANNED_PREVIEW"
+					class="vacation__more"
+					variant="tertiary"
+					@click="showAllVacation = !showAllVacation">
+					{{ showAllVacation
+						? t('absence', 'Show the first {count}', { count: UNPLANNED_PREVIEW })
+						: n('absence', 'Show all %n', 'Show all %n', allVacationRows.length) }}
+				</NcButton>
 			</div>
 		</template>
 	</div>
@@ -110,6 +119,7 @@ import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import Beach from 'vue-material-design-icons/Beach.vue'
@@ -127,6 +137,7 @@ import { formatDate, toIso } from '../../utils/dates.ts'
 import { serverMessage } from '../../utils/errors.ts'
 import { latestOnly } from '../../utils/latest.ts'
 import { formatNumber, locale } from '../../utils/locale.ts'
+import { UNPLANNED_PREVIEW, unplannedVacation } from '../../utils/unplannedVacation.ts'
 
 /** A point of the monthly line chart */
 interface MonthPoint {
@@ -142,14 +153,6 @@ interface TypeSlice {
 }
 
 /** Somebody with vacation still to take */
-interface VacationRow {
-	employeeUid: string
-	displayName: string
-	available: number
-	entitlement: number
-	significant: boolean
-}
-
 // Enough for a decade of monthly points; past this a line chart is unreadable
 // anyway and the range is almost certainly a typo.
 const MAX_MONTHS = 120
@@ -220,30 +223,10 @@ const statsYear = computed<number>(() => (to.value ? to.value.getFullYear() : ne
  */
 const sickAvg = computed<number>(() => (sickTotals.value.employees ? sickTotals.value.days / sickTotals.value.employees : 0))
 
-/**
- * Who still has vacation to take, most days first — the list HR scans to
- * nudge people before the year ends. "Available" (not merely remaining):
- * days that are neither taken nor booked as pending, i.e. genuinely
- * unplanned. Rows with more than half the entitlement unplanned are
- * flagged as significant.
- */
-const vacationRows = computed<VacationRow[]>(() => balanceReport.value
-	.flatMap((row) => {
-		const available = row.available ?? 0
-		const entitlement = row.entitlement ?? 0
-		if (!row.countsAgainstBalance || !(entitlement > 0) || !(available > 0)) {
-			return []
-		}
-		return [{
-			employeeUid: row.employeeUid,
-			displayName: row.displayName,
-			available,
-			entitlement,
-			significant: available >= entitlement / 2,
-		}]
-	})
-	.sort((a, b) => b.available - a.available)
-	.slice(0, 10))
+// Everybody with vacation still to take; the first few until "Show all" is clicked
+const allVacationRows = computed(() => unplannedVacation(balanceReport.value))
+const showAllVacation = ref(false)
+const vacationRows = computed(() => showAllVacation.value ? allVacationRows.value : allVacationRows.value.slice(0, UNPLANNED_PREVIEW))
 
 /**
  * The peak month, which is the one worth staffing around — an average alone
@@ -364,6 +347,10 @@ async function reload(): Promise<void> {
 
 	&__title {
 		margin: 0;
+	}
+
+	&__more {
+		margin-top: 8px;
 	}
 
 	&__caption {
