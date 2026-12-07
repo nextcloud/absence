@@ -330,7 +330,7 @@ const filters = computed<FilterOption[]>(() => {
 	return [
 		chip('all', t('absence', 'All')),
 		chip('missing', `⚠️ ${t('absence', 'Missing data')}`),
-		chip('missingContract', t('absence', 'Missing contract data')),
+		chip('missingContract', `⚠️ ${t('absence', 'Missing contract data')}`),
 		chip('partTime', t('absence', 'Part-time')),
 		chip('startsOrLeaves', t('absence', 'Starts or leaves in {year}', { year: year.value })),
 		...(disabled.count > 0 ? [disabled] : []),
