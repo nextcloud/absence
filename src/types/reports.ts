@@ -182,3 +182,17 @@ export interface RequestsExportFilter extends Partial<PeopleFilterValues> {
 	/** One status, or several separated by commas */
 	status?: string | null
 }
+
+/** One person off sick today, from SickLeaveService::offSickToday(): GET /ocs/v2.php/apps/absence/api/v1/sick/today. */
+export interface SickToday {
+	requestId: number
+	employeeUid: string
+	employeeName: string
+	typeId: number
+	startDate: string
+	endDate: string
+	/** No end date yet: it runs on until somebody says they are back. */
+	openEnded: boolean
+	/** Whether a doctor's note is attached. */
+	hasNote: boolean
+}

@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\ConfigLexicon;
+use OCA\Absence\Db\Attachment;
+use OCA\Absence\Db\AttachmentMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
@@ -17,8 +19,10 @@ use OCA\Absence\Exception\ConflictException;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\Config\IUserConfig;
 use OCP\IL10N;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -30,6 +34,8 @@ use Psr\Log\LoggerInterface;
  * The person, their current line manager and HR may say they are back or move
  * the end; only the manager and HR confirm. A confidential category (§5.7) is
  * HR's alone, as everywhere else.
+ *
+ * @psalm-import-type AbsenceSickToday from ResponseDefinitions
  */
 class SickLeaveService {
 	public function __construct(
@@ -45,7 +51,51 @@ class SickLeaveService {
 		private IL10N $l,
 		private LoggerInterface $logger,
 		private IUserConfig $userConfig,
+		private AttachmentMapper $attachments,
+		private IUserManager $userManager,
 	) {
+	}
+
+	/**
+	 * Who is off sick today (§5.6): everybody for HR, their reports for a
+	 * manager, nobody for anyone else. A confidential category is HR's alone.
+	 * Whether a doctor's note is attached says nothing about what it says.
+	 *
+	 * @return list<AbsenceSickToday>
+	 */
+	public function offSickToday(string $actorUid): array {
+		$isHr = $this->permission->isHr($actorUid);
+		$reports = $isHr ? [] : $this->managers->getDirectReports($actorUid);
+		if (!$isHr && $reports === []) {
+			return [];
+		}
+		$types = [];
+		foreach ($this->types->findAll() as $type) {
+			if (RequestService::isSickLeave($type) && ($isHr || !$type->getHrOnly())) {
+				$types[(int)$type->getId()] = $type;
+			}
+		}
+		$today = $this->clock->serverToday();
+		$sick = array_values(array_filter(
+			$this->requests->findInForceBetween($today, $today),
+			static fn (LeaveRequest $r): bool => $r->getStatus() === LeaveRequest::STATUS_APPROVED
+				&& isset($types[$r->getTypeId()])
+				&& ($isHr || in_array($r->getEmployeeUid(), $reports, true)),
+		));
+		$withNote = array_flip(array_map(
+			static fn (Attachment $a): int => $a->getRequestId(),
+			$this->attachments->findForRequests(array_map(static fn (LeaveRequest $r): int => (int)$r->getId(), $sick)),
+		));
+		return array_map(fn (LeaveRequest $r): array => [
+			'requestId' => (int)$r->getId(),
+			'employeeUid' => $r->getEmployeeUid(),
+			'employeeName' => $this->userManager->getDisplayName($r->getEmployeeUid()) ?? $r->getEmployeeUid(),
+			'typeId' => $r->getTypeId(),
+			'startDate' => $r->getStartDate(),
+			'endDate' => $r->getEndDate(),
+			'openEnded' => $r->getOpenEnded(),
+			'hasNote' => isset($withNote[(int)$r->getId()]),
+		], $sick);
 	}
 
 	/**
