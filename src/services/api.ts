@@ -141,6 +141,7 @@ export default {
 	updateContract: (uid: string, contract: ContractUpdateData) => ocsPut<Contract>(`/profiles/${user(uid)}/contract`, contract),
 	// HR overrides the company carry-over setting for one person (§6.2); policy null goes back to it
 	updateCarryOver: (uid: string, rule: CarryOverUpdateData) => ocsPut<ProfileCarryOver>(`/profiles/${user(uid)}/carryover`, rule),
+	updateRegion: (uid: string, code: string) => ocsPut<{ regionCode: string }>(`/profiles/${user(uid)}/region`, { code }),
 	// App settings page (HR and admins)
 	getSettings: () => ocsGet<Settings>('/settings'),
 	updateSettings: (values: SettingsInput) => ocsPut<Settings>('/settings', { values } satisfies SettingsUpdateData),

@@ -235,8 +235,10 @@
 			:displayName="editing.row.displayName"
 			:row="editing.balance"
 			:year="year"
+			:regionCode="editing.row.regionCode"
 			@close="editing = null"
-			@saved="onSaved" />
+			@saved="onSaved"
+			@regionSaved="reload" />
 		<EmployeesJsonDialog
 			v-if="editingJson"
 			@close="editingJson = false"

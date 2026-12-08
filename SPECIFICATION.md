@@ -1196,6 +1196,8 @@ days off, and how many stay the same. A code with no public holidays of its own 
 country gets a warning (only the `*` days would apply), but can still be saved, since
 its days may be added later. The code is stored as `holiday_country` and
 `holiday_region` (`DE-BY` is `DE` + `BY`), uppercase and checked on save.
+HR can also set it for someone from the edit dialog on HR → Employees, or on
+their profile, with the same preview; the change goes to the person's history.
 
 **Reminders.** On HR → Employees, HR can remind everyone whose region code is missing or
 incomplete: a code is incomplete while it only names a country that has regional public holidays

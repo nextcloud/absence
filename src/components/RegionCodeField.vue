@@ -13,9 +13,9 @@
 			:options="items"
 			:filter="filterRegionPickerItems"
 			:selectable="(item: RegionPickerItem) => !item.heading"
-			:inputLabel="t('absence', 'My country or region')"
-			:placeholder="t('absence', 'Choose your country or region')"
-			:helperText="t('absence', 'Sets your public holidays. Not listed? Ask HR to add your country.')"
+			:inputLabel="uid ? t('absence', 'Country or region') : t('absence', 'My country or region')"
+			:placeholder="uid ? t('absence', 'Choose their country or region') : t('absence', 'Choose your country or region')"
+			:helperText="uid ? t('absence', 'Sets their public holidays.') : t('absence', 'Sets your public holidays. Not listed? Ask HR to add your country.')"
 			:loading="saving"
 			:disabled="saving"
 			label="label"
@@ -43,7 +43,7 @@
 		<NcDialog
 			:open="change !== null"
 			size="normal"
-			:name="t('absence', 'Change your public holiday region?')"
+			:name="uid ? t('absence', 'Change their public holiday region?') : t('absence', 'Change your public holiday region?')"
 			:buttons="changeButtons"
 			@update:open="onDialogClosed">
 			<template v-if="change">
@@ -111,6 +111,8 @@ import { filterRegionPickerItems, regionFlag, regionName, regionPickerItems } fr
 const props = defineProps<{
 	/** The saved code, e.g. `DE-BY`, empty when none */
 	savedCode: string
+	/** Somebody else's code, set by HR; the signed-in person's own when left out */
+	uid?: string
 }>()
 
 const emit = defineEmits<{
@@ -164,7 +166,8 @@ const changeColumns = computed<ChangeColumn[]>(() => {
 	]
 })
 
-const workingWeekdays = computed(() => parseWeekdays(sessionStore.session.workWeekdays))
+// Only one's own week is known here: for somebody else every weekday counts
+const workingWeekdays = computed(() => parseWeekdays(props.uid ? '1,2,3,4,5' : sessionStore.session.workWeekdays))
 
 const changeButtons = computed<DialogButton[]>(() => [
 	{ label: t('absence', 'Cancel'), callback: () => {} },
@@ -248,6 +251,21 @@ function onDialogClosed() {
 }
 
 /**
+ * Stores the code for whoever the field is for, and gives back the code as stored.
+ *
+ * @param parsed The picked code, split
+ * @param parsed.country Its country, e.g. `DE`
+ * @param parsed.region Its region, e.g. `BY`, empty when none
+ */
+async function saveCode(parsed: { country: string, region: string }): Promise<string> {
+	if (props.uid) {
+		return (await api.updateRegion(props.uid, code.value)).regionCode
+	}
+	const updated = await api.updatePersonalConfig({ holiday_country: parsed.country, holiday_region: parsed.region })
+	return formatRegionCode(updated.holidayCountry, updated.holidayRegion)
+}
+
+/**
  * Saves the picked code, once confirmed.
  */
 function storeCode() {
@@ -256,9 +274,9 @@ function storeCode() {
 		return
 	}
 	saving.value = true
-	api.updatePersonalConfig({ holiday_country: parsed.country, holiday_region: parsed.region })
-		.then((updated) => {
-			emit('saved', formatRegionCode(updated.holidayCountry, updated.holidayRegion))
+	saveCode(parsed)
+		.then((saved) => {
+			emit('saved', saved)
 			showSuccess(t('absence', 'Region code saved'))
 		})
 		.catch((e: unknown) => {
