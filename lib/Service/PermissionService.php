@@ -117,6 +117,11 @@ class PermissionService {
 		if ($actorUid === $request->getEmployeeUid()) {
 			return false;
 		}
+		// Somebody who left asks for nothing any more: their request waits for
+		// nobody, HR can still cancel it from the employees list
+		if (!$this->employees->isActive($request->getEmployeeUid())) {
+			return false;
+		}
 		if ($this->isHr($actorUid)) {
 			return true;
 		}

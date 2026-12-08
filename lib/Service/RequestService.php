@@ -247,8 +247,8 @@ class RequestService {
 		if ($replacementUid === $employeeUid) {
 			throw new ValidationException($this->l->t('You cannot be your own replacement.'));
 		}
-		// Also rejects guests: cover during an absence is a colleague's duty (§2.2).
-		if ($replacementUid === null || !$this->employees->isEmployee($replacementUid)) {
+		// Also rejects guests and disabled accounts: cover during an absence is a colleague's duty (§2.2).
+		if ($replacementUid === null || !$this->employees->isActive($replacementUid)) {
 			throw new ValidationException($this->l->t('The chosen replacement is not a valid user.'));
 		}
 		return $replacementUid;
@@ -664,7 +664,8 @@ class RequestService {
 		}
 		// Guests are external accounts, not staff: they have no entitlement and take
 		// no leave, so no record may be created for one — including by HR (§2.2).
-		if ($employeeUid === null || !$this->employees->isEmployee($employeeUid)) {
+		// Nor for a disabled account: they left.
+		if ($employeeUid === null || !$this->employees->isActive($employeeUid)) {
 			throw new ValidationException($this->l->t('Leave can only be recorded for an employee.'));
 		}
 		// Some types (e.g. sick leave) are recorded by HR, not self-requested (§5.6).
@@ -1355,7 +1356,8 @@ class RequestService {
 	 * Mark a pending request as escalated to HR (used by the EscalationJob, §5.4).
 	 */
 	public function escalate(LeaveRequest $request): void {
-		if ($request->getStatus() !== LeaveRequest::STATUS_PENDING) {
+		// Nobody needs to decide for somebody who left (disabled account)
+		if ($request->getStatus() !== LeaveRequest::STATUS_PENDING || !$this->employees->isActive($request->getEmployeeUid())) {
 			return;
 		}
 		$now = $this->clock->now();

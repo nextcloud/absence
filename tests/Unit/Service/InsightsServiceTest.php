@@ -39,6 +39,7 @@ class InsightsServiceTest extends TestCase {
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->balanceService = $this->createMock(BalanceService::class);
 		$this->employees = $this->createMock(EmployeeDirectory::class);
+		$this->employees->method('isActive')->willReturn(true);
 		$this->managerResolver = $this->createMock(ManagerResolver::class);
 		$this->clock = $this->createMock(ClockService::class);
 		$userManager = $this->createMock(IUserManager::class);

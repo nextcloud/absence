@@ -9,13 +9,18 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Tests\Integration;
 
+use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\InsightsService;
+use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Service\ReportService;
+use OCP\Config\IUserConfig;
+use OCP\IGroupManager;
 use OCP\IUserManager;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 /**
  * A disabled account is somebody who left (§2.2): HR keeps their records, and
@@ -25,18 +30,22 @@ class DisabledAccountsTest extends TestCase {
 	private const YEAR = 2026;
 	private const ACTIVE = 'itest-disabled-active';
 	private const LEFT = 'itest-disabled-left';
+	private const MANAGER = 'itest-disabled-manager';
 
 	protected function setUp(): void {
 		parent::setUp();
 		$users = Server::get(IUserManager::class);
-		foreach ([self::ACTIVE, self::LEFT] as $uid) {
+		foreach ([self::ACTIVE, self::LEFT, self::MANAGER] as $uid) {
 			($users->get($uid) ?? $users->createUser($uid, 'Itest-Password-disabled-1'))->setDisplayName('Itest ' . $uid);
+		}
+		foreach ([self::ACTIVE, self::LEFT] as $uid) {
+			$users->get($uid)->setManagerUids([self::MANAGER]);
 		}
 		$users->get(self::LEFT)->setEnabled(false);
 	}
 
 	protected function tearDown(): void {
-		foreach ([self::ACTIVE, self::LEFT] as $uid) {
+		foreach ([self::ACTIVE, self::LEFT, self::MANAGER] as $uid) {
 			Server::get(IUserManager::class)->get($uid)?->delete();
 		}
 		parent::tearDown();
@@ -70,6 +79,16 @@ class DisabledAccountsTest extends TestCase {
 
 		self::assertFalse($active['disabled']);
 		self::assertNotSame([], $active['missing']);
+	}
+
+	public function testTheyAreNobodysReportOrPeer(): void {
+		// Built here: the shared resolver and directory remember what earlier tests read
+		$directory = new EmployeeDirectory(Server::get(IUserManager::class), Server::get(IGroupManager::class), Server::get(ConfigService::class), Server::get(LoggerInterface::class));
+		$resolver = new ManagerResolver(Server::get(IUserManager::class), Server::get(IUserConfig::class), $directory, Server::get(LoggerInterface::class));
+
+		self::assertSame([self::ACTIVE], $resolver->getDirectReports(self::MANAGER), 'the manager\'s reports');
+		self::assertSame([], $resolver->getPeers(self::ACTIVE), 'a colleague\'s peers');
+		self::assertFalse($resolver->isManagerOf(self::MANAGER, self::LEFT));
 	}
 
 	public function testReportsAndInsightsLeaveThemOut(): void {

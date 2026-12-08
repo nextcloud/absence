@@ -41,6 +41,9 @@ class PermissionServiceTest extends TestCase {
 	private EmployeeDirectory&MockObject $employees;
 	private PermissionService $service;
 
+	/** @var list<string> accounts disabled in a test */
+	private array $disabled = [];
+
 	protected function setUp(): void {
 		parent::setUp();
 		$this->groupManager = $this->createMock(IGroupManager::class);
@@ -49,6 +52,8 @@ class PermissionServiceTest extends TestCase {
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->employees = $this->createMock(EmployeeDirectory::class);
+		// Everyone is still working here unless a test says otherwise
+		$this->employees->method('isActive')->willReturnCallback(fn (string $uid): bool => !in_array($uid, $this->disabled, true));
 		$this->config->method('getHrGroup')->willReturn('hr');
 		$this->service = new PermissionService(
 			$this->groupManager,
@@ -121,6 +126,14 @@ class PermissionServiceTest extends TestCase {
 		$this->hrGroupIs([]);
 		$this->managerResolver->method('isManagerOf')->willReturn(false);
 		$this->assertTrue($this->service->canDecide('bob', $this->request('alice', 'bob')));
+	}
+
+	public function testNobodyDecidesForSomebodyWhoLeft(): void {
+		$this->hrGroupIs(['hr']);
+		$this->disabled = ['alice'];
+
+		$this->assertFalse($this->service->canDecide('bob', $this->request('alice', 'bob')));
+		$this->assertFalse($this->service->canDecide('hr', $this->request('alice', 'bob')));
 	}
 
 	public function testManagerOfEmployeeCanDecideEvenIfNotTheAssignedOne(): void {

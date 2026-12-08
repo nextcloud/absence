@@ -257,7 +257,7 @@ class CoverageService {
 			throw new ForbiddenException($this->l->t('Only employees and HR can see this.'));
 		}
 		[$from, $to] = $this->assertValidRange($from, $to, self::MAX_AWAY_SPAN_DAYS);
-		if (!$this->employees->isEmployee($uid)) {
+		if (!$this->employees->isActive($uid)) {
 			return null;
 		}
 		if ($this->permission->isHr($actorUid) || in_array($uid, $this->teammateUids($actorUid), true)) {

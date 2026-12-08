@@ -138,7 +138,8 @@ class ManagerResolver {
 			}
 			// Guests are not employees, so they are nobody's direct report — which
 			// also keeps them out of getPeers() and every team-scoped view (§2.2).
-			if (!$this->employees->isEmployee($uid)) {
+			// Nor are disabled accounts: they left, only HR's employees list shows them.
+			if (!$this->employees->isActive($uid)) {
 				continue;
 			}
 			if ($this->firstValidManager($uid, $managerUids) === $managerUid) {
@@ -172,7 +173,7 @@ class ManagerResolver {
 		// never pay for the size of the directory.
 		return $managerUid !== ''
 			&& $this->getManagerUid($employeeUid) === $managerUid
-			&& $this->employees->isEmployee($employeeUid);
+			&& $this->employees->isActive($employeeUid);
 	}
 
 	/**

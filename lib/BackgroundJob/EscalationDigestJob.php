@@ -63,7 +63,7 @@ class EscalationDigestJob extends TimedJob {
 			return;
 		}
 		foreach (array_unique($this->permission->getHrUids()) as $uid) {
-			$theirs = array_values(array_filter($waiting, static fn (LeaveRequest $request): bool => $request->getEmployeeUid() !== $uid));
+			$theirs = array_values(array_filter($waiting, fn (LeaveRequest $request): bool => $this->permission->canDecide($uid, $request)));
 			try {
 				$this->notifications->sendEscalationDigest($uid, $theirs);
 			} catch (\Throwable $e) {

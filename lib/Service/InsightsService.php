@@ -105,6 +105,10 @@ class InsightsService {
 		$managers = [];
 		foreach ($byManager as $uid => $m) {
 			$uid = (string)$uid;
+			// A manager who left is not named any more; their decisions still count overall
+			if (!$this->employees->isActive($uid)) {
+				continue;
+			}
 			$managers[] = [
 				'managerUid' => $uid,
 				'name' => $this->displayName($uid),
