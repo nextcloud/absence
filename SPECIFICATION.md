@@ -1198,6 +1198,12 @@ its days may be added later. The code is stored as `holiday_country` and
 `holiday_region` (`DE-BY` is `DE` + `BY`), uppercase and checked on save.
 HR can also set it for someone from the edit dialog on HR → Employees, or on
 their profile, with the same preview; the change goes to the person's history.
+Both pickers offer a country, the way the entitlement dialog offers a pro rata
+figure: with no code, the country of the person's Nextcloud locale (`de_AT` is
+`AT`), else the one of their time zone; with a code, only when the locale and the
+time zone both point to another country. Only countries with days in the list are
+offered. Taking it goes through the same preview; nothing is saved, counted or
+reminded from it.
 
 **Reminders.** On HR → Employees, HR can remind everyone whose region code is missing or
 incomplete: a code is incomplete while it only names a country that has regional public holidays

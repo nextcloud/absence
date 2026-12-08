@@ -635,6 +635,7 @@
                     "uid",
                     "displayName",
                     "regionCode",
+                    "suggestedRegion",
                     "regionIncomplete",
                     "disabled",
                     "contract",
@@ -656,6 +657,14 @@
                     },
                     "regionCode": {
                         "type": "string"
+                    },
+                    "suggestedRegion": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RegionSuggestion"
+                            }
+                        ]
                     },
                     "regionIncomplete": {
                         "type": "boolean"
@@ -1889,6 +1898,7 @@
                     "timezone",
                     "contacts",
                     "regionCode",
+                    "suggestedRegion",
                     "sickAsOutOfOffice",
                     "holidays",
                     "contract",
@@ -1926,6 +1936,14 @@
                     },
                     "regionCode": {
                         "type": "string"
+                    },
+                    "suggestedRegion": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RegionSuggestion"
+                            }
+                        ]
                     },
                     "sickAsOutOfOffice": {
                         "type": "boolean",
@@ -2281,6 +2299,26 @@
                     "remindedAt": {
                         "type": "string",
                         "nullable": true
+                    }
+                }
+            },
+            "RegionSuggestion": {
+                "type": "object",
+                "required": [
+                    "code",
+                    "from"
+                ],
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "type": "string",
+                        "enum": [
+                            "locale",
+                            "timezone",
+                            "both"
+                        ]
                     }
                 }
             },

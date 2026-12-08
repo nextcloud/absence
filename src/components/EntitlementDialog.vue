@@ -6,7 +6,11 @@
 	<NcModal :name="t('absence', 'Edit entitlement')" @close="$emit('close')">
 		<div class="edit">
 			<h3>{{ displayName }} · {{ row.typeLabel }} · {{ year }}</h3>
-			<RegionCodeField :uid="uid" :savedCode="savedRegion" @saved="onRegionSaved" />
+			<RegionCodeField
+				:uid="uid"
+				:savedCode="savedRegion"
+				:suggestion="suggestedRegion"
+				@saved="onRegionSaved" />
 			<NcTextField
 				v-model="form.baseDays"
 				type="number"
@@ -81,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, EntitlementEvent, EntitlementField, ProRataSuggestion } from '../types/index.ts'
+import type { BalanceRow, EntitlementEvent, EntitlementField, ProRataSuggestion, RegionSuggestion } from '../types/index.ts'
 import type { EntitlementForm } from '../utils/entitlement.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
@@ -115,6 +119,8 @@ const props = defineProps<{
 	year: number
 	/** Their public holiday region, e.g. `DE-BY`, empty when none */
 	regionCode: string
+	/** A country their locale or time zone points to, when the code is missing or looks wrong */
+	suggestedRegion: RegionSuggestion | null
 }>()
 
 const emit = defineEmits<{
