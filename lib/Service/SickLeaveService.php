@@ -174,12 +174,7 @@ class SickLeaveService {
 	private function sickLeaveFor(string $actorUid, int $id, bool $managerOnly): array {
 		$request = $this->requestService->get($actorUid, $id);
 		$type = $this->types->find($request->getTypeId());
-		if (!RequestService::isSickLeave($type)) {
-			throw new ConflictException($this->l->t('This is not sick leave.'));
-		}
-		if ($request->getStatus() !== LeaveRequest::STATUS_APPROVED) {
-			throw new ConflictException($this->l->t('This sick leave is no longer in force.'));
-		}
+		// Who may, first: somebody who may not learns nothing about the request
 		$employee = $request->getEmployeeUid();
 		$isHr = $this->permission->isHr($actorUid);
 		$isManager = $this->managers->getManagerUid($employee) === $actorUid;
@@ -190,6 +185,12 @@ class SickLeaveService {
 			: $isManager || $isEmployee || ($isHr && ($actorUid !== $employee || !$managerOnly));
 		if (!$allowed) {
 			throw new ForbiddenException($this->l->t('Not allowed to change this sick leave'));
+		}
+		if (!RequestService::isSickLeave($type)) {
+			throw new ConflictException($this->l->t('This is not sick leave.'));
+		}
+		if ($request->getStatus() !== LeaveRequest::STATUS_APPROVED) {
+			throw new ConflictException($this->l->t('This sick leave is no longer in force.'));
 		}
 		return [$request, $type];
 	}
