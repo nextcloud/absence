@@ -59,6 +59,7 @@ return [
 		['name' => 'profile#show', 'url' => '/api/v1/profiles/{uid}', 'verb' => 'GET'],
 		['name' => 'profile#updateContract', 'url' => '/api/v1/profiles/{uid}/contract', 'verb' => 'PUT'],
 		['name' => 'profile#updateCarryOver', 'url' => '/api/v1/profiles/{uid}/carryover', 'verb' => 'PUT'],
+		['name' => 'profile#updateRegion', 'url' => '/api/v1/profiles/{uid}/region', 'verb' => 'PUT'],
 
 		// Reference data: leave types
 		['name' => 'leaveType#index', 'url' => '/api/v1/leave-types', 'verb' => 'GET'],

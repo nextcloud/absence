@@ -141,4 +141,32 @@ class ProfileController extends OCSController {
 			return $this->profiles->carryOver($saved);
 		});
 	}
+
+	/**
+	 * Set someone's holiday region code (HR)
+	 *
+	 * For a person who has not set it, or set only their country. The change
+	 * goes to their history and the admin audit log, like one they make.
+	 *
+	 * @param string $uid The employee
+	 * @param string $code A country like `DE` or a region like `DE-BY`; empty for none
+	 * @return DataResponse<Http::STATUS_OK, array{regionCode: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The code as stored
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function updateRegion(string $uid, string $code = ''): DataResponse {
+		return $this->handle(function () use ($uid, $code): array {
+			$this->permission->assertHr((string)$this->userId);
+			$this->employees->saveRegion($uid, strtoupper(trim($code)), $this->userId);
+			return ['regionCode' => $this->employees->regionCodeOf($uid)];
+		});
+	}
 }

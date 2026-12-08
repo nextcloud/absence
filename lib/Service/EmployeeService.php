@@ -199,8 +199,7 @@ class EmployeeService {
 		if (!$this->directory->isEmployee($uid)) {
 			throw new NotFoundException($this->l->t('Employee not found'));
 		}
-		$personal = $this->config->getPersonalConfig($uid);
-		$before = ConfigService::regionCode($personal[ConfigLexicon::KEY_HOLIDAY_COUNTRY], $personal[ConfigLexicon::KEY_HOLIDAY_REGION]);
+		$before = $this->regionCodeOf($uid);
 		if ($before === $code) {
 			return;
 		}
@@ -213,6 +212,12 @@ class EmployeeService {
 		$this->audit->record(
 			'Region code of %s changed by %s', [$uid, $actor ?? 'occ'],
 		);
+	}
+
+	/** Someone's region code, `DE-BY` or `DE`, '' when they have none (§7.2) */
+	public function regionCodeOf(string $uid): string {
+		$personal = $this->config->getPersonalConfig($uid);
+		return ConfigService::regionCode($personal[ConfigLexicon::KEY_HOLIDAY_COUNTRY], $personal[ConfigLexicon::KEY_HOLIDAY_REGION]);
 	}
 
 	/**

@@ -61,8 +61,10 @@
 			:displayName="profile.displayName"
 			:row="editingDays"
 			:year="year"
+			:regionCode="profile.regionCode"
 			@close="editingDays = null"
-			@saved="onDaysSaved" />
+			@saved="onDaysSaved"
+			@regionSaved="load" />
 
 		<NcEmptyContent v-if="error" :name="error" />
 		<SkeletonList v-else-if="!profile && refusedName === null" />

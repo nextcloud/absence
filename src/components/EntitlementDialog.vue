@@ -6,6 +6,7 @@
 	<NcModal :name="t('absence', 'Edit entitlement')" @close="$emit('close')">
 		<div class="edit">
 			<h3>{{ displayName }} · {{ row.typeLabel }} · {{ year }}</h3>
+			<RegionCodeField :uid="uid" :savedCode="savedRegion" @saved="onRegionSaved" />
 			<NcTextField
 				v-model="form.baseDays"
 				type="number"
@@ -89,6 +90,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import RegionCodeField from './RegionCodeField.vue'
 import api from '../services/api.ts'
 import { formatDateTime } from '../utils/dates.ts'
 import { entitlementPayload } from '../utils/entitlement.ts'
@@ -111,12 +113,28 @@ const props = defineProps<{
 	/** The balance row of the leave type to edit */
 	row: BalanceRow
 	year: number
+	/** Their public holiday region, e.g. `DE-BY`, empty when none */
+	regionCode: string
 }>()
 
 const emit = defineEmits<{
 	close: []
 	saved: []
+	regionSaved: [code: string]
 }>()
+
+const savedRegion = ref(props.regionCode)
+
+/**
+ * Keeps the dialog open: the region is saved on its own, the entitlement
+ * fields below still wait for Save.
+ *
+ * @param code The region code now stored
+ */
+function onRegionSaved(code: string): void {
+	savedRegion.value = code
+	emit('regionSaved', code)
+}
 
 const saving = ref(false)
 const form = reactive<EntitlementDialogForm>({ baseDays: props.row.baseDays, adjustmentDelta: '', adjustmentNote: '', entitlementId: props.row.entitlementId })

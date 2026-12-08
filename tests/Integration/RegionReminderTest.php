@@ -12,6 +12,7 @@ namespace OCA\Absence\Tests\Integration;
 use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Controller\ConfigController;
 use OCA\Absence\Controller\EmployeeController;
+use OCA\Absence\Controller\ProfileController;
 use OCA\Absence\Notification\Notifier;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
@@ -24,6 +25,7 @@ use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
 use OCA\Absence\Service\PresenceService;
+use OCA\Absence\Service\ProfileService;
 use OCA\Absence\Service\RegionReminderService;
 use OCA\Absence\Service\SessionService;
 use OCA\Absence\Tests\Integration\Fixtures\RecordingNotifications;
@@ -121,6 +123,29 @@ class RegionReminderTest extends TestCase {
 		self::assertCount(1, $taken);
 	}
 
+	public function testHrSetsTheCodeFromTheEmployeeList(): void {
+		$response = $this->profileController(self::HR)->updateRegion(self::WITHOUT_CODE, ' de-by ');
+
+		self::assertSame(Http::STATUS_OK, $response->getStatus());
+		self::assertSame(['regionCode' => 'DE-BY'], $response->getData());
+		self::assertSame('DE-BY', Server::get(EmployeeService::class)->regionCodeOf(self::WITHOUT_CODE));
+		self::assertCount(1, $this->takenBack(self::WITHOUT_CODE));
+	}
+
+	public function testOnlyHrSetsSomebodyElsesCode(): void {
+		$response = $this->profileController(self::WITH_CODE)->updateRegion(self::WITHOUT_CODE, 'DE-BY');
+
+		self::assertSame(Http::STATUS_FORBIDDEN, $response->getStatus());
+		self::assertSame('', Server::get(EmployeeService::class)->regionCodeOf(self::WITHOUT_CODE));
+	}
+
+	public function testAnInvalidCodeIsRefused(): void {
+		$response = $this->profileController(self::HR)->updateRegion(self::WITHOUT_CODE, 'not a code');
+
+		self::assertSame(Http::STATUS_UNPROCESSABLE_ENTITY, $response->getStatus());
+		self::assertSame('', Server::get(EmployeeService::class)->regionCodeOf(self::WITHOUT_CODE));
+	}
+
 	public function testACountryWithRegionalHolidaysIsNotEnough(): void {
 		$this->holidays[] = Server::get(HolidayService::class)->create('2027-01-06', 'ZZ-T1', 'itest Region day')->getId();
 		$config = Server::get(ConfigService::class);
@@ -170,6 +195,12 @@ class RegionReminderTest extends TestCase {
 			Server::get(IGroupManager::class), Server::get(ISearch::class), Server::get(EmployeeDirectory::class),
 			Server::get(EmployeeListService::class), Server::get(EmployeeJsonService::class), Server::get(RegionReminderService::class),
 			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(CoverageService::class));
+	}
+
+	private function profileController(string $uid): ProfileController {
+		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
+		return new ProfileController('absence', Server::get(IRequest::class), $uid, Server::get(ProfileService::class), Server::get(EmployeeService::class),
+			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(PresenceService::class));
 	}
 
 	private function configController(string $uid): ConfigController {
