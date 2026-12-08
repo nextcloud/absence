@@ -114,6 +114,8 @@ class AccessMatrixTest extends TestCase {
 			'sick#back' => [$viewers, ['id' => '{request}'], 'hidden'],
 			'sick#extend' => [$viewers, ['id' => '{request}'], 'hidden'],
 			'sick#confirm' => [[self::MANAGER, self::HR], ['id' => '{request}'], 'hidden'],
+			// Everybody may ask, nobody but HR and managers gets a name back
+			'sick#today' => [self::LOGGED_IN, []],
 
 			'attachment#index' => [[self::OWNER, self::HR], ['id' => '{request}'], 'hidden-empty'],
 			'attachment#create' => [[self::OWNER, self::HR], ['id' => '{request}', 'file' => '{upload}'], 'hidden'],
