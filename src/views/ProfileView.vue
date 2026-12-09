@@ -53,11 +53,10 @@
 				</template>
 				{{ t('absence', 'Edit') }}
 			</NcButton>
-			<p v-if="profile && profile.timezone" class="profile__sub">
+			<!-- One's own only, with where to change it: on someone else's it is noise -->
+			<p v-if="profile && profile.self && profile.timezone" class="profile__sub">
 				{{ t('absence', 'Time zone: {zone}', { zone: profile.timezone }) }}
-				<template v-if="profile.self">
-					· <a :href="settingsUrl" target="_blank" rel="noopener noreferrer">{{ t('absence', 'Change') }} ↗</a>
-				</template>
+				· <a :href="settingsUrl" target="_blank" rel="noopener noreferrer">{{ t('absence', 'Change') }} ↗</a>
 			</p>
 		</header>
 
