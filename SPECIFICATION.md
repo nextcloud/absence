@@ -1134,10 +1134,11 @@ public-holiday calendar for every region is impractical, so the app does not att
   most one working day per calendar day of the leave** — a 3-day range cannot carry 40
   working days; the typo guard never rejects a legitimate count); it never recomputes
   it. `working_days` is stored as entered and is authoritative.
-- **Accounting simplification:** because there is no day-by-day breakdown, a request's
-  working days count in the **month (for trends, §13) in which it starts**. For balances,
-  leave over New Year takes what is left of its first year and the rest from the next
-  (§3.4).
+- **Accounting simplification:** because there is no day-by-day breakdown, the trends
+  (§13) share a request's working days between the months it runs over, in proportion
+  to its calendar days in each, and count only the months of the range asked for. For
+  balances, leave over New Year takes what is left of its first year and the rest from
+  the next (§3.4).
   The request dialog says so when the picked range runs over New Year, with the share of
   each year for a new request of a counting type.
 
