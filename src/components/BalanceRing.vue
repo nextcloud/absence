@@ -22,7 +22,11 @@
 				:stroke-dasharray="circumference"
 				:stroke-dashoffset="arcOffset"
 				transform="rotate(-90 60 60)" />
-			<text x="60" y="54" class="ring__value">{{ valueLabel }}</text>
+			<text
+				x="60"
+				y="54"
+				class="ring__value"
+				:class="{ 'ring__value--negative': targetValue < 0 }">{{ valueLabel }}</text>
 			<text x="60" y="74" class="ring__unit">{{ t('absence', 'available') }}</text>
 		</svg>
 		<div class="ring__label">
@@ -152,6 +156,10 @@ function format(v: number): string {
 		font-weight: 600;
 		text-anchor: middle;
 		fill: var(--color-main-text);
+
+		&--negative {
+			fill: var(--color-error-text);
+		}
 	}
 
 	&__unit {

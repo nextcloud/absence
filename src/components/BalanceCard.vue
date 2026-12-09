@@ -33,7 +33,10 @@
 				<dt>{{ t('absence', 'Pending approval') }}</dt>
 				<dd>{{ '−' + format(row.pending) }}</dd>
 			</div>
-			<div class="ledger__row ledger__row--available" :style="{ '--type-color': row.typeColor }">
+			<div
+				class="ledger__row ledger__row--available"
+				:class="{ 'ledger__row--negative': (row.available ?? 0) < 0 }"
+				:style="{ '--type-color': row.typeColor }">
 				<dt>{{ t('absence', 'Available') }}</dt>
 				<dd>{{ format(row.available) }}</dd>
 			</div>
@@ -170,6 +173,11 @@ function signed(v: number): string {
 			dd {
 				color: var(--type-color, var(--color-main-text));
 			}
+		}
+
+		// Overdrawn: never in the type's colour, which is green for vacation
+		&--negative dd {
+			color: var(--color-error-text);
 		}
 	}
 }
