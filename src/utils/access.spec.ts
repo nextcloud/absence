@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it } from 'vitest'
-import { canEditEntitlementOf, canOpenRoute } from './access.ts'
+import { canEditEntitlementOf, canOpenProfileOf, canOpenRoute } from './access.ts'
 
 describe('canOpenRoute', () => {
 	it('opens ordinary pages to everyone', () => {
@@ -40,5 +40,18 @@ describe('canEditEntitlementOf', () => {
 	it('never lets anybody else change days', () => {
 		expect(canEditEntitlementOf({ uid: 'alice', isHr: false }, 'bob')).toBe(false)
 		expect(canEditEntitlementOf({ uid: null }, 'bob')).toBe(false)
+	})
+})
+
+describe('canOpenProfileOf', () => {
+	it('opens your own profile and, for HR, everybody\'s', () => {
+		expect(canOpenProfileOf({ uid: 'kenji' }, 'kenji')).toBe(true)
+		expect(canOpenProfileOf({ uid: 'ingrid', isHr: true }, 'kenji')).toBe(true)
+	})
+
+	it('opens a report\'s profile to their manager only', () => {
+		expect(canOpenProfileOf({ uid: 'daniel', isManager: true }, 'kenji', 'daniel')).toBe(true)
+		expect(canOpenProfileOf({ uid: 'daniel', isManager: true }, 'kenji', 'lena')).toBe(false)
+		expect(canOpenProfileOf({ uid: 'daniel', isManager: true }, 'kenji')).toBe(false)
 	})
 })

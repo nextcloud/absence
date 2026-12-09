@@ -85,7 +85,7 @@
 								:displayName="row.displayName"
 								:size="24"
 								hideStatus />
-							{{ row.displayName }}
+							<EmployeeName :uid="row.employeeUid" :name="row.displayName" link />
 						</span>
 						<MeterBar
 							class="vacation__bar"
@@ -128,6 +128,7 @@ import ChartLine from 'vue-material-design-icons/ChartLine.vue'
 import ShapeOutline from 'vue-material-design-icons/ShapeOutline.vue'
 import Thermometer from 'vue-material-design-icons/Thermometer.vue'
 import DonutChart from '../../components/DonutChart.vue'
+import EmployeeName from '../../components/EmployeeName.vue'
 import LineChart from '../../components/LineChart.vue'
 import MeterBar from '../../components/MeterBar.vue'
 import SkeletonList from '../../components/SkeletonList.vue'

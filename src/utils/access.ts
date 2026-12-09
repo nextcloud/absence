@@ -52,3 +52,15 @@ export function canOpenRoute(meta: RouteMeta, session: AccessRoles): boolean {
 export function canEditEntitlementOf(session: AccessRoles, uid: string): boolean {
 	return !!session.isHr && session.uid !== uid
 }
+
+/**
+ * Whether this session may open someone's profile, as the server decides it:
+ * their own, HR, and the manager of the person (§15.2).
+ *
+ * @param session the current session
+ * @param uid whose profile it is
+ * @param managerUid the person's manager, when the page knows it
+ */
+export function canOpenProfileOf(session: AccessRoles, uid: string, managerUid: string | null = null): boolean {
+	return !!session.isHr || session.uid === uid || (managerUid !== null && session.uid === managerUid)
+}

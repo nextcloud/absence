@@ -46,7 +46,8 @@
 										:user="row.employeeUid"
 										:displayName="row.displayName"
 										:size="24"
-										hideStatus /> {{ row.displayName }}
+										hideStatus />
+									<EmployeeName :uid="row.employeeUid" :name="row.displayName" link />
 								</div>
 							</td>
 							<td><span class="type"><span aria-hidden="true">{{ row.typeIcon }}</span> {{ row.typeLabel }}</span></td>
@@ -77,6 +78,7 @@ import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
 import { onMounted, shallowRef } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
+import EmployeeName from '../components/EmployeeName.vue'
 import TeamTimeline from '../components/TeamTimeline.vue'
 import api from '../services/api.ts'
 import { formatNumber } from '../utils/locale.ts'

@@ -128,23 +128,23 @@
 										:displayName="row.displayName"
 										:size="24"
 										hideStatus />
-									<!-- The whole row is clickable for the mouse; this button is
-									     what makes the drilldown keyboard-reachable. -->
-									<button
-										v-if="row.days > 0"
-										type="button"
-										class="emp__link"
-										:title="t('absence', 'Show these sick days')"
-										@click.stop="openRecords(row)">
-										{{ row.displayName }}
-									</button>
-									<template v-else>
-										{{ row.displayName }}
-									</template>
+									<EmployeeName :uid="row.employeeUid" :name="row.displayName" link />
 								</div>
 							</td>
 							<td class="num strong">
-								{{ fmt(row.days) }}
+								<!-- The whole row is clickable for the mouse; this button is
+								     what makes the drilldown keyboard-reachable. -->
+								<button
+									v-if="row.days > 0"
+									type="button"
+									class="emp__link"
+									:title="t('absence', 'Show these sick days')"
+									@click.stop="openRecords(row)">
+									{{ fmt(row.days) }}
+								</button>
+								<template v-else>
+									{{ fmt(row.days) }}
+								</template>
 							</td>
 							<td class="num">
 								{{ row.episodes || '–' }}
@@ -201,6 +201,7 @@ import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue
 import ChartLine from 'vue-material-design-icons/ChartLine.vue'
 import Magnify from 'vue-material-design-icons/Magnify.vue'
 import Thermometer from 'vue-material-design-icons/Thermometer.vue'
+import EmployeeName from '../../components/EmployeeName.vue'
 import MeterBar from '../../components/MeterBar.vue'
 import SkeletonList from '../../components/SkeletonList.vue'
 import StatTile from '../../components/StatTile.vue'
