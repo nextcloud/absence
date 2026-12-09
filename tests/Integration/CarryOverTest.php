@@ -143,12 +143,12 @@ class CarryOverTest extends TestCase {
 		return $service;
 	}
 
-	private function leave(string $uid, string $status, string $start, float $days): void {
+	private function leave(string $uid, string $status, string $start, float $days, ?string $end = null): void {
 		$request = new LeaveRequest();
 		$request->setEmployeeUid($uid);
 		$request->setTypeId($this->annual);
 		$request->setStartDate($start);
-		$request->setEndDate($start);
+		$request->setEndDate($end ?? $start);
 		$request->setWorkingDays($days);
 		$request->setStatus($status);
 		$request->setCreatedAt(new \DateTime('2031-01-01 09:00:00'));
@@ -206,6 +206,63 @@ class CarryOverTest extends TestCase {
 			static fn (EntitlementEvent $e): array => [$e->getActorUid(), $e->getField(), $e->getOldValue(), $e->getNewValue(), $e->getNote()],
 			Server::get(EntitlementEventMapper::class)->findForEntitlement((int)$ent->getId()),
 		);
+	}
+
+	/**
+	 * The annual row of someone's year, from one person's balance and from the
+	 * batch every report uses, which must agree.
+	 *
+	 * @return array{float, float, ?float} used, pending, available
+	 */
+	private function annualYear(string $uid, int $year): array {
+		$rows = [];
+		foreach ([
+			$this->fresh(BalanceService::class)->getBalance($uid, $year)['balances'],
+			$this->fresh(BalanceService::class)->getBalancesForEmployees([$uid], $year)[$uid],
+		] as $balances) {
+			foreach ($balances as $row) {
+				if ($row['typeId'] === $this->annual) {
+					$rows[] = [$row['used'], $row['pending'], $row['available']];
+				}
+			}
+		}
+		self::assertCount(2, $rows);
+		self::assertSame($rows[0], $rows[1], 'both paths count the same');
+		return $rows[0];
+	}
+
+	public function testLeaveOverNewYearTakesTheRestFromTheNextYear(): void {
+		$this->entitlement(self::WITH_ROW, 2031, 28.0);
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2031-06-02', 20.0);
+		// 10 days with 8 left in 2031
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2031-12-22', 10.0, '2032-01-09');
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_PENDING, '2032-12-20', 6.0, '2033-01-02');
+
+		self::assertSame([28.0, 0.0, 0.0], $this->annualYear(self::WITH_ROW, 2031));
+		// 2032 on the default of 28: 2 moved in, and the pending leave over the next New Year fits in what is left
+		self::assertSame([2.0, 6.0, 20.0], $this->annualYear(self::WITH_ROW, 2032));
+	}
+
+	public function testLeaveOverNewYearStaysInItsYearWhileTheDaysLast(): void {
+		$this->entitlement(self::WITH_ROW, 2031, 20.0);
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2031-12-22', 10.0, '2032-01-09');
+
+		self::assertSame([10.0, 0.0, 10.0], $this->annualYear(self::WITH_ROW, 2031));
+		self::assertSame([0.0, 0.0, 28.0], $this->annualYear(self::WITH_ROW, 2032));
+		$this->service()->rollover(2031);
+		// what 2031 kept is carried over, up to the cap
+		self::assertSame(5.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+	}
+
+	public function testDaysMovedIntoTheYearUseTheCarryOverBeforeItExpires(): void {
+		$this->entitlement(self::WITH_ROW, 2031, 28.0);
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2031-06-02', 26.0);
+		// 2 days left in 2031, so 4 come from 2032
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2031-12-29', 6.0, '2032-01-09');
+		$this->entitlement(self::WITH_ROW, 2032, 28.0, 5.0);
+
+		self::assertSame(1, $this->service('2032-04-10')->expireCarryOver(2032));
+		self::assertSame(4.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
 	}
 
 	public function testCarryOverUsedBeforeTheExpiryDateIsKept(): void {

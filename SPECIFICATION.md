@@ -318,8 +318,16 @@ remaining   = entitlement − used
 available   = entitlement − used − pending   (what the employee can still safely book)
 ```
 
-A request that spans a year boundary is not split for accounting: all its working
-days are attributed to the year in which it starts (§7).
+A request that runs over New Year takes what is left of the year it starts in, and
+the rest from the next year: `available` of that year before the request, never less
+than 0, stays there, the remaining days count in the next year, in the same bucket
+(used or pending). The days are one number (§7), so this is the share the balance can
+make without knowing which day falls where; it is computed each time, so it follows
+later changes to either year. Requests are taken in date order, so days moved into a
+year count there before that year's own leave over the next New Year. The rollover
+carries over what the first year keeps (§6.2), and the moved days are the first days
+of the next year, so they use its carried-over days before they expire. Only counting
+types are shared; any other leave stays in the year it starts in.
 
 ### 3.5 `absence_holidays`
 
@@ -968,7 +976,7 @@ becomes the request's reason.
   lost as things stand (`carryOverExpiring`) and on which date
   (`carryOverExpiryDate`): the carry-over minus the taken leave (approved, or
   approved with a withdrawal pending) starting from 1 January up to and including
-  the date. Leave that is still waiting for a decision does not count yet. The
+  the date, and the days leave over New Year moved into the year (§3.4). Leave that is still waiting for a decision does not count yet. The
   figure comes from the same rule the expiry applies. It is 0 when no date is
   set, the date has passed, nothing was carried over or the leave taken covers it.
 - The balance card (My leave and the profile) shows it as one line, for example
@@ -1124,14 +1132,11 @@ public-holiday calendar for every region is impractical, so the app does not att
   working days; the typo guard never rejects a legitimate count); it never recomputes
   it. `working_days` is stored as entered and is authoritative.
 - **Accounting simplification:** because there is no day-by-day breakdown, a request's
-  working days are attributed wholly to the **year (for balances, §3.4) and month (for
-  trends, §13) in which it starts**. Year-boundary requests are rare; split them into two
-  requests if precise per-year accounting is needed.
-  The request dialog helps with that: when the picked range ends in a later year than it
-  starts, a note says so and, for a new request or record, offers **Split at New Year**.
-  That shortens the request to 31 December and, once it is saved, opens the form again
-  for a second request from 1 January to the original end, with the same type and
-  replacement (cancelling there keeps the first part).
+  working days count in the **month (for trends, §13) in which it starts**. For balances,
+  leave over New Year takes what is left of its first year and the rest from the next
+  (§3.4).
+  The request dialog says so when the picked range runs over New Year, with the share of
+  each year for a new request of a counting type.
 
 > There is **no `WorkingDayCalculator`**: the entered value is always authoritative and
 > the server never recomputes it, public holidays (§7.2) included.

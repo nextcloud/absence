@@ -71,24 +71,14 @@ class BalanceService {
 	}
 
 	/**
-	 * Sum working days per (typeId, year, bucket) for an employee. With $year,
-	 * only that year's requests are loaded — the common case (the My Leave
-	 * screen, the request-detail balance) never reads the whole history.
-	 *
-	 * @return array<int,array<int,array{used:float,pending:float}>> [typeId][year] => buckets
-	 */
-	private function computeUsage(string $employeeUid, ?int $year = null): array {
-		return $this->usageFromRequests($this->requestMapper->findAllForEmployee($employeeUid, $year));
-	}
-
-	/**
-	 * The usage half of {@see computeUsage()}, over requests already in memory, so
-	 * a batch report can load every employee's requests in one query.
+	 * Sum working days per (typeId, year, bucket), each request in the year it
+	 * starts, over requests already in memory.
 	 *
 	 * @param LeaveRequest[] $requests
+	 * @param array<int,float> $counted filled with the days each request counts, by id
 	 * @return array<int,array<int,array{used:float,pending:float}>> [typeId][year] => buckets
 	 */
-	private function usageFromRequests(array $requests): array {
+	private function usageFromRequests(array $requests, array &$counted = []): array {
 		$byId = [];
 		foreach ($requests as $request) {
 			$byId[$request->getId()] = $request;
@@ -120,8 +110,72 @@ class BalanceService {
 			}
 			$usage[$typeId][$year] ??= ['used' => 0.0, 'pending' => 0.0];
 			$usage[$typeId][$year][$isUsed ? 'used' : 'pending'] += $days;
+			$counted[(int)$request->getId()] = $days;
 		}
 		return $usage;
+	}
+
+	/**
+	 * Leave that runs over New Year takes what is left of the year it starts
+	 * in, and the rest from the next year (§3.4): the days are entered as one
+	 * number, so this is the share the balance can make without knowing which
+	 * day falls where. Requests are taken in date order, so what a leave
+	 * carries into a year is counted there before that year's own leave over
+	 * the next New Year.
+	 *
+	 * @param array<int,array<int,array{used:float,pending:float}>> $usage [typeId][year] => buckets, each request in the year it starts
+	 * @param LeaveRequest[] $requests the requests behind $usage
+	 * @param array<int,float> $counted the days each request counts in $usage, by id
+	 * @param array<int,array<int,Entitlement>> $entitlements [year][typeId], every year the leave touches
+	 * @param array<int,float> $moved filled with the days each request moves to the next year, by id
+	 * @return array<int,array<int,array{used:float,pending:float}>> the usage with the moved days in their year
+	 */
+	private function shareAcrossNewYear(string $employeeUid, array $usage, array $requests, array $counted, array $entitlements, array &$moved = []): array {
+		$types = $this->typesById();
+		$crossing = array_filter($requests, static fn (LeaveRequest $request): bool => isset($counted[(int)$request->getId()])
+			&& substr($request->getEndDate(), 0, 4) > substr($request->getStartDate(), 0, 4)
+			&& ($types[$request->getTypeId()] ?? null)?->getCountsAgainstBalance() === true);
+		usort($crossing, static fn (LeaveRequest $a, LeaveRequest $b): int => [$a->getStartDate(), $a->getId()] <=> [$b->getStartDate(), $b->getId()]);
+		foreach ($crossing as $request) {
+			$typeId = $request->getTypeId();
+			$year = (int)substr($request->getStartDate(), 0, 4);
+			$days = $counted[(int)$request->getId()];
+			$bucket = in_array($request->getStatus(), LeaveRequest::USED_STATUSES, true) ? 'used' : 'pending';
+			$ent = $entitlements[$year][$typeId] ?? null;
+			$entitlement = $ent !== null ? $ent->getEntitlement() : $this->defaultBaseDays($employeeUid, $year, $types[$typeId]);
+			$taken = ($usage[$typeId][$year]['used'] ?? 0.0) + ($usage[$typeId][$year]['pending'] ?? 0.0) - $days;
+			$next = round($days - max(0.0, min($days, $entitlement - $taken)), 1);
+			if ($next <= 0.0) {
+				continue;
+			}
+			$usage[$typeId][$year][$bucket] -= $next;
+			$usage[$typeId][$year + 1] ??= ['used' => 0.0, 'pending' => 0.0];
+			$usage[$typeId][$year + 1][$bucket] += $next;
+			$moved[(int)$request->getId()] = $next;
+		}
+		return $usage;
+	}
+
+	/**
+	 * Someone's usage and entitlements for a balance: of one year, or of every
+	 * year with null. A year with leave over a New Year next to it needs the
+	 * years before it too ({@see shareAcrossNewYear()}), so then the whole
+	 * history is read; that is rare, and one person's history is short.
+	 *
+	 * @param array<int,float> $moved filled with the days each request moves to the next year, by id
+	 * @return array{0: array<int,array<int,array{used:float,pending:float}>>, 1: array<int,array<int,Entitlement>>} usage [typeId][year], entitlements [year][typeId]
+	 */
+	private function usageAndEntitlements(string $employeeUid, ?int $year, array &$moved = []): array {
+		$whole = $year === null || $this->requestMapper->findAcrossNewYear([$employeeUid], $year) !== [];
+		$requests = $this->requestMapper->findAllForEmployee($employeeUid, $whole ? null : $year);
+		$counted = [];
+		$usage = $this->usageFromRequests($requests, $counted);
+		$entitlements = [];
+		foreach ($this->entitlementMapper->findForEmployee($employeeUid, $whole ? null : $year) as $ent) {
+			$entitlements[$ent->getYear()][$ent->getTypeId()] = $ent;
+		}
+		$usage = $this->shareAcrossNewYear($employeeUid, $usage, $requests, $counted, $entitlements, $moved);
+		return [$usage, $entitlements];
 	}
 
 	/**
@@ -132,16 +186,11 @@ class BalanceService {
 	 */
 	public function getBalance(string $employeeUid, ?int $year = null): array {
 		// The netting rule for superseding edits (§5.3) only ever relates rows of
-		// the same year, so a year-filtered load still nets correctly.
-		$usage = $this->computeUsage($employeeUid, $year);
+		// the same year, so a year-filtered load still nets correctly. Without a
+		// year, every entitlement is loaded, since they also decide which years
+		// to show.
+		[$usage, $entitlements] = $this->usageAndEntitlements($employeeUid, $year);
 		$types = $this->typesById();
-
-		// Entitlements for this employee: restricted to the reported year when there
-		// is one, otherwise all of them, since they also decide which years to show.
-		$entitlements = [];
-		foreach ($this->entitlementMapper->findForEmployee($employeeUid, $year) as $ent) {
-			$entitlements[$ent->getYear()][$ent->getTypeId()] = $ent;
-		}
 
 		$usedByExpiry = [];
 		return [
@@ -195,7 +244,26 @@ class BalanceService {
 	 * @return array<string,array<int,float>> [employeeUid][typeId] => days
 	 */
 	public function usedDaysByCarryOverExpiry(int $year, string $expiryDate, ?string $employeeUid = null): array {
-		return $this->requestMapper->sumUsedDaysStartingBetween(sprintf('%04d-01-01', $year), $expiryDate, $employeeUid);
+		$used = $this->requestMapper->sumUsedDaysStartingBetween(sprintf('%04d-01-01', $year), $expiryDate, $employeeUid);
+		// Leave from the year before takes the rest of its days from this one:
+		// those are the first days of this year
+		$moved = [];
+		foreach ($this->requestMapper->findAcrossNewYear($employeeUid === null ? null : [$employeeUid], $year) as $request) {
+			$uid = $request->getEmployeeUid();
+			if (substr($request->getStartDate(), 0, 4) !== (string)($year - 1)
+				|| !in_array($request->getStatus(), LeaveRequest::USED_STATUSES, true)) {
+				continue;
+			}
+			if (!isset($moved[$uid])) {
+				$moved[$uid] = [];
+				$this->usageAndEntitlements($uid, $year, $moved[$uid]);
+			}
+			$days = $moved[$uid][(int)$request->getId()] ?? 0.0;
+			if ($days > 0.0) {
+				$used[$uid][$request->getTypeId()] = ($used[$uid][$request->getTypeId()] ?? 0.0) + $days;
+			}
+		}
+		return $used;
 	}
 
 	/**
@@ -265,9 +333,20 @@ class BalanceService {
 			$entitlementsByEmployee[$ent->getEmployeeUid()][$year][$ent->getTypeId()] = $ent;
 		}
 
+		// Leave over a New Year next to this one shares its days between both
+		// years, which the aggregates cannot do: those few people go the long way
+		$acrossNewYear = [];
+		foreach ($this->requestMapper->findAcrossNewYear(array_values($employeeUids), $year) as $request) {
+			$acrossNewYear[$request->getEmployeeUid()] = true;
+		}
+
 		$result = [];
 		$usedByExpiry = [];
 		foreach ($employeeUids as $uid) {
+			if (isset($acrossNewYear[$uid])) {
+				$result[$uid] = $this->getBalance($uid, $year)['balances'];
+				continue;
+			}
 			$result[$uid] = $this->withExpiringCarryOver(
 				$uid,
 				$this->assembleRows($uid, $year, $usageByEmployee[$uid] ?? [], $types, $entitlementsByEmployee[$uid] ?? []),
