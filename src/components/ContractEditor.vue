@@ -21,7 +21,7 @@
 				@update:modelValue="(v) => end = fromDate(v)" />
 		</div>
 
-		<table class="tbl contract-editor__periods">
+		<table class="contract-editor__periods">
 			<thead>
 				<tr>
 					<th>{{ t('absence', 'From') }}</th>
@@ -37,7 +37,6 @@
 							:modelValue="toDate(period.from)"
 							type="date"
 							:label="t('absence', 'From')"
-							hideLabel
 							@update:modelValue="(v) => period.from = fromDate(v)" />
 					</td>
 					<td>
@@ -215,9 +214,58 @@ async function save() {
 		margin-bottom: 12px;
 	}
 
+	// Each period is a block on two lines, wherever the editor is shown: the
+	// date and the percentage, then the weekdays and Delete. Every field keeps
+	// its label, so there is no header row.
 	&__periods {
 		display: block;
-		overflow-x: auto;
+		border-collapse: collapse;
+
+		thead {
+			display: none;
+		}
+
+		tbody,
+		td {
+			display: block;
+		}
+
+		tr {
+			display: grid;
+			grid-template-columns: 1fr auto;
+			align-items: end;
+			gap: 8px;
+			padding-block: 8px;
+			border-bottom: 1px solid var(--color-border);
+
+			// The server colours every table row on hover: these are fields, not data
+			&:hover,
+			&:focus,
+			&:active {
+				background-color: transparent;
+			}
+		}
+
+		td {
+			padding: 0;
+		}
+
+		td:nth-child(2) {
+			grid-column: 1;
+			grid-row: 2;
+			align-self: center;
+		}
+
+		td:nth-child(3) {
+			grid-column: 2;
+			grid-row: 1;
+		}
+
+		td:nth-child(4) {
+			grid-column: 2;
+			grid-row: 2;
+			justify-self: end;
+		}
 	}
 
 	&__days {
@@ -246,46 +294,6 @@ async function save() {
 		display: flex;
 		justify-content: space-between;
 		margin-top: 12px;
-	}
-
-	// In a narrow card each period is a block: the date, the percentage and
-	// Delete on one line, the weekdays under them; every field keeps its label
-	@container (max-width: 640px) {
-		&__periods {
-			overflow: visible;
-
-			thead {
-				display: none;
-			}
-
-			tbody,
-			tr,
-			td {
-				display: block;
-			}
-
-			tr {
-				display: grid;
-				grid-template-columns: 1fr auto auto;
-				align-items: end;
-				gap: 8px;
-				padding-block: 8px;
-				border-bottom: 1px solid var(--color-border);
-			}
-
-			// .tbl pads the first and last cells of a row: as blocks, they line up with the others
-			&.tbl td,
-			&.tbl td:first-child,
-			&.tbl td:last-child {
-				padding: 0;
-				border: 0;
-			}
-
-			td:nth-child(2) {
-				grid-column: 1 / -1;
-				grid-row: 2;
-			}
-		}
 	}
 }
 </style>

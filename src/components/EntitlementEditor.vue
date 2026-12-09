@@ -3,98 +3,88 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcModal :name="t('absence', 'Edit entitlement')" @close="$emit('close')">
-		<div class="edit">
-			<h3>{{ displayName }} · {{ row.typeLabel }} · {{ year }}</h3>
-			<RegionCodeField
-				:uid="uid"
-				:savedCode="savedRegion"
-				:suggestion="suggestedRegion"
-				@saved="onRegionSaved" />
-			<NcTextField
-				v-model="form.baseDays"
-				type="number"
-				step="1"
-				:label="t('absence', 'Base days')" />
-			<!-- What the contract would give. Never applied by itself: HR takes it over or not. -->
-			<div v-if="proRata" class="edit__prorata">
-				<p>
-					<strong>{{ t('absence', 'Pro rata: {days} days', { days: fmt(proRata.days) }) }}</strong>
-					<span class="edit__prorata-why">{{ proRataReason }}</span>
-				</p>
-				<NcButton @click="form.baseDays = proRata.days">
-					{{ t('absence', 'Use {days}', { days: fmt(proRata.days) }) }}
-				</NcButton>
-			</div>
-			<NcTextField
-				v-model="form.adjustmentDelta"
-				type="number"
-				step="1"
-				:label="t('absence', 'Adjust by (+/−)')"
-				:placeholder="t('absence', 'e.g. 2 to add two days, -2 to take them back')" />
-			<!-- The running total, so it is clear the field above adds to this rather
-			     than replacing it: entering −2 to undo an earlier +2 used to set the
-			     total to −2 and take two days off the allowance instead. -->
-			<p class="edit__hint">
-				{{ t('absence', 'Adjustments so far: {total} · leaving the field empty changes nothing', { total: signed(currentAdjustment) }) }}
+	<div class="edit">
+		<NcTextField
+			v-model="form.baseDays"
+			type="number"
+			step="1"
+			:label="t('absence', 'Base days')" />
+		<!-- What the contract would give. Never applied by itself: HR takes it over or not. -->
+		<div v-if="proRata" class="edit__prorata">
+			<p>
+				<strong>{{ t('absence', 'Pro rata: {days} days', { days: fmt(proRata.days) }) }}</strong>
+				<span class="edit__prorata-why">{{ proRataReason }}</span>
 			</p>
-			<NcTextField
-				:modelValue="form.adjustmentNote"
-				:label="t('absence', 'Adjustment note')"
-				:placeholder="t('absence', 'Why is this being adjusted?')"
-				@update:modelValue="form.adjustmentNote = String($event)" />
-			<div class="edit__actions">
-				<NcButton variant="tertiary" @click="$emit('close')">
-					{{ t('absence', 'Cancel') }}
-				</NcButton>
-				<NcButton variant="primary" :disabled="saving" @click="save">
-					{{ t('absence', 'Save') }}
-				</NcButton>
-			</div>
-
-			<!-- Why this allowance is what it is. The note HR is made to write when
-			     adjusting used to be stored and shown to nobody; this is where it
-			     lands, next to the figure it explains. -->
-			<section class="log">
-				<h4 class="log__title">
-					{{ t('absence', 'Change history') }}
-				</h4>
-				<p v-if="historyLoading" class="log__empty">
-					{{ t('absence', 'Loading…') }}
-				</p>
-				<ol v-else-if="history.length" class="log__list">
-					<li v-for="ev in history" :key="ev.id" class="log__item">
-						<span class="log__delta" :class="ev.delta < 0 ? 'log__delta--down' : 'log__delta--up'">
-							{{ ev.delta > 0 ? '+' : '−' }}{{ fmt(Math.abs(ev.delta)) }}
-						</span>
-						<div class="log__body">
-							<span class="log__what">
-								{{ fieldLabel(ev.field) }} {{ fmt(ev.oldValue) }} → {{ fmt(ev.newValue) }}
-							</span>
-							<span v-if="ev.note" class="log__note">{{ ev.note }}</span>
-							<span class="log__meta">{{ ev.actorUid === 'system' ? t('absence', 'Automatically') : (ev.actorName || ev.actorUid || t('absence', 'An administrator')) }} · {{ formatDateTime(ev.createdAt) }}</span>
-						</div>
-					</li>
-				</ol>
-				<p v-else class="log__empty">
-					{{ t('absence', 'No changes recorded yet.') }}
-				</p>
-			</section>
+			<NcButton @click="form.baseDays = proRata.days">
+				{{ t('absence', 'Use {days}', { days: fmt(proRata.days) }) }}
+			</NcButton>
 		</div>
-	</NcModal>
+		<NcTextField
+			v-model="form.adjustmentDelta"
+			type="number"
+			step="1"
+			:label="t('absence', 'Adjust by (+/−)')"
+			:placeholder="t('absence', 'e.g. 2 to add two days, -2 to take them back')" />
+		<!-- The running total, so it is clear the field above adds to this rather
+		     than replacing it: entering −2 to undo an earlier +2 used to set the
+		     total to −2 and take two days off the allowance instead. -->
+		<p class="edit__hint">
+			{{ t('absence', 'Adjustments so far: {total} · leaving the field empty changes nothing', { total: signed(currentAdjustment) }) }}
+		</p>
+		<NcTextField
+			:modelValue="form.adjustmentNote"
+			:label="t('absence', 'Adjustment note')"
+			:placeholder="t('absence', 'Why is this being adjusted?')"
+			@update:modelValue="form.adjustmentNote = String($event)" />
+		<div class="edit__actions">
+			<NcButton variant="tertiary" @click="$emit('cancel')">
+				{{ t('absence', 'Cancel') }}
+			</NcButton>
+			<NcButton variant="primary" :disabled="saving" @click="save">
+				{{ t('absence', 'Save') }}
+			</NcButton>
+		</div>
+
+		<!-- Why this allowance is what it is. The note HR is made to write when
+		     adjusting used to be stored and shown to nobody; this is where it
+		     lands, next to the figure it explains. -->
+		<section class="log">
+			<h4 class="log__title">
+				{{ t('absence', 'Change history') }}
+			</h4>
+			<p v-if="historyLoading" class="log__empty">
+				{{ t('absence', 'Loading…') }}
+			</p>
+			<ol v-else-if="history.length" class="log__list">
+				<li v-for="ev in history" :key="ev.id" class="log__item">
+					<span class="log__delta" :class="ev.delta < 0 ? 'log__delta--down' : 'log__delta--up'">
+						{{ ev.delta > 0 ? '+' : '−' }}{{ fmt(Math.abs(ev.delta)) }}
+					</span>
+					<div class="log__body">
+						<span class="log__what">
+							{{ fieldLabel(ev.field) }} {{ fmt(ev.oldValue) }} → {{ fmt(ev.newValue) }}
+						</span>
+						<span v-if="ev.note" class="log__note">{{ ev.note }}</span>
+						<span class="log__meta">{{ ev.actorUid === 'system' ? t('absence', 'Automatically') : (ev.actorName || ev.actorUid || t('absence', 'An administrator')) }} · {{ formatDateTime(ev.createdAt) }}</span>
+					</div>
+				</li>
+			</ol>
+			<p v-else class="log__empty">
+				{{ t('absence', 'No changes recorded yet.') }}
+			</p>
+		</section>
+	</div>
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, EntitlementEvent, EntitlementField, ProRataSuggestion, RegionSuggestion } from '../types/index.ts'
+import type { BalanceRow, EntitlementEvent, EntitlementField, ProRataSuggestion } from '../types/index.ts'
 import type { EntitlementForm } from '../utils/entitlement.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcModal from '@nextcloud/vue/components/NcModal'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import RegionCodeField from './RegionCodeField.vue'
 import api from '../services/api.ts'
 import { formatDateTime } from '../utils/dates.ts'
 import { entitlementPayload } from '../utils/entitlement.ts'
@@ -107,43 +97,24 @@ import { formatNumber } from '../utils/locale.ts'
  */
 
 /** The fields as typed, and the stored entitlement they belong to: null while none is stored */
-interface EntitlementDialogForm extends EntitlementForm {
+interface EntitlementEditorForm extends EntitlementForm {
 	entitlementId: number | null
 }
 
 const props = defineProps<{
 	uid: string
-	displayName: string
 	/** The balance row of the leave type to edit */
 	row: BalanceRow
 	year: number
-	/** Their public holiday region, e.g. `DE-BY`, empty when none */
-	regionCode: string
-	/** A country their locale or time zone points to, when the code is missing or looks wrong */
-	suggestedRegion: RegionSuggestion | null
 }>()
 
 const emit = defineEmits<{
-	close: []
+	cancel: []
 	saved: []
-	regionSaved: [code: string]
 }>()
 
-const savedRegion = ref(props.regionCode)
-
-/**
- * Keeps the dialog open: the region is saved on its own, the entitlement
- * fields below still wait for Save.
- *
- * @param code The region code now stored
- */
-function onRegionSaved(code: string): void {
-	savedRegion.value = code
-	emit('regionSaved', code)
-}
-
 const saving = ref(false)
-const form = reactive<EntitlementDialogForm>({ baseDays: props.row.baseDays, adjustmentDelta: '', adjustmentNote: '', entitlementId: props.row.entitlementId })
+const form = reactive<EntitlementEditorForm>({ baseDays: props.row.baseDays, adjustmentDelta: '', adjustmentNote: '', entitlementId: props.row.entitlementId })
 const storedBaseDays = ref(props.row.baseDays)
 const currentAdjustment = ref(props.row.manualAdjustment || 0)
 const history = ref<EntitlementEvent[]>([])
@@ -273,7 +244,6 @@ async function save() {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	padding: calc(var(--default-grid-baseline, 4px) * 5);
 
 	&__actions {
 		display: flex;

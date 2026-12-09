@@ -672,8 +672,8 @@ The app knows when the decider is away — it manages their leave too:
   own entitlement."), nor their own vacation days in the employees JSON (§6.5).
   A bulk change and handing on a changed default (§6.1) leave the actor's own
   entitlement out and answer `ownSkipped: true`. occ has no actor and changes
-  every entitlement. Their own profile and their own row of the employees list
-  offer no entitlement editor and say "Somebody else from HR changes your own days."
+  every entitlement. On their own row and profile, the employee editor (§13) has
+  no leave days form and says "Somebody else from HR changes your own days."
 
 ### 5.6 HR-recorded leave (e.g. sick leave)
 
@@ -930,7 +930,7 @@ becomes the request's reason.
   the month does not have that year is its last day: `02-29` expires on 28 February
   outside leap years.
 - **A rule of their own.** HR can override the whole company setting for one
-  employee on their profile (§15.2, `PUT /api/v1/profiles/{uid}/carryover`) or in the
+  employee in the employee editor (§13, `PUT /api/v1/profiles/{uid}/carryover`) or in the
   employees JSON (§6.5): `none`, `unlimited`, or `capped` with its own number of
   days, and for `capped` and `unlimited` its own expiry day (empty: never). The same
   checks as the company setting apply (§12). It lasts until HR changes it or sets
@@ -1752,7 +1752,11 @@ The HR area (visible only to HR-group members) provides:
    all, missing data (any of the three), part-time (fewer
    than five weekdays or under 100 %), and starting or leaving in the year; a search
    by name or user id; rows shown 50 at a time. Each row opens the person's profile,
-   and its menu edits each counting entitlement with its history (§6.1). *Edit as
+   and its *Edit* opens the **employee editor**, the same one as the *Edit* button on
+   the profile: one dialog with the region code (the same picker as the person's,
+   suggestion included, §7.2), the contract (§6.4), the year's days of each counting
+   type with the pro rata figure and history (§6.1, §6.6) and the carry-over rule
+   (§6.2). Each part saves on its own; the profile's cards only show them. *Edit as
    JSON* edits everybody's region code, dates and contract at once (§6.5). Managers
    are not edited here: the header links to the org chart in Contacts when it is
    enabled. The server answers in a fixed number of queries whatever the headcount
@@ -2205,7 +2209,7 @@ NcContent(app-name="absence")
   into it — the *Sick leave* overview does, from each employee row.
 - **HR** (HR group only): *Employees* (§13: one row per person with region code,
   working days, contract, start, manager and the year's days, taken, available and sick
-  days; filter chips, search, "Load more", the entitlement editor in each row's menu,
+  days; filter chips, search, "Load more", the employee editor from each row's *Edit*,
   skeleton on load; `#/hr/balances` redirects there), *Statistics* (stat tiles + a **`LineChart`** area for monthly trend and a
   **`DonutChart`** with legend for by-type, following the `dataviz` palette & a11y
   rules, themed to Nextcloud vars), *Who's off* (org-wide Gantt timeline), *Exports*
