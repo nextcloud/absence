@@ -76,6 +76,7 @@ import type {
 	Trends,
 	TrendsParams,
 	UserRef,
+	VacationYear,
 } from '../types/index.ts'
 
 import axios from '@nextcloud/axios'
@@ -175,6 +176,7 @@ export default {
 	// Balances of the caller's own direct reports (empty for non-managers).
 	getTeamBalances: (year: number) => ocsGet<EmployeeBalanceRow[]>('/team/balances', { year } satisfies BalanceParams),
 	getEmployeeBalance: (uid: string, year: number) => ocsGet<EmployeeBalance>(`/employees/${user(uid)}/balance`, { year } satisfies BalanceParams),
+	getVacationHistory: (uid: string) => ocsGet<VacationYear[]>(`/employees/${user(uid)}/vacation-history`),
 	listEntitlements: (employeeUid: string, year: number) => ocsGet<Entitlement[]>('/entitlements', { employeeUid, year } satisfies EntitlementListParams),
 	createEntitlement: (data: EntitlementCreateData) => ocsPost<Entitlement>('/entitlements', data),
 	updateEntitlement: (id: number, data: EntitlementUpdateData) => ocsPut<Entitlement>(`/entitlements/${id}`, data),
