@@ -332,7 +332,7 @@ async function reload(): Promise<void> {
 	loading.value = true
 	loadError.value = false
 	try {
-		const report = await api.reportSickLeave(year.value, null, type.value?.id ?? null)
+		const report = await api.reportSickLeave(year.value, {}, type.value?.id ?? null)
 		if (!isLatest()) {
 			return
 		}

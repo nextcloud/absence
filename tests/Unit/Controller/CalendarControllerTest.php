@@ -11,6 +11,7 @@ namespace OCA\Absence\Tests\Unit\Controller;
 use OCA\Absence\Controller\CalendarController;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\HolidayService;
+use OCA\Absence\Service\PeopleFilter;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCP\IRequest;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -22,22 +23,25 @@ class CalendarControllerTest extends TestCase {
 
 	private CoverageService&MockObject $coverage;
 	private HolidayService&MockObject $holidays;
+	private PeopleFilter&MockObject $people;
 	private CalendarController $controller;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->coverage = $this->createMock(CoverageService::class);
 		$this->holidays = $this->createMock(HolidayService::class);
+		$this->people = $this->createMock(PeopleFilter::class);
 		$this->controller = new CalendarController(
 			'absence',
 			$this->createMock(IRequest::class),
 			'mira',
 			$this->coverage,
 			$this->holidays,
+			$this->people,
 			$this->l10nMock(),
 			$this->createMock(LoggerInterface::class),
 		);
-		$this->coverage->method('resolveScopeUids')->willReturn(['mira']);
+		$this->coverage->method('resolveScopeUids')->willReturn(['mira', 'kim']);
 	}
 
 	private function event(string $uid): array {
@@ -71,5 +75,14 @@ class CalendarControllerTest extends TestCase {
 		$data = $this->controller->index('2026-03-01', '2026-03-31')->getData();
 
 		self::assertSame(['kim', 'mira'], array_column($data['people'], 'uid'));
+	}
+
+	public function testTheFiltersNarrowTheScopeAndNeverWidenIt(): void {
+		// lena is no one the caller may see: the filter keeping her adds nobody
+		$this->people->method('uids')->with(['group' => null, 'manager' => 'dan', 'region' => null])->willReturn(['kim' => true, 'lena' => true]);
+		$this->coverage->expects(self::once())->method('getCoverage')->with(['kim'])
+			->willReturn(['events' => [], 'byDate' => new \stdClass(), 'maxConcurrent' => 0, 'threshold' => 0, 'conflict' => false]);
+
+		$this->controller->index('2026-03-01', '2026-03-31', 'company', null, 'dan');
 	}
 }

@@ -34,6 +34,7 @@ class ReportService {
 		private ManagerResolver $managerResolver,
 		private IUserManager $userManager,
 		private IL10N $l,
+		private PeopleFilter $people,
 	) {
 	}
 
@@ -42,8 +43,8 @@ class ReportService {
 	 *
 	 * @return list<AbsenceEmployeeBalanceRow>
 	 */
-	public function balancesReport(int $year, ?string $group = null): array {
-		$uids = $this->employeeUids($group);
+	public function balancesReport(int $year, ?string $group = null, ?string $manager = null, ?string $region = null): array {
+		$uids = $this->employeeUids($group, $manager, $region);
 		// One batched call, not one per employee — see getBalancesForEmployees().
 		$balances = $this->balanceService->getBalancesForEmployees($uids, $year);
 		$report = [];
@@ -86,8 +87,10 @@ class ReportService {
 	 *
 	 * @return AbsenceTrends
 	 */
-	public function trends(string $from, string $to): array {
+	public function trends(string $from, string $to, ?string $group = null, ?string $manager = null, ?string $region = null): array {
 		[$from, $to] = $this->assertValidRange($from, $to);
+		// null: everybody's leave, also of people no longer employees
+		$kept = $this->people->uids(['group' => $group, 'manager' => $manager, 'region' => $region]);
 		$byMonth = [];
 		$byType = [];
 		$total = 0.0;
@@ -97,7 +100,8 @@ class ReportService {
 		}
 
 		foreach ($this->requestMapper->findAllInRange($from, $to) as $request) {
-			if ($request->getStatus() !== LeaveRequest::STATUS_APPROVED) {
+			if ($request->getStatus() !== LeaveRequest::STATUS_APPROVED
+				|| ($kept !== null && !isset($kept[$request->getEmployeeUid()]))) {
 				continue;
 			}
 			foreach (self::daysByMonth($request, $from, $to) as $month => $days) {
@@ -167,9 +171,9 @@ class ReportService {
 	 * @param ?int $typeId count this leave type instead of the default
 	 * @return AbsenceSickLeaveReport
 	 */
-	public function sickLeaveReport(int $year, ?string $group = null, ?int $typeId = null): array {
+	public function sickLeaveReport(int $year, ?string $group = null, ?int $typeId = null, ?string $manager = null, ?string $region = null): array {
 		$types = $this->sickLeaveTypes($typeId);
-		$rows = array_values($this->sickLeaveRows($this->employeeUids($group), $year, array_map(static fn (array $t): int => $t['id'], $types)));
+		$rows = array_values($this->sickLeaveRows($this->employeeUids($group, $manager, $region), $year, array_map(static fn (array $t): int => $t['id'], $types)));
 		// most days lost first; ties by name so the order is stable between loads
 		usort($rows, static fn (array $a, array $b): int
 			=> [$b['days'], $a['displayName']] <=> [$a['days'], $b['displayName']]);
@@ -280,8 +284,10 @@ class ReportService {
 	/**
 	 * @return string[]
 	 */
-	private function employeeUids(?string $group): array {
-		return $this->employees->listActiveInGroup($group);
+	private function employeeUids(?string $group, ?string $manager = null, ?string $region = null): array {
+		$uids = $this->employees->listActiveInGroup($group);
+		$kept = $this->people->uids(['manager' => $manager, 'region' => $region]);
+		return $kept === null ? $uids : array_values(array_filter($uids, static fn (string $uid): bool => isset($kept[$uid])));
 	}
 
 	private function displayName(string $uid): string {

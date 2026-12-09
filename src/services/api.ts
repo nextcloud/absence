@@ -51,6 +51,7 @@ import type {
 	LeaveTypeCreateData,
 	LeaveTypeListParams,
 	LeaveTypeUpdateData,
+	PeopleFilterValues,
 	PersonalConfig,
 	PersonalConfigUpdateData,
 	PersonalConfigValues,
@@ -192,7 +193,7 @@ export default {
 
 	// Coverage & calendar
 	getCoverage: (from: string, to: string, scope: CoverageScope) => ocsGet<Coverage>('/coverage', { from, to, scope } satisfies CoverageParams),
-	getCalendar: (from: string, to: string, scope: CoverageScope) => ocsGet<CalendarResponse>('/calendar', { from, to, scope } satisfies CoverageParams),
+	getCalendar: (from: string, to: string, scope: CoverageScope, people: Partial<PeopleFilterValues> = {}) => ocsGet<CalendarResponse>('/calendar', { from, to, scope, ...people } satisfies CoverageParams),
 
 	// Reference data
 	listLeaveTypes: (onlyEnabled: boolean) => ocsGet<LeaveType[]>('/leave-types', { onlyEnabled } satisfies LeaveTypeListParams),
@@ -233,11 +234,11 @@ export default {
 	listGroups: () => ocsGet<Group[]>('/groups'),
 
 	// Reports & export
-	reportBalances: (year: number, group?: string | null) => ocsGet<EmployeeBalanceRow[]>('/reports/balances', { year, group } satisfies BalancesReportParams),
-	reportTrends: (from: string, to: string) => ocsGet<Trends>('/reports/trends', { from, to } satisfies TrendsParams),
+	reportBalances: (year: number, people: Partial<PeopleFilterValues> = {}) => ocsGet<EmployeeBalanceRow[]>('/reports/balances', { year, ...people } satisfies BalancesReportParams),
+	reportTrends: (from: string, to: string, people: Partial<PeopleFilterValues> = {}) => ocsGet<Trends>('/reports/trends', { from, to, ...people } satisfies TrendsParams),
 	// `typeId` overrides which leave type is counted; omitted, the server falls
 	// back to the type keyed "sick".
-	reportSickLeave: (year: number, group?: string | null, typeId?: number | null) => ocsGet<SickLeaveReport>('/reports/sick-leave', { year, group, typeId } satisfies SickLeaveParams),
+	reportSickLeave: (year: number, people: Partial<PeopleFilterValues> = {}, typeId?: number | null) => ocsGet<SickLeaveReport>('/reports/sick-leave', { year, ...people, typeId } satisfies SickLeaveParams),
 	reportInsights: (year: number) => ocsGet<Insights>('/reports/insights', { year } satisfies InsightsParams),
 	exportRequestsUrl: (from: string, to: string, filter: RequestsExportFilter = {}) => {
 		const query = new URLSearchParams({ from, to, ...filterQuery({ ...filter }) })

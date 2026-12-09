@@ -21,6 +21,7 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\ManagerResolver;
+use OCA\Absence\Service\PeopleFilter;
 use OCA\Absence\Service\PermissionService;
 use OCP\Config\IUserConfig;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -121,7 +122,7 @@ class TeamScopeTest extends TestCase {
 	 */
 	private function timelineOf(string $uid): array {
 		$controller = new CalendarController('absence', Server::get(IRequest::class), $uid, $this->coverage(),
-			Server::get(HolidayService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class));
+			Server::get(HolidayService::class), Server::get(PeopleFilter::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class));
 		return $controller->index('2027-06-01', '2027-06-30')->getData()['events'];
 	}
 

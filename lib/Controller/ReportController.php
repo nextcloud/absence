@@ -80,6 +80,8 @@ class ReportController extends OCSController {
 	 *
 	 * @param ?int $year The year, the current one when left out
 	 * @param ?string $group Only the employees in this group
+	 * @param ?string $manager Only the direct reports of this manager
+	 * @param ?string $region Only the people of this region code; a country, such as `DE`, keeps its regions
 	 * @return DataResponse<Http::STATUS_OK, list<AbsenceEmployeeBalanceRow>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: One row per employee and leave type
@@ -92,12 +94,12 @@ class ReportController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function balances(?int $year = null, ?string $group = null): DataResponse {
-		return $this->handle(function () use ($year, $group) {
+	public function balances(?int $year = null, ?string $group = null, ?string $manager = null, ?string $region = null): DataResponse {
+		return $this->handle(function () use ($year, $group, $manager, $region) {
 			$this->permission->assertHr((string)$this->userId);
 			$year ??= $this->clock->userYear();
 			$this->validator->assertYear($year);
-			return $this->service->balancesReport($year, $group);
+			return $this->service->balancesReport($year, $group, $manager, $region);
 		});
 	}
 
@@ -110,6 +112,8 @@ class ReportController extends OCSController {
 	 * @param ?int $year The year, the current one when left out
 	 * @param ?string $group Only the employees in this group
 	 * @param ?int $typeId Count this leave type instead of the one keyed `sick`
+	 * @param ?string $manager Only the direct reports of this manager
+	 * @param ?string $region Only the people of this region code; a country, such as `DE`, keeps its regions
 	 * @return DataResponse<Http::STATUS_OK, AbsenceSickLeaveReport, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The report
@@ -122,12 +126,12 @@ class ReportController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function sickLeave(?int $year = null, ?string $group = null, ?int $typeId = null): DataResponse {
-		return $this->handle(function () use ($year, $group, $typeId) {
+	public function sickLeave(?int $year = null, ?string $group = null, ?int $typeId = null, ?string $manager = null, ?string $region = null): DataResponse {
+		return $this->handle(function () use ($year, $group, $typeId, $manager, $region) {
 			$this->permission->assertHr((string)$this->userId);
 			$year ??= $this->clock->userYear();
 			$this->validator->assertYear($year);
-			return $this->service->sickLeaveReport($year, $group, $typeId);
+			return $this->service->sickLeaveReport($year, $group, $typeId, $manager, $region);
 		});
 	}
 
@@ -136,6 +140,9 @@ class ReportController extends OCSController {
 	 *
 	 * @param string $from The first day, `YYYY-MM-DD`
 	 * @param string $to The last day, `YYYY-MM-DD`
+	 * @param ?string $group Only the employees in this group
+	 * @param ?string $manager Only the direct reports of this manager
+	 * @param ?string $region Only the people of this region code; a country, such as `DE`, keeps its regions
 	 * @return DataResponse<Http::STATUS_OK, AbsenceTrends, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The trends
@@ -148,10 +155,10 @@ class ReportController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function trends(string $from, string $to): DataResponse {
-		return $this->handle(function () use ($from, $to) {
+	public function trends(string $from, string $to, ?string $group = null, ?string $manager = null, ?string $region = null): DataResponse {
+		return $this->handle(function () use ($from, $to, $group, $manager, $region) {
 			$this->permission->assertHr((string)$this->userId);
-			return $this->service->trends($from, $to);
+			return $this->service->trends($from, $to, $group, $manager, $region);
 		});
 	}
 }

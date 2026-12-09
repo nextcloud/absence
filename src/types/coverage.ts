@@ -1,9 +1,9 @@
+import type { JsonMap } from './common.ts'
 /**
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-
-import type { JsonMap } from './common.ts'
+import type { PeopleFilterValues } from './reports.ts'
 import type { RequestStatus } from './requests.ts'
 
 /** What colleagues see of an absence, whatever its leave type: "Vacation", "Sick" or "Absent". */
@@ -46,7 +46,7 @@ export interface RequestCoverage extends Coverage {
 }
 
 /** Query of GET /ocs/v2.php/apps/absence/api/v1/coverage and GET /ocs/v2.php/apps/absence/api/v1/calendar. */
-export interface CoverageParams {
+export interface CoverageParams extends Partial<PeopleFilterValues> {
 	/** 'YYYY-MM-DD'. */
 	from: string
 	to: string

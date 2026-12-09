@@ -2230,7 +2230,8 @@ NcContent(app-name="absence")
   days; filter chips, search, "Load more", the employee editor from each row's *Edit*,
   skeleton on load; `#/hr/balances` redirects there), *Statistics* (stat tiles + a **`LineChart`** area for monthly trend and a
   **`DonutChart`** with legend for by-type, following the `dataviz` palette & a11y
-  rules, themed to Nextcloud vars), *Who's off* (org-wide Gantt timeline), *Exports*
+  rules, themed to Nextcloud vars), *Who's off* (org-wide Gantt timeline); both pages narrowed by group, manager and
+  country or region with the people filter of the exports, *Exports*
   (a month or a date range, group, manager, country or region, type and status, + CSV
   buttons), and *Export current view* on the Absences list downloads the list as it is
   filtered (with a year picked), plus entitlement / leave-type / public holiday management.
