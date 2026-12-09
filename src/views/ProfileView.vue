@@ -28,7 +28,8 @@
 		</NcEmptyContent>
 		<header v-else class="page__header page__header--center">
 			<div class="profile__who">
-				<NcAvatar :user="profileUid" :size="44" :disableMenu="true" />
+				<!-- The contacts menu (mail, Talk…) for someone else; one's own has nothing to offer -->
+				<NcAvatar :user="profileUid" :size="44" :disableMenu="!profile || profile.self" />
 				<div>
 					<h2 class="page__title">
 						{{ profile ? profile.displayName : '' }}
