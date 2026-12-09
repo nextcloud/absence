@@ -889,8 +889,9 @@ The file is a JSON list of entries:
 ```
 
 `user` is a uid or an e-mail address, resolved like the CSV import (§6.3);
-`type` is a leave-type key and defaults to `annual`; `note` is optional and
-becomes the request's reason.
+`type` is a leave-type key and defaults to `annual`; `note` becomes the request's
+reason, and is required for a type that requires one (§3.2), as when the leave is
+asked for in the app: a list of compensatory days says what they make up for.
 
 - **Review first, all-or-nothing.** The dry run returns, per person (name and
   uid of the account the entries resolved to), the
@@ -915,7 +916,9 @@ becomes the request's reason.
 - **No side effects.** The leave already sits in the old calendar and the
   people know about it: no notification, e-mail, activity, CalDAV event or
   `LeaveRequestChangedEvent` (§14b). The personal and team calendars (§10)
-  show it at once, as they are built from the leave. Each request gets one
+  show it at once, as they are built from the leave, and leave still to come
+  gets its status and out-of-office from the next presence sync (§10.1), like
+  any other. Each request gets one
   `request_imported` history event (§3.7) and the import as a whole one
   `leave_imported` server-log entry (§11) with the actor and the counts.
 
