@@ -164,3 +164,21 @@ export interface Insights {
 	utilization: Utilization
 	liability: Liability
 }
+
+/** Who HR's lists and exports are narrowed to, each optional: see PeopleFilter on the server. */
+export interface PeopleFilterValues {
+	/** A group id */
+	group: string | null
+	/** A manager's uid: their direct reports */
+	manager: string | null
+	/** A region code; a country such as 'DE' keeps its regions */
+	region: string | null
+}
+
+/** Query of GET /ocs/v2.php/apps/absence/api/v1/export/requests besides the range. */
+export interface RequestsExportFilter extends Partial<PeopleFilterValues> {
+	employeeUid?: string | null
+	typeId?: number | null
+	/** One status, or several separated by commas */
+	status?: string | null
+}

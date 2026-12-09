@@ -24,29 +24,38 @@ class ExportService {
 		private LeaveRequestMapper $requestMapper,
 		private LeaveTypeMapper $leaveTypeMapper,
 		private ReportService $reportService,
-		private EmployeeDirectory $employees,
+		private PeopleFilter $people,
 		private IUserManager $userManager,
 		private IL10N $l,
 	) {
 	}
 
 	/**
-	 * @param ?string $group restrict to the employees of one Nextcloud group
+	 * The leave of a range, narrowed to the people, the one person, the type
+	 * and the statuses of the filter, each optional.
+	 *
+	 * @param array{group?: ?string, manager?: ?string, region?: ?string, employeeUid?: ?string, typeId?: ?int, statuses?: list<string>} $filter
 	 * @return array{filename:string,content:string}
 	 */
-	public function requestsCsv(string $from, string $to, ?string $group = null): array {
+	public function requestsCsv(string $from, string $to, array $filter = []): array {
 		[$from, $to] = $this->assertValidRange($from, $to);
-		// null = no filter; a set means "only these people" — and an unknown group
-		// resolves to an empty set rather than everyone, like every report (§13).
-		$memberUids = $group !== null && $group !== ''
-			? array_fill_keys($this->employees->listInGroup($group), true)
-			: null;
+		// null = no filter; a set means "only these people", and an empty one nobody (§13)
+		$memberUids = $this->people->uids(['group' => $filter['group'] ?? null, 'manager' => $filter['manager'] ?? null, 'region' => $filter['region'] ?? null]);
+		$employeeUid = $filter['employeeUid'] ?? null;
+		if ($employeeUid !== null && $employeeUid !== '') {
+			$memberUids = $memberUids === null || isset($memberUids[$employeeUid]) ? [$employeeUid => true] : [];
+		}
+		$typeId = $filter['typeId'] ?? null;
+		$statuses = $filter['statuses'] ?? [];
+		$group = $filter['group'] ?? null;
 		$types = $this->typeLabels();
 		$rows = [[
 			'ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Decided by', 'Decided at',
 		]];
 		foreach ($this->requestMapper->findAllInRange($from, $to) as $r) {
-			if ($memberUids !== null && !isset($memberUids[$r->getEmployeeUid()])) {
+			if (($memberUids !== null && !isset($memberUids[$r->getEmployeeUid()]))
+				|| ($typeId !== null && $r->getTypeId() !== $typeId)
+				|| ($statuses !== [] && !in_array($r->getStatus(), $statuses, true))) {
 				continue;
 			}
 			// One lookup serves the name and the address.

@@ -29,6 +29,12 @@
 					</template>
 					{{ t('absence', 'Import leave') }}
 				</NcButton>
+				<NcButton :href="exportUrl ?? undefined" :disabled="!exportUrl" :title="exportUrl ? undefined : t('absence', 'Pick a year to export')">
+					<template #icon>
+						<Download :size="20" />
+					</template>
+					{{ t('absence', 'Export current view') }}
+				</NcButton>
 				<NcButton class="page__primary" variant="primary" @click="openRecord">
 					<template #icon>
 						<ClipboardPlusOutline :size="20" />
@@ -148,6 +154,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import CalendarSearch from 'vue-material-design-icons/CalendarSearch.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
+import Download from 'vue-material-design-icons/Download.vue'
 import Upload from 'vue-material-design-icons/Upload.vue'
 import LeaveImportDialog from '../components/LeaveImportDialog.vue'
 import RequestListItem from '../components/RequestListItem.vue'
@@ -159,7 +166,7 @@ import { useSessionStore } from '../stores/session.ts'
 import { openRecordKey } from '../utils/injectionKeys.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { yearFromQuery } from '../utils/numbers.ts'
-import { statusMeta } from '../utils/status.ts'
+import { STATUSES, statusMeta } from '../utils/status.ts'
 
 const props = defineProps<{
 	/** HR's list of everyone, or a manager's of their direct reports */
@@ -183,8 +190,6 @@ interface YearOption {
 }
 
 const PAGE_SIZE = 100
-
-const STATUSES: RequestStatus[] = ['PENDING', 'ESCALATED', 'WITHDRAWAL_PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']
 
 const openRecordForm = inject(openRecordKey)
 
@@ -254,6 +259,12 @@ const query = computed<RequestListParams>(() => {
 		params.to = `${year.value.value}-12-31`
 	}
 	return params
+})
+
+/** The list as it is filtered, as CSV: only with a year, the export needs a range */
+const exportUrl = computed<string | null>(() => {
+	const { from, to, employeeUid, typeId, status } = query.value
+	return from && to ? api.exportRequestsUrl(from, to, { employeeUid, typeId, status }) : null
 })
 
 /** Serialised filters — watched so one change means exactly one fetch. */

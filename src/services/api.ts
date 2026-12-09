@@ -65,6 +65,7 @@ import type {
 	RequestCreateData,
 	RequestListParams,
 	RequestRejectData,
+	RequestsExportFilter,
 	RequestUpdateData,
 	SessionInfo,
 	Settings,
@@ -80,6 +81,7 @@ import type {
 
 import axios from '@nextcloud/axios'
 import { generateOcsUrl } from '@nextcloud/router'
+import { filterQuery } from '../utils/peopleFilter.ts'
 
 /** The envelope every OCS answer comes in */
 interface OcsResponse<T> {
@@ -237,11 +239,8 @@ export default {
 	// back to the type keyed "sick".
 	reportSickLeave: (year: number, group?: string | null, typeId?: number | null) => ocsGet<SickLeaveReport>('/reports/sick-leave', { year, group, typeId } satisfies SickLeaveParams),
 	reportInsights: (year: number) => ocsGet<Insights>('/reports/insights', { year } satisfies InsightsParams),
-	exportRequestsUrl: (from: string, to: string, group?: string | null) => {
-		const query = new URLSearchParams({ from, to })
-		if (group) {
-			query.set('group', group)
-		}
+	exportRequestsUrl: (from: string, to: string, filter: RequestsExportFilter = {}) => {
+		const query = new URLSearchParams({ from, to, ...filterQuery({ ...filter }) })
 		return ocsUrl('/export/requests?' + query.toString())
 	},
 	exportBalancesUrl: (year: number, group?: string | null) => {

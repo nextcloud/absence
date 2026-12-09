@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import type { ChipStatus } from '../types/index.ts'
+import type { ChipStatus, RequestStatus } from '../types/index.ts'
 
 import { t } from '@nextcloud/l10n'
 
@@ -13,6 +13,9 @@ interface StatusMeta {
 	tint: string
 	icon: string
 }
+
+/** Every status a request can have, in the order of its life */
+export const STATUSES: RequestStatus[] = ['PENDING', 'ESCALATED', 'WITHDRAWAL_PENDING', 'APPROVED', 'REJECTED', 'CANCELLED']
 
 /**
  * Visual metadata for a request status (spec §15.4).
