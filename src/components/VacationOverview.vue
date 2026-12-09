@@ -75,8 +75,8 @@
 					<strong>{{ formatShortRange(split.next.startDate, split.next.endDate, new Date().getFullYear()) }}</strong>
 					·
 					{{ split.next.pending
-						? n('absence', '%n day, waiting for approval', '%n days, waiting for approval', split.next.workingDays)
-						: n('absence', '%n day', '%n days', split.next.workingDays) }}
+						? n('absence', '%n working day, waiting for approval', '%n working days, waiting for approval', split.next.workingDays)
+						: n('absence', '%n working day', '%n working days', split.next.workingDays) }}
 				</p>
 				<slot />
 			</div>
