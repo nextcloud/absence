@@ -100,15 +100,16 @@ class ReportService {
 			if ($request->getStatus() !== LeaveRequest::STATUS_APPROVED) {
 				continue;
 			}
-			// Working days are entered manually; attribute the whole request to the
-			// month/type in which it starts.
-			$days = $request->getWorkingDays();
-			$month = substr($request->getStartDate(), 0, 7);
-			$byMonth[$month] = ($byMonth[$month] ?? 0.0) + $days;
-			$byType[$request->getTypeId()] = ($byType[$request->getTypeId()] ?? 0.0) + $days;
-			$total += $days;
+			foreach (self::daysByMonth($request, $from, $to) as $month => $days) {
+				$byMonth[$month] = ($byMonth[$month] ?? 0.0) + $days;
+				$byType[$request->getTypeId()] = ($byType[$request->getTypeId()] ?? 0.0) + $days;
+				$total += $days;
+			}
 		}
 		ksort($byMonth);
+		$byMonth = array_map(static fn (float $days): float => round($days, 1), $byMonth);
+		$byType = array_map(static fn (float $days): float => round($days, 1), $byType);
+		$total = round($total, 1);
 
 		$byTypeList = [];
 		foreach ($byType as $typeId => $days) {
@@ -124,6 +125,27 @@ class ReportService {
 
 		// an object in JSON also when there is no month
 		return ['byMonth' => $byMonth === [] ? new \stdClass() : $byMonth, 'byType' => $byTypeList, 'total' => $total];
+	}
+
+	/**
+	 * A request's working days by month, within $from to $to. The days are
+	 * entered as one number, so leave over a month end shares it in proportion
+	 * to the calendar days it has in each month, like the vacation overview.
+	 *
+	 * @return array<string,float> 'YYYY-MM' => days
+	 */
+	private static function daysByMonth(LeaveRequest $request, string $from, string $to): array {
+		$start = new \DateTimeImmutable($request->getStartDate());
+		$end = new \DateTimeImmutable($request->getEndDate());
+		$length = (int)$start->diff($end)->days + 1;
+		$first = max($start, new \DateTimeImmutable($from));
+		$last = min($end, new \DateTimeImmutable($to));
+		$months = [];
+		for ($day = $first; $day <= $last; $day = $day->modify('+1 day')) {
+			$month = $day->format('Y-m');
+			$months[$month] = ($months[$month] ?? 0.0) + $request->getWorkingDays() / (float)$length;
+		}
+		return $months;
 	}
 
 	/**

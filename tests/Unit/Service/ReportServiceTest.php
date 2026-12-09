@@ -236,6 +236,22 @@ class ReportServiceTest extends TestCase {
 		self::assertSame([], $this->service->teamBalances('emp', 2026));
 	}
 
+	public function testTrendsShareLeaveOverAMonthEndByItsDaysInEachMonth(): void {
+		$this->leaveTypeMapper->method('findAll')->willReturn([]);
+		// 10 calendar days in December, 8 in January
+		$this->requestMapper->method('findAllInRange')->willReturn([$this->request('alice', 1, 9.0, '2026-12-22', '2027-01-08')]);
+
+		$both = $this->service->trends('2026-01-01', '2027-12-31');
+		self::assertSame(['2026-12' => 5.0, '2027-01' => 4.0], $both['byMonth']);
+		self::assertSame(9.0, $both['total']);
+
+		// a range counts only its own days
+		$january = $this->service->trends('2027-01-01', '2027-12-31');
+		self::assertSame(['2027-01' => 4.0], $january['byMonth']);
+		self::assertSame([4.0], array_column($january['byType'], 'days'));
+		self::assertSame(4.0, $january['total']);
+	}
+
 	public function testTrendsMonthsAreAnObjectInJsonAlsoWhenThereIsNone(): void {
 		$this->leaveTypeMapper->method('findAll')->willReturn([]);
 		$this->requestMapper->method('findAllInRange')->willReturn([]);
