@@ -101,7 +101,7 @@ const title = computed(() => {
 /** The parts of the date line, each kept on one line when the row wraps. */
 const subtitle = computed(() => {
 	const range = formatRange(props.request.startDate, props.request.endDate)
-	const days = n('absence', '%n day', '%n days', props.request.workingDays)
+	const days = n('absence', '%n working day', '%n working days', props.request.workingDays)
 	const after = props.request.decision?.availableAfter
 	if (after !== undefined && after !== null) {
 		return [range, days, n('absence', '%n available after', '%n available after', Math.round(after * 10) / 10)]
