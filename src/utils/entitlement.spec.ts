@@ -1,3 +1,4 @@
+import type { BalanceRow, ProRataSuggestion } from '../types/index.ts'
 import type { EntitlementForm } from './entitlement.ts'
 
 /**
@@ -5,7 +6,7 @@ import type { EntitlementForm } from './entitlement.ts'
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it } from 'vitest'
-import { entitlementPayload } from './entitlement.ts'
+import { entitlementPayload, proRataChange } from './entitlement.ts'
 
 const form = (values: Partial<EntitlementForm>): EntitlementForm => ({ baseDays: '30', adjustmentDelta: '', adjustmentNote: '', ...values })
 
@@ -38,5 +39,23 @@ describe('entitlementPayload', () => {
 	it('sends an adjustment on its own, without the base days', () => {
 		expect(entitlementPayload(form({ adjustmentDelta: '-2', adjustmentNote: 'Unpaid days' }), 30))
 			.toEqual({ adjustmentNote: 'Unpaid days', adjustmentDelta: -2 })
+	})
+})
+
+describe('proRataChange', () => {
+	const fourDays: ProRataSuggestion = { days: 23, fullDays: 28, months: 12, daysPerWeek: 4 }
+	const row = (baseDays: number) => ({ baseDays }) as BalanceRow
+
+	it('points to a figure that differs from the stored days', () => {
+		expect(proRataChange(fourDays, row(28))).toBe(fourDays)
+	})
+
+	it('stays quiet when the days already match', () => {
+		expect(proRataChange(fourDays, row(23))).toBeNull()
+	})
+
+	it('needs both a figure and a vacation row', () => {
+		expect(proRataChange(null, row(28))).toBeNull()
+		expect(proRataChange(fourDays, null)).toBeNull()
 	})
 })

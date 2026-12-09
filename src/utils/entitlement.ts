@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { BalanceRow, ProRataSuggestion } from '../types/index.ts'
+
 /** The entitlement dialog's fields as typed */
 export interface EntitlementForm {
 	baseDays: string | number
@@ -46,4 +48,15 @@ export function entitlementPayload(form: EntitlementForm, storedBaseDays: number
 		data.adjustmentDelta = delta
 	}
 	return data
+}
+
+/**
+ * The pro rata figure after a contract change, when it differs from the
+ * stored base: HR is pointed to it, never has it applied.
+ *
+ * @param suggestion The pro rata figure for the year, null when there is none
+ * @param row The vacation balance row of that year, null when there is none
+ */
+export function proRataChange(suggestion: ProRataSuggestion | null, row: BalanceRow | null): ProRataSuggestion | null {
+	return suggestion && row && suggestion.days !== row.baseDays ? suggestion : null
 }

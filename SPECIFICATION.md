@@ -1107,6 +1107,11 @@ reasons ("employed 8 months of 12 · 4 days a week") and a button that puts it i
 the base field. HR saves as for any other change, so it lands in the entitlement
 history. It is shown only when it differs from the base in the field.
 
+Saving a contract on someone's profile points to it too: when the figure for the
+current year then differs from the stored base, the contract card says so ("23
+days pro rata, 30 now") with a button that opens the entitlement editor. Nothing
+changes until HR saves there.
+
 ---
 
 ## 7. Working Days (manually entered)

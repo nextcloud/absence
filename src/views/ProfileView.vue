@@ -121,6 +121,16 @@
 					:uid="profileUid"
 					:contract="profile.contract"
 					@saved="onContractSaved" />
+				<!-- Days off follow the working days, not the percentage: offered after a change, never applied -->
+				<div v-if="daysAfterContract && balances[0]" class="profile__prorata">
+					<p>
+						<strong>{{ t('absence', 'Vacation {year}: {days} days pro rata, {current} now', { year, days: formatNumber(daysAfterContract.days), current: formatNumber(balances[0].baseDays) }) }}</strong>
+						<span class="profile__note">{{ n('absence', '{days} working day a week', '{days} working days a week', daysAfterContract.daysPerWeek, { days: formatNumber(daysAfterContract.daysPerWeek) }) }}</span>
+					</p>
+					<NcButton @click="reviewDays">
+						{{ t('absence', 'Review vacation days') }}
+					</NcButton>
+				</div>
 				<template v-else>
 					<template v-if="current">
 						<p class="profile__value">
@@ -217,7 +227,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, Profile, ProfileChange } from '../types/index.ts'
+import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, Profile, ProfileChange, ProRataSuggestion } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
@@ -242,8 +252,10 @@ import { describeCarryOverRule } from '../utils/carryOver.ts'
 import { patternSince } from '../utils/contract.ts'
 import { formatDate, formatRange, toIso } from '../utils/dates.ts'
 import { displayNameOf } from '../utils/displayName.ts'
+import { proRataChange } from '../utils/entitlement.ts'
 import { isForbidden, serverMessage } from '../utils/errors.ts'
 import { latestOnly } from '../utils/latest.ts'
+import { formatNumber } from '../utils/locale.ts'
 import { namesOrNobody } from '../utils/people.ts'
 import { regionFlag } from '../utils/regions.ts'
 import { dayNames } from '../utils/weekdays.ts'
@@ -273,6 +285,8 @@ const contractKey = ref(0)
 const carryOverKey = ref(0)
 // The balance row HR edits the vacation days of
 const editingDays = ref<BalanceRow | null>(null)
+// The pro rata figure a contract change leads to, while it differs from the stored days
+const daysAfterContract = ref<ProRataSuggestion | null>(null)
 const year = new Date().getFullYear()
 
 const contactsUrl = computed(() => generateUrl('/apps/contacts/u/{uid}', { uid: profileUid.value }))
@@ -294,6 +308,7 @@ const since = computed(() => (current.value && profile.value ? patternSince(curr
 watch(profileUid, () => {
 	// The row belongs to the previous person: saving it would write to this one
 	editingDays.value = null
+	daysAfterContract.value = null
 	load()
 })
 
@@ -404,9 +419,23 @@ function onCarryOverSaved(): void {
 /**
  * HR saved the contract: the editor starts again from what was saved
  */
-function onContractSaved(): void {
+async function onContractSaved(): Promise<void> {
 	contractKey.value++
-	load()
+	await load()
+	try {
+		daysAfterContract.value = proRataChange(await api.proRataEntitlement(profileUid.value, year), balances.value[0] ?? null)
+	} catch {
+		// Only a hint: the contract itself is saved
+		daysAfterContract.value = null
+	}
+}
+
+/**
+ * Opens the vacation days, where the pro rata figure can be taken over.
+ */
+function reviewDays(): void {
+	editingDays.value = balances.value[0] ?? null
+	daysAfterContract.value = null
 }
 </script>
 
@@ -468,6 +497,28 @@ function onContractSaved(): void {
 	&__note {
 		color: var(--color-text-maxcontrast);
 		margin: 6px 0;
+	}
+
+	&__prorata {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: 12px;
+		padding: 8px 12px;
+		border-radius: var(--border-radius-large);
+		background: var(--color-background-hover);
+
+		p {
+			margin: 0;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.profile__note {
+			margin: 0;
+		}
 	}
 
 	&__history {
