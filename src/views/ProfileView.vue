@@ -28,7 +28,8 @@
 		</NcEmptyContent>
 		<header v-else class="page__header page__header--center">
 			<div class="profile__who">
-				<NcAvatar :user="profileUid" :size="44" :disableMenu="true" />
+				<!-- The contacts menu (mail, Talk…) for someone else; one's own has nothing to offer -->
+				<NcAvatar :user="profileUid" :size="44" :disableMenu="!profile || profile.self" />
 				<div>
 					<h2 class="page__title">
 						{{ profile ? profile.displayName : '' }}
@@ -47,25 +48,26 @@
 					</p>
 				</div>
 			</div>
-			<p v-if="profile && profile.timezone" class="profile__sub">
-				{{ t('absence', 'Time zone: {zone}', { zone: profile.timezone }) }}
-				<template v-if="profile.self">
-					· <a :href="settingsUrl" target="_blank" rel="noopener noreferrer">{{ t('absence', 'Change') }} ↗</a>
+			<NcButton v-if="profile && profile.canEditContract" @click="editing = true">
+				<template #icon>
+					<Pencil :size="20" />
 				</template>
+				{{ t('absence', 'Edit') }}
+			</NcButton>
+			<!-- One's own only, with where to change it: on someone else's it is noise -->
+			<p v-if="profile && profile.self && profile.timezone" class="profile__sub">
+				{{ t('absence', 'Time zone: {zone}', { zone: profile.timezone }) }}
+				· <a :href="settingsUrl" target="_blank" rel="noopener noreferrer">{{ t('absence', 'Change') }} ↗</a>
 			</p>
 		</header>
 
-		<EntitlementDialog
-			v-if="editingDays && profile"
+		<EmployeeEditDialog
+			v-if="editing && profile"
 			:uid="profileUid"
 			:displayName="profile.displayName"
-			:row="editingDays"
 			:year="year"
-			:regionCode="profile.regionCode"
-			:suggestedRegion="profile.suggestedRegion"
-			@close="editingDays = null"
-			@saved="onDaysSaved"
-			@regionSaved="load" />
+			@close="editing = false"
+			@changed="load" />
 
 		<NcEmptyContent v-if="error" :name="error" />
 		<SkeletonList v-else-if="!profile && refusedName === null" />
@@ -86,20 +88,6 @@
 				<template v-else>
 					<BalanceCard v-for="row in balances" :key="row.typeId" :row="row" />
 				</template>
-				<template v-if="profile.canEditContract && balances.length">
-					<NcButton
-						v-if="canEditEntitlementOf(sessionStore.session, profileUid)"
-						class="profile__edit"
-						@click="editingDays = balances[0] ?? null">
-						<template #icon>
-							<Pencil :size="20" />
-						</template>
-						{{ t('absence', 'Edit vacation days') }}
-					</NcButton>
-					<p v-else class="profile__note">
-						{{ t('absence', 'Somebody else from HR changes your own days.') }}
-					</p>
-				</template>
 				<p v-if="profile.nextLeave && !profile.self" class="profile__note">
 					{{ n('absence', 'Next leave: {range}, {count} working day', 'Next leave: {range}, {count} working days', profile.nextLeave.workingDays, { range: formatRange(profile.nextLeave.startDate, profile.nextLeave.endDate), count: profile.nextLeave.workingDays }) }}
 				</p>
@@ -116,32 +104,24 @@
 
 			<section class="profile__card">
 				<h3>{{ t('absence', 'Contract') }}</h3>
-				<ContractEditor
-					v-if="profile.canEditContract"
-					:key="contractKey"
-					:uid="profileUid"
-					:contract="profile.contract"
-					@saved="onContractSaved" />
-				<template v-else>
-					<template v-if="current">
-						<p class="profile__value">
-							{{ weekdayNames(current.weekdays) }}<template v-if="current.percent !== null">
-								· {{ t('absence', '{percent}%', { percent: current.percent }) }}
-							</template>
-						</p>
-						<p v-if="since" class="profile__note">
-							{{ t('absence', 'Since {date}', { date: formatDate(since) }) }}
-						</p>
-					</template>
-					<p v-else class="profile__note">
-						{{ t('absence', 'No working pattern yet: Monday to Friday is assumed.') }}
-					</p>
-					<p v-if="profile.contract.start" class="profile__note">
-						{{ t('absence', 'Started on {date}', { date: formatDate(profile.contract.start) }) }}<template v-if="profile.contract.end">
-							· {{ t('absence', 'Leaves on {date}', { date: formatDate(profile.contract.end) }) }}
+				<template v-if="current">
+					<p class="profile__value">
+						{{ weekdayNames(current.weekdays) }}<template v-if="current.percent !== null">
+							· {{ t('absence', '{percent}%', { percent: current.percent }) }}
 						</template>
 					</p>
+					<p v-if="since" class="profile__note">
+						{{ t('absence', 'Since {date}', { date: formatDate(since) }) }}
+					</p>
 				</template>
+				<p v-else class="profile__note">
+					{{ t('absence', 'No working pattern yet: Monday to Friday is assumed.') }}
+				</p>
+				<p v-if="profile.contract.start" class="profile__note">
+					{{ t('absence', 'Started on {date}', { date: formatDate(profile.contract.start) }) }}<template v-if="profile.contract.end">
+						· {{ t('absence', 'Leaves on {date}', { date: formatDate(profile.contract.end) }) }}
+					</template>
+				</p>
 				<p class="profile__note">
 					{{ profile.self ? t('absence', 'Set by HR. Visible to you, your manager and HR.') : t('absence', 'Set by HR. Visible to this person, their manager and HR.') }}
 				</p>
@@ -149,8 +129,10 @@
 
 			<section class="profile__card">
 				<h3>{{ t('absence', 'Public holidays') }}</h3>
+				<!-- The same picker for the person and for HR, suggestion included -->
 				<RegionCodeField
-					v-if="profile.self"
+					v-if="profile.self || profile.canEditContract"
+					:uid="profile.self ? undefined : profileUid"
 					:savedCode="profile.regionCode"
 					:suggestion="profile.suggestedRegion"
 					@saved="onRegionSaved" />
@@ -179,22 +161,14 @@
 
 			<section class="profile__card">
 				<h3>{{ t('absence', 'Carry-over') }}</h3>
-				<CarryOverEditor
-					v-if="profile.canEditContract"
-					:key="carryOverKey"
-					:uid="profileUid"
-					:carryOver="profile.carryOver"
-					@saved="onCarryOverSaved" />
-				<template v-else>
-					<p class="profile__value">
-						{{ describeCarryOverRule(profile.carryOver.override ?? profile.carryOver.company) }}
-					</p>
-					<p class="profile__note">
-						{{ profile.carryOver.override
-							? t('absence', 'Set by HR, from the rollover into {year}.', { year: profile.carryOver.override.from })
-							: t('absence', 'The company setting.') }}
-					</p>
-				</template>
+				<p class="profile__value">
+					{{ describeCarryOverRule(profile.carryOver.override ?? profile.carryOver.company) }}
+				</p>
+				<p class="profile__note">
+					{{ profile.carryOver.override
+						? t('absence', 'Set by HR, from the rollover into {year}.', { year: profile.carryOver.override.from })
+						: t('absence', 'The company setting.') }}
+				</p>
 			</section>
 
 			<section v-if="profile.sick" class="profile__card">
@@ -232,9 +206,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import BalanceCard from '../components/BalanceCard.vue'
-import CarryOverEditor from '../components/CarryOverEditor.vue'
-import ContractEditor from '../components/ContractEditor.vue'
-import EntitlementDialog from '../components/EntitlementDialog.vue'
+import EmployeeEditDialog from '../components/EmployeeEditDialog.vue'
 import ProfileCalendar from '../components/ProfileCalendar.vue'
 import RegionCodeField from '../components/RegionCodeField.vue'
 import SkeletonList from '../components/SkeletonList.vue'
@@ -242,7 +214,6 @@ import StatusPrivacySwitch from '../components/StatusPrivacySwitch.vue'
 import VacationOverview from '../components/VacationOverview.vue'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
-import { canEditEntitlementOf } from '../utils/access.ts'
 import { describeCarryOverRule } from '../utils/carryOver.ts'
 import { patternSince } from '../utils/contract.ts'
 import { formatDate, formatRange, toIso } from '../utils/dates.ts'
@@ -274,10 +245,8 @@ const ownRequests = ref<LeaveRequest[]>([])
 const error = ref<string | null>(null)
 // The name of the person whose profile the viewer may not see
 const refusedName = ref<string | null>(null)
-const contractKey = ref(0)
-const carryOverKey = ref(0)
-// The balance row HR edits the vacation days of
-const editingDays = ref<BalanceRow | null>(null)
+// HR's editor for this person is open
+const editing = ref(false)
 const year = new Date().getFullYear()
 
 const contactsUrl = computed(() => generateUrl('/apps/contacts/u/{uid}', { uid: profileUid.value }))
@@ -297,8 +266,8 @@ const current = computed<ContractPeriod | null>(() => {
 const since = computed(() => (current.value && profile.value ? patternSince(current.value.from, profile.value.contract.start) : null))
 
 watch(profileUid, () => {
-	// The row belongs to the previous person: saving it would write to this one
-	editingDays.value = null
+	// The editor belongs to the previous person: saving it would write to this one
+	editing.value = false
 	load()
 })
 
@@ -380,38 +349,17 @@ function describe(change: ProfileChange): string {
 }
 
 /**
- * The person saved another region code: the holidays and the session follow
+ * A region code was saved, by the person or by HR: the holidays follow, and
+ * the session too when it is one's own
  *
  * @param code the saved code, such as `DE-BY`
  */
 function onRegionSaved(code: string): void {
 	load()
-	sessionStore.session.holidayCountry = code.split('-')[0] ?? ''
-	sessionStore.session.holidayRegion = code.split('-')[1] ?? ''
-}
-
-/**
- * HR saved the vacation days: close the dialog and load the new balance
- */
-function onDaysSaved(): void {
-	editingDays.value = null
-	load()
-}
-
-/**
- * HR saved the carry-over rule: the editor starts again from it, the history shows it
- */
-function onCarryOverSaved(): void {
-	carryOverKey.value++
-	load()
-}
-
-/**
- * HR saved the contract: the editor starts again from what was saved
- */
-function onContractSaved(): void {
-	contractKey.value++
-	load()
+	if (profile.value?.self) {
+		sessionStore.session.holidayCountry = code.split('-')[0] ?? ''
+		sessionStore.session.holidayRegion = code.split('-')[1] ?? ''
+	}
 }
 </script>
 

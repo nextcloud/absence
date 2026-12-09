@@ -187,23 +187,12 @@
 							</td>
 							<td>
 								<NcActions :ariaLabel="t('absence', 'Actions for {name}', { name: row.displayName }, undefined, { escape: false, sanitize: false })">
-									<template v-if="canEditEntitlementOf(sessionStore.session, row.uid)">
-										<NcActionButton
-											v-for="balance in row.balances"
-											:key="balance.typeId"
-											@click="editing = { row, balance }">
-											<template #icon>
-												<Pencil :size="20" />
-											</template>
-											{{ t('absence', 'Edit entitlement: {type}', { type: balance.typeLabel }, undefined, { escape: false, sanitize: false }) }}
-										</NcActionButton>
-									</template>
-									<NcActionText v-else>
+									<NcActionButton @click="editing = row">
 										<template #icon>
-											<InformationOutline :size="20" />
+											<Pencil :size="20" />
 										</template>
-										{{ t('absence', 'Somebody else from HR changes your own days.') }}
-									</NcActionText>
+										{{ t('absence', 'Edit') }}
+									</NcActionButton>
 								</NcActions>
 							</td>
 						</tr>
@@ -229,17 +218,13 @@
 			</p>
 		</template>
 
-		<EntitlementDialog
+		<EmployeeEditDialog
 			v-if="editing"
-			:uid="editing.row.uid"
-			:displayName="editing.row.displayName"
-			:row="editing.balance"
+			:uid="editing.uid"
+			:displayName="editing.displayName"
 			:year="year"
-			:regionCode="editing.row.regionCode"
-			:suggestedRegion="editing.row.suggestedRegion"
 			@close="editing = null"
-			@saved="onSaved"
-			@regionSaved="reload" />
+			@changed="reload" />
 		<EmployeesJsonDialog
 			v-if="editingJson"
 			@close="editingJson = false"
@@ -249,7 +234,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, EmployeeRow } from '../../types/index.ts'
+import type { EmployeeRow } from '../../types/index.ts'
 import type { EmployeeFilterId } from '../../utils/employeeFilters.ts'
 
 import { showError } from '@nextcloud/dialogs'
@@ -258,7 +243,6 @@ import { generateUrl } from '@nextcloud/router'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActions from '@nextcloud/vue/components/NcActions'
-import NcActionText from '@nextcloud/vue/components/NcActionText'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcChip from '@nextcloud/vue/components/NcChip'
@@ -269,16 +253,13 @@ import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
 import BellRingOutline from 'vue-material-design-icons/BellRingOutline.vue'
 import CodeBraces from 'vue-material-design-icons/CodeBraces.vue'
 import Download from 'vue-material-design-icons/Download.vue'
-import InformationOutline from 'vue-material-design-icons/InformationOutline.vue'
 import Magnify from 'vue-material-design-icons/Magnify.vue'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
+import EmployeeEditDialog from '../../components/EmployeeEditDialog.vue'
 import EmployeesJsonDialog from '../../components/EmployeesJsonDialog.vue'
-import EntitlementDialog from '../../components/EntitlementDialog.vue'
 import RegionReminderDialog from '../../components/RegionReminderDialog.vue'
 import SkeletonList from '../../components/SkeletonList.vue'
 import api from '../../services/api.ts'
-import { useSessionStore } from '../../stores/session.ts'
-import { canEditEntitlementOf } from '../../utils/access.ts'
 import { balanceTone } from '../../utils/balance.ts'
 import { formatDate } from '../../utils/dates.ts'
 import { employeeFilters } from '../../utils/employeeFilters.ts'
@@ -293,12 +274,6 @@ interface FilterOption {
 	id: EmployeeFilterId
 	label: string
 	count: number
-}
-
-/** The balance row whose entitlement is being edited, and whose it is */
-interface EditedEntitlement {
-	row: EmployeeRow
-	balance: BalanceRow
 }
 
 /** Rows shown at first: the whole company on most installs */
@@ -317,8 +292,8 @@ const filter = ref<EmployeeFilterId>('all')
 const limit = ref(FIRST_PAGE)
 const year = ref(currentYear)
 const years = [currentYear - 1, currentYear, currentYear + 1]
-const sessionStore = useSessionStore()
-const editing = ref<EditedEntitlement | null>(null)
+// The employee open in the editor
+const editing = ref<EmployeeRow | null>(null)
 const editingJson = ref(false)
 const reminding = ref(false)
 
@@ -406,7 +381,6 @@ async function reload(): Promise<void> {
  * Closes the dialog that saved and reloads the list.
  */
 async function onSaved(): Promise<void> {
-	editing.value = null
 	editingJson.value = false
 	await reload()
 }

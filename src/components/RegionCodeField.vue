@@ -16,7 +16,7 @@
 			:selectable="(item: RegionPickerItem) => !item.heading"
 			:inputLabel="uid ? t('absence', 'Country or region') : t('absence', 'My country or region')"
 			:placeholder="uid ? t('absence', 'Choose their country or region') : t('absence', 'Choose your country or region')"
-			:helperText="uid ? t('absence', 'Sets their public holidays.') : t('absence', 'Sets your public holidays. Not listed? Ask HR to add your country.')"
+			:helperText="uid ? undefined : t('absence', 'Not listed? Ask HR to add your country.')"
 			:loading="saving"
 			:disabled="saving"
 			label="label"
