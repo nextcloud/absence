@@ -277,6 +277,10 @@ class LeaveImportService {
 		if (mb_strlen($note) > self::MAX_NOTE_LENGTH) {
 			throw new ValidationException($this->l->t('The note is too long.'));
 		}
+		// as when the leave is asked for in the app, such as what a compensatory day makes up for
+		if ($note === '' && $type->getRequiresNote()) {
+			throw new ValidationException($this->l->t('%s needs a note.', [$type->getLabel()]));
+		}
 
 		return ['uid' => $uid, 'type' => $type, 'from' => $from, 'to' => $to, 'workingDays' => $workingDays, 'note' => $note !== '' ? $note : null];
 	}

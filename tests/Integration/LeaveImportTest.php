@@ -204,6 +204,26 @@ class LeaveImportTest extends TestCase {
 		self::assertSame(0, $this->countFor(self::SAM));
 	}
 
+	public function testATypeThatNeedsANoteRefusesAnEntryWithout(): void {
+		$mapper = Server::get(LeaveTypeMapper::class);
+		$type = $mapper->find(self::typeId('unpaid'));
+		$before = $type->getRequiresNote();
+		$type->setRequiresNote(true);
+		$mapper->update($type);
+		try {
+			$preview = $this->service->preview(self::json([
+				['user' => self::ROBIN, 'type' => 'unpaid', 'from' => '2025-01-06', 'to' => '2025-01-06', 'workingDays' => 1],
+				['user' => self::SAM, 'type' => 'unpaid', 'from' => '2025-01-06', 'to' => '2025-01-06', 'workingDays' => 1, 'note' => 'Community event'],
+			]));
+		} finally {
+			$type->setRequiresNote($before);
+			$mapper->update($type);
+		}
+
+		self::assertSame([1], array_column($preview['errors'], 'entry'));
+		self::assertSame(1, $preview['entries']);
+	}
+
 	public function testEveryInvalidEntryIsReported(): void {
 		$preview = $this->service->preview(self::json([
 			['user' => 'itest-li-nobody', 'from' => '2025-01-06', 'to' => '2025-01-06', 'workingDays' => 1],
