@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\Db\Entitlement;
 use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
@@ -20,10 +21,10 @@ use OCP\IL10N;
 use OCP\IUserManager;
 
 /**
- * Everybody's region code, start and end date, contract, carry-over rule and
- * vacation days as one JSON list HR edits and imports again (§6.5). An entry
+ * Everybody's region code, start and end date, contract, carry-over rule,
+ * vacation days and adjustments as one JSON list HR edits and imports again (§6.5). An entry
  * replaces what it names for that employee; employees not in the list are left
- * alone, and so are the years an entry's vacation days leave out and the
+ * alone, and so are the years an entry's vacation days or adjustments leave out and the
  * carry-over rule of an entry without one. The import checks every
  * entry first and writes nothing while one is wrong, and every change goes
  * through {@see EmployeeService}, which keeps the history and the audit log.
@@ -33,10 +34,10 @@ use OCP\IUserManager;
  * @psalm-import-type Contract from EmployeeService
  * @psalm-import-type Period from EmployeeService
  * @psalm-import-type CarryOverOverrideValues from EmployeeService
- * @psalm-type Entry = array{user: string, name: string, region: ?string, start: ?string, end: ?string, contract: list<Period>, carryOver: ?CarryOverOverrideValues, vacation: array<int, float>}
- * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<Period>, after: list<Period>}|array{field: 'vacation', year: int, before: float, after: float}|array{field: 'carryOver', before: ?CarryOverOverrideValues, after: ?CarryOverOverrideValues}>}
- * @psalm-type Wanted = array{region: string, contract: Contract, carryOver: CarryOverOverrideValues|null|false, vacation: array<int, float>}
- * @psalm-type Write = array{contract: ?Contract, region: ?string, carryOver: CarryOverOverrideValues|null|false, vacation: array<int, float>}
+ * @psalm-type Entry = array{user: string, name: string, region: ?string, start: ?string, end: ?string, contract: list<Period>, carryOver: ?CarryOverOverrideValues, vacation: array<int, float>, adjustment?: array<int, array{days: float}>}
+ * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<Period>, after: list<Period>}|array{field: 'vacation'|'adjustment', year: int, before: float, after: float, note?: string}|array{field: 'carryOver', before: ?CarryOverOverrideValues, after: ?CarryOverOverrideValues}>}
+ * @psalm-type Wanted = array{region: string, contract: Contract, carryOver: CarryOverOverrideValues|null|false, vacation: array<int, float>, adjustment: array<int, array{days: float, note: string}>}
+ * @psalm-type Write = array{contract: ?Contract, region: ?string, carryOver: CarryOverOverrideValues|null|false, vacation: array<int, float>, adjustment: array<int, array{delta: float, note: string}>}
  * @psalm-type Problem = array{line: ?int, entry: ?int, message: string}
  * @psalm-type Plan = array{changes: list<Change>, unchanged: int, errors: list<Problem>, fingerprint: ?string}
  */
@@ -78,16 +79,16 @@ class EmployeeJsonService {
 		$this->employees->preload($uids);
 		$regions = $this->config->getRegionCodes();
 		$year = $this->balances->currentYear();
-		$vacation = $this->vacationDays([$year, $year + 1]);
+		$annual = $this->annualEntitlements([$year, $year + 1]);
 		$entries = [];
 		foreach ($uids as $uid) {
 			$contract = $this->employees->getContract($uid);
 			// The current year always, with what the balance shows while HR set nothing; the next one once set
-			$days = [$year => $vacation[$uid][$year] ?? $this->balances->defaultAnnualDays($uid, $year)];
-			if (isset($vacation[$uid][$year + 1])) {
-				$days[$year + 1] = $vacation[$uid][$year + 1];
+			$days = [$year => isset($annual[$uid][$year]) ? $annual[$uid][$year]->getBaseDays() : $this->balances->defaultAnnualDays($uid, $year)];
+			if (isset($annual[$uid][$year + 1])) {
+				$days[$year + 1] = $annual[$uid][$year + 1]->getBaseDays();
 			}
-			$entries[] = [
+			$entry = [
 				'user' => $uid,
 				'name' => $this->displayName($uid),
 				'region' => ($regions[$uid] ?? '') === '' ? null : $regions[$uid],
@@ -97,6 +98,18 @@ class EmployeeJsonService {
 				'carryOver' => $this->carryOver($uid),
 				'vacation' => $days,
 			];
+			// Only the years that have one, few people do
+			$adjustment = [];
+			foreach ($annual[$uid] ?? [] as $entitlementYear => $entitlement) {
+				if ($entitlement->getManualAdjustment() !== 0.0) {
+					$adjustment[$entitlementYear] = ['days' => $entitlement->getManualAdjustment()];
+				}
+			}
+			if ($adjustment !== []) {
+				ksort($adjustment);
+				$entry['adjustment'] = $adjustment;
+			}
+			$entries[] = $entry;
 		}
 		usort($entries, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']) ?: strcmp($a['user'], $b['user']));
 		return $entries;
@@ -127,6 +140,9 @@ class EmployeeJsonService {
 				} elseif ($key === 'vacation') {
 					$years = array_map(static fn (string $year, float $days): string => json_encode($year, $flags) . ': ' . json_encode($days, $flags), array_map('strval', array_keys($value)), $value);
 					$lines[] = "\t\t\"vacation\": " . ($years === [] ? '{}' : '{ ' . implode(', ', $years) . ' }');
+				} elseif ($key === 'adjustment') {
+					$years = array_map(static fn (string $year, array $adjustment): string => json_encode($year, $flags) . ': ' . json_encode($adjustment, $flags), array_map('strval', array_keys($value)), $value);
+					$lines[] = "\t\t\"adjustment\": { " . implode(', ', $years) . ' }';
 				} else {
 					$lines[] = "\t\t" . json_encode($key, $flags) . ': ' . json_encode($value, $flags);
 				}
@@ -181,6 +197,9 @@ class EmployeeJsonService {
 					}
 					foreach ($write['vacation'] as $year => $days) {
 						$this->entitlements->setForEmployee($actor, $uid, $year, $this->annualTypeId(), ['baseDays' => $days]);
+					}
+					foreach ($write['adjustment'] as $year => ['delta' => $delta, 'note' => $note]) {
+						$this->entitlements->setForEmployee($actor, $uid, $year, $this->annualTypeId(), ['adjustmentDelta' => $delta, 'adjustmentNote' => $note]);
 					}
 				}
 			}, $this->db);
@@ -357,6 +376,7 @@ class EmployeeJsonService {
 			'contract' => $this->employees->validate($entry['start'], $entry['end'], $periods),
 			'carryOver' => $this->readCarryOver($entry),
 			'vacation' => $this->readVacation($entry['vacation'] ?? []),
+			'adjustment' => $this->readAdjustment($entry['adjustment'] ?? []),
 		];
 	}
 
@@ -403,12 +423,9 @@ class EmployeeJsonService {
 		if (!is_array($vacation) || ($vacation !== [] && array_is_list($vacation))) {
 			throw new ValidationException($this->l->t('"vacation" is the days per year, like {"2026": 30}'));
 		}
-		$current = $this->balances->currentYear();
 		$days = [];
 		foreach ($vacation as $year => $value) {
-			if (!preg_match('/^\d{4}$/', (string)$year) || (int)$year < $current - self::PAST_YEARS || (int)$year > $current + self::FUTURE_YEARS) {
-				throw new ValidationException($this->l->t('vacation days can be set for %1$d to %2$d, not %3$s', [$current - self::PAST_YEARS, $current + self::FUTURE_YEARS, (string)$year]));
-			}
+			$this->assertYear($year);
 			if ((!is_int($value) && !is_float($value)) || $value < 0 || $value > 366 || floor((float)$value) !== (float)$value) {
 				throw new ValidationException($this->l->t('the vacation days of %d are a whole number of days, like 30', [(int)$year]));
 			}
@@ -419,6 +436,46 @@ class EmployeeJsonService {
 	}
 
 	/**
+	 * The adjustment of each year it lists, optional: what is added to or taken
+	 * from that year's vacation days, as on the profile. A change needs a note
+	 * saying why, checked once it is compared.
+	 *
+	 * @return array<int, array{days: float, note: string}>
+	 * @throws ValidationException
+	 */
+	private function readAdjustment(mixed $adjustment): array {
+		if (!is_array($adjustment) || ($adjustment !== [] && array_is_list($adjustment))) {
+			throw new ValidationException($this->l->t('"adjustment" is the days per year with a note, like {"2026": {"days": 2, "note": "Community event"}}'));
+		}
+		$adjustments = [];
+		foreach ($adjustment as $year => $value) {
+			$this->assertYear($year);
+			$days = is_array($value) ? ($value['days'] ?? null) : null;
+			if ((!is_int($days) && !is_float($days)) || abs($days) > 366 || floor((float)$days) !== (float)$days) {
+				throw new ValidationException($this->l->t('the adjustment of %d is a whole number of days with a note, like {"days": 2, "note": "Community event"}', [(int)$year]));
+			}
+			/** @var array<array-key, mixed> $value */
+			$note = $value['note'] ?? '';
+			if (!is_string($note) || mb_strlen($note) > 2000) {
+				throw new ValidationException($this->l->t('the note of the adjustment of %d is text, at most 2000 characters', [(int)$year]));
+			}
+			$adjustments[(int)$year] = ['days' => (float)$days, 'note' => trim($note)];
+		}
+		ksort($adjustments);
+		return $adjustments;
+	}
+
+	/**
+	 * @throws ValidationException
+	 */
+	private function assertYear(int|string $year): void {
+		$current = $this->balances->currentYear();
+		if (!preg_match('/^\d{4}$/', (string)$year) || (int)$year < $current - self::PAST_YEARS || (int)$year > $current + self::FUTURE_YEARS) {
+			throw new ValidationException($this->l->t('vacation days can be set for %1$d to %2$d, not %3$s', [$current - self::PAST_YEARS, $current + self::FUTURE_YEARS, (string)$year]));
+		}
+	}
+
+	/**
 	 * @param array<string, array{line: ?int, after: Wanted}> $wanted
 	 * @return array{plan: Plan, writes: array<string, Write>}
 	 */
@@ -426,8 +483,8 @@ class EmployeeJsonService {
 		$uids = array_map('strval', array_keys($wanted));
 		$this->employees->preload($uids);
 		$regions = $this->config->getRegionCodes();
-		$years = array_values(array_unique(array_merge([], ...array_map(static fn (array $want): array => array_keys($want['after']['vacation']), array_values($wanted)))));
-		$vacation = $years === [] ? [] : $this->vacationDays($years);
+		$years = array_values(array_unique(array_merge([], ...array_map(static fn (array $want): array => [...array_keys($want['after']['vacation']), ...array_keys($want['after']['adjustment'])], array_values($wanted)))));
+		$annual = $years === [] ? [] : $this->annualEntitlements($years);
 
 		$changes = [];
 		$writes = [];
@@ -459,16 +516,31 @@ class EmployeeJsonService {
 			$stored = [];
 			foreach ($after['vacation'] as $year => $wantedDays) {
 				// No row yet means what the balance shows
-				$current = $vacation[$uid][$year] ?? $this->balances->defaultAnnualDays($uid, $year);
+				$current = isset($annual[$uid][$year]) ? $annual[$uid][$year]->getBaseDays() : $this->balances->defaultAnnualDays($uid, $year);
 				$stored[$year] = $current;
 				if ($current !== $wantedDays) {
 					$days[$year] = $wantedDays;
 					$fields[] = ['field' => 'vacation', 'year' => $year, 'before' => $current, 'after' => $wantedDays];
 				}
 			}
-			$compared[] = [$uid, $region, $before, $carryOver, $stored, $after];
+			$adjustments = [];
+			$storedAdjustments = [];
+			foreach ($after['adjustment'] as $year => ['days' => $wantedDays, 'note' => $note]) {
+				$current = isset($annual[$uid][$year]) ? $annual[$uid][$year]->getManualAdjustment() : 0.0;
+				$storedAdjustments[$year] = $current;
+				if ($current === $wantedDays) {
+					continue;
+				}
+				// Applied as the difference, so the history says what changed and why
+				$adjustments[$year] = ['delta' => $wantedDays - $current, 'note' => $note];
+				$fields[] = ['field' => 'adjustment', 'year' => $year, 'before' => $current, 'after' => $wantedDays, 'note' => $note];
+				if ($note === '') {
+					$errors[] = $this->problem($line, null, $this->l->t('%1$s: %2$s', [$this->displayName($uid), $this->l->t('the adjustment of %d needs a "note" saying why', [$year])]));
+				}
+			}
+			$compared[] = [$uid, $region, $before, $carryOver, $stored, $storedAdjustments, $after];
 			// Nobody changes their own entitlement (§5.5)
-			if ($days !== [] && $uid === $actor) {
+			if (($days !== [] || $adjustments !== []) && $uid === $actor) {
 				$errors[] = $this->problem($line, null, $this->l->t('%1$s: %2$s', [$this->displayName($uid), $this->l->t('somebody else from HR has to change your own vacation days')]));
 			}
 			if ($fields === []) {
@@ -482,6 +554,7 @@ class EmployeeJsonService {
 				'region' => $region !== $after['region'] ? $after['region'] : null,
 				'carryOver' => $carryOverChanges ? $after['carryOver'] : false,
 				'vacation' => $days,
+				'adjustment' => $adjustments,
 			];
 		}
 
@@ -509,22 +582,22 @@ class EmployeeJsonService {
 	}
 
 	/**
-	 * The annual base days HR set, by employee and year.
+	 * The annual leave entitlements stored, by employee and year.
 	 *
 	 * @param list<int> $years
-	 * @return array<string, array<int, float>>
+	 * @return array<string, array<int, Entitlement>>
 	 */
-	private function vacationDays(array $years): array {
+	private function annualEntitlements(array $years): array {
 		$typeId = $this->annualTypeId();
-		$days = [];
+		$entitlements = [];
 		foreach ($years as $year) {
 			foreach ($this->entitlementMapper->findForYear($year) as $entitlement) {
 				if ($entitlement->getTypeId() === $typeId) {
-					$days[$entitlement->getEmployeeUid()][$year] = $entitlement->getBaseDays();
+					$entitlements[$entitlement->getEmployeeUid()][$year] = $entitlement;
 				}
 			}
 		}
-		return $days;
+		return $entitlements;
 	}
 
 	private function annualTypeId(): int {

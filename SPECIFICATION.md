@@ -1020,7 +1020,7 @@ interns, countries and individual agreements differ again.
 ### 6.5 Employees as JSON (HR)
 
 HR keeps everybody's region code (§7.2), start and end date, contract periods
-(§6.4), carry-over rule (§6.2) and vacation days up to date in one go: *Edit as JSON* on the Employees page (§13) opens the
+(§6.4), carry-over rule (§6.2), vacation days and adjustments up to date in one go: *Edit as JSON* on the Employees page (§13) opens the
 current data of every employee, *Download* saves the same text, and
 `occ absence:export-employees` prints it. The list reads
 
@@ -1037,7 +1037,8 @@ current data of every employee, *Download* saves the same text, and
 			{ "from": "2026-07-01", "weekdays": [1, 2, 3, 4], "percent": 80 }
 		],
 		"carryOver": { "policy": "capped", "cap": 10.0, "expiry": "06-30" },
-		"vacation": { "2026": 30, "2027": 24 }
+		"vacation": { "2026": 30, "2027": 24 },
+		"adjustment": { "2026": { "days": 2, "note": "Community event" } }
 	}
 ]
 ```
@@ -1062,6 +1063,15 @@ current data of every employee, *Download* saves the same text, and
   year outside the contract is a change. Each change goes through
   `EntitlementService`, so the entitlement history and the activity stream name the
   HR member.
+- `adjustment` is optional: the days added to (or, negative, taken from) the vacation
+  days of each year it lists, as the adjustment on the profile (§6.1), same years and
+  whole days. It is the figure, not something to add: the same list imported twice
+  changes nothing. A changed figure needs a `note` saying why, and is saved as the
+  difference with that note, so the entitlement history reads "+1, Company week". The
+  export lists the years of the current and next one that have an adjustment, without
+  the note, which stays in the history; years left out keep theirs. This is how HR
+  gives days back for extra days worked to a list of people at once (§3.2,
+  `compensatory`).
 - Region codes are read as everywhere else (`de_by` is `DE-BY`); `*` is for public holidays,
   not people. Dates are `YYYY-MM-DD`, weekdays 1 (Monday) to 7, percent 1 to 100 or
   `null`.

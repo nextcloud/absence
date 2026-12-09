@@ -30,7 +30,7 @@
 					</ul>
 				</NcNoteCard>
 				<p v-else class="json__hint">
-					{{ n('absence', 'The current data of the {count} employee. Edit it or paste a whole list, then review. "name" is ignored, it is there to read the list. "vacation" sets the vacation days of the years it lists, "carryOver" a carry-over rule of their own (null for the company setting).', 'The current data of the {count} employees. Edit it or paste a whole list, then review. "name" is ignored, it is there to read the list. "vacation" sets the vacation days of the years it lists, "carryOver" a carry-over rule of their own (null for the company setting).', count, { count }) }}
+					{{ n('absence', 'The current data of the {count} employee. Edit it or paste a whole list, then review. "name" is ignored, it is there to read the list. "vacation" sets the vacation days of the years it lists, "adjustment" the days added or taken off, with a "note" saying why, "carryOver" a carry-over rule of their own (null for the company setting).', 'The current data of the {count} employees. Edit it or paste a whole list, then review. "name" is ignored, it is there to read the list. "vacation" sets the vacation days of the years it lists, "adjustment" the days added or taken off, with a "note" saying why, "carryOver" a carry-over rule of their own (null for the company setting).', count, { count }) }}
 				</p>
 				<SkeletonList v-if="loading" :rows="6" />
 				<div v-else class="json__editor">
@@ -173,6 +173,9 @@ function fieldLabel(change: EmployeeJsonFieldChange): string {
 	if (change.field === 'vacation') {
 		return t('absence', 'Vacation days {year}', { year: change.year })
 	}
+	if (change.field === 'adjustment') {
+		return t('absence', 'Adjustment {year}', { year: change.year })
+	}
 	const labels: Record<string, string> = {
 		region: t('absence', 'Region'),
 		start: t('absence', 'Start'),
@@ -192,6 +195,10 @@ function describe(change: EmployeeJsonFieldChange): { now: string[], after: stri
 	const none = t('absence', 'none')
 	if (change.field === 'vacation') {
 		return { now: [String(change.before)], after: [String(change.after)] }
+	}
+	if (change.field === 'adjustment') {
+		const signed = (days: number) => (days > 0 ? `+${days}` : String(days))
+		return { now: [signed(change.before)], after: [signed(change.after), change.note] }
 	}
 	if (change.field === 'carryOver') {
 		const rule = (value: CarryOverRuleValues | null) => (value ? describeCarryOverRule(value) : t('absence', 'company setting'))
