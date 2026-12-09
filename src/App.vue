@@ -76,7 +76,7 @@
 
 				<template v-if="session.isHr">
 					<NcAppNavigationCaption :name="t('absence', 'HR')" />
-					<NcAppNavigationItem :name="t('absence', 'Record absence')" @click="openRecord">
+					<NcAppNavigationItem :name="t('absence', 'Record absence')" @click="openRecord()">
 						<template #icon>
 							<ClipboardPlusOutline :size="20" />
 						</template>
@@ -170,6 +170,7 @@
 			v-if="showDialog"
 			:request="editRequest"
 			:hrMode="recordMode"
+			:employee="recordFor"
 			@close="closeDialog"
 			@saved="onChanged" />
 
@@ -179,7 +180,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
-import type { LeaveRequest } from './types/index.ts'
+import type { LeaveRequest, UserRef } from './types/index.ts'
 
 import { t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
@@ -233,13 +234,14 @@ interface ClosedState {
 
 // Let any descendant view open the create/record dialog.
 provide(openNewKey, () => window.dispatchEvent(new CustomEvent('absence:open-new')))
-provide(openRecordKey, () => window.dispatchEvent(new CustomEvent('absence:open-record')))
+provide(openRecordKey, (employee?: UserRef) => window.dispatchEvent(new CustomEvent('absence:open-record', { detail: employee })))
 
 const route = useRoute()
 
 const showDialog = ref(false)
 const editRequest = ref<LeaveRequest | null>(null)
 const recordMode = ref(false)
+const recordFor = ref<UserRef | null>(null)
 
 const session = computed(() => sessionStore.session)
 
@@ -279,12 +281,12 @@ const hrHandbookUrl = computed(() => newTabUrl(sessionStore.session.hrHandbookUr
 
 onMounted(() => {
 	window.addEventListener('absence:open-new', openNewRequest)
-	window.addEventListener('absence:open-record', openRecord)
+	window.addEventListener('absence:open-record', onOpenRecord)
 })
 
 onBeforeUnmount(() => {
 	window.removeEventListener('absence:open-new', openNewRequest)
-	window.removeEventListener('absence:open-record', openRecord)
+	window.removeEventListener('absence:open-record', onOpenRecord)
 })
 
 /**
@@ -298,11 +300,23 @@ function openNewRequest(): void {
 
 /**
  * Open the form HR records an absence with
+ *
+ * @param employee who it is for, picked already; nobody yet when null
  */
-function openRecord(): void {
+function openRecord(employee: UserRef | null = null): void {
 	editRequest.value = null
+	recordFor.value = employee
 	recordMode.value = true
 	showDialog.value = true
+}
+
+/**
+ * A view asked for the record form, from its profile for that person
+ *
+ * @param event the request, with the person when there is one
+ */
+function onOpenRecord(event: WindowEventMap['absence:open-record']): void {
+	openRecord(event.detail ?? null)
 }
 
 /**
@@ -324,6 +338,7 @@ function closeDialog(): void {
 	showDialog.value = false
 	editRequest.value = null
 	recordMode.value = false
+	recordFor.value = null
 }
 
 /**
