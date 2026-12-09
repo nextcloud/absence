@@ -251,6 +251,12 @@ Configurable leave types. Seeded with defaults on install; HR/admin can add/edit
 | `sick` | Sick leave | false | false | false | false | **false** (HR-recorded) |
 | `unpaid` | Unpaid leave | false | true | false | true | true |
 | `special` | Special leave | false | true | false | true | true |
+| `compensatory` | Compensatory day off | false | true | **true** | false | true |
+
+`compensatory` is time given back for extra days worked (an event, a company week, a
+part-timer's extra days): the required note says what it makes up for. Unlike the
+others it is also seeded on updates, once, if no type has that key, so existing
+installations get it; HR can rename or disable it.
 
 The `hr_only` flag (§5.7) marks a type as confidential: recorded by HR and
 visible only to HR. Seeded confidential types, each under the parent HR picks it
