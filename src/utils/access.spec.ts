@@ -21,6 +21,11 @@ describe('canOpenRoute', () => {
 		expect(canOpenRoute({ hr: true, admin: true }, admin)).toBe(true)
 		expect(canOpenRoute({ hr: true }, admin)).toBe(false)
 	})
+
+	it('keeps the team list for managers, HR included only when they manage', () => {
+		expect(canOpenRoute({ manager: true }, { isManager: true })).toBe(true)
+		expect(canOpenRoute({ manager: true }, { isManager: false, isHr: true })).toBe(false)
+	})
 })
 
 describe('canEditEntitlementOf', () => {

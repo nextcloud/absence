@@ -11,6 +11,8 @@ declare module 'vue-router' {
 		hr?: boolean
 		/** Also open to admins, who set the app up before HR exists */
 		admin?: boolean
+		/** For people with direct reports */
+		manager?: boolean
 	}
 }
 
@@ -20,6 +22,7 @@ interface AccessRoles {
 	uid?: string | null
 	isHr?: boolean
 	isAdmin?: boolean
+	isManager?: boolean
 }
 
 /**
@@ -30,6 +33,9 @@ interface AccessRoles {
  * @param session the current session
  */
 export function canOpenRoute(meta: RouteMeta, session: AccessRoles): boolean {
+	if (meta.manager && !session.isManager) {
+		return false
+	}
 	if (!meta.hr) {
 		return true
 	}

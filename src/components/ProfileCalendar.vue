@@ -136,7 +136,8 @@ const fullList = computed<RouteLocationRaw>(() => {
 	if (props.self) {
 		return { name: 'my' }
 	}
-	return props.isHr ? { name: 'hr-absences', query: { employee: props.uid } } : { name: 'team' }
+	// Anyone else who sees the profile is the person's manager (or HR)
+	return { name: props.isHr ? 'hr-absences' : 'team-absences', query: { employee: props.uid } }
 })
 
 watch([shown, () => props.uid, () => props.regionCode], load, { immediate: true })
