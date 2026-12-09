@@ -5,6 +5,8 @@
   - HR's browse-and-correct view (§5.6): every recorded absence, filterable, with
   - the standard request sidebar behind each row. Recording and correcting are the
   - same job at different times, so this sits next to "Record absence" in the nav.
+  - With the scope `reports` it is a manager's list of their direct reports' leave,
+  - read only (§15.2).
   -
   - There is no delete: correcting a wrong entry cancels it (status CANCELLED), so
   - the row and its history survive for the audit trail (§17).
@@ -13,9 +15,14 @@
 	<div class="page page--narrow page--roomy">
 		<header class="page__header">
 			<h2 class="page__title">
-				{{ t('absence', 'Absences') }}
+				<template v-if="scope === 'hr'">
+					{{ t('absence', 'Absences') }}
+				</template>
+				<template v-else>
+					{{ t('absence', 'Team absences') }}
+				</template>
 			</h2>
-			<div class="page__tools">
+			<div v-if="scope === 'hr'" class="page__tools">
 				<NcButton v-if="sessionStore.session.isHr" @click="importing = true">
 					<template #icon>
 						<Upload :size="20" />
@@ -40,7 +47,7 @@
 				:loading="employeeLoading"
 				:userSelect="true"
 				label="displayName"
-				:filterable="false"
+				:filterable="scope === 'reports'"
 				:placeholder="t('absence', 'All employees')"
 				:aria-label-combobox="t('absence', 'Employee')"
 				@search="onEmployeeSearch" />
@@ -111,7 +118,9 @@
 			:name="t('absence', 'No absences found')"
 			:description="filtersActive
 				? t('absence', 'Nothing matches these filters. Try widening them.')
-				: t('absence', 'Recorded absences appear here, including the ones employees request themselves.')">
+				: scope === 'hr'
+					? t('absence', 'Recorded absences appear here, including the ones employees request themselves.')
+					: t('absence', 'The absences of the people who report to you appear here, also the ones HR records.')">
 			<template #icon>
 				<CalendarSearch :size="20" />
 			</template>
@@ -127,7 +136,7 @@
 </template>
 
 <script setup lang="ts">
-import type { LeaveRequest, LeaveType, RequestListParams, RequestStatus, UserRef } from '../../types/index.ts'
+import type { LeaveRequest, LeaveType, RequestListParams, RequestStatus, UserRef } from '../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -140,17 +149,22 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import CalendarSearch from 'vue-material-design-icons/CalendarSearch.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
 import Upload from 'vue-material-design-icons/Upload.vue'
-import LeaveImportDialog from '../../components/LeaveImportDialog.vue'
-import RequestListItem from '../../components/RequestListItem.vue'
-import SkeletonList from '../../components/SkeletonList.vue'
-import api from '../../services/api.ts'
-import { useLeaveTypesStore } from '../../stores/leaveTypes.ts'
-import { useRequestsStore } from '../../stores/requests.ts'
-import { useSessionStore } from '../../stores/session.ts'
-import { openRecordKey } from '../../utils/injectionKeys.ts'
-import { latestOnly } from '../../utils/latest.ts'
-import { yearFromQuery } from '../../utils/numbers.ts'
-import { statusMeta } from '../../utils/status.ts'
+import LeaveImportDialog from '../components/LeaveImportDialog.vue'
+import RequestListItem from '../components/RequestListItem.vue'
+import SkeletonList from '../components/SkeletonList.vue'
+import api from '../services/api.ts'
+import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
+import { useRequestsStore } from '../stores/requests.ts'
+import { useSessionStore } from '../stores/session.ts'
+import { openRecordKey } from '../utils/injectionKeys.ts'
+import { latestOnly } from '../utils/latest.ts'
+import { yearFromQuery } from '../utils/numbers.ts'
+import { statusMeta } from '../utils/status.ts'
+
+const props = defineProps<{
+	/** HR's list of everyone, or a manager's of their direct reports */
+	scope: 'hr' | 'reports'
+}>()
 
 const sessionStore = useSessionStore()
 const requestsStore = useRequestsStore()
@@ -223,7 +237,7 @@ const filtersActive = computed(() => employee.value !== null
 
 /** The filter set as API query params (without paging). */
 const query = computed<RequestListParams>(() => {
-	const params: RequestListParams = { scope: 'hr' }
+	const params: RequestListParams = { scope: props.scope }
 	if (employee.value) {
 		params.employeeUid = employee.value.uid
 	}
@@ -253,6 +267,9 @@ watch(queryKey, () => {
 
 onMounted(() => {
 	window.addEventListener('absence:refresh', reload)
+	if (props.scope === 'reports') {
+		loadReports()
+	}
 })
 
 onBeforeUnmount(() => {
@@ -299,7 +316,8 @@ function onImported(): void {
  * @param search what was typed
  */
 async function onEmployeeSearch(search: string): Promise<void> {
-	if (!search || search.length < 2) {
+	// A manager picks from their few reports, filtered as they type
+	if (props.scope === 'reports' || !search || search.length < 2) {
 		return
 	}
 	employeeLoading.value = true
@@ -307,6 +325,23 @@ async function onEmployeeSearch(search: string): Promise<void> {
 		employeeOptions.value = await api.searchUsers(search)
 	} catch {
 		employeeOptions.value = []
+	} finally {
+		employeeLoading.value = false
+	}
+}
+
+/**
+ * Offers the manager's direct reports in the employee filter.
+ */
+async function loadReports(): Promise<void> {
+	employeeLoading.value = true
+	try {
+		// One row per report and leave type: the names are all that is used here
+		const rows = await api.getTeamBalances(thisYear)
+		const reports = new Map(rows.map((row) => [row.employeeUid, { uid: row.employeeUid, displayName: row.displayName }]))
+		employeeOptions.value = [...reports.values()]
+	} catch {
+		showError(t('absence', 'Could not load your team'))
 	} finally {
 		employeeLoading.value = false
 	}

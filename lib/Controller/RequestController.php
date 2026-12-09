@@ -53,7 +53,7 @@ class RequestController extends OCSController {
 	 * @param ?int $typeId Only this leave type
 	 * @param ?string $from Only requests that end on or after this day, `YYYY-MM-DD`
 	 * @param ?string $to Only requests that start on or before this day, `YYYY-MM-DD`
-	 * @param ?string $employeeUid Only this employee, with the scope `hr`
+	 * @param ?string $employeeUid Only this employee, with the scope `hr`, or one of the caller's reports with `reports`
 	 * @param int<1, 500> $limit How many
 	 * @param int<0, max> $offset How many to skip
 	 * @param bool $decision Add the decision summary to the requests the caller may decide

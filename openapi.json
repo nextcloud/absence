@@ -4328,7 +4328,7 @@
                     {
                         "name": "employeeUid",
                         "in": "query",
-                        "description": "Only this employee, with the scope `hr`",
+                        "description": "Only this employee, with the scope `hr`, or one of the caller's reports with `reports`",
                         "schema": {
                             "type": "string",
                             "nullable": true,

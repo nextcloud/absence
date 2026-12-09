@@ -612,7 +612,12 @@ class RequestService {
 		if ($scope === 'reports' || $scope === 'approvals') {
 			// The people who report to the actor today, as canView() has it: the
 			// manager stored on a request is the one it was made under (§2.1).
-			$query['employeeUids'] = $this->managerResolver->getDirectReports($actorUid);
+			$reports = $this->managerResolver->getDirectReports($actorUid);
+			// One of them only, never somebody else's
+			if (!empty($filters['employeeUid'])) {
+				$reports = array_values(array_intersect($reports, [(string)$filters['employeeUid']]));
+			}
+			$query['employeeUids'] = $reports;
 			return $this->requestMapper->findFiltered($query, $limit, $offset);
 		}
 		if ($scope === 'hr') {

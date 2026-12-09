@@ -2207,6 +2207,11 @@ NcContent(app-name="absence")
   **Import N entries** writes them.
   Accepts `?employee=&employeeName=&type=&status=&year=` so other views can deep-link
   into it — the *Sick leave* overview does, from each employee row.
+- **Manager** (people with direct reports who are not HR, HR has the same list of
+  everyone): *Absences* (`#/team/absences`), HR's *Absences* list read only and
+  limited to their direct reports (`scope=reports`, §2.1), whoever recorded the leave,
+  with the same filters; the employee filter offers their reports. "See all their
+  absences" on a report's profile opens it filtered to that person.
 - **HR** (HR group only): *Employees* (§13: one row per person with region code,
   working days, contract, start, manager and the year's days, taken, available and sick
   days; filter chips, search, "Load more", the employee editor from each row's *Edit*,

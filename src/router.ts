@@ -5,9 +5,9 @@
 import type { RouteLocationNormalized, RouteLocationRaw, RouteRecordRaw } from 'vue-router'
 
 import { createRouter, createWebHashHistory } from 'vue-router'
+import AbsencesView from './views/AbsencesView.vue'
 import ApprovalsView from './views/ApprovalsView.vue'
 import HolidaysView from './views/HolidaysView.vue'
-import HrAbsences from './views/hr/HrAbsences.vue'
 import HrEmployees from './views/hr/HrEmployees.vue'
 import HrExports from './views/hr/HrExports.vue'
 import HrInsights from './views/hr/HrInsights.vue'
@@ -49,7 +49,8 @@ const routes: RouteRecordRaw[] = [
 	{ path: '/my', name: 'my', component: MyLeave },
 	{ path: '/approvals', name: 'approvals', component: ApprovalsView },
 	{ path: '/team', name: 'team', component: TeamView },
-	{ path: '/hr/absences', name: 'hr-absences', component: HrAbsences, meta: { hr: true } },
+	{ path: '/team/absences', name: 'team-absences', component: AbsencesView, props: { scope: 'reports' }, meta: { manager: true } },
+	{ path: '/hr/absences', name: 'hr-absences', component: AbsencesView, props: { scope: 'hr' }, meta: { hr: true } },
 	{ path: '/hr/employees', name: 'hr-employees', component: HrEmployees, meta: { hr: true } },
 	{ path: '/hr/balances', redirect: '/hr/employees' },
 	{ path: '/hr/statistics', name: 'hr-statistics', component: HrStatistics, meta: { hr: true } },

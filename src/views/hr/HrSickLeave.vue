@@ -233,7 +233,7 @@ const year = ref(y)
 const years = [y - 2, y - 1, y, y + 1]
 
 // A disabled type can still have history worth reporting on, so offer the
-// full list rather than the enabled subset — same reasoning as HrAbsences.
+// full list rather than the enabled subset — same reasoning as AbsencesView.
 const typeOptions = computed<LeaveType[]>(() => leaveTypesStore.leaveTypes)
 
 /**

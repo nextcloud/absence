@@ -64,6 +64,16 @@
 					</template>
 				</NcAppNavigationItem>
 
+				<!-- HR has the same list of everyone below -->
+				<template v-if="session.isManager && !session.isHr">
+					<NcAppNavigationCaption :name="t('absence', 'Manager')" />
+					<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'team-absences' }">
+						<template #icon>
+							<CalendarSearch :size="20" />
+						</template>
+					</NcAppNavigationItem>
+				</template>
+
 				<template v-if="session.isHr">
 					<NcAppNavigationCaption :name="t('absence', 'HR')" />
 					<NcAppNavigationItem :name="t('absence', 'Record absence')" @click="openRecord">

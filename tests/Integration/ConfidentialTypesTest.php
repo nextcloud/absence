@@ -129,6 +129,14 @@ class ConfidentialTypesTest extends TestCase {
 		self::assertSame([$confidential->getId()], $this->listedIds(self::HR, ['scope' => 'hr', 'employeeUid' => self::EMPLOYEE] + $byConfidentialType));
 	}
 
+	public function testAManagerNarrowsTheListToOneOfTheirReports(): void {
+		$leave = $this->request($this->plainType, LeaveRequest::STATUS_APPROVED, '2027-05-10');
+
+		self::assertSame([$leave->getId()], $this->listedIds(self::MANAGER, ['scope' => 'reports', 'employeeUid' => self::EMPLOYEE]));
+		self::assertSame([], $this->listedIds(self::MANAGER, ['scope' => 'reports', 'employeeUid' => self::HR]), 'not a report');
+		self::assertSame([], $this->listedIds(self::EMPLOYEE, ['scope' => 'reports', 'employeeUid' => self::EMPLOYEE]), 'nobody reports to them');
+	}
+
 	public function testTheManagersWidgetListsOnlyRequestsTheyDecide(): void {
 		// Pending with a confidential type, as when a type with open requests
 		// becomes confidential
