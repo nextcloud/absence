@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it, vi } from 'vitest'
-import { filterRegionPickerItems, holidayAppliesTo, holidaySources, regionFlag, regionLabel, regionName, regionPickerItems } from './regions.ts'
+import { filterRegionPickerItems, holidayAppliesTo, holidaySources, offersRegion, regionFlag, regionLabel, regionName, regionPickerItems } from './regions.ts'
 
 vi.mock('@nextcloud/l10n', () => ({
 	getLanguage: () => 'en',
@@ -107,5 +107,19 @@ describe('filterRegionPickerItems', () => {
 	it('keeps everything for an empty search and nothing without a match', () => {
 		expect(filterRegionPickerItems(items, ' ')).toBe(items)
 		expect(codes('zz')).toEqual([])
+	})
+})
+
+describe('offersRegion', () => {
+	it.each([
+		['a missing code, from the locale', { code: 'AT', from: 'locale' } as const, '', true],
+		['a missing code, from the time zone', { code: 'AT', from: 'timezone' } as const, '', true],
+		['a set code, from both', { code: 'AT', from: 'both' } as const, 'DE-BY', true],
+		['a set code, from the locale alone', { code: 'AT', from: 'locale' } as const, 'DE-BY', false],
+		['the country just saved', { code: 'AT', from: 'locale' } as const, 'AT', false],
+		['a region of that country', { code: 'DE', from: 'both' } as const, 'DE-BY', false],
+		['no suggestion', null, '', false],
+	])('%s', (_name, suggestion, saved, expected) => {
+		expect(offersRegion(suggestion, saved)).toBe(expected)
 	})
 })

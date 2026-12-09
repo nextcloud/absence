@@ -56,6 +56,7 @@ class ProfileService {
 		private LeaveTypeMapper $types,
 		private ClockService $clock,
 		private IL10N $l,
+		private RegionSuggestionService $suggestions,
 	) {
 	}
 
@@ -93,6 +94,7 @@ class ProfileService {
 			'timezone' => $this->userConfig->getValueString($uid, 'core', 'timezone'),
 			'contacts' => $this->appManager->isEnabledForUser('contacts'),
 			'regionCode' => $code,
+			'suggestedRegion' => $this->suggestions->suggest($uid, $code),
 			// Their own choice, while colleagues may see sick leave at all (§8)
 			'sickAsOutOfOffice' => $viewer === $uid && $this->config->colleaguesSeeSickLeave() ? $this->config->isSickShownAsOutOfOffice($uid) : null,
 			'holidays' => [

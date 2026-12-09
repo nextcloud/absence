@@ -394,6 +394,11 @@ namespace OCA\Absence;
  *     actorName: ?string,
  * }
  *
+ * @psalm-type AbsenceRegionSuggestion = array{
+ *     code: string,
+ *     from: 'locale'|'timezone'|'both',
+ * }
+ *
  * @psalm-type AbsenceProfile = array{
  *     uid: string,
  *     displayName: string,
@@ -403,6 +408,7 @@ namespace OCA\Absence;
  *     timezone: string,
  *     contacts: bool,
  *     regionCode: string,
+ *     suggestedRegion: ?AbsenceRegionSuggestion,
  *     sickAsOutOfOffice: ?bool,
  *     holidays: array{
  *         year: int,
@@ -421,6 +427,7 @@ namespace OCA\Absence;
  *     uid: string,
  *     displayName: string,
  *     regionCode: string,
+ *     suggestedRegion: ?AbsenceRegionSuggestion,
  *     regionIncomplete: bool,
  *     disabled: bool,
  *     contract: AbsenceContract,

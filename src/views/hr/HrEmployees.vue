@@ -236,6 +236,7 @@
 			:row="editing.balance"
 			:year="year"
 			:regionCode="editing.row.regionCode"
+			:suggestedRegion="editing.row.suggestedRegion"
 			@close="editing = null"
 			@saved="onSaved"
 			@regionSaved="reload" />

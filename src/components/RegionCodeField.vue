@@ -2,7 +2,8 @@
   - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
   - SPDX-License-Identifier: AGPL-3.0-or-later
   -
-  - The holiday region code a person sets for themselves (§7.2), never guessed.
+  - The holiday region code a person sets for themselves (§7.2), never guessed:
+  - a country their locale or time zone points to is only offered.
   - A changed code first shows which days off it adds and removes.
 -->
 <template>
@@ -39,6 +40,17 @@
 				</span>
 			</template>
 		</NcSelect>
+
+		<!-- Like the pro rata figure: offered, never applied by itself -->
+		<div v-if="offer" class="region-code__suggestion">
+			<p>
+				<strong>{{ offer.reason }}</strong>
+				<span class="region-code__hint">{{ offer.status }}</span>
+			</p>
+			<NcButton :disabled="saving" @click="pickCode(offer.code)">
+				{{ t('absence', 'Use {country}', { country: offer.name }) }}
+			</NcButton>
+		</div>
 
 		<NcDialog
 			:open="change !== null"
@@ -92,12 +104,13 @@
 
 <script setup lang="ts">
 import type { ButtonVariant } from '@nextcloud/vue/components/NcButton'
-import type { HolidayRecord } from '../types/index.ts'
+import type { HolidayRecord, RegionSuggestion } from '../types/index.ts'
 import type { RegionPickerItem } from '../utils/regions.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, ref, watch } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import api from '../services/api.ts'
@@ -106,13 +119,15 @@ import { parseWeekdays } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { compareHolidays, formatRegionCode, groupByYear, parseRegionCode } from '../utils/holidays.ts'
 import { locale } from '../utils/locale.ts'
-import { filterRegionPickerItems, regionFlag, regionName, regionPickerItems } from '../utils/regions.ts'
+import { filterRegionPickerItems, offersRegion, regionFlag, regionName, regionPickerItems } from '../utils/regions.ts'
 
 const props = defineProps<{
 	/** The saved code, e.g. `DE-BY`, empty when none */
 	savedCode: string
 	/** Somebody else's code, set by HR; the signed-in person's own when left out */
 	uid?: string
+	/** A country their locale or time zone points to, when the code is missing or looks wrong */
+	suggestion?: RegionSuggestion | null
 }>()
 
 const emit = defineEmits<{
@@ -152,6 +167,34 @@ const change = ref<RegionChange | null>(null)
 const saving = ref(false)
 
 const items = computed(() => regionPickerItems(knownCodes.value, props.savedCode))
+/** The suggested country, while it still applies to the saved code */
+const offer = computed(() => {
+	const suggestion = props.suggestion
+	if (!offersRegion(suggestion, props.savedCode)) {
+		return null
+	}
+	const name = regionName(suggestion.code)
+	const reasons = props.uid
+		? {
+				both: t('absence', 'Their locale and time zone point to {country}', { country: name }),
+				locale: t('absence', 'Their locale points to {country}', { country: name }),
+				timezone: t('absence', 'Their time zone points to {country}', { country: name }),
+			}
+		: {
+				both: t('absence', 'Your locale and time zone point to {country}', { country: name }),
+				locale: t('absence', 'Your locale points to {country}', { country: name }),
+				timezone: t('absence', 'Your time zone points to {country}', { country: name }),
+			}
+	return {
+		code: suggestion.code,
+		name,
+		reason: reasons[suggestion.from],
+		status: props.savedCode === ''
+			? t('absence', 'No region set yet')
+			: t('absence', 'Set now: {region}', { region: regionName(props.savedCode) }),
+	}
+})
+
 const selected = computed(() => items.value.find((item) => !item.heading && item.code === code.value) ?? null)
 
 /** The days lost and gained, each split by year */
@@ -214,12 +257,20 @@ function isWorkingDay(iso: string): boolean {
 }
 
 /**
- * Shows what the picked code changes, for the person to confirm.
+ * An entry picked in the list.
  *
  * @param item the picked entry, null when cleared
  */
-async function pick(item: RegionPickerItem | null) {
-	const picked = item?.code ?? ''
+function pick(item: RegionPickerItem | null) {
+	pickCode(item?.code ?? '')
+}
+
+/**
+ * Shows what the picked code changes, for the person to confirm.
+ *
+ * @param picked The picked code, '' to remove it
+ */
+async function pickCode(picked: string) {
 	if (picked === props.savedCode) {
 		return
 	}
@@ -293,6 +344,33 @@ function storeCode() {
 .region-code {
 	&__select {
 		max-width: 420px;
+	}
+
+	&__suggestion {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: 8px;
+		padding: 8px 12px;
+		border-radius: var(--border-radius-large);
+		background: var(--color-background-hover);
+
+		p {
+			margin: 0;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.region-code__hint {
+			margin: 0;
+		}
+
+		// Goes under the text in a narrow card rather than cutting the country name
+		> :last-child {
+			flex-shrink: 0;
+		}
 	}
 
 	&__heading {

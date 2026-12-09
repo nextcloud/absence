@@ -173,6 +173,7 @@ export interface Profile {
 	contacts: boolean
 	/** Holiday region code such as 'DE' or 'DE-BY', '' when the person set none. */
 	regionCode: string
+	suggestedRegion: RegionSuggestion | null
 	/** Whether the person's status shows sick leave as out of office; null unless it is their own profile and statuses are set. */
 	sickAsOutOfOffice: boolean | null
 	holidays: ProfileHolidays
@@ -185,6 +186,13 @@ export interface Profile {
 	history: ProfileChange[] | null
 }
 
+/** A country to offer when the region code is missing or looks wrong, never saved by itself (§7.2). */
+export interface RegionSuggestion {
+	code: string
+	/** What points to it: the locale, the timezone, or both agreeing */
+	from: 'locale' | 'timezone' | 'both'
+}
+
 /** What HR still has to complete for an employee: a person without a manager lacks nothing, their requests go to HR. */
 export type EmployeeMissing = 'region' | 'contract' | 'start'
 
@@ -194,6 +202,7 @@ export interface EmployeeRow {
 	displayName: string
 	/** '' when the person set none. */
 	regionCode: string
+	suggestedRegion: RegionSuggestion | null
 	/** A country-only code while that country has regional holidays in the list. */
 	regionIncomplete: boolean
 	/** The account is disabled: somebody who left, kept for the records */

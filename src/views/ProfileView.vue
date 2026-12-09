@@ -62,6 +62,7 @@
 			:row="editingDays"
 			:year="year"
 			:regionCode="profile.regionCode"
+			:suggestedRegion="profile.suggestedRegion"
 			@close="editingDays = null"
 			@saved="onDaysSaved"
 			@regionSaved="load" />
@@ -148,7 +149,11 @@
 
 			<section class="profile__card">
 				<h3>{{ t('absence', 'Public holidays') }}</h3>
-				<RegionCodeField v-if="profile.self" :savedCode="profile.regionCode" @saved="onRegionSaved" />
+				<RegionCodeField
+					v-if="profile.self"
+					:savedCode="profile.regionCode"
+					:suggestion="profile.suggestedRegion"
+					@saved="onRegionSaved" />
 				<p v-else class="profile__value">
 					{{ profile.regionCode ? `${regionFlag(profile.regionCode)} ${profile.regionCode}` : t('absence', 'No region code yet') }}
 				</p>

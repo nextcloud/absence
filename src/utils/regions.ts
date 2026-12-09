@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import type { RegionSuggestion } from '../types/index.ts'
+
 import { getLanguage, t } from '@nextcloud/l10n'
 
 /** Holidays entered for this code apply to everyone (§7.2) */
@@ -211,4 +213,17 @@ export function filterRegionPickerItems(items: RegionPickerItem[], search: strin
 		}
 	}
 	return kept
+}
+
+/**
+ * Whether a suggested country still applies to the saved code: a locale or a
+ * time zone alone only fills a missing code, both together question a set one.
+ *
+ * @param suggestion The country offered, null when none
+ * @param savedCode The saved code, '' when none
+ */
+export function offersRegion(suggestion: RegionSuggestion | null | undefined, savedCode: string): suggestion is RegionSuggestion {
+	return !!suggestion
+		&& suggestion.code !== savedCode.slice(0, 2)
+		&& (savedCode === '' || suggestion.from === 'both')
 }
