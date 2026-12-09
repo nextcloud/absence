@@ -3,50 +3,29 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it } from 'vitest'
-import { restAfter, splitAtYearEnd } from './yearSplit.ts'
+import { crossesNewYear, shareAcrossNewYear } from './yearSplit.ts'
 
-describe('splitAtYearEnd', () => {
-	// The last row is the rest of the row before it: it crosses a New Year
-	// again, so the follow-up form offers the split once more.
+describe('crossesNewYear', () => {
 	it.each([
-		['2026-12-22', '2027-01-05', '2026-12-31', '2027-01-01', '2027-01-05'],
-		['2026-12-31', '2027-01-01', '2026-12-31', '2027-01-01', '2027-01-01'],
-		['2026-11-01', '2028-03-15', '2026-12-31', '2027-01-01', '2028-03-15'],
-		['2027-01-01', '2028-03-15', '2027-12-31', '2028-01-01', '2028-03-15'],
-	])('cuts %s to %s at 31 December of the start year and keeps the rest', (start, end, firstEnd, restStart, restEnd) => {
-		expect(splitAtYearEnd(start, end)).toEqual({ firstEnd, rest: { startIso: restStart, endIso: restEnd } })
-	})
-
-	it('does not cut a range within one year, an incomplete or a reversed one', () => {
-		expect(splitAtYearEnd('2026-12-01', '2026-12-31')).toBeNull()
-		expect(splitAtYearEnd('2026-12-31', '2026-12-31')).toBeNull()
-		expect(splitAtYearEnd(null, '2027-01-05')).toBeNull()
-		expect(splitAtYearEnd('2026-12-22', null)).toBeNull()
-		expect(splitAtYearEnd('2027-01-05', '2026-12-22')).toBeNull()
+		['2026-12-21', '2027-01-08', true],
+		['2026-12-21', '2026-12-31', false],
+		['2027-01-04', '2026-12-28', false],
+		[null, '2027-01-08', false],
+	])('%s to %s: %s', (start, end, expected) => {
+		expect(crossesNewYear(start, end)).toBe(expected)
 	})
 })
 
-describe('restAfter', () => {
-	const split = { firstEnd: '2026-12-31', rest: { startIso: '2027-01-01', endIso: '2027-01-05' } }
-
-	it('is the rest while the picked range is still the first part', () => {
-		expect(restAfter(split, '2026-12-22', '2026-12-31')).toEqual(split.rest)
-		// A start moved within the same year is still the first part
-		expect(restAfter(split, '2026-12-28', '2026-12-31')).toEqual(split.rest)
+describe('shareAcrossNewYear', () => {
+	it('keeps everything in the first year while its days last', () => {
+		expect(shareAcrossNewYear(12, 10)).toEqual({ kept: 10, moved: 0 })
 	})
 
-	it('is nothing once the end moved off 31 December', () => {
-		expect(restAfter(split, '2026-12-22', '2026-12-30')).toBeNull()
-		expect(restAfter(split, '2026-12-22', '2027-01-05')).toBeNull()
-		expect(restAfter(split, '2026-12-22', null)).toBeNull()
+	it('moves what the first year cannot hold to the next one', () => {
+		expect(shareAcrossNewYear(6, 10)).toEqual({ kept: 6, moved: 4 })
 	})
 
-	it('is nothing once the start left the year, or was cleared', () => {
-		expect(restAfter(split, '2025-12-22', '2026-12-31')).toBeNull()
-		expect(restAfter(split, null, '2026-12-31')).toBeNull()
-	})
-
-	it('is nothing without a split', () => {
-		expect(restAfter(null, '2026-12-22', '2026-12-31')).toBeNull()
+	it('moves everything when the first year has nothing left', () => {
+		expect(shareAcrossNewYear(-2, 10)).toEqual({ kept: 0, moved: 10 })
 	})
 })

@@ -437,6 +437,43 @@ class LeaveRequestMapper extends QBMapper {
 	}
 
 	/**
+	 * Leave in force or asked for that runs over a New Year next to `$year`:
+	 * from the year before into it, or from it into the next one. Balances
+	 * share their days between both years (§3.4), so these are the only
+	 * requests a year's balance needs from outside its own start dates.
+	 *
+	 * @param ?string[] $employeeUids null for everyone
+	 * @return LeaveRequest[]
+	 */
+	public function findAcrossNewYear(?array $employeeUids, int $year): array {
+		$requests = [];
+		foreach ($employeeUids === null ? [null] : array_chunk($employeeUids, self::IN_CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->in('status', $qb->createNamedParameter(LeaveRequest::ACTIVE_STATUSES, IQueryBuilder::PARAM_STR_ARRAY)))
+				->andWhere($qb->expr()->orX(
+					$qb->expr()->andX(
+						$qb->expr()->gte('start_date', $qb->createNamedParameter(sprintf('%04d-01-01', $year - 1))),
+						$qb->expr()->lte('start_date', $qb->createNamedParameter(sprintf('%04d-12-31', $year - 1))),
+						$qb->expr()->gte('end_date', $qb->createNamedParameter(sprintf('%04d-01-01', $year))),
+					),
+					$qb->expr()->andX(
+						$qb->expr()->gte('start_date', $qb->createNamedParameter(sprintf('%04d-01-01', $year))),
+						$qb->expr()->lte('start_date', $qb->createNamedParameter(sprintf('%04d-12-31', $year))),
+						$qb->expr()->gte('end_date', $qb->createNamedParameter(sprintf('%04d-01-01', $year + 1))),
+					),
+				))
+				->orderBy('start_date', 'ASC');
+			if ($chunk !== null) {
+				$qb->andWhere($qb->expr()->in('employee_uid', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)));
+			}
+			array_push($requests, ...$this->findEntities($qb));
+		}
+		return $requests;
+	}
+
+	/**
 	 * Working days per (employee, type, status) for requests *starting* in the
 	 * given year, aggregated in SQL.
 	 *
