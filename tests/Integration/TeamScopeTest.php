@@ -15,6 +15,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
@@ -156,6 +157,6 @@ class TeamScopeTest extends TestCase {
 		$permission = new PermissionService(Server::get(IGroupManager::class), $resolver, Server::get(ConfigService::class),
 			Server::get(LeaveTypeMapper::class), $l, Server::get(LoggerInterface::class), $directory);
 		return new CoverageService(Server::get(LeaveRequestMapper::class), Server::get(LeaveTypeMapper::class), $resolver, $permission,
-			Server::get(ConfigService::class), Server::get(LeaveVisibility::class), $directory, Server::get(IUserManager::class), $l);
+			Server::get(ConfigService::class), Server::get(LeaveVisibility::class), $directory, Server::get(IUserManager::class), $l, Server::get(ReplacementMapper::class));
 	}
 }

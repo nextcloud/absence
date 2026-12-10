@@ -196,6 +196,16 @@ export interface RequestListParams {
 	decision?: boolean
 }
 
+/** A colleague somebody covers for, and the days they do (§5.1) */
+export interface Covering {
+	employeeUid: string
+	displayName: string
+	/** 'YYYY-MM-DD' */
+	firstDay: string
+	/** 'YYYY-MM-DD' */
+	lastDay: string
+}
+
 /** A colleague covering for a request, from one day to another */
 export interface RequestReplacement {
 	uid: string

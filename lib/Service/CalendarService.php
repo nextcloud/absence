@@ -11,6 +11,8 @@ namespace OCA\Absence\Service;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\Replacement;
+use OCA\Absence\Db\ReplacementMapper;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
@@ -40,6 +42,7 @@ class CalendarService {
 		private EmployeeDirectory $employees,
 		private ClockService $clock,
 		private EmployeeService $contracts,
+		private ReplacementMapper $replacements,
 	) {
 	}
 
@@ -70,10 +73,14 @@ class CalendarService {
 			return [];
 		}
 		$events = [];
-		foreach ($this->requestMapper->findInForceForEmployee($uid) as $request) {
+		$requests = $this->requestMapper->findInForceForEmployee($uid);
+		$replacements = $this->replacements->findForRequests(array_map(static fn (LeaveRequest $request): int => (int)$request->getId(), $requests));
+		$l = $this->personalL10n($uid);
+		foreach ($requests as $request) {
 			$eventUid = 'absence-' . $request->getId();
+			$description = $this->describeReplacements($replacements[(int)$request->getId()] ?? [], $l);
 			$events[$eventUid . '.ics'] = [
-				'ics' => $this->buildIcs($request, $eventUid, $this->personalTitle($request), 'OPAQUE'),
+				'ics' => $this->buildIcs($request, $eventUid, $this->personalTitle($request), 'OPAQUE', $description),
 				'lastModified' => $request->getUpdatedAt()?->getTimestamp(),
 			];
 		}
@@ -118,14 +125,16 @@ class CalendarService {
 		$l = $this->personalL10n($uid);
 		$shownAs = $this->visibility->shownAsAll($requests);
 		$events = $this->daysOffEvents($names, ($year - 1) . '-01-01', ($year + 1) . '-12-31', $l);
+		$replacements = $this->replacements->findForRequests(array_map(static fn (LeaveRequest $request): int => (int)$request->getId(), $requests));
 		foreach ($requests as $request) {
 			$name = $names[$request->getEmployeeUid()] ?? null;
 			if ($name === null) {
 				continue;
 			}
 			$eventUid = 'absence-team-' . $request->getId();
+			$description = $this->describeReplacements($replacements[(int)$request->getId()] ?? [], $l);
 			$events[$eventUid . '.ics'] = [
-				'ics' => $this->buildIcs($request, $eventUid, $name . ' · ' . LeaveVisibility::label($shownAs[(int)$request->getId()], $l), 'TRANSPARENT'),
+				'ics' => $this->buildIcs($request, $eventUid, $name . ' · ' . LeaveVisibility::label($shownAs[(int)$request->getId()], $l), 'TRANSPARENT', $description),
 				'lastModified' => $request->getUpdatedAt()?->getTimestamp(),
 			];
 		}
@@ -184,7 +193,29 @@ class CalendarService {
 	/**
 	 * @param 'OPAQUE'|'TRANSPARENT' $transp whether the event makes its calendar's owner busy
 	 */
-	private function buildIcs(LeaveRequest $request, string $uid, string $title, string $transp): string {
+	/**
+	 * Who covers, for the event's description: "Replacement: Kim", or one line
+	 * per replacement with the days they cover. Null when nobody does.
+	 *
+	 * @param list<Replacement> $replacements in the order they cover
+	 */
+	private function describeReplacements(array $replacements, \OCP\IL10N $l): ?string {
+		$name = fn (Replacement $replacement): string => $this->userManager->getDisplayName($replacement->getReplacementUid()) ?? $replacement->getReplacementUid();
+		if (count($replacements) === 1) {
+			return $l->t('Replacement: %s', [$name($replacements[0])]);
+		}
+		if ($replacements === []) {
+			return null;
+		}
+		$date = static fn (string $day): string => (string)$l->l('date', new \DateTime($day . ' 12:00:00'), ['width' => 'long']);
+		$lines = [$l->t('Replacements:')];
+		foreach ($replacements as $replacement) {
+			$lines[] = $l->t('%1$s, from %2$s to %3$s', [$name($replacement), $date($replacement->getFirstDay()), $date($replacement->getLastDay())]);
+		}
+		return implode("\n", $lines);
+	}
+
+	private function buildIcs(LeaveRequest $request, string $uid, string $title, string $transp, ?string $description = null): string {
 		$vcalendar = new VCalendar();
 		// All-day event: DTEND is exclusive, so add one day to the inclusive end date.
 		$end = (new \DateTimeImmutable($request->getEndDate()))->modify('+1 day');
@@ -193,6 +224,9 @@ class CalendarService {
 			'SUMMARY' => $title,
 			'TRANSP' => $transp,
 		];
+		if ($description !== null) {
+			$properties['DESCRIPTION'] = $description;
+		}
 		// A stable stamp keeps the event, and so its ETag, the same until the leave changes
 		if ($request->getUpdatedAt() !== null) {
 			$properties['DTSTAMP'] = \DateTimeImmutable::createFromMutable($request->getUpdatedAt())->setTimezone(new \DateTimeZone('UTC'));

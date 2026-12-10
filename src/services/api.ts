@@ -15,6 +15,7 @@ import type {
 	Coverage,
 	CoverageParams,
 	CoverageScope,
+	Covering,
 	EmployeeBalance,
 	EmployeeBalanceRow,
 	EmployeeList,
@@ -230,6 +231,7 @@ export default {
 	teammates: (uid?: string) => ocsGet<UserRef[]>('/employees/teammates', uid ? { uid } : {}),
 	// Whether a colleague is off on any day of the range, nothing more (§5.1).
 	isAway: (uid: string, from: string, to: string) => ocsGet<{ away: boolean | null }>(`/employees/${user(uid)}/away`, { from, to }),
+	covering: (uid: string, from: string, to: string) => ocsGet<Covering[]>(`/employees/${user(uid)}/covering`, { from, to }),
 
 	// Group list for the HR report/export filters (HR-only endpoint).
 	listGroups: () => ocsGet<Group[]>('/groups'),

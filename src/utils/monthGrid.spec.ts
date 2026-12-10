@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { canGoBack, monthGrid } from './monthGrid.ts'
+import { canGoBack, monthGrid, periodsOn } from './monthGrid.ts'
 
 const mondayToThursday = [{ from: '2024-03-01', weekdays: [1, 2, 3, 4] }]
 
@@ -43,5 +43,16 @@ describe('canGoBack', () => {
 		expect(canGoBack(2026, 0, today)).toBe(true)
 		expect(canGoBack(2025, 11, today)).toBe(false)
 		expect(canGoBack(2027, 5, today)).toBe(true)
+	})
+})
+
+describe('periodsOn', () => {
+	const covering = [{ firstDay: '2027-03-03', lastDay: '2027-03-09' }]
+
+	it('names a period where it starts and at the start of each week, not in between', () => {
+		expect(periodsOn(covering, '2027-03-03', false)).toEqual([{ period: covering[0], named: true }])
+		expect(periodsOn(covering, '2027-03-04', false)).toEqual([{ period: covering[0], named: false }])
+		expect(periodsOn(covering, '2027-03-08', true)).toEqual([{ period: covering[0], named: true }])
+		expect(periodsOn(covering, '2027-03-10', true)).toEqual([])
 	})
 })

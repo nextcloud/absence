@@ -223,6 +223,13 @@ namespace OCA\Absence;
  *
  * @psalm-type AbsenceAway = array{away: ?bool}
  *
+ * @psalm-type AbsenceCovering = array{
+ *     employeeUid: string,
+ *     displayName: string,
+ *     firstDay: string,
+ *     lastDay: string,
+ * }
+ *
  * @psalm-type AbsenceBalanceRow = array{
  *     year: int,
  *     typeId: int,
