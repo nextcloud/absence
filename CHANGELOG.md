@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > leave with no end date, a doctor's note reminder and the manager and HR told
 > of every change. People still set a missing region code themselves, but
 > changing a complete one now waits for HR. Admin audit log entries carry an
-> operation id on Nextcloud 36, and CSV exports and attachment downloads are
+> operation id on Nextcloud 36 and CSV exports and attachment downloads are
 > logged too.
 
 ### Added
