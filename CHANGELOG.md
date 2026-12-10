@@ -7,6 +7,64 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-beta.13 – 2026-12-10
+
+> [!IMPORTANT]
+> Employees can report their own sick leave once HR turns on "Employees can
+> report their own sick leave" (off by default): an "I'm sick" button, sick
+> leave with no end date, a doctor's note reminder and the manager and HR told
+> of every change. People still set a missing region code themselves, but
+> changing a complete one now waits for HR. Admin audit log entries carry an
+> operation id on Nextcloud 36.
+
+### Added
+* feat(sick): let employees report their own sick leave by @skjnldsv in [#338](https://github.com/nextcloud/absence/pull/338)
+* feat(sick): an "I'm sick" button and dialog to report sick leave by @skjnldsv in [#341](https://github.com/nextcloud/absence/pull/341)
+* feat(sick): open-ended sick leave, back at work and the manager's follow-ups by @skjnldsv in [#342](https://github.com/nextcloud/absence/pull/342)
+* feat(sick): managers record the sick leave of their reports by @skjnldsv in [#343](https://github.com/nextcloud/absence/pull/343)
+* feat(sick): sick leave takes its days back from vacation by @skjnldsv in [#344](https://github.com/nextcloud/absence/pull/344)
+* feat(sick): tell HR and the manager about long sick leave by @skjnldsv in [#345](https://github.com/nextcloud/absence/pull/345)
+* feat(sick): who is off sick today, for HR and managers by @skjnldsv in [#346](https://github.com/nextcloud/absence/pull/346)
+* feat(sick): ask when the doctor's note comes, remind of it, tell the manager it was provided by @skjnldsv in [#375](https://github.com/nextcloud/absence/pull/375)
+* feat(sick): tell the manager and HR of every change to sick leave by @skjnldsv in [#376](https://github.com/nextcloud/absence/pull/376)
+* feat(types): a description HR writes for each leave type by @skjnldsv in [#340](https://github.com/nextcloud/absence/pull/340)
+* feat: a compensatory day off leave type by @skjnldsv in [#358](https://github.com/nextcloud/absence/pull/358)
+* feat: let HR set someone's region code from the employee list by @skjnldsv in [#350](https://github.com/nextcloud/absence/pull/350)
+* feat: suggest a holiday region from the locale and time zone by @skjnldsv in [#351](https://github.com/nextcloud/absence/pull/351)
+* feat: a list of their team's absences for managers by @skjnldsv in [#353](https://github.com/nextcloud/absence/pull/353)
+* feat(statistics): show everybody with vacation still to take by @skjnldsv in [#349](https://github.com/nextcloud/absence/pull/349)
+* feat: adjustments with a note in the employees JSON by @skjnldsv in [#360](https://github.com/nextcloud/absence/pull/360)
+* feat: names link to the profile where the viewer may open it by @skjnldsv in [#362](https://github.com/nextcloud/absence/pull/362)
+* feat: export leave by month, people, type and status by @skjnldsv in [#363](https://github.com/nextcloud/absence/pull/363)
+* feat: filter Who's off and the statistics by group, manager and region by @skjnldsv in [#364](https://github.com/nextcloud/absence/pull/364)
+* feat: record an absence from someone's profile by @skjnldsv in [#365](https://github.com/nextcloud/absence/pull/365)
+* feat: vacation by year on the profile by @skjnldsv in [#366](https://github.com/nextcloud/absence/pull/366)
+* feat(replacements): a list of replacements who take over from one another by @skjnldsv in [#369](https://github.com/nextcloud/absence/pull/369)
+* feat(replacements): show who covers in the calendars by @skjnldsv in [#370](https://github.com/nextcloud/absence/pull/370)
+
+### Changed
+* feat(region): a change of a complete region code waits for HR by @skjnldsv in [#379](https://github.com/nextcloud/absence/pull/379)
+* feat(sick): show the categories of sick leave to the person and their manager by @skjnldsv in [#339](https://github.com/nextcloud/absence/pull/339)
+* feat(sick): say the work prohibition is for pregnancy, approved or rejected by by @skjnldsv in [#374](https://github.com/nextcloud/absence/pull/374)
+* feat(sick): the doctor's note choice as two big tiles by @skjnldsv in [#381](https://github.com/nextcloud/absence/pull/381)
+* feat: one employee editor for the list and the profile by @skjnldsv in [#352](https://github.com/nextcloud/absence/pull/352)
+* feat: leave over New Year takes the rest from the next year by @skjnldsv in [#356](https://github.com/nextcloud/absence/pull/356)
+* feat(audit): add operation ids to admin audit log entries by @AndyScherzinger in [#382](https://github.com/nextcloud/absence/pull/382)
+
+### Fixed
+* fix(notifications): one-click buttons post to the API again by @skjnldsv in [#380](https://github.com/nextcloud/absence/pull/380)
+* fix(sick): "I'm back" only on sick leave with no end date by @skjnldsv in [#378](https://github.com/nextcloud/absence/pull/378)
+* fix(employees): leave disabled accounts out everywhere but HR's employees list by @skjnldsv in [#348](https://github.com/nextcloud/absence/pull/348)
+* fix: show an overdrawn balance in red, not in the type's colour by @skjnldsv in [#354](https://github.com/nextcloud/absence/pull/354)
+* fix: say working days where a request's day count is shown by @skjnldsv in [#355](https://github.com/nextcloud/absence/pull/355)
+* fix: share leave over a month end between its months in the trends by @skjnldsv in [#357](https://github.com/nextcloud/absence/pull/357)
+* fix: the leave import asks for the note a type requires by @skjnldsv in [#359](https://github.com/nextcloud/absence/pull/359)
+* fix: leave out the years without vacation days in the vacation history by @skjnldsv in [#372](https://github.com/nextcloud/absence/pull/372)
+* fix: accept vacation days of any past year in the employees JSON by @skjnldsv in [#373](https://github.com/nextcloud/absence/pull/373)
+
+### Other
+* test: list the vacation history route in the access matrix by @skjnldsv in [#368](https://github.com/nextcloud/absence/pull/368)
+
 ## 1.0.0-beta.12 – 2026-12-07
 
 > [!IMPORTANT]
