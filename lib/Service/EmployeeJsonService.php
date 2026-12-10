@@ -49,8 +49,8 @@ class EmployeeJsonService {
 	// A full list of IMPORT_LIMIT employees is far below this; refused before decoding,
 	// as are the leave and holiday lists
 	public const SIZE_LIMIT = 5 * 1024 * 1024;
-	// Years HR may set vacation days for, around the current one
-	private const PAST_YEARS = 2;
+	// Vacation days can be set for any past year, as through the API, and for next
+	// year at most: a year further on is more likely a typo than a plan
 	private const FUTURE_YEARS = 1;
 
 	public function __construct(
@@ -470,8 +470,8 @@ class EmployeeJsonService {
 	 */
 	private function assertYear(int|string $year): void {
 		$current = $this->balances->currentYear();
-		if (!preg_match('/^\d{4}$/', (string)$year) || (int)$year < $current - self::PAST_YEARS || (int)$year > $current + self::FUTURE_YEARS) {
-			throw new ValidationException($this->l->t('vacation days can be set for %1$d to %2$d, not %3$s', [$current - self::PAST_YEARS, $current + self::FUTURE_YEARS, (string)$year]));
+		if (!preg_match('/^\d{4}$/', (string)$year) || (int)$year < EntitlementValidator::MIN_YEAR || (int)$year > $current + self::FUTURE_YEARS) {
+			throw new ValidationException($this->l->t('vacation days can be set for %1$d to %2$d, not %3$s', [EntitlementValidator::MIN_YEAR, $current + self::FUTURE_YEARS, (string)$year]));
 		}
 	}
 

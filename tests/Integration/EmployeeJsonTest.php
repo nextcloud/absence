@@ -275,11 +275,22 @@ class EmployeeJsonTest extends TestCase {
 		$entry = ['user' => self::SAM, 'region' => null, 'start' => null, 'end' => null, 'contract' => []];
 		$errors = static fn (array $vacation): array => array_column(Server::get(EmployeeJsonService::class)->plan(json_encode([[...$entry, 'vacation' => $vacation]]))['errors'], 'message');
 
-		self::assertSame(['Sam Example: vacation days can be set for ' . ($year - 2) . ' to ' . ($year + 1) . ', not ' . ($year - 3)], $errors([(string)($year - 3) => 10]));
+		self::assertSame(['Sam Example: vacation days can be set for 2000 to ' . ($year + 1) . ', not 1999'], $errors(['1999' => 10]));
+		self::assertSame(['Sam Example: vacation days can be set for 2000 to ' . ($year + 1) . ', not ' . ($year + 2)], $errors([(string)($year + 2) => 10]));
 		self::assertSame(['Sam Example: the vacation days of ' . $year . ' are a whole number of days, like 30'], $errors([(string)$year => -1]));
 		self::assertSame(['Sam Example: the vacation days of ' . $year . ' are a whole number of days, like 30'], $errors([(string)$year => 27.5]));
 		self::assertSame(['Sam Example: the vacation days of ' . $year . ' are a whole number of days, like 30'], $errors([(string)$year => '30']));
 		self::assertSame(['Sam Example: "vacation" is the days per year, like {"2026": 30}'], $errors([30]));
+	}
+
+	public function testVacationDaysOfPastYearsImport(): void {
+		// HR sets 0 for the years before the figures they trust, back to the start date
+		$json = $this->json([['user' => self::SAM, 'region' => null, 'start' => null, 'end' => null, 'contract' => [], 'vacation' => ['2016' => 0, '2017' => 0]]]);
+
+		$this->apply($json);
+
+		$days = array_map(static fn (int $year): array => array_map(static fn ($e): float => $e->getBaseDays(), Server::get(EntitlementMapper::class)->findForEmployee(self::SAM, $year)), [2016, 2017]);
+		self::assertSame([[0.0], [0.0]], $days);
 	}
 
 	public function testANumericUserIdImports(): void {
