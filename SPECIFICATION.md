@@ -735,6 +735,11 @@ employees — sick leave is the canonical example (`employee_requestable = false
   for instance because it turns out not to be valid, they are vacation again
   ("Vacation again" in their history) and the person does not keep the days.
   Days other leave covers by then stay cancelled.
+- **Long sick leave.** Once a day, HR and the person's line manager are told
+  when the calendar days of plain sick leave (`key = 'sick'`) within the last 12
+  months reach `sick_alert_weeks` weeks (6 by default, 0 = never), once a year
+  per person (`sick_alerted_on`, user config). In some countries a
+  return-to-work talk is due then.
 - **HR records it on the employee's behalf.** A `create` call may include an
   `employeeUid`; only HR may set it. The `PermissionService` rejects (403) any attempt
   by a non-HR user to record on behalf of someone else, or to create a

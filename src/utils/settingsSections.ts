@@ -71,6 +71,7 @@ export const SECTION_OF: Record<SettingsKey, SavedSection> = {
 	sick_self_report: 'sick-leave',
 	sick_report_days_back: 'sick-leave',
 	sick_confirm_days: 'sick-leave',
+	sick_alert_weeks: 'sick-leave',
 	mail_quote_text: 'emails',
 	presence_sync: 'status',
 	holidays_everyone_edits: 'holidays',

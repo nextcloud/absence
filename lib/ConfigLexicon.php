@@ -41,6 +41,7 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_SICK_REPORT_DAYS_BACK = 'sick_report_days_back';
 	public const KEY_SICK_CONFIRM_DAYS = 'sick_confirm_days';
 	public const KEY_SICK_FOLLOWUP_DAY = 'sick_followup_day';
+	public const KEY_SICK_ALERT_WEEKS = 'sick_alert_weeks';
 	public const KEY_HOLIDAYS_EVERYONE = 'holidays_everyone_edits';
 	public const KEY_HANDBOOK_URL = 'handbook_url';
 	public const KEY_HR_HANDBOOK_URL = 'hr_handbook_url';
@@ -64,6 +65,7 @@ class ConfigLexicon implements ILexicon {
 	// The person hides their sick leave from colleagues: "Absent" instead of "Sick" (§8).
 	public const KEY_SICK_AS_OUT_OF_OFFICE = 'sick_as_out_of_office';
 	public const KEY_CARRYOVER_REMINDED_YEAR = 'carryover_reminded_year';
+	public const KEY_SICK_ALERTED_ON = 'sick_alerted_on';
 
 	#[\Override]
 	public function getStrictness(): Strictness {
@@ -109,6 +111,8 @@ class ConfigLexicon implements ILexicon {
 				'Employees may report their own sick leave: it is booked at once, without approval, and their manager and HR are told', lazy: true),
 			new Entry(self::KEY_SICK_REPORT_DAYS_BACK, ValueType::INT, 2,
 				'How many days back employees may report their own sick leave; older days are recorded by HR', lazy: true),
+			new Entry(self::KEY_SICK_ALERT_WEEKS, ValueType::INT, 6,
+				'Weeks of sick leave within 12 months after which HR and the manager are told, once a year per person; 0 never tells', lazy: true),
 			new Entry(self::KEY_SICK_CONFIRM_DAYS, ValueType::INT, 7,
 				'Days after which the manager and HR are asked whether sick leave with no end is still going on, and again as often; 0 never asks', lazy: true),
 			new Entry(self::KEY_MAIL_QUOTE_TEXT, ValueType::BOOL, true,
@@ -149,6 +153,8 @@ class ConfigLexicon implements ILexicon {
 				'Hide the person\'s sick leave from colleagues and other apps: "Absent" instead of "Sick" in the status, out-of-office, team timeline and team calendar'),
 			new Entry(self::KEY_CARRYOVER_REMINDED_YEAR, ValueType::INT, 0,
 				'Internal marker: last year the person was reminded of their carry-over expiring, for a carry-over rule of their own', lazy: true),
+			new Entry(self::KEY_SICK_ALERTED_ON, ValueType::STRING, '',
+				'Internal marker: the day HR and the manager were last told of the long sick leave of the person', lazy: true),
 		];
 	}
 }

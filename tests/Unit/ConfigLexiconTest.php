@@ -63,6 +63,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_SICK_SELF_REPORT,
 			ConfigLexicon::KEY_SICK_REPORT_DAYS_BACK,
 			ConfigLexicon::KEY_SICK_CONFIRM_DAYS,
+			ConfigLexicon::KEY_SICK_ALERT_WEEKS,
 			ConfigLexicon::KEY_SICK_FOLLOWUP_DAY,
 			ConfigLexicon::KEY_WORKING_TIME_APPS,
 			ConfigLexicon::KEY_PRESENCE_SYNC,
@@ -79,6 +80,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_HOLIDAY_COUNTRY,
 			ConfigLexicon::KEY_HOLIDAY_REGION,
 			ConfigLexicon::KEY_REGION_REMINDED_AT,
+			ConfigLexicon::KEY_SICK_ALERTED_ON,
 			ConfigLexicon::KEY_SICK_AS_OUT_OF_OFFICE,
 		], $keys);
 	}

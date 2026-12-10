@@ -39,6 +39,8 @@ export interface SettingsValues {
 	sick_report_days_back: number
 	/** Every how many days the manager and HR confirm open-ended sick leave goes on, 0 for never. */
 	sick_confirm_days: number
+	/** Weeks of sick leave within 12 months after which HR and the manager are told, 0 for never. */
+	sick_alert_weeks: number
 	/** Whether emails quote reasons and comments; otherwise they say what happened and link to the request. */
 	mail_quote_text: boolean
 	/** A link starting with http(s):// or /, '' for none. */

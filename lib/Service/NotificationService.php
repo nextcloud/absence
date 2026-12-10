@@ -43,6 +43,7 @@ class NotificationService {
 	public const SUBJECT_SICK_BACK = 'sick_back';
 	public const SUBJECT_SICK_EXPECTED_BACK = 'sick_expected_back';
 	public const SUBJECT_SICK_STILL_OPEN = 'sick_still_open';
+	public const SUBJECT_SICK_LONG = 'sick_long';
 	public const SUBJECT_MISSING_REGION = 'missing_region';
 	public const SUBJECT_CARRYOVER_EXPIRING = 'carryover_expiring';
 	public const SUBJECT_MANAGER_CHANGED = 'manager_changed';
@@ -316,6 +317,18 @@ class NotificationService {
 		}
 	}
 
+	/**
+	 * Someone's sick leave within 12 months reached the configured weeks: HR
+	 * and the manager are told (§5.6). Linked to their latest sick leave.
+	 *
+	 * @param list<string> $recipientUids
+	 */
+	public function notifyLongSickLeave(LeaveRequest $latest, array $recipientUids): void {
+		foreach ($recipientUids as $uid) {
+			$this->send($uid, self::SUBJECT_SICK_LONG, $latest, false);
+		}
+	}
+
 	/** Takes back what asked about sick leave that has been settled: "I'm back", "still going on?" */
 	public function dismissSickFollowUps(int $requestId): void {
 		foreach ([self::SUBJECT_SICK_OPEN, self::SUBJECT_SICK_STILL_OPEN, self::SUBJECT_SICK_EXPECTED_BACK] as $subject) {
@@ -542,6 +555,10 @@ class NotificationService {
 			self::SUBJECT_SICK_EXPECTED_BACK => [
 				$l->t('%s is expected back today', [$employee]),
 				$l->t('The sick leave of %1$s ended yesterday (%2$s). If they are still off, extend it in Absence.', [$employee, $range]),
+			],
+			self::SUBJECT_SICK_LONG => [
+				$l->t('Long sick leave: %s', [$employee]),
+				$l->t('%s has been on sick leave for more weeks within the last 12 months than the limit HR set. A return-to-work talk may be due.', [$employee]),
 			],
 			self::SUBJECT_SICK_STILL_OPEN => [
 				$l->t('Is %s still on sick leave?', [$employee]),

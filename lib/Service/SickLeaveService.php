@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
@@ -16,6 +17,7 @@ use OCA\Absence\Exception\ConflictException;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
+use OCP\Config\IUserConfig;
 use OCP\IL10N;
 use Psr\Log\LoggerInterface;
 
@@ -42,6 +44,7 @@ class SickLeaveService {
 		private ConfigService $config,
 		private IL10N $l,
 		private LoggerInterface $logger,
+		private IUserConfig $userConfig,
 	) {
 	}
 
@@ -151,6 +154,8 @@ class SickLeaveService {
 			}
 		}
 
+		$this->alertLongSickLeave();
+
 		$every = $this->config->getSickConfirmDays();
 		if ($every === 0) {
 			return;
@@ -162,6 +167,48 @@ class SickLeaveService {
 			if ($days >= $every && $days % $every === 0) {
 				$this->notifications->notifySickStillOpen($request, $this->toTell($request, null, withHr: true));
 			}
+		}
+	}
+
+	/**
+	 * HR and the manager hear when someone's sick leave within the last 12
+	 * months reaches the configured number of weeks, counted in calendar days
+	 * of plain sick leave like the sick leave report; once a year per person.
+	 * A return-to-work talk is due then in some countries.
+	 */
+	private function alertLongSickLeave(): void {
+		$weeks = $this->config->getSickAlertWeeks();
+		if ($weeks === 0) {
+			return;
+		}
+		$sickIds = array_map(
+			static fn (LeaveType $type): int => (int)$type->getId(),
+			array_values(array_filter($this->types->findAll(), static fn (LeaveType $type): bool => $type->getKey() === LeaveType::SICK_KEY)),
+		);
+		$today = new \DateTimeImmutable($this->clock->serverToday());
+		$from = $today->modify('-1 year +1 day');
+		$days = [];
+		$latest = [];
+		foreach ($this->requests->findInForceBetween($from->format('Y-m-d'), $today->format('Y-m-d')) as $request) {
+			if (!in_array($request->getTypeId(), $sickIds, true)) {
+				continue;
+			}
+			$uid = $request->getEmployeeUid();
+			$start = max(new \DateTimeImmutable($request->getStartDate()), $from);
+			$end = min(new \DateTimeImmutable($request->getEndDate()), $today);
+			$days[$uid] = ($days[$uid] ?? 0) + (int)$start->diff($end)->days + 1;
+			$latest[$uid] = $request;
+		}
+		foreach ($days as $uid => $count) {
+			if ($count < $weeks * 7) {
+				continue;
+			}
+			$alerted = $this->userConfig->getValueString($uid, ConfigService::APP_ID, ConfigLexicon::KEY_SICK_ALERTED_ON);
+			if ($alerted !== '' && $alerted > $from->format('Y-m-d')) {
+				continue;
+			}
+			$this->userConfig->setValueString($uid, ConfigService::APP_ID, ConfigLexicon::KEY_SICK_ALERTED_ON, $today->format('Y-m-d'));
+			$this->notifications->notifyLongSickLeave($latest[$uid], $this->toTell($latest[$uid], null, withHr: true));
 		}
 	}
 

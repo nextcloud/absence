@@ -594,6 +594,7 @@ namespace OCA\Absence;
  *     sick_self_report: bool,
  *     sick_report_days_back: int,
  *     sick_confirm_days: int,
+ *     sick_alert_weeks: int,
  *     mail_quote_text: bool,
  *     handbook_url: string,
  *     hr_handbook_url: string,

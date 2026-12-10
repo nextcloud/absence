@@ -24,6 +24,7 @@ use OCA\Absence\Service\RequestService;
 use OCA\Absence\Service\SickLeaveService;
 use OCA\Absence\Service\WorkingDayCounter;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
+use OCP\Config\IUserConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -40,6 +41,7 @@ class SickLeaveServiceTest extends TestCase {
 	private NotificationService&MockObject $notifications;
 	private ConfigService&MockObject $config;
 	private ClockService&MockObject $clock;
+	private IUserConfig&MockObject $userConfig;
 	private SickLeaveService $service;
 	private LeaveType $sick;
 
@@ -75,8 +77,9 @@ class SickLeaveServiceTest extends TestCase {
 		$this->clock->method('serverToday')->willReturn(self::TODAY);
 		$this->clock->method('now')->willReturn(new \DateTime(self::TODAY . ' 08:00'));
 		$this->config = $this->createMock(ConfigService::class);
+		$this->userConfig = $this->createMock(IUserConfig::class);
 		$this->service = new SickLeaveService($this->requests, $this->types, $this->requestService, $permission, $managers,
-			$counter, $this->notifications, $this->clock, $this->config, $this->l10nMock(), $this->createMock(LoggerInterface::class));
+			$counter, $this->notifications, $this->clock, $this->config, $this->l10nMock(), $this->createMock(LoggerInterface::class), $this->userConfig);
 	}
 
 	private function sickLeave(string $start = '2026-12-07', string $end = self::TODAY, bool $open = true, string $status = LeaveRequest::STATUS_APPROVED): LeaveRequest {
@@ -210,6 +213,46 @@ class SickLeaveServiceTest extends TestCase {
 		$this->requests->method('findOverlapping')->willReturn([new LeaveRequest()]);
 		$this->requests->method('findOpenEnded')->willReturn([]);
 		$this->notifications->expects(self::never())->method('notifySickExpectedBack');
+
+		$this->service->followUps();
+	}
+
+	/** @return array<string, array{string, string, string, bool}> */
+	public static function longSickLeave(): array {
+		return [
+			'six weeks in two spells' => ['2026-06-01', '2026-06-21', '', true],
+			'one day short of six weeks' => ['2026-06-01', '2026-06-20', '', false],
+			'told already this year' => ['2026-06-01', '2026-06-21', '2026-07-01', false],
+			'told over a year ago' => ['2026-06-01', '2026-06-21', '2025-12-01', true],
+		];
+	}
+
+	#[DataProvider('longSickLeave')]
+	public function testHrAndTheManagerHearOfLongSickLeaveOnceAYear(string $start, string $end, string $alertedOn, bool $told): void {
+		// 21 days now, and 21 (or 20) days in June
+		$spring = $this->sickLeave(start: '2026-11-19', end: self::TODAY, open: false);
+		$june = clone $spring;
+		$june->setStartDate($start);
+		$june->setEndDate($end);
+		$this->config->method('getSickAlertWeeks')->willReturn(6);
+		$this->requests->method('findInForceBetween')->with('2025-12-10', self::TODAY)->willReturn([$june, $spring]);
+		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findOpenEnded')->willReturn([]);
+		$this->userConfig->method('getValueString')->willReturn($alertedOn);
+		$this->notifications->expects($told ? self::once() : self::never())->method('notifyLongSickLeave')->with($spring, ['boss', 'hr']);
+		$this->userConfig->expects($told ? self::once() : self::never())->method('setValueString');
+
+		$this->service->followUps();
+	}
+
+	public function testOnlyPlainSickLeaveCounts(): void {
+		$childSick = $this->sickLeave(start: '2026-06-01', end: '2026-08-01', open: false);
+		$childSick->setTypeId(7);
+		$this->config->method('getSickAlertWeeks')->willReturn(6);
+		$this->requests->method('findInForceBetween')->willReturn([$childSick]);
+		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findOpenEnded')->willReturn([]);
+		$this->notifications->expects(self::never())->method('notifyLongSickLeave');
 
 		$this->service->followUps();
 	}

@@ -3142,6 +3142,7 @@
                     "sick_self_report",
                     "sick_report_days_back",
                     "sick_confirm_days",
+                    "sick_alert_weeks",
                     "mail_quote_text",
                     "handbook_url",
                     "hr_handbook_url",
@@ -3207,6 +3208,10 @@
                         "format": "int64"
                     },
                     "sick_confirm_days": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "sick_alert_weeks": {
                         "type": "integer",
                         "format": "int64"
                     },
