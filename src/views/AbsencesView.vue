@@ -145,6 +145,7 @@
 import type { LeaveRequest, LeaveType, RequestListParams, RequestStatus, UserRef } from '../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { n, t } from '@nextcloud/l10n'
 import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -277,14 +278,14 @@ watch(queryKey, () => {
 }, { immediate: true })
 
 onMounted(() => {
-	window.addEventListener('absence:refresh', reload)
+	subscribe('absence:refresh', reload)
 	if (props.scope === 'reports') {
 		loadReports()
 	}
 })
 
 onBeforeUnmount(() => {
-	window.removeEventListener('absence:refresh', reload)
+	unsubscribe('absence:refresh', reload)
 })
 
 /**

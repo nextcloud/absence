@@ -142,6 +142,7 @@
 import type { CalendarResponse, CoverageEvent, CoverageScope, JsonMap, PeopleFilterValues, PersonHoliday } from '../types/index.ts'
 import type { TimelineRow } from '../utils/timeline.ts'
 
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
@@ -239,11 +240,11 @@ watch([() => props.scope, () => props.filters], () => {
 onMounted(() => {
 	load()
 	// A cancellation made through the sidebar must drop off the timeline.
-	window.addEventListener('absence:refresh', load)
+	subscribe('absence:refresh', load)
 })
 
 onBeforeUnmount(() => {
-	window.removeEventListener('absence:refresh', load)
+	unsubscribe('absence:refresh', load)
 })
 
 /**

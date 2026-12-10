@@ -221,6 +221,7 @@
 import type { Insights, NeglectedRow } from '../../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ArrowUpBoldCircleOutline from 'vue-material-design-icons/ArrowUpBoldCircleOutline.vue'
@@ -258,11 +259,11 @@ const expiryCaption = computed<string>(() => {
 
 onMounted(() => {
 	reload()
-	window.addEventListener('absence:refresh', reload)
+	subscribe('absence:refresh', reload)
 })
 
 onBeforeUnmount(() => {
-	window.removeEventListener('absence:refresh', reload)
+	unsubscribe('absence:refresh', reload)
 })
 
 /**

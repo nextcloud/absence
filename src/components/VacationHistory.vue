@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import type { VacationYear } from '../types/index.ts'
 
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import api from '../services/api.ts'
@@ -88,9 +89,9 @@ watch(() => props.uid, load)
 onMounted(() => {
 	load()
 	// A recorded or corrected absence changes what was taken
-	window.addEventListener('absence:refresh', load)
+	subscribe('absence:refresh', load)
 })
-onBeforeUnmount(() => window.removeEventListener('absence:refresh', load))
+onBeforeUnmount(() => unsubscribe('absence:refresh', load))
 
 /**
  * Load the years of the person

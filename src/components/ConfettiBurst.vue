@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
   -
   - A one-shot confetti burst for a moment worth celebrating (leave approved).
-  - Listens for the global `absence:celebrate` event, paints a screenful of
+  - Listens for `absence:celebrate` on the event bus, paints a screenful of
   - falling pieces, and clears itself. Silent under prefers-reduced-motion, and
   - purely decorative (aria-hidden, pointer-events: none) so it never gets in
   - the way of the app underneath.
@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
 
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 interface ConfettiPiece {
@@ -36,11 +37,11 @@ const pieces = ref<ConfettiPiece[]>([])
 let timer: ReturnType<typeof setTimeout> | undefined
 
 onMounted(() => {
-	window.addEventListener('absence:celebrate', burst)
+	subscribe('absence:celebrate', burst)
 })
 
 onBeforeUnmount(() => {
-	window.removeEventListener('absence:celebrate', burst)
+	unsubscribe('absence:celebrate', burst)
 	clearTimeout(timer)
 })
 

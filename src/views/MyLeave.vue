@@ -94,6 +94,7 @@
 import type { LeaveTypeLook } from '../stores/leaveTypes.ts'
 
 import { showSuccess } from '@nextcloud/dialogs'
+import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { n, t } from '@nextcloud/l10n'
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -222,12 +223,12 @@ const nextBreak = computed<NextBreak | null>(() => {
 
 onMounted(() => {
 	reload()
-	window.addEventListener('absence:refresh', reload)
+	subscribe('absence:refresh', reload)
 	clock = setInterval(tick, 1000)
 })
 
 onBeforeUnmount(() => {
-	window.removeEventListener('absence:refresh', reload)
+	unsubscribe('absence:refresh', reload)
 	clearInterval(clock)
 })
 
@@ -338,7 +339,7 @@ function celebrateNewApprovals(): void {
 	if (!first) {
 		return
 	}
-	window.dispatchEvent(new CustomEvent('absence:celebrate'))
+	emit('absence:celebrate')
 	const type = leaveTypesStore.leaveType(first.typeId)
 	showSuccess(t('absence', 'Approved: {type}. Enjoy! ✈️', { type: type.label }, { escape: false, sanitize: false }))
 }

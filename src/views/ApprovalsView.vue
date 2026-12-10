@@ -73,6 +73,7 @@
 import type { LeaveRequest, RequestStatus } from '../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -97,11 +98,11 @@ const escalated = shallowRef<LeaveRequest[]>([])
 
 onMounted(() => {
 	reload()
-	window.addEventListener('absence:refresh', reload)
+	subscribe('absence:refresh', reload)
 })
 
 onBeforeUnmount(() => {
-	window.removeEventListener('absence:refresh', reload)
+	unsubscribe('absence:refresh', reload)
 })
 
 /**

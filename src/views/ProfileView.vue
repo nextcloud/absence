@@ -211,6 +211,7 @@
 <script setup lang="ts">
 import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, Profile, ProfileChange } from '../types/index.ts'
 
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -291,11 +292,11 @@ watch(profileUid, () => {
 onMounted(() => {
 	load()
 	// A recorded absence changes the balance shown here
-	window.addEventListener('absence:refresh', reload)
+	subscribe('absence:refresh', reload)
 })
 
 onBeforeUnmount(() => {
-	window.removeEventListener('absence:refresh', reload)
+	unsubscribe('absence:refresh', reload)
 })
 
 /**

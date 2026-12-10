@@ -182,8 +182,9 @@
 import type { Component } from 'vue'
 import type { LeaveRequest, UserRef } from './types/index.ts'
 
+import { emit } from '@nextcloud/event-bus'
 import { t } from '@nextcloud/l10n'
-import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
@@ -233,8 +234,8 @@ interface ClosedState {
 }
 
 // Let any descendant view open the create/record dialog.
-provide(openNewKey, () => window.dispatchEvent(new CustomEvent('absence:open-new')))
-provide(openRecordKey, (employee?: UserRef) => window.dispatchEvent(new CustomEvent('absence:open-record', { detail: employee })))
+provide(openNewKey, openNewRequest)
+provide(openRecordKey, (employee?: UserRef) => openRecord(employee ?? null))
 
 const route = useRoute()
 
@@ -279,16 +280,6 @@ const handbookUrl = computed(() => newTabUrl(sessionStore.session.handbookUrl ??
 
 const hrHandbookUrl = computed(() => newTabUrl(sessionStore.session.hrHandbookUrl ?? '', window.location.origin))
 
-onMounted(() => {
-	window.addEventListener('absence:open-new', openNewRequest)
-	window.addEventListener('absence:open-record', onOpenRecord)
-})
-
-onBeforeUnmount(() => {
-	window.removeEventListener('absence:open-new', openNewRequest)
-	window.removeEventListener('absence:open-record', onOpenRecord)
-})
-
 /**
  * Open the form for a new request
  */
@@ -308,15 +299,6 @@ function openRecord(employee: UserRef | null = null): void {
 	recordFor.value = employee
 	recordMode.value = true
 	showDialog.value = true
-}
-
-/**
- * A view asked for the record form, from its profile for that person
- *
- * @param event the request, with the person when there is one
- */
-function onOpenRecord(event: WindowEventMap['absence:open-record']): void {
-	openRecord(event.detail ?? null)
 }
 
 /**
@@ -348,7 +330,7 @@ function onChanged(): void {
 	closeDialog()
 	// Close the detail sidebar so it can't show a stale (pre-decision) state.
 	requestsStore.select(null)
-	window.dispatchEvent(new CustomEvent('absence:refresh'))
+	emit('absence:refresh')
 }
 </script>
 
