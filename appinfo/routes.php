@@ -46,6 +46,7 @@ return [
 		['name' => 'balance#mine', 'url' => '/api/v1/balance', 'verb' => 'GET'],
 		['name' => 'balance#team', 'url' => '/api/v1/team/balances', 'verb' => 'GET'],
 		['name' => 'balance#forEmployee', 'url' => '/api/v1/employees/{uid}/balance', 'verb' => 'GET'],
+		['name' => 'balance#history', 'url' => '/api/v1/employees/{uid}/vacation-history', 'verb' => 'GET'],
 		['name' => 'entitlement#index', 'url' => '/api/v1/entitlements', 'verb' => 'GET'],
 		['name' => 'entitlement#create', 'url' => '/api/v1/entitlements', 'verb' => 'POST'],
 		['name' => 'entitlement#update', 'url' => '/api/v1/entitlements/{id}', 'verb' => 'PUT'],

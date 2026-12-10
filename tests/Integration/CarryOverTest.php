@@ -27,6 +27,8 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\EntitlementValidator;
+use OCA\Absence\Service\PermissionService;
+use OCA\Absence\Service\VacationHistory;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
@@ -292,6 +294,31 @@ class CarryOverTest extends TestCase {
 			[[EntitlementEvent::ACTOR_SYSTEM, EntitlementEvent::FIELD_CARRY_OVER_DAYS, 5.0, 2.0, 'Carry-over expired']],
 			$this->history($ent),
 		);
+	}
+
+	public function testTheVacationHistoryShowsWhatExpiredAndTheAdjustmentNotesToHrOnly(): void {
+		$this->entitlement(self::WITH_ROW, 2032, 28.0, 5.0);
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2032-03-31', 2.0);
+		$this->service('2032-04-10')->expireCarryOver(2032);
+		$this->service()->setForEmployee(self::HR, self::WITH_ROW, 2032, $this->annual, ['adjustmentDelta' => 2.0, 'adjustmentNote' => 'Company week']);
+
+		$history = fn (bool $hr): array => array_values(array_filter(
+			$this->vacationHistory($hr)->forEmployee('viewer', self::WITH_ROW),
+			static fn (array $year): bool => $year['year'] === 2032,
+		))[0];
+		$year = $history(true);
+		self::assertSame([28.0, 5.0, 3.0, 2.0, 2.0, 30.0], [$year['baseDays'], $year['carriedIn'], $year['expired'], $year['adjustment'], $year['used'], $year['left']]);
+		self::assertSame([[2.0, 'Company week']], array_map(static fn (array $a): array => [$a['days'], $a['note']], $year['adjustments']));
+
+		// the person and their manager see the figures, not why
+		self::assertSame([[2.0, null]], array_map(static fn (array $a): array => [$a['days'], $a['note']], $history(false)['adjustments']));
+	}
+
+	private function vacationHistory(bool $hr): VacationHistory {
+		$permission = $this->createMock(PermissionService::class);
+		$permission->method('canViewBalanceOf')->willReturn(true);
+		$permission->method('isHr')->willReturn($hr);
+		return new VacationHistory($this->fresh(BalanceService::class), Server::get(EntitlementEventMapper::class), $permission, Server::get(IFactory::class)->get(ConfigService::APP_ID));
 	}
 
 	public function testRolloverCoversEmployeesOnTheDefaultEntitlement(): void {

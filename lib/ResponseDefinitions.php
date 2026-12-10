@@ -256,6 +256,18 @@ namespace OCA\Absence;
  *     carryOverExpiryDate: ?string,
  * }
  *
+ * @psalm-type AbsenceVacationYear = array{
+ *     year: int,
+ *     baseDays: float,
+ *     carriedIn: float,
+ *     expired: float,
+ *     adjustment: float,
+ *     adjustments: list<array{days: float, note: ?string, date: string}>,
+ *     used: float,
+ *     pending: float,
+ *     left: ?float,
+ * }
+ *
  * @psalm-type AbsenceEmployeeBalance = array{
  *     employeeUid: string,
  *     balances: list<AbsenceBalanceRow>,

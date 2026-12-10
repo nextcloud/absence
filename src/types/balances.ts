@@ -39,6 +39,22 @@ export interface EmployeeBalance {
 	balances: BalanceRow[]
 }
 
+/** A year of GET /ocs/v2.php/apps/absence/api/v1/employees/{uid}/vacation-history, the newest first. */
+export interface VacationYear {
+	year: number
+	baseDays: number
+	/** Before what of it expired */
+	carriedIn: number
+	expired: number
+	/** All adjustments of the year together */
+	adjustment: number
+	/** Each adjustment; the note only for HR, null for anyone else */
+	adjustments: { days: number, note: string | null, date: string }[]
+	used: number
+	pending: number
+	left: number | null
+}
+
 /** A row of GET /ocs/v2.php/apps/absence/api/v1/team/balances (the caller's direct reports) and GET /ocs/v2.php/apps/absence/api/v1/reports/balances (HR). */
 export interface EmployeeBalanceRow extends BalanceRow {
 	employeeUid: string

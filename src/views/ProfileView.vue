@@ -187,6 +187,11 @@
 				</p>
 			</section>
 
+			<section class="profile__card profile__card--wide">
+				<h3>{{ t('absence', 'Vacation by year') }}</h3>
+				<VacationHistory :uid="profileUid" />
+			</section>
+
 			<section v-if="profile.history" class="profile__card">
 				<h3>{{ t('absence', 'History') }}</h3>
 				<ul v-if="profile.history.length" class="profile__history">
@@ -220,6 +225,7 @@ import ProfileCalendar from '../components/ProfileCalendar.vue'
 import RegionCodeField from '../components/RegionCodeField.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 import StatusPrivacySwitch from '../components/StatusPrivacySwitch.vue'
+import VacationHistory from '../components/VacationHistory.vue'
 import VacationOverview from '../components/VacationOverview.vue'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
@@ -419,6 +425,10 @@ function onRegionSaved(code: string): void {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
 		gap: 16px;
+	}
+
+	&__card--wide {
+		grid-column: 1 / -1;
 	}
 
 	&__card {

@@ -14,6 +14,7 @@ use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\ReportService;
+use OCA\Absence\Service\VacationHistory;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
@@ -27,6 +28,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type AbsenceEmployeeBalance from ResponseDefinitions
  * @psalm-import-type AbsenceEmployeeBalanceRow from ResponseDefinitions
  * @psalm-import-type AbsenceError from ResponseDefinitions
+ * @psalm-import-type AbsenceVacationYear from ResponseDefinitions
  */
 class BalanceController extends OCSController {
 	use ApiControllerTrait;
@@ -41,6 +43,7 @@ class BalanceController extends OCSController {
 		private IL10N $l,
 		private LoggerInterface $logger,
 		private EntitlementValidator $validator,
+		private VacationHistory $vacationHistory,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -103,6 +106,30 @@ class BalanceController extends OCSController {
 			}
 			return $this->withheldForViewer($this->balanceService->getBalance($uid, $year));
 		});
+	}
+
+	/**
+	 * An employee's vacation, year by year
+	 *
+	 * For the person, their manager and HR: what they had, what was carried in
+	 * and what of it expired, the adjustments, what they took and what was left.
+	 * The notes of the adjustments are for HR only.
+	 *
+	 * @param string $uid The employee
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceVacationYear>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The years, the newest first
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function history(string $uid): DataResponse {
+		return $this->handle(fn () => $this->vacationHistory->forEmployee((string)$this->userId, $uid));
 	}
 
 	/**

@@ -862,6 +862,11 @@ statutory entitlement for employees with a recognised disability. Rules:
   count as they are.
 - Manual adjustments (+/−) require a note, kept in the entitlement history (§3.7b) and
   the activity entry.
+- **Vacation by year** on the profile (`GET /api/v1/employees/{uid}/vacation-history`),
+  for whoever sees the balance (the person, their manager, HR), the newest year first:
+  the base days, what was carried in and how much of it expired (§6.2), the
+  adjustments, what was taken (and is waiting) and what was left. The notes of the
+  adjustments are shown to HR only, as the entitlement history (§3.7b).
 - The API and the CSV import (§6.3) accept the same figures: a year from 2000 to
   2100, day counts as whole numbers from -9999 to 9999 (a half day is refused, not
   rounded, §3.3), and a base that is not negative.
