@@ -85,7 +85,12 @@
 						<dd>{{ detail.reason }}</dd>
 					</template>
 					<template v-if="detail.decidedBy">
-						<dt>{{ t('absence', 'Decided by') }}</dt>
+						<dt v-if="detail.status === 'REJECTED'">
+							{{ t('absence', 'Rejected by') }}
+						</dt>
+						<dt v-else>
+							{{ t('absence', 'Approved by') }}
+						</dt>
 						<dd class="facts__decided">
 							<NcAvatar
 								:user="detail.decidedBy"

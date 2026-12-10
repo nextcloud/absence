@@ -265,10 +265,15 @@ from in the Record absence dialog (§5.7):
 |-----|-------|--------|
 | `doctors_note` | Doctor's note | `sick` |
 | `child_sick` | Child sick leave | `sick` |
-| `work_prohibition` | Medical work prohibition | `sick` |
+| `work_prohibition` | Work prohibition (pregnancy) | `sick` |
 | `maternity` | Maternity leave | `family` |
 | `parental` | Parental leave | `family` |
 | `caregiver` | Caregiver leave | `family` |
+
+The work prohibition is the ban on working during pregnancy only: it is seeded
+with 🤰 and a description that says so, which HR can reword like any other.
+Installations from before get both where the type still has its seeded name,
+icon or no description, once.
 
 `family` (*Family leave*, 👪) is the second parent and takes sick leave's flags:
 HR-recorded, no approval, no note, no replacement, not against the balance, and
@@ -840,7 +845,7 @@ Rules, enforced server-side at every surface:
 - **Presentation:** in the Record absence dialog the confidential categories do
   not appear as top-level leave types. HR picks their parent (`parentKey`, §3.2)
   and a *Category* sub-select appears: under **Sick leave** *General sick leave*
-  (default), *Medical work prohibition*, *Doctor's note*, *Child sick leave*;
+  (default), *Work prohibition (pregnancy)*, *Doctor's note*, *Child sick leave*;
   under **Family leave** *General family leave* (default), *Maternity leave*,
   *Parental leave*, *Caregiver leave*. The chosen category's type id is
   what gets stored, so everything downstream (statistics, sick-leave report,

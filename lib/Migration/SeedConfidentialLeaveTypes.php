@@ -25,12 +25,15 @@ use OCP\Migration\IRepairStep;
  * rename or disable them like any other type.
  */
 class SeedConfidentialLeaveTypes implements IRepairStep {
-	/** @var array<int,array{key:string,label:string,color:string,icon:string,hrOnly:bool}> */
+	/** What a work prohibition is for, which HR can reword (§3.2) */
+	public const WORK_PROHIBITION_DESCRIPTION = 'Only for a work ban during pregnancy. For your own illness, use Sick leave.';
+
+	/** @var array<int,array{key:string,label:string,color:string,icon:string,hrOnly:bool,description?:string}> */
 	private const TYPES = [
 		['key' => LeaveType::FAMILY_KEY, 'label' => 'Family leave', 'color' => '#a3367a', 'icon' => '👪', 'hrOnly' => false],
 		['key' => 'maternity', 'label' => 'Maternity leave', 'color' => '#8e44ad', 'icon' => '🤱', 'hrOnly' => true],
 		// The categories of sick leave are confidential too, but the person and their manager see them besides HR
-		['key' => 'work_prohibition', 'label' => 'Medical work prohibition', 'color' => '#a04545', 'icon' => '⚕️', 'hrOnly' => false],
+		['key' => 'work_prohibition', 'label' => 'Work prohibition (pregnancy)', 'color' => '#a04545', 'icon' => '🤰', 'hrOnly' => false, 'description' => self::WORK_PROHIBITION_DESCRIPTION],
 		['key' => 'doctors_note', 'label' => "Doctor's note", 'color' => '#2e7da6', 'icon' => '🩺', 'hrOnly' => false],
 		['key' => 'parental', 'label' => 'Parental leave', 'color' => '#0e7d6e', 'icon' => '🍼', 'hrOnly' => true],
 		['key' => 'child_sick', 'label' => 'Child sick leave', 'color' => '#c98a1e', 'icon' => '🧒', 'hrOnly' => false],
@@ -64,6 +67,7 @@ class SeedConfidentialLeaveTypes implements IRepairStep {
 			$type->setLabel($def['label']);
 			$type->setColor($def['color']);
 			$type->setIcon($def['icon']);
+			$type->setDescription($def['description'] ?? null);
 			$type->setCountsAgainstBalance(false);
 			$type->setRequiresApproval(false);
 			$type->setRequiresNote(false);
