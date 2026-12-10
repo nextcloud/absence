@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Db\Holiday;
 use OCA\Absence\Db\HolidayChange;
@@ -21,7 +22,6 @@ use OCP\AppFramework\Db\TTransactional;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 
 /**
  * The public holidays HR maintains by hand (§7.2). A region code is a country
@@ -320,18 +320,18 @@ class HolidayService {
 		$this->history->insert($change);
 
 		$by = $actor ?? 'occ';
-		[$message, $parameters] = match ($action) {
-			HolidayChange::ADDED => ['Public holiday "%s" added for %s on %s by %s', [$detail['label'], $detail['region'], $detail['date'], $by]],
-			HolidayChange::CHANGED => ['Public holiday "%s" for %s on %s changed to "%s" for %s on %s by %s', [
-				$detail['before']['label'], $detail['before']['region'], $detail['before']['date'],
-				$detail['after']['label'], $detail['after']['region'], $detail['after']['date'], $by,
+		[$operation, $message, $parameters] = match ($action) {
+			HolidayChange::ADDED => [Operation::HolidayAdded, 'Public holiday "%s" added for %s on %s by %s', ['label' => (string)$detail['label'], 'region' => (string)$detail['region'], 'date' => (string)$detail['date'], 'actor' => $by]],
+			HolidayChange::CHANGED => [Operation::HolidayUpdated, 'Public holiday "%s" for %s on %s changed to "%s" for %s on %s by %s', [
+				'oldLabel' => (string)$detail['before']['label'], 'oldRegion' => (string)$detail['before']['region'], 'oldDate' => (string)$detail['before']['date'],
+				'label' => (string)$detail['after']['label'], 'region' => (string)$detail['after']['region'], 'date' => (string)$detail['after']['date'], 'actor' => $by,
 			]],
-			HolidayChange::DELETED => ['Public holiday "%s" for %s on %s deleted by %s', [$detail['label'], $detail['region'], $detail['date'], $by]],
-			HolidayChange::IMPORTED => ['%s public holidays imported by %s', [$detail['count'], $by]],
-			HolidayChange::EVERYONE_EDITS => ['Everyone may edit public holidays, set by %s', [$by]],
-			default => ['Only HR may edit public holidays, set by %s', [$by]],
+			HolidayChange::DELETED => [Operation::HolidayDeleted, 'Public holiday "%s" for %s on %s deleted by %s', ['label' => (string)$detail['label'], 'region' => (string)$detail['region'], 'date' => (string)$detail['date'], 'actor' => $by]],
+			HolidayChange::IMPORTED => [Operation::HolidaysImported, '%s public holidays imported by %s', ['count' => (int)$detail['count'], 'actor' => $by]],
+			HolidayChange::EVERYONE_EDITS => [Operation::HolidayEditorsUpdated, 'Everyone may edit public holidays, set by %s', ['actor' => $by]],
+			default => [Operation::HolidayEditorsUpdated, 'Only HR may edit public holidays, set by %s', ['actor' => $by]],
 		};
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent($message, $parameters));
+		$this->dispatcher->dispatchTyped($operation->event($message, $parameters));
 	}
 
 	/**

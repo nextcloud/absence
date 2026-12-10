@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Db\AttachmentMapper;
 use OCA\Absence\Db\CarryOverRuleMapper;
 use OCA\Absence\Db\CommentMailMapper;
@@ -25,7 +26,6 @@ use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -123,9 +123,9 @@ class RetentionService {
 
 		if (!$dryRun && array_sum($counts) > 0) {
 			$this->logger->info('Absence action: retention_applied', ['app' => ConfigService::APP_ID, 'action' => 'retention_applied'] + $counts);
-			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
+			$this->dispatcher->dispatchTyped(Operation::RetentionApplied->event(
 				'Absence retention deleted %s requests, %s attachments, %s entitlements and the data of %s former employees',
-				[(string)$counts['requests'], (string)$counts['attachments'], (string)$counts['entitlements'], (string)$counts['people']],
+				['requests' => (string)$counts['requests'], 'attachments' => (string)$counts['attachments'], 'entitlements' => (string)$counts['entitlements'], 'people' => (string)$counts['people']],
 			));
 		}
 		return $counts;

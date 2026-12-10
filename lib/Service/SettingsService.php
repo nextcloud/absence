@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\ValidationException;
@@ -17,7 +18,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IUserManager;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -105,8 +105,8 @@ class SettingsService {
 		}
 		// HolidayService writes its own line for the holidays switch
 		foreach (array_diff_key($changed, [ConfigLexicon::KEY_HOLIDAYS_EVERYONE => true]) as $key => $value) {
-			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
-				'Absence setting %s set to %s by %s', [$key, json_encode($value), $actorUid],
+			$this->dispatcher->dispatchTyped(Operation::ConfigUpdated->event(
+				'Absence setting %s set to %s by %s', ['key' => $key, 'value' => (string)json_encode($value), 'actor' => $actorUid],
 			));
 		}
 		$this->logger->info('Absence action: admin_config_updated', [
@@ -142,7 +142,7 @@ class SettingsService {
 				throw new ValidationException($this->l->t('The group could not be created.'));
 			}
 			$group->setDisplayName($displayName);
-			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent('Absence group %s created by %s', [$gid, $actorUid]));
+			$this->dispatcher->dispatchTyped(Operation::GroupCreated->event('Absence group %s created by %s', ['groupId' => $gid, 'actor' => $actorUid]));
 		}
 		return $this->update($actorUid, [$key => $gid]);
 	}

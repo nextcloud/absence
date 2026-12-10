@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Db\Entitlement;
 use OCA\Absence\Db\EntitlementEvent;
 use OCA\Absence\Db\EntitlementEventMapper;
@@ -148,7 +149,7 @@ class EntitlementService {
 			'year' => $ent->getYear(),
 		]);
 		$this->audit->record(
-			'Absence entitlement %s updated by %s', [(string)$ent->getId(), $actorUid],
+			Operation::EntitlementUpdated, 'Absence entitlement %s updated by %s', ['entitlementId' => (string)$ent->getId(), 'actor' => $actorUid ?? 'system'],
 		);
 		return $ent;
 	}
@@ -220,7 +221,7 @@ class EntitlementService {
 			'affected' => $count,
 		]);
 		$this->audit->record(
-			'Absence entitlements of leave type %s for %s set for %s people', [(string)$typeId, (string)$year, (string)$count],
+			Operation::EntitlementsUpdated, 'Absence entitlements of leave type %s for %s set for %s people', ['leaveTypeId' => (string)$typeId, 'year' => (string)$year, 'count' => (string)$count],
 		);
 		return ['affected' => $count, 'ownSkipped' => $ownSkipped];
 	}
@@ -289,7 +290,7 @@ class EntitlementService {
 			'affected' => count($rows),
 		]);
 		$this->audit->record(
-			'Absence default entitlement change from %s to %s applied to %s people', [$this->days($from), $this->days($to), (string)count($rows)],
+			Operation::DefaultEntitlementApplied, 'Absence default entitlement change from %s to %s applied to %s people', ['from' => $this->days($from), 'to' => $this->days($to), 'count' => (string)count($rows)],
 		);
 		return ['affected' => count($rows), 'ownSkipped' => count($rows) < count($onDefault)];
 	}
@@ -430,7 +431,7 @@ class EntitlementService {
 			'policy' => $this->config->getCarryOverPolicy(),
 		] + $result);
 		$this->audit->record(
-			'Absence carry-over from %s to %s applied to %s entitlements', [(string)$fromYear, (string)$toYear, (string)$result['affected']],
+			Operation::CarryOverApplied, 'Absence carry-over from %s to %s applied to %s entitlements', ['fromYear' => (string)$fromYear, 'toYear' => (string)$toYear, 'count' => (string)$result['affected']],
 		);
 		return $result;
 	}
@@ -510,7 +511,7 @@ class EntitlementService {
 				'affected' => $affected,
 			]);
 			$this->audit->record(
-				'Absence carry-over of %s expired on %s entitlements', [(string)$year, (string)$affected],
+				Operation::CarryOverExpired, 'Absence carry-over of %s expired on %s entitlements', ['year' => (string)$year, 'count' => (string)$affected],
 			);
 		}
 		return $affected;

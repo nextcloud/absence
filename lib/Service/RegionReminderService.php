@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\ConfigLexicon;
 use OCP\Config\IUserConfig;
 use OCP\Config\ValueType;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IUserManager;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 
 /**
  * HR reminds the employees whose holiday region code is missing or only names
@@ -78,8 +78,8 @@ class RegionReminderService {
 			$this->userConfig->setValueInt($person['uid'], ConfigService::APP_ID, ConfigLexicon::KEY_REGION_REMINDED_AT, $now);
 		}
 		if ($plan['send'] !== []) {
-			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
-				'Region code reminder sent to %s employees by %s', [count($plan['send']), $actor],
+			$this->dispatcher->dispatchTyped(Operation::RegionReminderSent->event(
+				'Region code reminder sent to %s employees by %s', ['count' => count($plan['send']), 'actor' => $actor],
 			));
 		}
 		return $plan;

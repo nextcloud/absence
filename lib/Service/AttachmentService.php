@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Db\Attachment;
 use OCA\Absence\Db\AttachmentMapper;
 use OCA\Absence\Db\LeaveRequest;
@@ -22,7 +23,6 @@ use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\NotFoundException as FilesNotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\IL10N;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Security\ICrypto;
 use Psr\Log\LoggerInterface;
 
@@ -160,8 +160,8 @@ class AttachmentService {
 			'requestId' => $requestId,
 			'attachmentId' => $attachment->getId(),
 		]);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
-			'Absence request %s: attachment %s added by %s', [(string)$requestId, (string)$attachment->getId(), $actorUid],
+		$this->dispatcher->dispatchTyped(Operation::AttachmentAdded->event(
+			'Absence request %s: attachment %s added by %s', ['requestId' => (string)$requestId, 'attachmentId' => (string)$attachment->getId(), 'actor' => $actorUid],
 		));
 		$this->notifications->dismissSickNoteMissing($requestId);
 		if ($this->isSickLeave($request)) {
@@ -253,8 +253,8 @@ class AttachmentService {
 			'requestId' => $attachment->getRequestId(),
 			'attachmentId' => $attachment->getId(),
 		]);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
-			'Absence request %s: attachment %s removed by %s', [(string)$attachment->getRequestId(), (string)$attachment->getId(), $actorUid],
+		$this->dispatcher->dispatchTyped(Operation::AttachmentRemoved->event(
+			'Absence request %s: attachment %s removed by %s', ['requestId' => (string)$attachment->getRequestId(), 'attachmentId' => (string)$attachment->getId(), 'actor' => $actorUid],
 		));
 	}
 

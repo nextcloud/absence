@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
@@ -30,10 +31,10 @@ class AuditLog {
 	}
 
 	/**
-	 * @param array<array-key, mixed> $parameters
+	 * @param array<string, string|int> $parameters named, non-null scalar parameters
 	 */
-	public function record(string $message, array $parameters): void {
-		$this->pending[] = new CriticalActionPerformedEvent($message, $parameters);
+	public function record(Operation $operation, string $message, array $parameters): void {
+		$this->pending[] = $operation->event($message, $parameters);
 		if (!$this->db->inTransaction()) {
 			$this->flush();
 		}

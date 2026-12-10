@@ -88,7 +88,7 @@ class EmployeeServiceTest extends TestCase {
 		self::assertSame('carol', $this->recorded[0]->getActorUid());
 		self::assertSame(['before' => ['boss'], 'after' => ['carol']], json_decode($this->recorded[0]->getDetail(), true));
 		self::assertCount(1, $this->audited);
-		self::assertSame(['emp', 'boss', 'carol', 'carol'], $this->audited[0]->getParameters());
+		self::assertSame(['uid' => 'emp', 'oldManagers' => 'boss', 'newManagers' => 'carol', 'actor' => 'carol'], $this->audited[0]->getParameters());
 	}
 
 	public function testAChangeWithoutAnyoneSignedInIsKeptButToldToNobody(): void {
@@ -98,7 +98,7 @@ class EmployeeServiceTest extends TestCase {
 
 		self::assertCount(1, $this->recorded);
 		self::assertNull($this->recorded[0]->getActorUid());
-		self::assertSame(['emp', '', 'boss', 'system'], $this->audited[0]->getParameters());
+		self::assertSame(['uid' => 'emp', 'oldManagers' => '', 'newManagers' => 'boss', 'actor' => 'system'], $this->audited[0]->getParameters());
 	}
 
 	public function testSettingTheSameManagersAgainIsNoChange(): void {
