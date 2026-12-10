@@ -63,8 +63,8 @@ class Version1032Date20261210120000 extends SimpleMigrationStep {
 		$select = $this->db->getQueryBuilder();
 		$select->select('id', 'replacement_uid', 'start_date', 'end_date')
 			->from('absence_requests')
-			->where($select->expr()->isNotNull('replacement_uid'))
-			->andWhere($select->expr()->neq('replacement_uid', $select->createNamedParameter('')));
+			// Not `<> ''` in SQL: Oracle stores '' as NULL, and the comparison then matches nothing
+			->where($select->expr()->isNotNull('replacement_uid'));
 		$result = $select->executeQuery();
 		$insert = $this->db->getQueryBuilder();
 		$insert->insert('absence_replacements')->values([
@@ -74,7 +74,7 @@ class Version1032Date20261210120000 extends SimpleMigrationStep {
 			'last_day' => $insert->createParameter('last_day'),
 		]);
 		while (($row = $result->fetch()) !== false) {
-			if (isset($done[(int)$row['id']])) {
+			if (isset($done[(int)$row['id']]) || (string)$row['replacement_uid'] === '') {
 				continue;
 			}
 			$insert->setParameter('request_id', (int)$row['id'], IQueryBuilder::PARAM_INT)

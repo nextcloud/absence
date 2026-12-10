@@ -37,6 +37,17 @@ class Replacement extends Entity {
 		$this->addType('lastDay', 'string');
 	}
 
+	/**
+	 * Keeps the days as 'YYYY-MM-DD': Oracle reads a DATE back with a time.
+	 */
+	#[\Override]
+	protected function setter(string $name, array $args): void {
+		if (($name === 'firstDay' || $name === 'lastDay') && is_string($args[0] ?? null)) {
+			$args[0] = substr($args[0], 0, 10);
+		}
+		parent::setter($name, $args);
+	}
+
 	public static function covering(string $uid, string $firstDay, string $lastDay): self {
 		$replacement = new self();
 		$replacement->setReplacementUid($uid);
