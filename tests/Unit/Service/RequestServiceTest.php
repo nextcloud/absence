@@ -2280,8 +2280,8 @@ class RequestServiceTest extends TestCase {
 	public function testSickLeaveInTheMiddleOfAVacationSplitsItAndGivesTheDaysBack(): void {
 		$vacation = $this->vacation('2027-03-08', '2027-03-12');
 		$rest = null;
-		$this->requestMapper->expects(self::exactly(2))->method('insert')->willReturnCallback(static function (LeaveRequest $r) use (&$rest): LeaveRequest {
-			// The vacation's rest, then the sick leave
+		$this->requestMapper->expects(self::exactly(3))->method('insert')->willReturnCallback(static function (LeaveRequest $r) use (&$rest): LeaveRequest {
+			// The vacation's rest, the days the sick leave takes, then the sick leave
 			$rest ??= $r;
 			return $r;
 		});
@@ -2293,12 +2293,82 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(['2027-03-11', '2027-03-12', 2.0, LeaveRequest::STATUS_APPROVED], [$rest->getStartDate(), $rest->getEndDate(), $rest->getWorkingDays(), $rest->getStatus()]);
 	}
 
+	public function testTheVacationDaysSickLeaveTakesAreKeptForIt(): void {
+		$vacation = $this->vacation('2027-03-08', '2027-03-12');
+		$inserted = [];
+		$this->requestMapper->method('insert')->willReturnCallback(static function (LeaveRequest $r) use (&$inserted): LeaveRequest {
+			// The vacation's rest, the days the sick leave takes, then the sick leave
+			$r->setId(41 + count($inserted));
+			return $inserted[] = $r;
+		});
+
+		$sick = $this->sickOver($vacation, true, '2027-03-10', '2027-03-10');
+
+		$taken = $inserted[1];
+		self::assertSame(
+			[1, '2027-03-10', '2027-03-10', 1.0, LeaveRequest::STATUS_CANCELLED, $sick->getId()],
+			[$taken->getTypeId(), $taken->getStartDate(), $taken->getEndDate(), $taken->getWorkingDays(), $taken->getStatus(), $taken->getTakenById()],
+		);
+	}
+
+	public function testAVacationSickLeaveCoversWhollyIsKeptForIt(): void {
+		$vacation = $this->vacation('2027-03-08', '2027-03-09');
+		$this->requestMapper->method('insert')->willReturnCallback(static function (LeaveRequest $r): LeaveRequest {
+			$r->setId(50);
+			return $r;
+		});
+
+		$this->sickOver($vacation, true, '2027-03-08', '2027-03-10');
+
+		self::assertSame([LeaveRequest::STATUS_CANCELLED, 50], [$vacation->getStatus(), $vacation->getTakenById()]);
+	}
+
+	public function testCancelledSickLeaveGivesTheDaysItTookBackToTheVacation(): void {
+		$taken = $this->takenBySickLeave();
+
+		$this->cancelSickLeave(stillFree: true);
+
+		self::assertSame([LeaveRequest::STATUS_APPROVED, null], [$taken->getStatus(), $taken->getTakenById()]);
+	}
+
+	public function testVacationDaysOtherLeaveCoversSinceStayCancelled(): void {
+		$taken = $this->takenBySickLeave();
+
+		$this->cancelSickLeave(stillFree: false);
+
+		self::assertSame(LeaveRequest::STATUS_CANCELLED, $taken->getStatus());
+	}
+
+	private function takenBySickLeave(): LeaveRequest {
+		$taken = $this->vacation('2027-03-10', '2027-03-10', LeaveRequest::STATUS_CANCELLED);
+		$taken->setId(42);
+		$taken->setTakenById(50);
+		$this->requestMapper->method('findTakenBy')->with(50)->willReturn([$taken]);
+		return $taken;
+	}
+
+	private function cancelSickLeave(bool $stillFree): void {
+		$sick = $this->vacation('2027-03-10', '2027-03-10');
+		$sick->setId(50);
+		$sick->setTypeId(3);
+		$sick->setUpdatedAt(new \DateTime(self::SEEN));
+		$this->decidable($sick);
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+		$this->requestMapper->method('update')->willReturnArgument(0);
+		$other = $this->vacation('2027-03-10', '2027-03-10');
+		$other->setId(60);
+		$this->requestMapper->method('findOverlapping')->willReturn($stillFree ? [] : [$other]);
+
+		self::assertSame(LeaveRequest::STATUS_CANCELLED, $this->service->cancel('hr', 50)->getStatus());
+	}
+
 	public function testTheReplacementsOfASplitVacationCoverTheDaysLeftOnEachSide(): void {
 		$vacation = $this->vacation('2027-03-08', '2027-03-12');
 		$this->covering[40] = [Replacement::covering('kim', '2027-03-08', '2027-03-09'), Replacement::covering('lou', '2027-03-10', '2027-03-12')];
-		$this->requestMapper->method('insert')->willReturnCallback(static function (LeaveRequest $r): LeaveRequest {
-			// The vacation's rest, then the sick leave
-			$r->setId($r->getTypeId() === 1 ? 41 : 42);
+		$ids = [41, 43, 50];
+		$this->requestMapper->method('insert')->willReturnCallback(static function (LeaveRequest $r) use (&$ids): LeaveRequest {
+			// The vacation's rest, the days the sick leave takes, then the sick leave
+			$r->setId(array_shift($ids));
 			return $r;
 		});
 
@@ -2306,6 +2376,8 @@ class RequestServiceTest extends TestCase {
 
 		self::assertSame([['kim', '2027-03-08', '2027-03-09']], $this->savedCovering[40]);
 		self::assertSame([['lou', '2027-03-11', '2027-03-12']], $this->savedCovering[41]);
+		// Who covered the days sick leave took covers them again if it is cancelled
+		self::assertSame([['lou', '2027-03-10', '2027-03-10']], $this->savedCovering[43]);
 	}
 
 	public function testSickLeaveStillMeetsLeaveThatCountsAgainstNothing(): void {

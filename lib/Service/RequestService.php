@@ -693,9 +693,7 @@ class RequestService {
 			$actorUid, $employeeUid, $onBehalf, $correction, $type, $start, $end, $workingDays, $replacements, $managerUid, $now, $data, $disability, $openEnded,
 		): LeaveRequest {
 			// Falling sick on vacation gives the vacation days back (§5.6)
-			if (self::isSickLeave($type)) {
-				$this->makeRoomForSickLeave($actorUid, $employeeUid, $start, $end);
-			}
+			$taken = self::isSickLeave($type) ? $this->makeRoomForSickLeave($actorUid, $employeeUid, $start, $end) : [];
 			$this->assertNoOverlap($employeeUid, $start, $end);
 
 			$request = new LeaveRequest();
@@ -733,6 +731,10 @@ class RequestService {
 			}
 
 			$request = $this->requestMapper->insert($request);
+			foreach ($taken as $days) {
+				$days->setTakenById((int)$request->getId());
+				$this->requestMapper->update($days);
+			}
 			$this->replacements->save((int)$request->getId(), $replacements);
 			return $request;
 		}, $this->db));
@@ -1279,7 +1281,11 @@ class RequestService {
 		$request->setDecidedBy($actorUid);
 		$request->setDecidedAt($now);
 		$request->setUpdatedAt($now);
-		return $this->requestMapper->update($request);
+		$request = $this->requestMapper->update($request);
+		if ($status === LeaveRequest::STATUS_CANCELLED) {
+			$this->giveBackTakenDays($actorUid, $request);
+		}
+		return $request;
 	}
 
 	/**
@@ -1780,9 +1786,13 @@ class RequestService {
 	 * decision: what it becomes is not settled yet. Runs under the employee
 	 * lock, in the transaction of the sick leave.
 	 *
+	 * @return list<LeaveRequest> the vacation days the sick leave took, cancelled,
+	 *                            for the caller to tie to it: they are vacation
+	 *                            again if it is cancelled ({@see giveBackTakenDays()})
 	 * @throws ConflictException
 	 */
-	private function makeRoomForSickLeave(string $actorUid, string $employeeUid, string $start, string $end): void {
+	private function makeRoomForSickLeave(string $actorUid, string $employeeUid, string $start, string $end): array {
+		$taken = [];
 		foreach ($this->requestMapper->findOverlapping($employeeUid, $start, $end) as $vacation) {
 			try {
 				$counts = $this->leaveTypeMapper->find($vacation->getTypeId())->getCountsAgainstBalance();
@@ -1811,6 +1821,7 @@ class RequestService {
 				$vacation->setUpdatedAt($now);
 				$this->requestMapper->update($vacation);
 				$this->audit('request_cancelled', $vacation, ['actor' => $actorUid, 'detail' => 'Replaced by sick leave'], $before);
+				$taken[] = $vacation;
 				continue;
 			}
 			[$keepStart, $keepEnd] = $pieces[0];
@@ -1838,6 +1849,45 @@ class RequestService {
 				$this->replacements->save((int)$rest->getId(), ReplacementService::within($covering, $restStart, $restEnd));
 				$this->audit('request_created', $rest, ['actor' => $actorUid, 'detail' => $this->historyLabel($this->leaveTypeMapper->find($rest->getTypeId())) . ', ' . $this->describeRange($rest) . ' (' . $this->days($rest->getWorkingDays()) . ') · Rest of a leave split by sick leave']);
 			}
+
+			// The days in between, from what was dropped before them to what was dropped after
+			$takenStart = $head !== null && $pieces[0] === $head ? $start : $before['startDate'];
+			$takenEnd = $tail !== null && end($pieces) === $tail ? $end : $before['endDate'];
+			$days = new LeaveRequest();
+			foreach (['EmployeeUid', 'ManagerUid', 'TypeId', 'Reason', 'DecidedBy', 'DecidedAt', 'DecisionComment', 'Escalated', 'Disability'] as $field) {
+				$days->{'set' . $field}($vacation->{'get' . $field}());
+			}
+			$days->setStatus(LeaveRequest::STATUS_CANCELLED);
+			$days->setStartDate($takenStart);
+			$days->setEndDate($takenEnd);
+			$days->setWorkingDays((float)$this->workingDayCounter->count($employeeUid, $takenStart, $takenEnd));
+			$days->setCreatedAt($now);
+			$days->setUpdatedAt($now);
+			$days = $this->requestMapper->insert($days);
+			$this->replacements->save((int)$days->getId(), ReplacementService::within($covering, $takenStart, $takenEnd));
+			$taken[] = $days;
+		}
+		return $taken;
+	}
+
+	/**
+	 * Cancelled sick leave gives back to vacation the days it took from it
+	 * (§5.6): they were vacation, the person does not get them back. Days other
+	 * leave covers by now stay as they are. Runs in the transaction of the
+	 * cancellation.
+	 */
+	private function giveBackTakenDays(string $actorUid, LeaveRequest $sickLeave): void {
+		foreach ($this->requestMapper->findTakenBy((int)$sickLeave->getId()) as $days) {
+			if ($days->getStatus() !== LeaveRequest::STATUS_CANCELLED
+				|| $this->requestMapper->findOverlapping($days->getEmployeeUid(), $days->getStartDate(), $days->getEndDate(), [$sickLeave->getId()]) !== []) {
+				continue;
+			}
+			$before = $this->snapshot($days);
+			$days->setStatus(LeaveRequest::STATUS_APPROVED);
+			$days->setTakenById(null);
+			$days->setUpdatedAt($this->clock->now());
+			$this->requestMapper->update($days);
+			$this->audit('request_restored', $days, ['actor' => $actorUid, 'detail' => 'Vacation again: the sick leave on these days was cancelled'], $before);
 		}
 	}
 

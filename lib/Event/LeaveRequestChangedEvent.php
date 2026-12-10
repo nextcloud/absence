@@ -19,7 +19,7 @@ use OCP\EventDispatcher\Event;
  * history key (§3.7): request_created, request_updated, request_edited_superseding,
  * request_hr_edited, withdrawal_requested, withdrawal_approved, withdrawal_rejected,
  * request_cancelled, request_approved, request_rejected, request_escalated,
- * request_sick_rescheduled. New keys
+ * request_sick_rescheduled, request_restored. New keys
  * may appear, so react to the absence rather than to a closed list of actions.
  *
  * Comments do not change the absence and are not announced. When a user is deleted

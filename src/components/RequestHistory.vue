@@ -76,6 +76,7 @@ function eventMeta(type: RequestEventType): EventMeta {
 		disability_changed: { label: t('absence', 'Disability flag changed'), icon: '♿' },
 		withdrawal_requested: { label: t('absence', 'Withdrawal requested'), icon: '↩️' },
 		request_cancelled: { label: t('absence', 'Cancelled'), icon: '🚫' },
+		request_restored: { label: t('absence', 'Vacation again'), icon: '🌴' },
 		withdrawal_approved: { label: t('absence', 'Withdrawal approved'), icon: '↩️' },
 		request_approved: { label: t('absence', 'Approved'), icon: '✅' },
 		request_rejected: { label: t('absence', 'Declined'), icon: '✋' },

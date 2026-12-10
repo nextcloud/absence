@@ -39,6 +39,8 @@ use OCP\AppFramework\Db\Entity;
  * @method void setDisability(bool $disability)
  * @method int|null getSupersedesId()
  * @method void setSupersedesId(?int $supersedesId)
+ * @method int|null getTakenById()
+ * @method void setTakenById(?int $takenById)
  * @method \DateTime getCreatedAt()
  * @method void setCreatedAt(\DateTime $createdAt)
  * @method \DateTime getUpdatedAt()
@@ -111,6 +113,8 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 	/** HR-only flag (§5.8): disability-related leave. Withheld from non-HR viewers. */
 	protected bool $disability = false;
 	protected ?int $supersedesId = null;
+	/** Vacation days sick leave took (§5.6): the sick leave, so they are vacation again if it is cancelled. */
+	protected ?int $takenById = null;
 	protected ?\DateTime $createdAt = null;
 	protected ?\DateTime $updatedAt = null;
 	/** Sick leave with no known end (§5.6): it runs until the person is back, its end moves to today each day. */
@@ -125,6 +129,7 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 		$this->addType('escalated', 'boolean');
 		$this->addType('disability', 'boolean');
 		$this->addType('supersedesId', 'integer');
+		$this->addType('takenById', 'integer');
 		$this->addType('createdAt', 'datetime');
 		$this->addType('updatedAt', 'datetime');
 		$this->addType('openEnded', 'boolean');
