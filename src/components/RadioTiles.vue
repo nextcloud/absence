@@ -20,20 +20,20 @@
 				:checked="modelValue === option.value"
 				:required="required"
 				@change="emit('update:modelValue', option.value)">
-			<component :is="option.icon" class="radio-tiles__icon" :size="40" />
+			<span class="radio-tiles__emoji" aria-hidden="true">{{ option.emoji }}</span>
 			<span class="radio-tiles__label">{{ option.label }}</span>
+			<span v-if="option.hint" class="radio-tiles__hint">{{ option.hint }}</span>
+			<span v-if="modelValue === option.value" class="radio-tiles__check" aria-hidden="true">✓</span>
 		</label>
 	</div>
 </template>
 
 <script setup lang="ts" generic="T extends string">
-import type { Component } from 'vue'
-
 defineProps<{
 	modelValue: T | null
 	/** The radios' name, one per group on the page */
 	name: string
-	options: { value: T, label: string, icon: Component }[]
+	options: { value: T, label: string, emoji: string, hint?: string }[]
 	required?: boolean
 }>()
 
@@ -50,11 +50,12 @@ const emit = defineEmits<{
 	margin-block: 8px;
 
 	&__tile {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: 4px;
 		aspect-ratio: 1;
 		padding: 16px;
 		border: 2px solid var(--color-border-maxcontrast);
@@ -82,7 +83,37 @@ const emit = defineEmits<{
 		}
 	}
 
+	&__emoji {
+		font-size: 44px;
+		line-height: 1.2;
+		margin-bottom: 4px;
+	}
+
 	&__label {
+		font-weight: bold;
+	}
+
+	&__hint {
+		color: var(--color-text-maxcontrast);
+		font-size: var(--font-size-small, 13px);
+	}
+
+	&__tile--checked &__hint {
+		color: inherit;
+	}
+
+	&__check {
+		position: absolute;
+		top: 8px;
+		inset-inline-end: 8px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+		border-radius: 50%;
+		background-color: var(--color-primary-element);
+		color: var(--color-primary-element-text);
 		font-weight: bold;
 	}
 }

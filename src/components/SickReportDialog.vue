@@ -97,7 +97,7 @@
 						tabindex="-1"
 						@change="onFile">
 				</div>
-				<span v-if="noteChoice === 'later'" class="sick__optional">{{ t('absence', 'A doctor\'s note is still required. Add it to your sick leave as soon as you have it: you get a reminder after a day.') }}</span>
+				<span v-if="noteChoice === 'later'" class="sick__optional">{{ t('absence', 'A doctor\'s note is still required. Add it to your sick leave as soon as you have it.') }}</span>
 				<span class="sick__optional">{{ t('absence', 'Only you and HR see it. Your manager only sees whether it was provided.') }}</span>
 			</fieldset>
 
@@ -128,7 +128,6 @@
 </template>
 
 <script setup lang="ts">
-import type { Component } from 'vue'
 import type { UserRef } from '../types/index.ts'
 import type { NoteChoice } from '../utils/sickReport.ts'
 
@@ -143,9 +142,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
-import ClockOutline from 'vue-material-design-icons/ClockOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
-import FileCheckOutline from 'vue-material-design-icons/FileCheckOutline.vue'
 import Paperclip from 'vue-material-design-icons/Paperclip.vue'
 import RadioTiles from './RadioTiles.vue'
 import { useOwnWorkingDays } from '../composables/useOwnWorkingDays.ts'
@@ -184,9 +181,9 @@ const message = ref('')
 const note = ref<File | null>(null)
 // Picked by the person, not preselected: the note is required, they say when it comes
 const noteChoice = ref<NoteChoice | null>(null)
-const noteOptions: { value: NoteChoice, label: string, icon: Component }[] = [
-	{ value: 'now', label: t('absence', 'I already have my doctor\'s note'), icon: FileCheckOutline },
-	{ value: 'later', label: t('absence', 'I will provide it later'), icon: ClockOutline },
+const noteOptions: { value: NoteChoice, label: string, emoji: string, hint: string }[] = [
+	{ value: 'now', label: t('absence', 'I already have my doctor\'s note'), emoji: '📄', hint: t('absence', 'Add the file now') },
+	{ value: 'later', label: t('absence', 'I will provide it later'), emoji: '⏳', hint: t('absence', 'You get a reminder after a day') },
 ]
 const submitting = ref(false)
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
