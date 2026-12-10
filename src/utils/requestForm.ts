@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import type { BalanceRow, Coverage } from '../types/index.ts'
+import type { ReplacementDraft } from './replacements.ts'
+
+import { replacementsFit } from './replacements.ts'
 
 /**
  * The balance a request draws on: its type in the year the leave starts. The
@@ -64,14 +67,16 @@ interface RequestFormState {
 	hrMode: boolean
 	employee: unknown
 	replacementRequired: boolean
-	replacement: unknown
+	/** Who covers, in the order they do */
+	replacements: ReplacementDraft[]
 	reason: string
 }
 
 /**
  * Whether the form holds all a request needs: a type, both dates, some working
  * days, the employee when HR records it, a replacement when one is required,
- * and the note when the type asks for one.
+ * each next one with a person and a day in order, and the note when the type
+ * asks for one.
  *
  * @param form the form
  */
@@ -82,7 +87,10 @@ export function canSubmitRequest(form: RequestFormState): boolean {
 	if (form.hrMode && !form.employee) {
 		return false
 	}
-	if (form.replacementRequired && !form.replacement) {
+	if (form.replacementRequired && !form.replacements[0]?.person) {
+		return false
+	}
+	if (form.replacements.length > 1 && !replacementsFit(form.startIso, form.endIso, form.replacements)) {
 		return false
 	}
 	return !(form.type.requiresNote && form.reason.trim() === '')

@@ -9,6 +9,7 @@ vi.mock('@nextcloud/l10n', () => ({ getCanonicalLocale: () => 'en-US' }))
 const {
 	addWorkingDaysByMonth,
 	countWorkingDays,
+	dayBefore,
 	formatCountdown,
 	formatDateTime,
 	formatRange,
@@ -52,6 +53,13 @@ describe('countWorkingDays', () => {
 	it('subtracts a public holiday inside the range', () => {
 		const isHoliday = (iso: string) => iso === '2026-03-03'
 		expect(countWorkingDays('2026-03-02', '2026-03-06', monFri, isHoliday)).toBe(4)
+	})
+})
+
+describe('dayBefore', () => {
+	it('steps back over the end of a month and of a year', () => {
+		expect(dayBefore('2027-03-01')).toBe('2027-02-28')
+		expect(dayBefore('2027-01-01')).toBe('2026-12-31')
 	})
 })
 

@@ -211,7 +211,6 @@ The central table: one row per leave request.
 | `working_days` | decimal(5,1) | **Entered manually** by the employee and verified by the manager (§7). A positive whole number (§3.3); stored as entered. |
 | `status` | string(20), indexed | Enum, see §4. |
 | `reason` | text, nullable | Employee note. Optional unless the type has `requires_note` (§5.1). |
-| `replacement_uid` | string(64), nullable | The colleague nominated to cover (mandatory for types with `requires_replacement`, §5.1). |
 | `decided_by` | string(64), nullable | Manager or HR user id who made the last decision. |
 | `decided_at` | datetime, nullable | |
 | `decision_comment` | text, nullable | Rejection reason / approval note. |
@@ -570,6 +569,17 @@ HR** on an employee's behalf (§5.6) — employees don't self-record it.
    behalf — so there the field is offered but never demanded, and reads "Who is the
    replacement?" rather than "Who covers for you?". HR recording their *own* absence
    gets the self-service wording and requirement, since it is their leave.
+
+   **Several replacements.** Once a replacement is picked, "*Add a replacement*" adds
+   a row: a colleague and the day they take over ("From"). Each covers from their day
+   to the day before the next one takes over, the first from the first day of the leave,
+   the last to its last day. Each day falls after the one before and no later than the
+   last day of the leave, and two rows in a row hold different people. The away warning
+   checks each on their own days. They are stored in `absence_replacements` (request,
+   person, first and last day), so that a change of dates moves their days with it; the
+   API takes and lists them as `replacements` (`uid`, `firstDay`) and keeps
+   `replacementUid` for one covering it all, or the first. Each is told of the days they
+   cover, and the out-of-office names the one covering that day (§10.1).
 
    Who may be named is *not* conditional: a replacement must be an employee (not a
    guest, §2.2) and not the person being covered for, whether or not the type demands
@@ -1506,7 +1516,9 @@ tomorrow, is the person's out-of-office (the one of *Settings > Availability* th
 user status follow): its first and last day, the short status that says what
 colleagues see (§8), *Vacation*, *Sick* or *Absent*, and the message "I'm out of
 office until <last day>." followed by "Please contact <name> instead." when the leave
-has a replacement, who is also set as the replacement. Both are in the person's
+has a replacement, who is also set as the replacement. When another takes over later, it
+reads "Please contact <today's> until <their last day>, then <next>.", and both the
+message and the replacement move on the day the next one takes over. Both are in the person's
 language, the date in their locale. The message names no leave type. The automatic
 replies of Mail can carry the short status outside the company: whoever does not
 want "Sick" there hides their sick leave on their profile. The day after the last, the next leave takes

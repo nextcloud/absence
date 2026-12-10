@@ -33,7 +33,6 @@ export interface LeaveRequestRecord {
 	workingDays: number
 	status: RequestStatus
 	reason: string | null
-	replacementUid: string | null
 	decidedBy: string | null
 	decidedAt: string | null
 	decisionComment: string | null
@@ -58,8 +57,12 @@ export interface LeaveRequest extends Omit<LeaveRequestRecord, 'typeId' | 'disab
 	typeId: number | null
 	disability: boolean | null
 	employeeName: string
+	/** Who covers from the first day, null when nobody does */
+	replacementUid: string | null
 	/** Only present when a replacement is set. */
 	replacementName?: string
+	/** Everyone who covers, in the order they do: one for the whole leave, or two who hand over */
+	replacements: RequestReplacement[]
 	/** Only present once somebody decided. */
 	decidedByName?: string
 	/** Only in a list asked for with `decision`, on the requests the viewer may decide and that wait for it. */
@@ -193,6 +196,16 @@ export interface RequestListParams {
 	decision?: boolean
 }
 
+/** A colleague covering for a request, from one day to another */
+export interface RequestReplacement {
+	uid: string
+	displayName: string
+	/** 'YYYY-MM-DD' */
+	firstDay: string
+	/** 'YYYY-MM-DD' */
+	lastDay: string
+}
+
 /** Body of POST /ocs/v2.php/apps/absence/api/v1/requests. */
 export interface RequestCreateData {
 	typeId: number
@@ -203,12 +216,14 @@ export interface RequestCreateData {
 	/** HR records leave on behalf of this person. */
 	employeeUid?: string | null
 	replacementUid?: string | null
+	/** Who covers when several take over from one another, in the order they do; takes the place of replacementUid */
+	replacements?: { uid: string, firstDay?: string }[]
 	disability?: boolean | null
 }
 
 /**
  * Body of PUT /ocs/v2.php/apps/absence/api/v1/requests/{id}. Omitted or null fields are left unchanged;
- * send '' to clear reason or replacementUid.
+ * send '' to clear reason or replacementUid, which also removes every replacement.
  */
 export type RequestUpdateData = Partial<Omit<RequestCreateData, 'employeeUid'>>
 

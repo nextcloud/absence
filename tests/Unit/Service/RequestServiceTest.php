@@ -15,6 +15,8 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\Replacement;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Db\RequestComment;
 use OCA\Absence\Db\RequestCommentMapper;
 use OCA\Absence\Db\RequestEvent;
@@ -37,6 +39,7 @@ use OCA\Absence\Service\NoticeService;
 use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCA\Absence\Service\ReplacementService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
@@ -74,6 +77,9 @@ class RequestServiceTest extends TestCase {
 	private BalanceService&MockObject $balances;
 	private NoticeService&MockObject $notice;
 	private NotificationService&MockObject $notifications;
+	private ReplacementMapper&MockObject $replacementMapper;
+	/** @var array<int, list<Replacement>> who covers, by request id */
+	private array $covering = [];
 	private ActivityPublisher&MockObject $activity;
 	private ConfigService&MockObject $config;
 	private AttachmentService&MockObject $attachments;
@@ -139,6 +145,10 @@ class RequestServiceTest extends TestCase {
 	 * constructor has already been handed.
 	 */
 	private function rebuildService(): void {
+		$this->replacementMapper = $this->createMock(ReplacementMapper::class);
+		$this->replacementMapper->method('findForRequests')->willReturnCallback(
+			fn (array $ids): array => array_intersect_key($this->covering, array_flip($ids)),
+		);
 		$this->service = new RequestService(
 			$this->requestMapper,
 			$this->commentMapper,
@@ -161,6 +171,7 @@ class RequestServiceTest extends TestCase {
 			$this->lockingProvider,
 			new AbsenceProvider($this->requestMapper, $this->leaveTypeMapper, $this->createMock(PersonalDefaultsService::class), $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class), new LeaveVisibility($this->leaveTypeMapper, $this->config, $this->createMock(IUserConfig::class)), $this->eventDispatcher),
 			$this->eventDispatcher,
+			new ReplacementService($this->replacementMapper, $this->employees, $this->userManager, $this->l10nMock()),
 		);
 	}
 
@@ -413,7 +424,6 @@ class RequestServiceTest extends TestCase {
 			'workingDays' => 1.0,
 		]);
 
-		self::assertNull($created->getReplacementUid());
 		self::assertSame('emp', $created->getEmployeeUid());
 	}
 
@@ -461,7 +471,7 @@ class RequestServiceTest extends TestCase {
 		$request = $this->pendingOwnRequest();
 		$request->setStatus(LeaveRequest::STATUS_WITHDRAWAL_PENDING);
 		$request->setManagerUid('mgr');
-		$request->setReplacementUid('rep');
+		$this->covering[5] = [Replacement::covering('rep', '2026-02-10', '2026-02-12')];
 		$this->requestMapper->method('find')->with(5)->willReturn($request);
 		$this->requestMapper->method('update')->willReturnArgument(0);
 		$this->permission->method('canView')->willReturn(true);
@@ -687,13 +697,13 @@ class RequestServiceTest extends TestCase {
 		$original = $this->pendingOwnRequest();
 		$original->setId(5);
 		$original->setStatus(LeaveRequest::STATUS_APPROVED);
-		$original->setReplacementUid('ada');
+		$this->covering[5] = [Replacement::covering('ada', '2026-02-10', '2026-02-12')];
 
 		$edit = $this->pendingOwnRequest();
 		$edit->setId(6);
 		$edit->setSupersedesId(5);
 		$edit->setStatus(LeaveRequest::STATUS_PENDING);
-		$edit->setReplacementUid('grace');
+		$this->covering[6] = [Replacement::covering('grace', '2026-02-10', '2026-02-12')];
 
 		$this->requestMapper->method('find')->willReturnMap([[6, $edit], [5, $original]]);
 		$this->permission->method('canView')->willReturn(true);
@@ -702,13 +712,13 @@ class RequestServiceTest extends TestCase {
 
 		$released = null;
 		$this->notifications->method('notifyReplacementCancelled')
-			->willReturnCallback(function (LeaveRequest $r) use (&$released): void {
-				$released = $r->getReplacementUid();
+			->willReturnCallback(function (LeaveRequest $r, array $replacements) use (&$released): void {
+				$released = array_map(static fn (Replacement $replacement): string => $replacement->getReplacementUid(), $replacements);
 			});
 
 		$this->service->approve('boss', 6, null, self::SEEN);
 
-		$this->assertSame('ada', $released);
+		$this->assertSame(['ada'], $released);
 	}
 
 	public function testKeepingTheSameReplacementDoesNotNotifyThem(): void {
@@ -717,13 +727,13 @@ class RequestServiceTest extends TestCase {
 		$original = $this->pendingOwnRequest();
 		$original->setId(5);
 		$original->setStatus(LeaveRequest::STATUS_APPROVED);
-		$original->setReplacementUid('ada');
+		$this->covering[5] = [Replacement::covering('ada', '2026-02-10', '2026-02-12')];
 
 		$edit = $this->pendingOwnRequest();
 		$edit->setId(6);
 		$edit->setSupersedesId(5);
 		$edit->setStatus(LeaveRequest::STATUS_PENDING);
-		$edit->setReplacementUid('ada');
+		$this->covering[6] = [Replacement::covering('ada', '2026-02-10', '2026-02-12')];
 
 		$this->requestMapper->method('find')->willReturnMap([[6, $edit], [5, $original]]);
 		$this->permission->method('canView')->willReturn(true);
@@ -1710,8 +1720,8 @@ class RequestServiceTest extends TestCase {
 		$this->decidable($request);
 		$this->permission->method('isHr')->willReturn(true);
 		$this->requestMapper->method('update')->willReturnArgument(0);
-		$approved = $this->changedTo($request, LeaveRequest::STATUS_APPROVED);
-		$approved->setReplacementUid('rep');
+		$this->changedTo($request, LeaveRequest::STATUS_APPROVED);
+		$this->covering[5] = [Replacement::covering('rep', '2026-02-10', '2026-02-12')];
 
 		// Decided on the row as it is: the leave was approved by then, so its replacement is released.
 		$this->notifications->expects(self::once())->method('notifyReplacementCancelled');

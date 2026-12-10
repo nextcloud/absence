@@ -64,6 +64,7 @@ class RequestControllerTest extends TestCase {
 					&& $data['workingDays'] === 5.0;
 			}))
 			->willReturn($this->request());
+		$this->service->method('serializeForActor')->willReturnCallback(static fn (string $actor, LeaveRequest $request): array => $request->jsonSerialize());
 
 		$response = $this->controller->create(1, '2026-09-01', '2026-09-05', 5.0);
 

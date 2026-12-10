@@ -20,6 +20,7 @@ use OCA\Absence\Db\EntitlementEventMapper;
 use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Db\RequestCommentMapper;
 use OCA\Absence\Db\RequestEventMapper;
 use OCA\Absence\Service\AttachmentService;
@@ -81,7 +82,8 @@ class RetentionTest extends TestCase {
 			Server::get(CommentMailMapper::class), Server::get(AttachmentMapper::class), Server::get(AttachmentService::class),
 			Server::get(NotificationService::class), Server::get(EntitlementMapper::class), Server::get(EntitlementEventMapper::class),
 			Server::get(EmploymentMapper::class), Server::get(ContractPeriodMapper::class), Server::get(CarryOverRuleMapper::class),
-			Server::get(EmployeeChangeMapper::class), $this->db, Server::get(IEventDispatcher::class), Server::get(LoggerInterface::class));
+			Server::get(EmployeeChangeMapper::class), $this->db, Server::get(IEventDispatcher::class), Server::get(LoggerInterface::class),
+			Server::get(ReplacementMapper::class));
 		$dayBefore = $this->dayBefore();
 
 		$this->old = $this->request(self::OWN, $dayBefore);

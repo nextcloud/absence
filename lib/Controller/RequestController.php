@@ -27,7 +27,6 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type AbsenceRequestCommentRecord from ResponseDefinitions
  * @psalm-import-type AbsenceRequestDetail from ResponseDefinitions
  * @psalm-import-type AbsenceRequestListItem from ResponseDefinitions
- * @psalm-import-type AbsenceRequestRecord from ResponseDefinitions
  */
 class RequestController extends OCSController {
 	use ApiControllerTrait;
@@ -128,9 +127,10 @@ class RequestController extends OCSController {
 	 * @param ?float $workingDays The working days it takes, entered by hand
 	 * @param ?string $reason Why
 	 * @param ?string $employeeUid HR records the leave of this employee
-	 * @param ?string $replacementUid Who stands in
+	 * @param ?string $replacementUid Who stands in for the whole leave
+	 * @param ?list<array{uid: string, firstDay?: string}> $replacements Who stands in, in the order they do, when several take over from one another: the first from the first day, each next one from its `firstDay` (`YYYY-MM-DD`). Takes the place of replacementUid
 	 * @param ?bool $disability Whether the leave is related to a disability (HR only)
-	 * @return DataResponse<Http::STATUS_OK, AbsenceRequestRecord, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The request as stored
 	 * 400: The request is not valid
@@ -142,8 +142,8 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function create(int $typeId, string $startDate, string $endDate, ?float $workingDays = null, #[\SensitiveParameter] ?string $reason = null, ?string $employeeUid = null, ?string $replacementUid = null, ?bool $disability = null): DataResponse {
-		return $this->handle(fn () => $this->service->create((string)$this->userId, [
+	public function create(int $typeId, string $startDate, string $endDate, ?float $workingDays = null, #[\SensitiveParameter] ?string $reason = null, ?string $employeeUid = null, ?string $replacementUid = null, ?bool $disability = null, ?array $replacements = null): DataResponse {
+		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->create((string)$this->userId, [
 			'typeId' => $typeId,
 			'startDate' => $startDate,
 			'endDate' => $endDate,
@@ -151,8 +151,9 @@ class RequestController extends OCSController {
 			'reason' => $reason,
 			'employeeUid' => $employeeUid,
 			'replacementUid' => $replacementUid,
+			'replacements' => $replacements,
 			'disability' => $disability,
-		])->jsonSerialize());
+		])));
 	}
 
 	/**
@@ -166,7 +167,8 @@ class RequestController extends OCSController {
 	 * @param ?string $endDate The last day, `YYYY-MM-DD`
 	 * @param ?string $reason Why; empty to remove it
 	 * @param ?float $workingDays The working days it takes
-	 * @param ?string $replacementUid Who stands in; empty to remove them
+	 * @param ?string $replacementUid Who stands in for the whole leave; empty to remove everyone
+	 * @param ?list<array{uid: string, firstDay?: string}> $replacements Who stands in, as for a new request; empty to remove everyone. Takes the place of replacementUid
 	 * @param ?bool $disability Whether the leave is related to a disability (HR only)
 	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
@@ -180,19 +182,22 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function update(int $id, ?int $typeId = null, ?string $startDate = null, ?string $endDate = null, #[\SensitiveParameter] ?string $reason = null, ?float $workingDays = null, ?string $replacementUid = null, ?bool $disability = null): DataResponse {
+	public function update(int $id, ?int $typeId = null, ?string $startDate = null, ?string $endDate = null, #[\SensitiveParameter] ?string $reason = null, ?float $workingDays = null, ?string $replacementUid = null, ?bool $disability = null, ?array $replacements = null): DataResponse {
 		$data = array_filter([
 			'typeId' => $typeId,
 			'startDate' => $startDate,
 			'endDate' => $endDate,
 			'workingDays' => $workingDays,
 		], static fn ($v) => $v !== null);
-		// reason/replacementUid may be intentionally cleared, so pass explicitly.
+		// reason and the replacements may be intentionally cleared, so pass explicitly.
 		if ($reason !== null) {
 			$data['reason'] = $reason;
 		}
 		if ($replacementUid !== null) {
 			$data['replacementUid'] = $replacementUid;
+		}
+		if ($replacements !== null) {
+			$data['replacements'] = $replacements;
 		}
 		if ($disability !== null) {
 			$data['disability'] = $disability;

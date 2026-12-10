@@ -21,6 +21,7 @@ use OCA\Absence\Db\EntitlementEventMapper;
 use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Db\RequestCommentMapper;
 use OCA\Absence\Db\RequestEventMapper;
 use OCA\Absence\Service\AttachmentService;
@@ -92,6 +93,7 @@ class RetentionServiceTest extends TestCase {
 			$this->createMock(IDBConnection::class),
 			$this->dispatcher,
 			$this->createMock(LoggerInterface::class),
+			$this->createMock(ReplacementMapper::class),
 		);
 	}
 

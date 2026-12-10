@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Db;
 
-use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -28,8 +27,6 @@ use OCP\AppFramework\Db\Entity;
  * @method void setStatus(string $status)
  * @method string|null getReason()
  * @method void setReason(?string $reason)
- * @method string|null getReplacementUid()
- * @method void setReplacementUid(?string $replacementUid)
  * @method string|null getDecidedBy()
  * @method void setDecidedBy(?string $decidedBy)
  * @method \DateTime|null getDecidedAt()
@@ -47,7 +44,25 @@ use OCP\AppFramework\Db\Entity;
  * @method \DateTime getUpdatedAt()
  * @method void setUpdatedAt(\DateTime $updatedAt)
  *
- * @psalm-import-type AbsenceRequestRecord from ResponseDefinitions
+ * @psalm-type LeaveRequestJson = array{
+ *     id: int,
+ *     employeeUid: string,
+ *     managerUid: ?string,
+ *     typeId: int,
+ *     startDate: string,
+ *     endDate: string,
+ *     workingDays: float,
+ *     status: string,
+ *     reason: ?string,
+ *     decidedBy: ?string,
+ *     decidedAt: ?string,
+ *     decisionComment: ?string,
+ *     escalated: bool,
+ *     disability: bool,
+ *     supersedesId: ?int,
+ *     createdAt: ?string,
+ *     updatedAt: ?string,
+ * }
  */
 class LeaveRequest extends Entity implements \JsonSerializable {
 	// Status enum values (see spec §4)
@@ -84,7 +99,6 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 	protected float $workingDays = 0.0;
 	protected string $status = self::STATUS_PENDING;
 	protected ?string $reason = null;
-	protected ?string $replacementUid = null;
 	protected ?string $decidedBy = null;
 	protected ?\DateTime $decidedAt = null;
 	protected ?string $decisionComment = null;
@@ -107,7 +121,7 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 	}
 
 	/**
-	 * @return AbsenceRequestRecord
+	 * @return LeaveRequestJson
 	 */
 	#[\Override]
 	public function jsonSerialize(): array {
@@ -121,7 +135,6 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 			'workingDays' => $this->workingDays,
 			'status' => $this->status,
 			'reason' => $this->reason,
-			'replacementUid' => $this->replacementUid,
 			'decidedBy' => $this->decidedBy,
 			'decidedAt' => $this->decidedAt?->format(\DateTimeInterface::ATOM),
 			'decisionComment' => $this->decisionComment,

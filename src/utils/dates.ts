@@ -21,6 +21,17 @@ export function toIso(date: Date): string {
 }
 
 /**
+ * The day before, 'YYYY-MM-DD'.
+ *
+ * @param iso the day, 'YYYY-MM-DD'
+ */
+export function dayBefore(iso: string): string {
+	const date = new Date(iso + 'T12:00:00')
+	date.setDate(date.getDate() - 1)
+	return toIso(date)
+}
+
+/**
  * Parse a "1,2,3,4,5" weekday string into a Set of ISO weekdays (Mon=1..Sun=7).
  *
  * @param csv the weekdays as stored
