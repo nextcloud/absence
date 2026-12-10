@@ -14,10 +14,13 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Db\PresenceMapper;
+use OCA\Absence\Db\Replacement;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\PresenceService;
+use OCA\Absence\Service\ReplacementService;
 use OCA\DAV\BackgroundJob\OutOfOfficeEventDispatcherJob;
 use OCA\DAV\CalDAV\Schedule\Plugin;
 use OCA\DAV\Db\AbsenceMapper;
@@ -40,6 +43,7 @@ use Sabre\VObject\Reader;
 class PresenceOutOfOfficeTest extends TestCase {
 	private const ROBIN = 'itest-ooo-robin';
 	private const KIM = 'itest-ooo-kim';
+	private const LOU = 'itest-ooo-lou';
 	private const AVAILABILITY = '{' . Plugin::NS_CALDAV . '}calendar-availability';
 
 	private string $employeesGroup = '';
@@ -84,9 +88,10 @@ class PresenceOutOfOfficeTest extends TestCase {
 			$properties->delete($property);
 		}
 		Server::get(EmployeeService::class)->purge(self::ROBIN);
-		foreach ([self::ROBIN, self::KIM] as $uid) {
+		foreach ([self::ROBIN, self::KIM, self::LOU] as $uid) {
 			Server::get(IUserManager::class)->get($uid)?->delete();
 		}
+		Server::get(ReplacementMapper::class)->deleteForRequests($this->requestIds);
 		parent::tearDown();
 	}
 
@@ -101,6 +106,20 @@ class PresenceOutOfOfficeTest extends TestCase {
 			[$absence->getFirstDay(), $absence->getLastDay(), $absence->getStatus(), $absence->getReplacementUserId(), $absence->getReplacementUserDisplayName()]);
 		$lastDay = (new \DateTimeImmutable($request->getEndDate()))->format('F j, Y');
 		self::assertSame('I\'m out of office until ' . $lastDay . '. Please contact Itest Kim instead.', $absence->getMessage());
+	}
+
+	public function testTheSecondReplacementTakesOverOnTheHandoverDay(): void {
+		$robin = Server::get(IUserManager::class);
+		($robin->get(self::LOU) ?? $robin->createUser(self::LOU, 'Itest-Password-ooo-2'))->setDisplayName('Itest Lou');
+		$request = $this->leave('annual', -1, 3, self::KIM, [self::LOU, 0]);
+
+		$this->presence()->reconcile(self::ROBIN);
+
+		$absence = Server::get(AbsenceService::class)->getAbsence(self::ROBIN);
+		self::assertNotNull($absence);
+		self::assertSame([self::LOU, 'Itest Lou'], [$absence->getReplacementUserId(), $absence->getReplacementUserDisplayName()], 'today is the handover day');
+		$date = static fn (int $offset): string => (new \DateTimeImmutable($request->getStartDate()))->modify(sprintf('+%d days', $offset))->format('F j, Y');
+		self::assertSame('I\'m out of office until ' . $date(4) . '. Please contact Itest Kim until ' . $date(0) . ', then Itest Lou.', $absence->getMessage());
 	}
 
 	public function testCancellingTheLeaveRemovesTheOutOfOffice(): void {
@@ -331,7 +350,11 @@ class PresenceOutOfOfficeTest extends TestCase {
 		Server::get(EmployeeService::class)->saveContract(self::ROBIN, null, null, [['from' => '2000-01-01', 'weekdays' => $weekdays, 'percent' => null]], null);
 	}
 
-	private function leave(string $typeKey, int $from, int $to, ?string $replacement = null): LeaveRequest {
+	/**
+	 * @param ?string $replacement who covers from the first day
+	 * @param ?array{string, int} $second who takes over, and the day they do
+	 */
+	private function leave(string $typeKey, int $from, int $to, ?string $replacement = null, ?array $second = null): LeaveRequest {
 		$typeId = null;
 		foreach (Server::get(LeaveTypeMapper::class)->findAll() as $type) {
 			if ($type->getKey() === $typeKey) {
@@ -345,12 +368,19 @@ class PresenceOutOfOfficeTest extends TestCase {
 		$request->setStartDate($this->day($from));
 		$request->setEndDate($this->day($to));
 		$request->setWorkingDays((float)($to - $from + 1));
-		$request->setReplacementUid($replacement);
 		$request->setStatus(LeaveRequest::STATUS_APPROVED);
 		$request->setCreatedAt(new \DateTime());
 		$request->setUpdatedAt(new \DateTime());
 		$request = Server::get(LeaveRequestMapper::class)->insert($request);
 		$this->requestIds[] = (int)$request->getId();
+		if ($replacement !== null) {
+			$firstLastDay = $second === null ? $to : $second[1] - 1;
+			$replacements = [Replacement::covering($replacement, $this->day($from), $this->day($firstLastDay))];
+			if ($second !== null) {
+				$replacements[] = Replacement::covering($second[0], $this->day($second[1]), $this->day($to));
+			}
+			Server::get(ReplacementService::class)->save((int)$request->getId(), $replacements);
+		}
 		return $request;
 	}
 

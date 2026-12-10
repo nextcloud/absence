@@ -2326,6 +2326,29 @@
                     }
                 }
             },
+            "Replacement": {
+                "type": "object",
+                "required": [
+                    "uid",
+                    "displayName",
+                    "firstDay",
+                    "lastDay"
+                ],
+                "properties": {
+                    "uid": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "firstDay": {
+                        "type": "string"
+                    },
+                    "lastDay": {
+                        "type": "string"
+                    }
+                }
+            },
             "Request": {
                 "type": "object",
                 "required": [
@@ -2347,7 +2370,8 @@
                     "supersedesId",
                     "createdAt",
                     "updatedAt",
-                    "employeeName"
+                    "employeeName",
+                    "replacements"
                 ],
                 "properties": {
                     "id": {
@@ -2424,6 +2448,12 @@
                     },
                     "replacementName": {
                         "type": "string"
+                    },
+                    "replacements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Replacement"
+                        }
                     },
                     "decidedByName": {
                         "type": "string"
@@ -2620,6 +2650,7 @@
                     "createdAt",
                     "updatedAt",
                     "employeeName",
+                    "replacements",
                     "comments",
                     "history",
                     "canDecide",
@@ -2704,6 +2735,12 @@
                     },
                     "replacementName": {
                         "type": "string"
+                    },
+                    "replacements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Replacement"
+                        }
                     },
                     "decidedByName": {
                         "type": "string"
@@ -2818,7 +2855,8 @@
                     "supersedesId",
                     "createdAt",
                     "updatedAt",
-                    "employeeName"
+                    "employeeName",
+                    "replacements"
                 ],
                 "properties": {
                     "id": {
@@ -2896,103 +2934,17 @@
                     "replacementName": {
                         "type": "string"
                     },
+                    "replacements": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Replacement"
+                        }
+                    },
                     "decidedByName": {
                         "type": "string"
                     },
                     "decision": {
                         "$ref": "#/components/schemas/RequestDecision"
-                    }
-                }
-            },
-            "RequestRecord": {
-                "type": "object",
-                "required": [
-                    "id",
-                    "employeeUid",
-                    "managerUid",
-                    "typeId",
-                    "startDate",
-                    "endDate",
-                    "workingDays",
-                    "status",
-                    "reason",
-                    "replacementUid",
-                    "decidedBy",
-                    "decidedAt",
-                    "decisionComment",
-                    "escalated",
-                    "disability",
-                    "supersedesId",
-                    "createdAt",
-                    "updatedAt"
-                ],
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "employeeUid": {
-                        "type": "string"
-                    },
-                    "managerUid": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "typeId": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "startDate": {
-                        "type": "string"
-                    },
-                    "endDate": {
-                        "type": "string"
-                    },
-                    "workingDays": {
-                        "type": "number",
-                        "format": "double"
-                    },
-                    "status": {
-                        "type": "string"
-                    },
-                    "reason": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "replacementUid": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "decidedBy": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "decidedAt": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "decisionComment": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "escalated": {
-                        "type": "boolean"
-                    },
-                    "disability": {
-                        "type": "boolean"
-                    },
-                    "supersedesId": {
-                        "type": "integer",
-                        "format": "int64",
-                        "nullable": true
-                    },
-                    "createdAt": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "updatedAt": {
-                        "type": "string",
-                        "nullable": true
                     }
                 }
             },
@@ -4761,13 +4713,25 @@
                                         "type": "string",
                                         "nullable": true,
                                         "default": null,
-                                        "description": "Who stands in"
+                                        "description": "Who stands in, from the first day"
                                     },
                                     "disability": {
                                         "type": "boolean",
                                         "nullable": true,
                                         "default": null,
                                         "description": "Whether the leave is related to a disability (HR only)"
+                                    },
+                                    "secondReplacementUid": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Who takes over on the handover date"
+                                    },
+                                    "handoverDate": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The first day of the second replacement, `YYYY-MM-DD`"
                                     }
                                 }
                             }
@@ -4808,7 +4772,7 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/RequestRecord"
+                                                    "$ref": "#/components/schemas/Request"
                                                 }
                                             }
                                         }
@@ -5364,13 +5328,25 @@
                                         "type": "string",
                                         "nullable": true,
                                         "default": null,
-                                        "description": "Who stands in; empty to remove them"
+                                        "description": "Who stands in from the first day; empty to remove everyone"
                                     },
                                     "disability": {
                                         "type": "boolean",
                                         "nullable": true,
                                         "default": null,
                                         "description": "Whether the leave is related to a disability (HR only)"
+                                    },
+                                    "secondReplacementUid": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Who takes over on the handover date; empty to remove them"
+                                    },
+                                    "handoverDate": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "The first day of the second replacement, `YYYY-MM-DD`"
                                     }
                                 }
                             }

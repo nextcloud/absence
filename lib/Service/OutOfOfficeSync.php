@@ -48,6 +48,7 @@ class OutOfOfficeSync {
 		private IJobList $jobList,
 		private IEventDispatcher $dispatcher,
 		private LoggerInterface $logger,
+		private ReplacementService $replacements,
 	) {
 	}
 
@@ -87,7 +88,7 @@ class OutOfOfficeSync {
 		}
 
 		$requestId = (int)$wanted->getId();
-		[$status, $message, $replacement] = $this->texts($user, $wanted, $kind);
+		[$status, $message, $replacement] = $this->texts($user, $wanted, $kind, $today);
 		$wantedSignature = self::sign($wanted->getStartDate(), $wanted->getEndDate(), $status, $message, $replacement?->getUID());
 		if ($ours && $wantedSignature === $signature) {
 			return [$requestId, $signature];
@@ -111,9 +112,12 @@ class OutOfOfficeSync {
 	 * says what colleagues see of the leave (§8): "Vacation", "Sick" or
 	 * "Absent". The message names no leave type.
 	 *
+	 * Nextcloud keeps one replacement: the one covering today, so the second
+	 * takes over on the handover day. The message names both.
+	 *
 	 * @return array{0: string, 1: string, 2: ?IUser} status, message, replacement
 	 */
-	private function texts(IUser $user, LeaveRequest $request, string $kind): array {
+	private function texts(IUser $user, LeaveRequest $request, string $kind, string $today): array {
 		$lang = $this->l10nFactory->getUserLanguage($user);
 		$locale = $this->userConfig->getValueString($user->getUID(), 'core', 'locale');
 		$l = $this->l10nFactory->get(ConfigService::APP_ID, $lang, $locale !== '' ? $locale : null);
@@ -122,14 +126,20 @@ class OutOfOfficeSync {
 			UserStatusSync::SICK_LEAVE => LeaveVisibility::SICK,
 			default => LeaveVisibility::ABSENT,
 		}, $l);
-		$until = (string)$l->l('date', new \DateTime($request->getEndDate() . ' 12:00:00'), ['width' => 'long']);
-		$message = $l->t('I\'m out of office until %s.', [$until]);
-		$replacementUid = $request->getReplacementUid();
-		$replacement = $replacementUid !== null ? $this->userManager->get($replacementUid) : null;
-		if ($replacement !== null) {
-			$message .= ' ' . $l->t('Please contact %s instead.', [$replacement->getDisplayName()]);
+		$date = static fn (string $day): string => (string)$l->l('date', new \DateTime($day . ' 12:00:00'), ['width' => 'long']);
+		$message = $l->t('I\'m out of office until %s.', [$date($request->getEndDate())]);
+		$replacements = $this->replacements->forRequest((int)$request->getId());
+		$names = [];
+		foreach ($replacements as $replacement) {
+			$names[] = $this->userManager->get($replacement->getReplacementUid())?->getDisplayName();
 		}
-		return [$status, $message, $replacement];
+		if (count($replacements) === 2 && $names[0] !== null && $names[1] !== null) {
+			$message .= ' ' . $l->t('Please contact %1$s until %2$s, then %3$s.', [$names[0], $date($replacements[0]->getLastDay()), $names[1]]);
+		} elseif (($name = $names[0] ?? $names[1] ?? null) !== null) {
+			$message .= ' ' . $l->t('Please contact %s instead.', [$name]);
+		}
+		$covering = ReplacementService::coveringOn($replacements, $today);
+		return [$status, $message, $covering === null ? null : $this->userManager->get($covering->getReplacementUid())];
 	}
 
 	private static function sign(string $firstDay, string $lastDay, string $status, string $message, ?string $replacementUid): string {

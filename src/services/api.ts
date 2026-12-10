@@ -46,7 +46,6 @@ import type {
 	LeaveImportResult,
 	LeaveRequest,
 	LeaveRequestDetail,
-	LeaveRequestRecord,
 	LeaveType,
 	LeaveTypeCreateData,
 	LeaveTypeListParams,
@@ -157,7 +156,7 @@ export default {
 	// Requests
 	listRequests: (params?: RequestListParams) => ocsGet<LeaveRequest[]>('/requests', params),
 	getRequest: (id: number) => ocsGet<LeaveRequestDetail>(`/requests/${id}`),
-	createRequest: (data: RequestCreateData) => ocsPost<LeaveRequestRecord>('/requests', data),
+	createRequest: (data: RequestCreateData) => ocsPost<LeaveRequest>('/requests', data),
 	updateRequest: (id: number, data: RequestUpdateData) => ocsPut<LeaveRequest>(`/requests/${id}`, data),
 	cancelRequest: (id: number) => ocsPost<LeaveRequest>(`/requests/${id}/cancel`),
 	// `updatedAt` is the request as the decider saw it: the server answers 409 if it changed since

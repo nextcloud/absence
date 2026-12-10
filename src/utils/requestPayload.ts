@@ -20,6 +20,10 @@ export interface RequestFormValues {
 	asksReplacement: boolean
 	/** The colleague picked to cover, null when nobody is */
 	replacementUid: string | null
+	/** The colleague who takes over, null when the first covers it all */
+	secondReplacementUid: string | null
+	/** 'YYYY-MM-DD', the day the second takes over */
+	handoverDate: string | null
 }
 
 /**
@@ -42,10 +46,14 @@ export function offeredLeaveTypes(offered: LeaveType[], types: LeaveType[], requ
  * @param employeeUid whose absence HR records, null for the user's own
  */
 export function requestCreation(form: RequestFormValues, employeeUid: string | null): RequestCreateData {
-	const { asksReplacement, replacementUid, ...values } = form
+	const { asksReplacement, replacementUid, secondReplacementUid, handoverDate, ...values } = form
 	const creation: RequestCreateData = { ...values }
 	if (asksReplacement && replacementUid) {
 		creation.replacementUid = replacementUid
+		if (secondReplacementUid && handoverDate) {
+			creation.secondReplacementUid = secondReplacementUid
+			creation.handoverDate = handoverDate
+		}
 	}
 	if (employeeUid) {
 		creation.employeeUid = employeeUid
@@ -55,14 +63,18 @@ export function requestCreation(form: RequestFormValues, employeeUid: string | n
 
 /**
  * The body that saves the form onto the request being edited. The type is only
- * sent when it was changed, and the replacement always is: '' removes the stored one.
+ * sent when it was changed, and the replacements always are: '' removes the stored one.
  *
  * @param form what the form holds
  * @param request the request being edited
  */
 export function requestChanges(form: RequestFormValues, request: Pick<LeaveRequest, 'typeId'>): RequestUpdateData {
-	const { typeId, asksReplacement, replacementUid, ...values } = form
-	const changes: RequestUpdateData = { ...values, replacementUid: (asksReplacement && replacementUid) || '' }
+	const { typeId, asksReplacement, replacementUid, secondReplacementUid, handoverDate, ...values } = form
+	const first = (asksReplacement && replacementUid) || ''
+	const changes: RequestUpdateData = { ...values, replacementUid: first, secondReplacementUid: (first && handoverDate && secondReplacementUid) || '' }
+	if (changes.secondReplacementUid) {
+		changes.handoverDate = handoverDate
+	}
 	if (typeId !== request.typeId) {
 		changes.typeId = typeId
 	}

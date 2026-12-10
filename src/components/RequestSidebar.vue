@@ -61,7 +61,19 @@
 							</span>
 						</dd>
 					</template>
-					<template v-if="detail.replacementUid">
+					<template v-if="detail.replacements.length > 1">
+						<dt>{{ t('absence', 'Replacements') }}</dt>
+						<dd class="facts__covering">
+							<span v-for="replacement in detail.replacements" :key="replacement.uid">
+								<span class="facts__decided">
+									<NcAvatar :user="replacement.uid" :size="20" hideStatus />
+									{{ replacement.displayName }}
+								</span>
+								<span class="facts__muted">{{ formatRange(replacement.firstDay, replacement.lastDay) }}</span>
+							</span>
+						</dd>
+					</template>
+					<template v-else-if="detail.replacementUid">
 						<dt>{{ t('absence', 'Replacement') }}</dt>
 						<dd class="facts__decided">
 							<NcAvatar :user="detail.replacementUid" :size="20" hideStatus />
@@ -517,6 +529,17 @@ async function postComment() {
 		display: flex;
 		align-items: center;
 		gap: 6px;
+	}
+
+	&__covering {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+
+		.facts__muted {
+			display: block;
+			padding-inline-start: 26px;
+		}
 	}
 
 	&__muted {

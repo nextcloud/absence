@@ -28,8 +28,6 @@ use OCP\AppFramework\Db\Entity;
  * @method void setStatus(string $status)
  * @method string|null getReason()
  * @method void setReason(?string $reason)
- * @method string|null getReplacementUid()
- * @method void setReplacementUid(?string $replacementUid)
  * @method string|null getDecidedBy()
  * @method void setDecidedBy(?string $decidedBy)
  * @method \DateTime|null getDecidedAt()
@@ -84,7 +82,6 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 	protected float $workingDays = 0.0;
 	protected string $status = self::STATUS_PENDING;
 	protected ?string $reason = null;
-	protected ?string $replacementUid = null;
 	protected ?string $decidedBy = null;
 	protected ?\DateTime $decidedAt = null;
 	protected ?string $decisionComment = null;
@@ -121,7 +118,6 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 			'workingDays' => $this->workingDays,
 			'status' => $this->status,
 			'reason' => $this->reason,
-			'replacementUid' => $this->replacementUid,
 			'decidedBy' => $this->decidedBy,
 			'decidedAt' => $this->decidedAt?->format(\DateTimeInterface::ATOM),
 			'decisionComment' => $this->decisionComment,

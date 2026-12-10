@@ -41,6 +41,8 @@ function form(values: Partial<RequestFormValues>): RequestFormValues {
 		reason: 'Moving house',
 		asksReplacement: true,
 		replacementUid: 'bob',
+		secondReplacementUid: null,
+		handoverDate: null,
 		...values,
 	}
 }
@@ -69,6 +71,7 @@ describe('requestChanges', () => {
 			workingDays: 4,
 			reason: 'Moving house',
 			replacementUid: 'bob',
+			secondReplacementUid: '',
 		})
 	})
 
@@ -82,6 +85,12 @@ describe('requestChanges', () => {
 
 	it('clears the replacement when the type asks for none', () => {
 		expect(requestChanges(form({ typeId: annual.id, asksReplacement: false }), stored).replacementUid).toBe('')
+	})
+
+	it('sends who takes over and when, and clears them with the first', () => {
+		expect(requestChanges(form({ secondReplacementUid: 'eve', handoverDate: '2027-06-09' }), stored)).toMatchObject({ replacementUid: 'bob', secondReplacementUid: 'eve', handoverDate: '2027-06-09' })
+		expect(requestChanges(form({ replacementUid: null, secondReplacementUid: 'eve', handoverDate: '2027-06-09' }), stored)).toMatchObject({ replacementUid: '', secondReplacementUid: '' })
+		expect(requestChanges(form({ secondReplacementUid: 'eve' }), stored).secondReplacementUid).toBe('')
 	})
 
 	it('sends the disability flag only when the form shows it', () => {
@@ -102,6 +111,12 @@ describe('requestCreation', () => {
 		})
 		expect(requestCreation(form({ replacementUid: null }), null)).not.toHaveProperty('replacementUid')
 		expect(requestCreation(form({ asksReplacement: false }), null)).not.toHaveProperty('replacementUid')
+	})
+
+	it('sends a second replacement only with the first and a handover day', () => {
+		expect(requestCreation(form({ secondReplacementUid: 'eve', handoverDate: '2027-06-09' }), null)).toMatchObject({ replacementUid: 'bob', secondReplacementUid: 'eve', handoverDate: '2027-06-09' })
+		expect(requestCreation(form({ replacementUid: null, secondReplacementUid: 'eve', handoverDate: '2027-06-09' }), null)).not.toHaveProperty('secondReplacementUid')
+		expect(requestCreation(form({ secondReplacementUid: 'eve' }), null)).not.toHaveProperty('secondReplacementUid')
 	})
 
 	it('names the employee HR records the absence for', () => {

@@ -10,6 +10,7 @@ namespace OCA\Absence\Tests\Unit\Service;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Service\OutOfOfficeSync;
+use OCA\Absence\Service\ReplacementService;
 use OCA\Absence\Service\UserStatusSync;
 use OCP\BackgroundJob\IJobList;
 use OCP\Config\IUserConfig;
@@ -48,7 +49,8 @@ class OutOfOfficeSyncTest extends TestCase {
 	/** @return array{0: ?int, 1: ?string} */
 	private function sync(IAvailabilityCoordinator $coordinator, ContainerInterface $container): array {
 		$sync = new OutOfOfficeSync($coordinator, $container, $this->createMock(IUserManager::class), $this->createMock(IUserConfig::class),
-			$this->createMock(IFactory::class), $this->createMock(IJobList::class), $this->createMock(IEventDispatcher::class), $this->createMock(LoggerInterface::class));
+			$this->createMock(IFactory::class), $this->createMock(IJobList::class), $this->createMock(IEventDispatcher::class), $this->createMock(LoggerInterface::class),
+			$this->createMock(ReplacementService::class));
 		$request = new LeaveRequest();
 		$request->setStartDate('2026-12-07');
 		$request->setEndDate('2026-12-09');

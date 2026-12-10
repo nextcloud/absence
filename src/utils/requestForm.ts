@@ -65,13 +65,18 @@ interface RequestFormState {
 	employee: unknown
 	replacementRequired: boolean
 	replacement: unknown
+	/** The colleague who takes over, null when the first covers it all */
+	secondReplacement: unknown
+	/** 'YYYY-MM-DD', the day the second takes over */
+	handoverIso: string | null
 	reason: string
 }
 
 /**
  * Whether the form holds all a request needs: a type, both dates, some working
  * days, the employee when HR records it, a replacement when one is required,
- * and the note when the type asks for one.
+ * a handover day within the leave for a second one, and the note when the
+ * type asks for one.
  *
  * @param form the form
  */
@@ -85,7 +90,21 @@ export function canSubmitRequest(form: RequestFormState): boolean {
 	if (form.replacementRequired && !form.replacement) {
 		return false
 	}
+	if (form.secondReplacement && !handoverFits(form.startIso, form.endIso, form.handoverIso)) {
+		return false
+	}
 	return !(form.type.requiresNote && form.reason.trim() === '')
+}
+
+/**
+ * Whether the second replacement takes over on a day of the leave after its first.
+ *
+ * @param startIso the first day of the leave
+ * @param endIso the last day of the leave
+ * @param handoverIso the day the second takes over
+ */
+export function handoverFits(startIso: string, endIso: string, handoverIso: string | null): boolean {
+	return handoverIso !== null && handoverIso > startIso && handoverIso <= endIso
 }
 
 /**

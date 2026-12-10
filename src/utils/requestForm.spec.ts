@@ -65,6 +65,8 @@ describe('canSubmitRequest', () => {
 		employee: null,
 		replacementRequired: false,
 		replacement: null,
+		secondReplacement: null,
+		handoverIso: null,
 		reason: '',
 	}
 
@@ -80,6 +82,9 @@ describe('canSubmitRequest', () => {
 		['for HR without the employee', { hrMode: true }],
 		['without a required replacement', { replacementRequired: true }],
 		['with only spaces for a required note', { type: { requiresNote: true }, reason: '  ' }],
+		['with a second replacement but no handover day', { secondReplacement: { uid: 'eve' } }],
+		['with a handover on the first day', { secondReplacement: { uid: 'eve' }, handoverIso: '2026-03-02' }],
+		['with a handover after the last day', { secondReplacement: { uid: 'eve' }, handoverIso: '2026-03-07' }],
 	])('holds it back %s', (_case, change) => {
 		expect(canSubmitRequest({ ...complete, ...change })).toBe(false)
 	})
@@ -88,6 +93,7 @@ describe('canSubmitRequest', () => {
 		expect(canSubmitRequest({ ...complete, hrMode: true, employee: { uid: 'kim' } })).toBe(true)
 		expect(canSubmitRequest({ ...complete, replacementRequired: true, replacement: { uid: 'sam' } })).toBe(true)
 		expect(canSubmitRequest({ ...complete, type: { requiresNote: true }, reason: 'Moving house' })).toBe(true)
+		expect(canSubmitRequest({ ...complete, secondReplacement: { uid: 'eve' }, handoverIso: '2026-03-06' })).toBe(true)
 	})
 })
 

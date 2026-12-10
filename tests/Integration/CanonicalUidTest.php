@@ -14,12 +14,14 @@ use OCA\Absence\Db\EmploymentMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\Replacement;
 use OCA\Absence\Exception\AbsenceException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
+use OCA\Absence\Service\ReplacementService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Tests\Integration\Fixtures\NextYear;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -138,7 +140,10 @@ class CanonicalUidTest extends TestCase {
 	public function testAReplacementIsStoredUnderTheAccountsOwnSpelling(): void {
 		$request = $this->service->create(self::COLLEAGUE, $this->leave(self::nextYear(5), ['replacementUid' => self::EMPLOYEE_TYPED]));
 
-		self::assertSame(self::EMPLOYEE, $request->getReplacementUid());
+		self::assertSame([self::EMPLOYEE], array_map(
+			static fn (Replacement $replacement): string => $replacement->getReplacementUid(),
+			Server::get(ReplacementService::class)->forRequest($request->getId()),
+		));
 	}
 
 	public function testLeaveRecordedForAnEmployeeInAnotherCaseIsTheirs(): void {

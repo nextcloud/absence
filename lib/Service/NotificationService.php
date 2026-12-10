@@ -10,6 +10,7 @@ namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\CommentMailMapper;
 use OCA\Absence\Db\LeaveRequest;
+use OCA\Absence\Db\Replacement;
 use OCA\Absence\Db\RequestComment;
 use OCP\App\IAppManager;
 use OCP\IURLGenerator;
@@ -215,20 +216,37 @@ class NotificationService {
 		$this->sendEmail($recipientUid, self::SUBJECT_COMMENT, $request, $notes, null);
 	}
 
-	/** Tell the nominated replacement they now cover for the employee (§5.1). */
-	public function notifyReplacementAssigned(LeaveRequest $request): void {
-		$uid = $request->getReplacementUid();
-		if ($uid !== null && $uid !== '') {
-			$this->send($uid, self::SUBJECT_REPLACEMENT_ASSIGNED, $request, false);
+	/**
+	 * Tell the colleagues named to cover that they now do (§5.1).
+	 *
+	 * @param list<Replacement> $replacements
+	 */
+	public function notifyReplacementAssigned(LeaveRequest $request, array $replacements): void {
+		foreach ($replacements as $replacement) {
+			$this->send($replacement->getReplacementUid(), self::SUBJECT_REPLACEMENT_ASSIGNED, self::coveredPart($request, $replacement), false);
 		}
 	}
 
-	/** Tell the replacement the leave was cancelled and they no longer need to cover. */
-	public function notifyReplacementCancelled(LeaveRequest $request): void {
-		$uid = $request->getReplacementUid();
-		if ($uid !== null && $uid !== '') {
-			$this->send($uid, self::SUBJECT_REPLACEMENT_CANCELLED, $request, false);
+	/**
+	 * Tell the colleagues who covered that the leave was cancelled and they no longer need to.
+	 *
+	 * @param list<Replacement> $replacements
+	 */
+	public function notifyReplacementCancelled(LeaveRequest $request, array $replacements): void {
+		foreach ($replacements as $replacement) {
+			$this->send($replacement->getReplacementUid(), self::SUBJECT_REPLACEMENT_CANCELLED, self::coveredPart($request, $replacement), false);
 		}
+	}
+
+	/**
+	 * The leave with the dates one replacement covers, so that each is told their
+	 * own days. Never saved.
+	 */
+	private static function coveredPart(LeaveRequest $request, Replacement $replacement): LeaveRequest {
+		$part = clone $request;
+		$part->setStartDate($replacement->getFirstDay());
+		$part->setEndDate($replacement->getLastDay());
+		return $part;
 	}
 
 	/**

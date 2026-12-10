@@ -27,7 +27,6 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type AbsenceRequestCommentRecord from ResponseDefinitions
  * @psalm-import-type AbsenceRequestDetail from ResponseDefinitions
  * @psalm-import-type AbsenceRequestListItem from ResponseDefinitions
- * @psalm-import-type AbsenceRequestRecord from ResponseDefinitions
  */
 class RequestController extends OCSController {
 	use ApiControllerTrait;
@@ -128,9 +127,11 @@ class RequestController extends OCSController {
 	 * @param ?float $workingDays The working days it takes, entered by hand
 	 * @param ?string $reason Why
 	 * @param ?string $employeeUid HR records the leave of this employee
-	 * @param ?string $replacementUid Who stands in
+	 * @param ?string $replacementUid Who stands in, from the first day
+	 * @param ?string $secondReplacementUid Who takes over on the handover date
+	 * @param ?string $handoverDate The first day of the second replacement, `YYYY-MM-DD`
 	 * @param ?bool $disability Whether the leave is related to a disability (HR only)
-	 * @return DataResponse<Http::STATUS_OK, AbsenceRequestRecord, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The request as stored
 	 * 400: The request is not valid
@@ -142,8 +143,8 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function create(int $typeId, string $startDate, string $endDate, ?float $workingDays = null, #[\SensitiveParameter] ?string $reason = null, ?string $employeeUid = null, ?string $replacementUid = null, ?bool $disability = null): DataResponse {
-		return $this->handle(fn () => $this->service->create((string)$this->userId, [
+	public function create(int $typeId, string $startDate, string $endDate, ?float $workingDays = null, #[\SensitiveParameter] ?string $reason = null, ?string $employeeUid = null, ?string $replacementUid = null, ?bool $disability = null, ?string $secondReplacementUid = null, ?string $handoverDate = null): DataResponse {
+		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->create((string)$this->userId, [
 			'typeId' => $typeId,
 			'startDate' => $startDate,
 			'endDate' => $endDate,
@@ -151,8 +152,10 @@ class RequestController extends OCSController {
 			'reason' => $reason,
 			'employeeUid' => $employeeUid,
 			'replacementUid' => $replacementUid,
+			'secondReplacementUid' => $secondReplacementUid,
+			'handoverDate' => $handoverDate,
 			'disability' => $disability,
-		])->jsonSerialize());
+		])));
 	}
 
 	/**
@@ -166,7 +169,9 @@ class RequestController extends OCSController {
 	 * @param ?string $endDate The last day, `YYYY-MM-DD`
 	 * @param ?string $reason Why; empty to remove it
 	 * @param ?float $workingDays The working days it takes
-	 * @param ?string $replacementUid Who stands in; empty to remove them
+	 * @param ?string $replacementUid Who stands in from the first day; empty to remove everyone
+	 * @param ?string $secondReplacementUid Who takes over on the handover date; empty to remove them
+	 * @param ?string $handoverDate The first day of the second replacement, `YYYY-MM-DD`
 	 * @param ?bool $disability Whether the leave is related to a disability (HR only)
 	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
@@ -180,7 +185,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function update(int $id, ?int $typeId = null, ?string $startDate = null, ?string $endDate = null, #[\SensitiveParameter] ?string $reason = null, ?float $workingDays = null, ?string $replacementUid = null, ?bool $disability = null): DataResponse {
+	public function update(int $id, ?int $typeId = null, ?string $startDate = null, ?string $endDate = null, #[\SensitiveParameter] ?string $reason = null, ?float $workingDays = null, ?string $replacementUid = null, ?bool $disability = null, ?string $secondReplacementUid = null, ?string $handoverDate = null): DataResponse {
 		$data = array_filter([
 			'typeId' => $typeId,
 			'startDate' => $startDate,
@@ -193,6 +198,12 @@ class RequestController extends OCSController {
 		}
 		if ($replacementUid !== null) {
 			$data['replacementUid'] = $replacementUid;
+		}
+		if ($secondReplacementUid !== null) {
+			$data['secondReplacementUid'] = $secondReplacementUid;
+		}
+		if ($handoverDate !== null) {
+			$data['handoverDate'] = $handoverDate;
 		}
 		if ($disability !== null) {
 			$data['disability'] = $disability;

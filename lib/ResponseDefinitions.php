@@ -56,6 +56,13 @@ namespace OCA\Absence;
  *
  * @psalm-type AbsenceAttachmentDeleted = array{deleted: true}
  *
+ * @psalm-type AbsenceReplacement = array{
+ *     uid: string,
+ *     displayName: string,
+ *     firstDay: string,
+ *     lastDay: string,
+ * }
+ *
  * @psalm-type AbsenceRequestRecord = array{
  *     id: int,
  *     employeeUid: string,
@@ -66,7 +73,6 @@ namespace OCA\Absence;
  *     workingDays: float,
  *     status: string,
  *     reason: ?string,
- *     replacementUid: ?string,
  *     decidedBy: ?string,
  *     decidedAt: ?string,
  *     decisionComment: ?string,
@@ -104,6 +110,7 @@ namespace OCA\Absence;
  *     updatedAt: ?string,
  *     employeeName: string,
  *     replacementName?: string,
+ *     replacements: list<AbsenceReplacement>,
  *     decidedByName?: string,
  * }
  *
@@ -128,6 +135,7 @@ namespace OCA\Absence;
  *     updatedAt: ?string,
  *     employeeName: string,
  *     replacementName?: string,
+ *     replacements: list<AbsenceReplacement>,
  *     decidedByName?: string,
  *     decision?: AbsenceRequestDecision,
  * }
@@ -214,6 +222,7 @@ namespace OCA\Absence;
  *     updatedAt: ?string,
  *     employeeName: string,
  *     replacementName?: string,
+ *     replacements: list<AbsenceReplacement>,
  *     decidedByName?: string,
  *     comments: list<AbsenceRequestComment>,
  *     history: list<AbsenceRequestEvent>,

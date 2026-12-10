@@ -195,6 +195,57 @@
 				<NcNoteCard v-if="replacementAway && selectedReplacement" type="warning">
 					{{ t('absence', '{name} is off on some of these days.', { name: selectedReplacement.displayName }, undefined, { escape: false, sanitize: false }) }}
 				</NcNoteCard>
+				<NcButton
+					v-if="selectedReplacement && !withSecond"
+					class="dialog__add-second"
+					variant="tertiary"
+					@click="withSecond = true">
+					<template #icon>
+						<AccountPlus :size="20" />
+					</template>
+					{{ t('absence', 'Add a second replacement') }}
+				</NcButton>
+			</div>
+
+			<div v-if="needsSecond" class="dialog__field">
+				<label class="dialog__label">
+					{{ t('absence', 'Second replacement') }}
+				</label>
+				<div class="dialog__second">
+					<!-- eslint-disable @nextcloud/no-deprecated-library-props -- NcSelectUsers migration deferred: needs live-instance testing -->
+					<NcSelect
+						v-model="secondReplacement"
+						class="dialog__second-person"
+						:options="secondOptions"
+						:loading="secondLoading"
+						:userSelect="true"
+						label="displayName"
+						:filterable="false"
+						:placeholder="t('absence', 'Who takes over?')"
+						:required="true"
+						:aria-label-combobox="t('absence', 'Second replacement')"
+						@search="onSecondSearch" />
+					<!-- eslint-enable @nextcloud/no-deprecated-library-props -->
+					<NcDateTimePickerNative
+						v-model="handoverDate"
+						type="date"
+						:label="t('absence', 'Takes over on')"
+						:min="handoverMin"
+						:max="endDate"
+						required />
+				</div>
+				<p class="dialog__hint">
+					{{ handoverHint }}
+				</p>
+				<NcNoteCard v-if="secondAway && secondReplacement" type="warning">
+					{{ t('absence', '{name} is off on some of these days.', { name: secondReplacement.displayName }, undefined, { escape: false, sanitize: false }) }}
+				</NcNoteCard>
+				<NcButton variant="tertiary" @click="removeSecond">
+					<template #icon>
+						<AccountRemove :size="20" />
+					</template>
+					{{ t('absence', 'Remove the second replacement') }}
+				</NcButton>
 			</div>
 
 			<div class="dialog__field">
@@ -251,6 +302,8 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import AccountPlus from 'vue-material-design-icons/AccountPlus.vue'
+import AccountRemove from 'vue-material-design-icons/AccountRemove.vue'
 import Send from 'vue-material-design-icons/Send.vue'
 import { useReplacementPicker } from '../composables/useReplacementPicker.ts'
 import { useTeamCoverage } from '../composables/useTeamCoverage.ts'
@@ -259,7 +312,7 @@ import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { weekdaysOn } from '../utils/contract.ts'
-import { countWorkingDays, parseWeekdays, toIso } from '../utils/dates.ts'
+import { countWorkingDays, dayBefore, formatDate, parseWeekdays, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { formatRegionCode, makeHolidayChecker } from '../utils/holidays.ts'
 import { missingYears } from '../utils/holidayYears.ts'
@@ -268,7 +321,7 @@ import { categoriesOf, parentType, topLevelTypes } from '../utils/leaveTypeGroup
 import { formatNumber } from '../utils/locale.ts'
 import { namesAndMore } from '../utils/people.ts'
 import { defaultLeaveType, estimateMismatch, isStoredRange, prefilledWorkingDays } from '../utils/prefill.ts'
-import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, wouldGoNegative } from '../utils/requestForm.ts'
+import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, handoverFits, projectedAvailable, wouldGoNegative } from '../utils/requestForm.ts'
 import { offeredLeaveTypes, requestChanges, requestCreation } from '../utils/requestPayload.ts'
 import { crossesNewYear, shareAcrossNewYear } from '../utils/yearSplit.ts'
 
@@ -417,7 +470,7 @@ const subjectName = computed(() => {
  * and are asked to sort it out before going (§5.1). HR recording an absence for
  * somebody else is stating a fact, often after it happened, and cannot nominate
  * cover on their behalf — so the field is offered there but never required.
- * Mirrors the same rule in RequestService::resolveReplacement().
+ * Mirrors the same rule in ReplacementService::plan().
  */
 const replacementRequired = computed(() => needsReplacement.value && isOwnLeave.value)
 
@@ -436,6 +489,15 @@ const replacementHint = computed(() => {
 		: t('absence', 'Optional. A colleague who covers these duties while this employee is away, and is notified once this is recorded.')
 })
 
+/** Whether a second colleague takes over from the first on the handover day (§5.1) */
+const withSecond = ref(false)
+const needsSecond = computed(() => needsReplacement.value && withSecond.value)
+// 'YYYY-MM-DD', the first day of the second replacement
+const handoverIso = ref<string | null>(null)
+const handingOver = computed(() => needsSecond.value && !!startIso.value && !!endIso.value && handoverFits(startIso.value, endIso.value, handoverIso.value))
+// The last day of the first replacement
+const firstEndIso = computed(() => handingOver.value ? dayBefore(handoverIso.value as string) : endIso.value)
+
 const {
 	selected: selectedReplacement,
 	options: replacementOptions,
@@ -444,7 +506,61 @@ const {
 	onSearch: onReplacementSearch,
 	loadTeammates,
 	pastReplacements,
-} = useReplacementPicker({ subjectUid, isOwnLeave, needsReplacement, startIso, endIso })
+} = useReplacementPicker({ subjectUid, isOwnLeave, needsReplacement, startIso, endIso: firstEndIso })
+
+const {
+	selected: secondReplacement,
+	options: secondPickerOptions,
+	loading: secondLoading,
+	away: secondAway,
+	onSearch: onSecondSearch,
+} = useReplacementPicker({ subjectUid, isOwnLeave, needsReplacement: needsSecond, startIso: handoverIso, endIso })
+
+// Nobody covers twice
+const secondOptions = computed(() => secondPickerOptions.value.filter((option) => option.uid !== selectedReplacement.value?.uid))
+
+const handoverDate = computed<Date | null>({
+	get() {
+		return handoverIso.value ? new Date(handoverIso.value + 'T00:00:00') : null
+	},
+
+	set(v) {
+		handoverIso.value = v ? toIso(v) : null
+	},
+})
+
+/** The second takes over at the earliest on the second day of the leave */
+const handoverMin = computed(() => {
+	if (!startIso.value) {
+		return null
+	}
+	const day = new Date(startIso.value + 'T00:00:00')
+	day.setDate(day.getDate() + 1)
+	return day
+})
+
+const handoverHint = computed(() => {
+	const first = selectedReplacement.value
+	const second = secondReplacement.value
+	if (!first || !second || !handingOver.value || !endIso.value) {
+		return t('absence', 'The first replacement covers until the day before, the second from that day to the end.')
+	}
+	return t('absence', '{first} covers until {until}, then {second} until {end}.', {
+		first: first.displayName,
+		until: formatDate(firstEndIso.value),
+		second: second.displayName,
+		end: formatDate(endIso.value),
+	}, undefined, { escape: false, sanitize: false })
+})
+
+/**
+ * Back to one replacement covering the whole leave.
+ */
+function removeSecond() {
+	withSecond.value = false
+	secondReplacement.value = null
+	handoverIso.value = null
+}
 
 // Bridge the native date pickers (Date objects) to our ISO string state.
 const startDate = computed<Date | null>({
@@ -606,6 +722,8 @@ const canSubmit = computed(() => canSubmitRequest({
 	employee: selectedEmployee.value,
 	replacementRequired: replacementRequired.value,
 	replacement: selectedReplacement.value,
+	secondReplacement: needsSecond.value ? secondReplacement.value : null,
+	handoverIso: handoverIso.value,
 	reason: reason.value,
 }))
 
@@ -770,6 +888,12 @@ async function initFromProps() {
 		if (request.replacementUid) {
 			selectedReplacement.value = { uid: request.replacementUid, displayName: request.replacementName || request.replacementUid }
 		}
+		const second = request.replacements[1]
+		if (second) {
+			withSecond.value = true
+			secondReplacement.value = { uid: second.uid, displayName: second.displayName }
+			handoverIso.value = second.firstDay
+		}
 	} else {
 		selectedType.value = defaultLeaveType(types, props.hrMode)
 		const today = toIso(new Date())
@@ -823,6 +947,8 @@ async function submit() {
 		reason: reason.value,
 		asksReplacement: needsReplacement.value,
 		replacementUid: selectedReplacement.value ? selectedReplacement.value.uid : null,
+		secondReplacementUid: needsSecond.value && secondReplacement.value ? secondReplacement.value.uid : null,
+		handoverDate: needsSecond.value ? handoverIso.value : null,
 	}
 	if (showDisability.value) {
 		form.disability = disability.value
@@ -880,6 +1006,21 @@ async function submit() {
 		font-weight: 400;
 		font-size: var(--font-size-small);
 		color: var(--color-text-maxcontrast);
+	}
+
+	&__second {
+		display: flex;
+		gap: 12px;
+		align-items: flex-end;
+		flex-wrap: wrap;
+	}
+
+	&__second-person {
+		flex: 1 1 200px;
+	}
+
+	&__add-second {
+		margin-top: 4px;
 	}
 
 	&__hint {

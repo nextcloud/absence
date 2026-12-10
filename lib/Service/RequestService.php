@@ -14,6 +14,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\Replacement;
 use OCA\Absence\Db\RequestComment;
 use OCA\Absence\Db\RequestCommentMapper;
 use OCA\Absence\Db\RequestEvent;
@@ -107,6 +108,7 @@ class RequestService {
 		private ILockingProvider $lockingProvider,
 		private AbsenceProvider $absenceProvider,
 		private IEventDispatcher $eventDispatcher,
+		private ReplacementService $replacements,
 	) {
 	}
 
@@ -215,45 +217,6 @@ class RequestService {
 		return $seen;
 	}
 
-	/**
-	 * Validate the nominated replacement (§5.1). Returns the trimmed uid, or null
-	 * when none was given and none is demanded.
-	 *
-	 * @param bool $required whether an absent replacement is an error for a type that
-	 *                       demands one. True on the self-service paths; false when HR
-	 *                       records or corrects somebody else's absence.
-	 * @throws ValidationException
-	 */
-	private function resolveReplacement(string $employeeUid, LeaveType $type, ?string $replacementUid, bool $required = true): ?string {
-		$replacementUid = $replacementUid !== null ? trim($replacementUid) : '';
-
-		if ($replacementUid === '') {
-			// The mandatory-replacement rule is about somebody applying for their own
-			// leave: they know who can cover and are asked to arrange it before going.
-			// HR recording or correcting an absence for somebody else is stating a fact,
-			// often after the event, and cannot be expected to nominate cover on their
-			// behalf — so there the field is offered but never demanded.
-			if ($required && $type->getRequiresReplacement()) {
-				throw new ValidationException($this->l->t('Please choose a replacement for this leave.'));
-			}
-			return null;
-		}
-
-		// Validated whether or not the type demands a replacement. Only the *demand*
-		// is conditional; who may be named is not, and skipping these when the type
-		// happened not to require one let a guest — or the employee themselves — be
-		// recorded as covering.
-		$replacementUid = $this->employees->canonicalUid($replacementUid);
-		if ($replacementUid === $employeeUid) {
-			throw new ValidationException($this->l->t('You cannot be your own replacement.'));
-		}
-		// Also rejects guests and disabled accounts: cover during an absence is a colleague's duty (§2.2).
-		if ($replacementUid === null || !$this->employees->isActive($replacementUid)) {
-			throw new ValidationException($this->l->t('The chosen replacement is not a valid user.'));
-		}
-		return $replacementUid;
-	}
-
 	// ---------------------------------------------------------------- reads ----
 
 	/**
@@ -288,7 +251,7 @@ class RequestService {
 		// labels) belong to HR alone.
 		$viewerIsHr = $this->permission->isHr($actorUid);
 		$withheld = !$viewerIsHr && $this->permission->isHrOnlyRequest($request);
-		$data = $this->serialize($request, $viewerIsHr, $withheld);
+		$data = $this->serialize($request, $viewerIsHr, $withheld, $this->replacements->forRequest((int)$request->getId()));
 		if ($withheld) {
 			return [
 				...$data,
@@ -403,9 +366,10 @@ class RequestService {
 		$hrOnlyIds = $this->leaveTypeMapper->hrOnlyTypeIds();
 		$requests = $this->list($actorUid, $filters, $limit, $offset);
 		$decisions = empty($filters['decision']) ? [] : $this->decisionInfo($actorUid, $requests);
+		$replacements = $this->replacements->forRequests(array_map(static fn (LeaveRequest $r): int => (int)$r->getId(), $requests));
 		return array_map(
-			function (LeaveRequest $r) use ($viewerIsHr, $hrOnlyIds, $decisions): array {
-				$data = $this->serialize($r, $viewerIsHr, !$viewerIsHr && in_array($r->getTypeId(), $hrOnlyIds, true));
+			function (LeaveRequest $r) use ($viewerIsHr, $hrOnlyIds, $decisions, $replacements): array {
+				$data = $this->serialize($r, $viewerIsHr, !$viewerIsHr && in_array($r->getTypeId(), $hrOnlyIds, true), $replacements[(int)$r->getId()] ?? []);
 				if (isset($decisions[$r->getId()])) {
 					$data['decision'] = $decisions[$r->getId()];
 				}
@@ -489,9 +453,10 @@ class RequestService {
 	 * exists for HR eyes only.
 	 *
 	 * @param bool $withheld whether the viewer may not see what the request is about
+	 * @param list<Replacement> $replacements who covers for it
 	 * @return AbsenceRequest
 	 */
-	private function serialize(LeaveRequest $request, bool $viewerIsHr, bool $withheld): array {
+	private function serialize(LeaveRequest $request, bool $viewerIsHr, bool $withheld, array $replacements): array {
 		$data = $request->jsonSerialize();
 		if ($withheld) {
 			$data['typeId'] = null;
@@ -506,9 +471,13 @@ class RequestService {
 		// their time in this app looking at *other people's* leave, and a raw uid
 		// is not who they are looking for.
 		$data['employeeName'] = $this->displayName($request->getEmployeeUid());
-		if ($request->getReplacementUid() !== null) {
-			$data['replacementName'] = $this->displayName($request->getReplacementUid());
+		// The one covering from the first day, also on its own for the clients that
+		// know a single replacement
+		$data['replacementUid'] = ($replacements[0] ?? null)?->getReplacementUid();
+		if ($data['replacementUid'] !== null) {
+			$data['replacementName'] = $this->displayName($data['replacementUid']);
 		}
+		$data['replacements'] = $this->replacements->serialize($replacements);
 		if ($data['decidedBy'] !== null) {
 			$data['decidedByName'] = $this->displayName($data['decidedBy']);
 		}
@@ -577,7 +546,7 @@ class RequestService {
 	 */
 	public function serializeForActor(string $actorUid, LeaveRequest $request): array {
 		$viewerIsHr = $this->permission->isHr($actorUid);
-		return $this->serialize($request, $viewerIsHr, !$viewerIsHr && $this->permission->isHrOnlyRequest($request));
+		return $this->serialize($request, $viewerIsHr, !$viewerIsHr && $this->permission->isHrOnlyRequest($request), $this->replacements->forRequest((int)$request->getId()));
 	}
 
 	/**
@@ -653,7 +622,7 @@ class RequestService {
 	/**
 	 * Apply for leave (§5.1).
 	 *
-	 * @param array{typeId:int,startDate:string,endDate:string,reason?:?string,employeeUid?:?string,workingDays?:?float,replacementUid?:?string,disability?:?bool} $data
+	 * @param array{typeId:int,startDate:string,endDate:string,reason?:?string,employeeUid?:?string,workingDays?:?float,replacementUid?:?string,secondReplacementUid?:?string,handoverDate?:?string,disability?:?bool} $data
 	 * @throws ValidationException|ConflictException|ForbiddenException
 	 */
 	public function create(string $actorUid, #[\SensitiveParameter] array $data): LeaveRequest {
@@ -686,8 +655,8 @@ class RequestService {
 		// nobody is asked or pinged about days that are gone, HR's own included.
 		$correction = $isHr && $end < $this->clock->userToday();
 		// Not demanded when HR is recording for somebody else, nor for a correction —
-		// see resolveReplacement().
-		$replacementUid = $this->resolveReplacement($employeeUid, $type, $data['replacementUid'] ?? null, required: !$onBehalf && !$correction);
+		// see ReplacementService::plan().
+		$replacements = $this->replacements->plan($employeeUid, $type, $start, $end, $data['replacementUid'] ?? null, $data['secondReplacementUid'] ?? null, $data['handoverDate'] ?? null, required: !$onBehalf && !$correction);
 
 		// The employee enters the number of working days; the manager verifies it (§7).
 		$workingDays = $this->normaliseWorkingDays($data['workingDays'] ?? null);
@@ -702,7 +671,7 @@ class RequestService {
 		// The overlap check only means anything if nothing else can insert for this
 		// employee between it and the insert below.
 		$request = $this->withEmployeeLock($employeeUid, fn (): LeaveRequest => $this->atomic(function () use (
-			$actorUid, $employeeUid, $onBehalf, $correction, $type, $start, $end, $workingDays, $replacementUid, $managerUid, $now, $data, $disability,
+			$actorUid, $employeeUid, $onBehalf, $correction, $type, $start, $end, $workingDays, $replacements, $managerUid, $now, $data, $disability,
 		): LeaveRequest {
 			$this->assertNoOverlap($employeeUid, $start, $end);
 
@@ -714,7 +683,6 @@ class RequestService {
 			$request->setEndDate($end);
 			$request->setWorkingDays($workingDays);
 			$request->setReason($data['reason'] ?? null);
-			$request->setReplacementUid($replacementUid);
 			$request->setDisability($disability);
 			$request->setCreatedAt($now);
 			$request->setUpdatedAt($now);
@@ -739,7 +707,9 @@ class RequestService {
 				$request->setEscalated(false);
 			}
 
-			return $this->requestMapper->insert($request);
+			$request = $this->requestMapper->insert($request);
+			$this->replacements->save((int)$request->getId(), $replacements);
+			return $request;
 		}, $this->db));
 
 		// Side effects by resulting status. After the commit — see the class docblock.
@@ -747,7 +717,7 @@ class RequestService {
 			// A correction of the past pings nobody: there is no replacement to brief
 			// and no manager who could still act on it
 			if (!$correction) {
-				$this->notifications->notifyReplacementAssigned($request);
+				$this->notifications->notifyReplacementAssigned($request, $replacements);
 			}
 			// HR recorded it for somebody else (§5.6): their line manager was never
 			// asked, so tell them. Not when the manager is the one who recorded it.
@@ -814,8 +784,23 @@ class RequestService {
 			'endDate' => $request->getEndDate(),
 			'workingDays' => $request->getWorkingDays(),
 			'reason' => (string)$request->getReason(),
-			'replacementUid' => (string)$request->getReplacementUid(),
+			'replacements' => $this->replacementSummary($this->replacements->forRequest((int)$request->getId())),
 		];
+	}
+
+	/**
+	 * Who covers, for the history: "Kim", or "Kim from 2027-03-01, then Lou from 2027-03-04"
+	 *
+	 * @param list<Replacement> $replacements
+	 */
+	private function replacementSummary(array $replacements): string {
+		if (count($replacements) < 2) {
+			return $replacements === [] ? '' : $this->displayName($replacements[0]->getReplacementUid());
+		}
+		return implode(', then ', array_map(
+			fn (Replacement $replacement): string => $this->displayName($replacement->getReplacementUid()) . ' from ' . $replacement->getFirstDay(),
+			$replacements,
+		));
 	}
 
 	/**
@@ -872,13 +857,13 @@ class RequestService {
 				default => 'Reason ' . $this->quote($wasReason) . ' → ' . $this->quote($nowReason),
 			};
 		}
-		$wasRep = (string)$before['replacementUid'];
-		$nowRep = (string)$after->getReplacementUid();
+		$wasRep = (string)$before['replacements'];
+		$nowRep = $this->replacementSummary($this->replacements->forRequest((int)$after->getId()));
 		if ($wasRep !== $nowRep) {
 			$parts[] = $nowRep === ''
-				? 'Replacement removed (' . $this->displayName($wasRep) . ')'
-				: ($wasRep === '' ? 'Replacement: ' . $this->displayName($nowRep)
-					: 'Replacement ' . $this->displayName($wasRep) . ' → ' . $this->displayName($nowRep));
+				? 'Replacement removed (' . $wasRep . ')'
+				: ($wasRep === '' ? 'Replacement: ' . $nowRep
+					: 'Replacement ' . $wasRep . ' → ' . $nowRep);
 		}
 		return $parts === [] ? null : implode('; ', $parts);
 	}
@@ -957,7 +942,7 @@ class RequestService {
 		$end = $this->normaliseDate((string)($data['endDate'] ?? $request->getEndDate()));
 		$this->validateRange($actorUid, $start, $end, $type, (string)($data['reason'] ?? $request->getReason() ?? ''));
 
-		$replacementUid = $this->resolveReplacement($request->getEmployeeUid(), $type, $data['replacementUid'] ?? $request->getReplacementUid());
+		$replacements = $this->replacements->plan($request->getEmployeeUid(), $type, $start, $end, ...ReplacementService::wanted($this->replacements->forRequest((int)$request->getId()), $data));
 		$workingDays = $this->normaliseWorkingDays($data['workingDays'] ?? $request->getWorkingDays(), $request->getWorkingDays());
 		$this->assertWorkingDaysFitRange($workingDays, $start, $end);
 
@@ -965,7 +950,7 @@ class RequestService {
 		$before = $this->snapshot($request);
 
 		$request = $this->withEmployeeLock($request->getEmployeeUid(), fn (): LeaveRequest => $this->atomic(function () use (
-			$request, $type, $start, $end, $replacementUid, $workingDays, $data,
+			$request, $type, $start, $end, $replacements, $workingDays, $data,
 		): LeaveRequest {
 			// The values validated above default to the ones loaded, so those have to be current too.
 			$request = $this->freshForTransition((int)$request->getId(), LeaveRequest::PENDING_STATUSES, $request->getUpdatedAt());
@@ -975,11 +960,11 @@ class RequestService {
 			$request->setStartDate($start);
 			$request->setEndDate($end);
 			$request->setWorkingDays($workingDays);
-			$request->setReplacementUid($replacementUid);
 			if (array_key_exists('reason', $data)) {
 				$request->setReason($data['reason']);
 			}
 			$request->setUpdatedAt($this->clock->now());
+			$this->replacements->save((int)$request->getId(), $replacements);
 			return $this->requestMapper->update($request);
 		}, $this->db));
 
@@ -1014,7 +999,7 @@ class RequestService {
 		// Like an edit in place, what the caller did not send stays as it was.
 		$reason = array_key_exists('reason', $data) ? $data['reason'] : $original->getReason();
 		$this->validateRange($actorUid, $start, $end, $type, (string)$reason);
-		$replacementUid = $this->resolveReplacement($actorUid, $type, $data['replacementUid'] ?? $original->getReplacementUid());
+		$replacements = $this->replacements->plan($actorUid, $type, $start, $end, ...ReplacementService::wanted($this->replacements->forRequest((int)$original->getId()), $data));
 		$workingDays = $this->normaliseWorkingDays($data['workingDays'] ?? $original->getWorkingDays(), $original->getWorkingDays());
 		$this->assertWorkingDaysFitRange($workingDays, $start, $end);
 
@@ -1022,7 +1007,7 @@ class RequestService {
 		$managerUid = $this->managerResolver->getManagerUid($actorUid);
 
 		$new = $this->withEmployeeLock($actorUid, fn (): LeaveRequest => $this->atomic(function () use (
-			$actorUid, $original, $type, $start, $end, $replacementUid, $workingDays, $managerUid, $now, $reason,
+			$actorUid, $original, $type, $start, $end, $replacements, $workingDays, $managerUid, $now, $reason,
 		): LeaveRequest {
 			$original = $this->freshForTransition((int)$original->getId(), [LeaveRequest::STATUS_APPROVED], $original->getUpdatedAt());
 			// Re-checked under the lock: two concurrent edits would otherwise both
@@ -1039,13 +1024,14 @@ class RequestService {
 			$new->setEndDate($end);
 			$new->setWorkingDays($workingDays);
 			$new->setReason($reason);
-			$new->setReplacementUid($replacementUid);
 			$new->setSupersedesId($original->getId());
 			$new->setStatus($managerUid === null ? LeaveRequest::STATUS_ESCALATED : LeaveRequest::STATUS_PENDING);
 			$new->setEscalated($managerUid === null);
 			$new->setCreatedAt($now);
 			$new->setUpdatedAt($now);
-			return $this->requestMapper->insert($new);
+			$new = $this->requestMapper->insert($new);
+			$this->replacements->save((int)$new->getId(), $replacements);
+			return $new;
 		}, $this->db));
 
 		if ($new->getStatus() === LeaveRequest::STATUS_ESCALATED) {
@@ -1091,8 +1077,12 @@ class RequestService {
 		if ($type->getRequiresNote() && trim((string)$request->getReason()) === '') {
 			throw new ValidationException($this->l->t('This leave type requires a note.'));
 		}
-		if (array_key_exists('replacementUid', $data)) {
-			$request->setReplacementUid($this->resolveReplacement($request->getEmployeeUid(), $type, $data['replacementUid'], required: false));
+		// Who covers follows the dates, also when only they changed
+		if (ReplacementService::inEdit($data) || isset($data['startDate']) || isset($data['endDate'])) {
+			$this->replacements->save((int)$request->getId(), $this->replacements->plan(
+				$request->getEmployeeUid(), $type, $request->getStartDate(), $request->getEndDate(),
+				...ReplacementService::wanted($this->replacements->forRequest((int)$request->getId()), $data), required: false,
+			));
 		}
 		// HR may correct the working-day count (§5.5); otherwise it is kept as entered.
 		if (array_key_exists('workingDays', $data) && $data['workingDays'] !== null) {
@@ -1211,7 +1201,7 @@ class RequestService {
 		}, $this->db));
 		$this->notifications->dismiss($request);
 		if ($wasApproved) {
-			$this->notifications->notifyReplacementCancelled($request);
+			$this->notifications->notifyReplacementCancelled($request, $this->replacements->forRequest((int)$request->getId()));
 		}
 		// The current line manager: manager_uid keeps who was asked at the time
 		$this->activity->publish(ActivityPublisher::SUBJECT_CANCELLED, $this->activityParams($request), [$request->getEmployeeUid(), (string)$this->managerResolver->getManagerUid($request->getEmployeeUid())], $request);
@@ -1288,16 +1278,20 @@ class RequestService {
 				// are on the hook. Staying silent when the person is unchanged is
 				// deliberate: they still cover, and "no longer covering" immediately
 				// followed by "you are covering" is noise, not information.
-				$previous = $retired->getReplacementUid();
-				if ($previous !== null && $previous !== '' && $previous !== $request->getReplacementUid()) {
-					$this->notifications->notifyReplacementCancelled($retired);
+				$covering = array_map(static fn (Replacement $r): string => $r->getReplacementUid(), $this->replacements->forRequest((int)$request->getId()));
+				$released = array_values(array_filter(
+					$this->replacements->forRequest((int)$retired->getId()),
+					static fn (Replacement $r): bool => !in_array($r->getReplacementUid(), $covering, true),
+				));
+				if ($released !== []) {
+					$this->notifications->notifyReplacementCancelled($retired, $released);
 				}
 			}
 			// Clear the now-stale "needs a decision" notifications other deciders
 			// (e.g. the rest of the HR group) still have, then notify the outcome.
 			$this->notifications->dismiss($request);
 			$this->notifications->notifyDecision($request, true);
-			$this->notifications->notifyReplacementAssigned($request);
+			$this->notifications->notifyReplacementAssigned($request, $this->replacements->forRequest((int)$request->getId()));
 			$this->activity->publish(ActivityPublisher::SUBJECT_APPROVED, $this->activityParams($request), [$request->getEmployeeUid(), $actorUid], $request);
 			$this->audit('request_approved', $request, ['actor' => $actorUid, 'hrDetail' => $comment]);
 			return $request;

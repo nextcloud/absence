@@ -14,7 +14,10 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\Replacement;
+use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\ReplacementService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Tests\Integration\Fixtures\NextYear;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -29,12 +32,13 @@ use PHPUnit\Framework\TestCase;
  * An edit that sends an empty replacement removes the stored one (§5.1),
  * against a real server, on each path an edit can take (§5.3, §5.5).
  */
-class ReplacementRemovalTest extends TestCase {
+class ReplacementTest extends TestCase {
 	use NextYear;
 
 	private const HR = 'itest-norep-hr';
 	private const EMPLOYEE = 'itest-norep-emp';
 	private const COLLEAGUE = 'itest-norep-colleague';
+	private const SECOND = 'itest-norep-second';
 	private const HR_GROUP = 'itest-norep-hr';
 	private const TYPE_KEY = 'itest_norep';
 
@@ -50,11 +54,12 @@ class ReplacementRemovalTest extends TestCase {
 		Server::get(IGroupManager::class)->createGroup(self::HR_GROUP)->addUser($users->createUser(self::HR, 'Itest-Password-norep-1'));
 		$users->createUser(self::EMPLOYEE, 'Itest-Password-norep-2');
 		$users->createUser(self::COLLEAGUE, 'Itest-Password-norep-3');
+		$users->createUser(self::SECOND, 'Itest-Password-norep-4');
 	}
 
 	public static function tearDownAfterClass(): void {
 		$users = Server::get(IUserManager::class);
-		foreach ([self::HR, self::EMPLOYEE, self::COLLEAGUE] as $uid) {
+		foreach ([self::HR, self::EMPLOYEE, self::COLLEAGUE, self::SECOND] as $uid) {
 			$users->get($uid)?->delete();
 		}
 		Server::get(IGroupManager::class)->get(self::HR_GROUP)?->delete();
@@ -81,7 +86,7 @@ class ReplacementRemovalTest extends TestCase {
 		$db = Server::get(IDBConnection::class);
 		$requests = $this->mapper->findFiltered(['employeeUid' => self::EMPLOYEE]);
 		$requestIds = array_map(static fn (LeaveRequest $request): int => $request->getId(), $requests);
-		foreach (['absence_comments', 'absence_request_events'] as $table) {
+		foreach (['absence_comments', 'absence_request_events', 'absence_replacements'] as $table) {
 			$qb = $db->getQueryBuilder();
 			$qb->delete($table)->where($qb->expr()->in('request_id', $qb->createNamedParameter($requestIds, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
 		}
@@ -108,7 +113,7 @@ class ReplacementRemovalTest extends TestCase {
 
 		$this->service->update(self::EMPLOYEE, $request->getId(), ['replacementUid' => '']);
 
-		self::assertNull($this->mapper->find($request->getId())->getReplacementUid());
+		self::assertSame([], $this->covering($request->getId()));
 	}
 
 	public function testTheEmployeeRemovesTheReplacementWhenEditingApprovedLeave(): void {
@@ -117,7 +122,7 @@ class ReplacementRemovalTest extends TestCase {
 		$edit = $this->service->update(self::EMPLOYEE, $request->getId(), ['endDate' => self::nextYear(23, 4), 'workingDays' => 4, 'replacementUid' => '']);
 
 		self::assertSame($request->getId(), $edit->getSupersedesId());
-		self::assertNull($this->mapper->find($edit->getId())->getReplacementUid());
+		self::assertSame([], $this->covering($edit->getId()));
 	}
 
 	public function testHrRemovesTheReplacement(): void {
@@ -125,7 +130,7 @@ class ReplacementRemovalTest extends TestCase {
 
 		$this->service->update(self::HR, $request->getId(), ['replacementUid' => '']);
 
-		self::assertNull($this->mapper->find($request->getId())->getReplacementUid());
+		self::assertSame([], $this->covering($request->getId()));
 	}
 
 	public function testAnEditThatDoesNotNameTheReplacementKeepsIt(): void {
@@ -133,7 +138,68 @@ class ReplacementRemovalTest extends TestCase {
 
 		$this->service->update(self::EMPLOYEE, $request->getId(), ['reason' => 'Moving house']);
 
-		self::assertSame(self::COLLEAGUE, $this->mapper->find($request->getId())->getReplacementUid());
+		self::assertSame([[self::COLLEAGUE, self::nextYear(23), self::nextYear(23, 5)]], $this->covering($request->getId()));
+	}
+
+	public function testTwoReplacementsHandOverOnTheDayGiven(): void {
+		$request = $this->service->create(self::EMPLOYEE, $this->leave([
+			'replacementUid' => self::COLLEAGUE, 'secondReplacementUid' => self::SECOND, 'handoverDate' => self::nextYear(23, 3),
+		]));
+
+		self::assertSame([
+			[self::COLLEAGUE, self::nextYear(23), self::nextYear(23, 2)],
+			[self::SECOND, self::nextYear(23, 3), self::nextYear(23, 5)],
+		], $this->covering($request->getId()));
+		$detail = $this->service->getDetail(self::EMPLOYEE, $request->getId());
+		self::assertSame(self::COLLEAGUE, $detail['replacementUid']);
+		self::assertSame([self::COLLEAGUE, self::SECOND], array_column($detail['replacements'], 'uid'));
+	}
+
+	public function testMovingTheEndMovesTheLastDayOfTheSecond(): void {
+		$request = $this->service->create(self::EMPLOYEE, $this->leave([
+			'replacementUid' => self::COLLEAGUE, 'secondReplacementUid' => self::SECOND, 'handoverDate' => self::nextYear(23, 3),
+		]));
+
+		$this->service->update(self::EMPLOYEE, $request->getId(), ['endDate' => self::nextYear(23, 4), 'workingDays' => 4]);
+
+		self::assertSame([
+			[self::COLLEAGUE, self::nextYear(23), self::nextYear(23, 2)],
+			[self::SECOND, self::nextYear(23, 3), self::nextYear(23, 4)],
+		], $this->covering($request->getId()));
+	}
+
+	public function testAHandoverOutsideTheLeaveIsRefused(): void {
+		$this->expectException(ValidationException::class);
+
+		$this->service->create(self::EMPLOYEE, $this->leave([
+			'replacementUid' => self::COLLEAGUE, 'secondReplacementUid' => self::SECOND, 'handoverDate' => self::nextYear(23, 6),
+		]));
+	}
+
+	public function testRemovingTheSecondLeavesTheFirstCoveringItAll(): void {
+		$request = $this->service->create(self::EMPLOYEE, $this->leave([
+			'replacementUid' => self::COLLEAGUE, 'secondReplacementUid' => self::SECOND, 'handoverDate' => self::nextYear(23, 3),
+		]));
+
+		$this->service->update(self::EMPLOYEE, $request->getId(), ['secondReplacementUid' => '']);
+
+		self::assertSame([[self::COLLEAGUE, self::nextYear(23), self::nextYear(23, 5)]], $this->covering($request->getId()));
+	}
+
+	/**
+	 * @param array<string,mixed> $extra
+	 * @return array{typeId:int,startDate:string,endDate:string,workingDays:float,replacementUid?:?string,secondReplacementUid?:?string,handoverDate?:?string}
+	 */
+	private function leave(array $extra): array {
+		return ['typeId' => (int)$this->type->getId(), 'startDate' => self::nextYear(23), 'endDate' => self::nextYear(23, 5), 'workingDays' => 5.0] + $extra;
+	}
+
+	/** @return list<array{string, string, string}> who covers the request, from which day to which */
+	private function covering(int $requestId): array {
+		return array_map(
+			static fn (Replacement $replacement): array => [$replacement->getReplacementUid(), $replacement->getFirstDay(), $replacement->getLastDay()],
+			Server::get(ReplacementService::class)->forRequest($requestId),
+		);
 	}
 
 	private function seed(string $status): LeaveRequest {
@@ -144,9 +210,10 @@ class ReplacementRemovalTest extends TestCase {
 		$request->setStartDate(self::nextYear(23));
 		$request->setEndDate(self::nextYear(23, 5));
 		$request->setWorkingDays(5.0);
-		$request->setReplacementUid(self::COLLEAGUE);
 		$request->setCreatedAt(new \DateTime(self::nextYear(1) . ' 09:00:00'));
 		$request->setUpdatedAt(new \DateTime(self::nextYear(1) . ' 09:00:00'));
-		return $this->mapper->insert($request);
+		$request = $this->mapper->insert($request);
+		Server::get(ReplacementService::class)->save($request->getId(), [Replacement::covering(self::COLLEAGUE, $request->getStartDate(), $request->getEndDate())]);
+		return $request;
 	}
 }
