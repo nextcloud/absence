@@ -69,22 +69,11 @@
 				<legend class="sick__label">
 					{{ t('absence', 'Doctor\'s note') }}
 				</legend>
-				<NcCheckboxRadioSwitch
+				<RadioTiles
 					v-model="noteChoice"
-					type="radio"
-					value="now"
 					name="sick-note"
-					required>
-					{{ t('absence', 'I already have my doctor\'s note') }}
-				</NcCheckboxRadioSwitch>
-				<NcCheckboxRadioSwitch
-					v-model="noteChoice"
-					type="radio"
-					value="later"
-					name="sick-note"
-					required>
-					{{ t('absence', 'I will provide it later') }}
-				</NcCheckboxRadioSwitch>
+					:options="noteOptions"
+					required />
 				<div v-if="noteChoice === 'now'" class="sick__note">
 					<NcButton v-if="!note" @click="fileInput?.click()">
 						<template #icon>
@@ -139,6 +128,7 @@
 </template>
 
 <script setup lang="ts">
+import type { Component } from 'vue'
 import type { UserRef } from '../types/index.ts'
 import type { NoteChoice } from '../utils/sickReport.ts'
 
@@ -153,8 +143,11 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import ClockOutline from 'vue-material-design-icons/ClockOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
+import FileCheckOutline from 'vue-material-design-icons/FileCheckOutline.vue'
 import Paperclip from 'vue-material-design-icons/Paperclip.vue'
+import RadioTiles from './RadioTiles.vue'
 import { useOwnWorkingDays } from '../composables/useOwnWorkingDays.ts'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
@@ -191,6 +184,10 @@ const message = ref('')
 const note = ref<File | null>(null)
 // Picked by the person, not preselected: the note is required, they say when it comes
 const noteChoice = ref<NoteChoice | null>(null)
+const noteOptions: { value: NoteChoice, label: string, icon: Component }[] = [
+	{ value: 'now', label: t('absence', 'I already have my doctor\'s note'), icon: FileCheckOutline },
+	{ value: 'later', label: t('absence', 'I will provide it later'), icon: ClockOutline },
+]
 const submitting = ref(false)
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
