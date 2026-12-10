@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import type { InjectionKey } from 'vue'
+import type { UserRef } from '../types/index.ts'
 
 // Provided by App.vue, which owns the request form.
 
@@ -10,4 +11,5 @@ import type { InjectionKey } from 'vue'
 export const openNewKey: InjectionKey<() => void> = Symbol('absence:openNew')
 
 /** Opens the form HR records an absence with */
-export const openRecordKey: InjectionKey<() => void> = Symbol('absence:openRecord')
+// With a person, the form opens with them picked: their profile records for them
+export const openRecordKey: InjectionKey<(employee?: UserRef) => void> = Symbol('absence:openRecord')

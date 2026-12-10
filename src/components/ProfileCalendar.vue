@@ -92,7 +92,7 @@ import type { ContractPeriod, LeaveRequest } from '../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { getCanonicalLocale, t } from '@nextcloud/l10n'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
@@ -141,6 +141,10 @@ const fullList = computed<RouteLocationRaw>(() => {
 })
 
 watch([shown, () => props.uid, () => props.regionCode], load, { immediate: true })
+
+// An absence recorded from the profile shows at once
+onMounted(() => window.addEventListener('absence:refresh', load))
+onBeforeUnmount(() => window.removeEventListener('absence:refresh', load))
 
 /**
  * Moves the shown month.

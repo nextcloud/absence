@@ -48,12 +48,20 @@
 					</p>
 				</div>
 			</div>
-			<NcButton v-if="profile && profile.canEditContract" @click="editing = true">
-				<template #icon>
-					<Pencil :size="20" />
-				</template>
-				{{ t('absence', 'Edit') }}
-			</NcButton>
+			<div v-if="profile && (sessionStore.session.isHr || profile.canEditContract)" class="profile__actions">
+				<NcButton v-if="sessionStore.session.isHr" @click="openRecordForm?.({ uid: profileUid, displayName: profile.displayName })">
+					<template #icon>
+						<CalendarPlus :size="20" />
+					</template>
+					{{ t('absence', 'Record absence') }}
+				</NcButton>
+				<NcButton v-if="profile.canEditContract" @click="editing = true">
+					<template #icon>
+						<Pencil :size="20" />
+					</template>
+					{{ t('absence', 'Edit') }}
+				</NcButton>
+			</div>
 			<!-- One's own only, with where to change it: on someone else's it is noise -->
 			<p v-if="profile && profile.self && profile.timezone" class="profile__sub">
 				{{ t('absence', 'Time zone: {zone}', { zone: profile.timezone }) }}
@@ -200,10 +208,11 @@ import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, Profi
 
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import CalendarPlus from 'vue-material-design-icons/CalendarPlus.vue'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import EmployeeEditDialog from '../components/EmployeeEditDialog.vue'
@@ -219,6 +228,7 @@ import { patternSince } from '../utils/contract.ts'
 import { formatDate, formatRange, toIso } from '../utils/dates.ts'
 import { displayNameOf } from '../utils/displayName.ts'
 import { isForbidden, serverMessage } from '../utils/errors.ts'
+import { openRecordKey } from '../utils/injectionKeys.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { namesOrNobody } from '../utils/people.ts'
 import { regionFlag } from '../utils/regions.ts'
@@ -230,6 +240,7 @@ const props = defineProps<{
 }>()
 
 const sessionStore = useSessionStore()
+const openRecordForm = inject(openRecordKey)
 
 /** Whose profile this is */
 const profileUid = computed(() => props.uid ?? sessionStore.session.uid ?? '')
@@ -273,14 +284,31 @@ watch(profileUid, () => {
 
 onMounted(() => {
 	load()
+	// A recorded absence changes the balance shown here
+	window.addEventListener('absence:refresh', reload)
+})
+
+onBeforeUnmount(() => {
+	window.removeEventListener('absence:refresh', reload)
 })
 
 /**
- * Load the profile and the vacation balance of the person
+ * Load again without emptying the page first
  */
-async function load(): Promise<void> {
+function reload(): void {
+	load(true)
+}
+
+/**
+ * Load the profile and the vacation balance of the person
+ *
+ * @param quiet keep what is shown until the new data is there
+ */
+async function load(quiet = false): Promise<void> {
 	const isLatest = startLoad()
-	profile.value = null
+	if (!quiet) {
+		profile.value = null
+	}
 	error.value = null
 	refusedName.value = null
 	try {
@@ -369,6 +397,12 @@ function onRegionSaved(code: string): void {
 		display: flex;
 		align-items: center;
 		gap: 14px;
+	}
+
+	&__actions {
+		display: flex;
+		gap: 8px;
+		margin-inline-start: auto;
 	}
 
 	&__sub {

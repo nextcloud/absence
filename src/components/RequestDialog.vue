@@ -276,9 +276,12 @@ const props = withDefaults(defineProps<{
 	request?: LeaveRequest | null
 	// HR "record absence for an employee" mode (e.g. sick leave).
 	hrMode?: boolean
+	/** In hrMode, who the absence is recorded for, picked already */
+	employee?: UserRef | null
 }>(), {
 	request: null,
 	hrMode: false,
+	employee: null,
 })
 const emit = defineEmits<{
 	close: []
@@ -313,7 +316,7 @@ let holidaySource: { code: string, years: Set<number>, days: HolidayRecord[] } |
 const subjectPeriods = ref<ContractPeriod[] | null>(null)
 const reason = ref('')
 const submitting = ref(false)
-const selectedEmployee = ref<UserRef | null>(null)
+const selectedEmployee = ref<UserRef | null>(props.employee)
 const employeeOptions = ref<UserRef[]>([])
 const employeeLoading = ref(false)
 
