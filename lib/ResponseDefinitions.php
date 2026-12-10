@@ -221,6 +221,17 @@ namespace OCA\Absence;
  *     shortNotice: ?AbsenceShortNotice,
  * }
  *
+ * @psalm-type AbsenceSickToday = array{
+ *     requestId: int,
+ *     employeeUid: string,
+ *     employeeName: string,
+ *     typeId: int,
+ *     startDate: string,
+ *     endDate: string,
+ *     openEnded: bool,
+ *     hasNote: ?bool,
+ * }
+ *
  * @psalm-type AbsenceUserRef = array{uid: string, displayName: string}
  *
  * @psalm-type AbsenceGroup = array{id: string, displayName: string}

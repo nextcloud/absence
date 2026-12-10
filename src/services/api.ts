@@ -75,6 +75,7 @@ import type {
 	SettingsUpdateData,
 	SickLeaveParams,
 	SickLeaveReport,
+	SickToday,
 	Trends,
 	TrendsParams,
 	UserRef,
@@ -169,6 +170,7 @@ export default {
 	sickBack: (id: number, firstDayBack: string) => ocsPost<LeaveRequest>(`/requests/${id}/back`, { firstDayBack }),
 	sickExtend: (id: number, until: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/extend`, until ? { until } : {}),
 	sickConfirm: (id: number) => ocsPost<LeaveRequest>(`/requests/${id}/confirm`),
+	sickToday: () => ocsGet<SickToday[]>('/sick/today'),
 
 	// Attachments (doctor's notes etc.): HR and the employee only
 	uploadAttachment: (id: number, file: File) => {

@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Tests\Unit\Service;
 
+use OCA\Absence\Db\Attachment;
+use OCA\Absence\Db\AttachmentMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
@@ -25,6 +27,7 @@ use OCA\Absence\Service\SickLeaveService;
 use OCA\Absence\Service\WorkingDayCounter;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCP\Config\IUserConfig;
+use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -42,6 +45,7 @@ class SickLeaveServiceTest extends TestCase {
 	private ConfigService&MockObject $config;
 	private ClockService&MockObject $clock;
 	private IUserConfig&MockObject $userConfig;
+	private AttachmentMapper&MockObject $attachments;
 	private SickLeaveService $service;
 	private LeaveType $sick;
 
@@ -78,8 +82,13 @@ class SickLeaveServiceTest extends TestCase {
 		$this->clock->method('now')->willReturn(new \DateTime(self::TODAY . ' 08:00'));
 		$this->config = $this->createMock(ConfigService::class);
 		$this->userConfig = $this->createMock(IUserConfig::class);
+		$this->attachments = $this->createMock(AttachmentMapper::class);
+		$users = $this->createMock(IUserManager::class);
+		$users->method('getDisplayName')->willReturnCallback(static fn (string $uid): string => ucfirst($uid));
+		$managers->method('getDirectReports')->willReturnCallback(static fn (string $uid): array => $uid === 'boss' ? ['emp'] : []);
 		$this->service = new SickLeaveService($this->requests, $this->types, $this->requestService, $permission, $managers,
-			$counter, $this->notifications, $this->clock, $this->config, $this->l10nMock(), $this->createMock(LoggerInterface::class), $this->userConfig);
+			$counter, $this->notifications, $this->clock, $this->config, $this->l10nMock(), $this->createMock(LoggerInterface::class), $this->userConfig,
+			$this->attachments, $users);
 	}
 
 	private function sickLeave(string $start = '2026-12-07', string $end = self::TODAY, bool $open = true, string $status = LeaveRequest::STATUS_APPROVED): LeaveRequest {
@@ -255,6 +264,54 @@ class SickLeaveServiceTest extends TestCase {
 		$this->notifications->expects(self::never())->method('notifyLongSickLeave');
 
 		$this->service->followUps();
+	}
+
+	/** The sick leave of `emp` and of `other`, in force today; `emp`'s has a doctor's note */
+	private function sickToday(): void {
+		$mine = $this->sickLeave();
+		$other = clone $mine;
+		$other->setId(10);
+		$other->setEmployeeUid('other');
+		$vacation = clone $mine;
+		$vacation->setId(11);
+		$vacation->setTypeId(1);
+		$this->requests->method('findInForceBetween')->with(self::TODAY, self::TODAY)->willReturn([$mine, $other, $vacation]);
+		$note = new Attachment();
+		$note->setRequestId(9);
+		$this->attachments->method('findForRequests')->willReturn([$note]);
+	}
+
+	public function testHrSeesEverybodyOffSickTodayAndWhoseNoteIsIn(): void {
+		$this->sickToday();
+
+		$today = $this->service->offSickToday('hr');
+
+		self::assertSame(['emp' => true, 'other' => false], array_column($today, 'hasNote', 'employeeUid'));
+		self::assertSame('Emp', $today[0]['employeeName']);
+	}
+
+	public function testAManagerSeesTheirReportsOnly(): void {
+		$this->sickToday();
+
+		$today = $this->service->offSickToday('boss');
+
+		self::assertSame(['emp'], array_column($today, 'employeeUid'));
+		self::assertNull($today[0]['hasNote'], 'documents stay with the person and HR');
+	}
+
+	public function testAnyoneElseSeesNobody(): void {
+		$this->requests->expects(self::never())->method('findInForceBetween');
+
+		self::assertSame([], $this->service->offSickToday('colleague'));
+	}
+
+	public function testAManagerDoesNotSeeAConfidentialCategory(): void {
+		$this->sick->setKey('child_sick');
+		$this->sick->setHrOnly(true);
+		$this->sickToday();
+
+		self::assertSame([], $this->service->offSickToday('boss'));
+		self::assertCount(2, $this->service->offSickToday('hr'));
 	}
 
 	/** @return array<string, array{string, bool}> */

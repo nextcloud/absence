@@ -67,6 +67,7 @@
 		</NcEmptyContent>
 
 		<div v-else class="report">
+			<SickTodayList />
 			<div class="tiles">
 				<StatTile
 					:value="fmt(totals.days)"
@@ -203,6 +204,7 @@ import Magnify from 'vue-material-design-icons/Magnify.vue'
 import Thermometer from 'vue-material-design-icons/Thermometer.vue'
 import EmployeeName from '../../components/EmployeeName.vue'
 import MeterBar from '../../components/MeterBar.vue'
+import SickTodayList from '../../components/SickTodayList.vue'
 import SkeletonList from '../../components/SkeletonList.vue'
 import StatTile from '../../components/StatTile.vue'
 import api from '../../services/api.ts'
