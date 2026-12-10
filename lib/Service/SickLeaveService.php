@@ -172,6 +172,7 @@ class SickLeaveService {
 		if ($until === null) {
 			$this->notifications->notifySickLeaveOpen($request);
 		}
+		$this->notifications->notifySickChanged($request, NotificationService::SUBJECT_SICK_DATES_CHANGED, $this->toTell($request, $actorUid, withHr: true));
 		return $request;
 	}
 

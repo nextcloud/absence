@@ -231,4 +231,20 @@ class PermissionService {
 		}
 		return $uids;
 	}
+
+	/**
+	 * Who hears that someone's sick leave changed (§5.6): their line manager
+	 * today and HR, never the person or whoever made the change. On a
+	 * confidential category (§5.7) HR alone.
+	 *
+	 * @return list<string>
+	 */
+	public function sickLeaveWatchers(LeaveRequest $request, ?string $actorUid): array {
+		$employee = $request->getEmployeeUid();
+		$manager = $this->isHrOnlyRequest($request) ? null : $this->managerResolver->getManagerUid($employee);
+		return array_values(array_unique(array_filter(
+			[$manager, ...$this->getHrUids()],
+			static fn (?string $uid): bool => $uid !== null && $uid !== $employee && $uid !== $actorUid,
+		)));
+	}
 }

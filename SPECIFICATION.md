@@ -739,6 +739,14 @@ employees — sick leave is the canonical example (`employee_requestable = false
   The manager never opens the note, but sees whether it was provided to HR: on
   the request ("Doctor's note: Provided to HR" or "Not yet provided to HR") and
   in the list of who is off sick today.
+- **The manager and HR hear of every change to sick leave** once it is
+  reported: when it is extended or HR moves its days or changes its type
+  ("Sick leave of … changed"), when it is cancelled, and when the doctor's
+  note comes ("… provided their doctor's note", never the file). The person
+  being back has its own notice. Each goes to the person's line manager today
+  and to HR, never to the person or to whoever made the change; on a
+  confidential category to HR alone. The open-ended end moving to today each
+  day tells nobody.
 - **Sick leave takes its days from vacation it falls on.** Whoever records sick
   leave (or one of its categories) over leave that counts against a balance,
   that leave is shortened, split around the sick days (the rest booked as a new

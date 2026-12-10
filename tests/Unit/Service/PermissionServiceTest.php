@@ -313,4 +313,36 @@ class PermissionServiceTest extends TestCase {
 		self::assertSame([$annual], $this->service->filterVisibleBalanceRows('emp', [$confidential, $annual]));
 		self::assertSame([$confidential, $annual], $this->service->filterVisibleBalanceRows('hr-user', [$confidential, $annual]));
 	}
+
+	// ----------------------------------------------------- sickLeaveWatchers ----
+
+	/** @param list<string> $uids */
+	private function hrMembersAre(array $uids): void {
+		$this->hrGroupIs($uids);
+		$group = $this->createMock(IGroup::class);
+		$group->method('getUsers')->willReturn(array_map(function (string $uid): IUser {
+			$user = $this->createMock(IUser::class);
+			$user->method('getUID')->willReturn($uid);
+			return $user;
+		}, $uids));
+		$this->groupManager->method('get')->with('hr')->willReturn($group);
+	}
+
+	public function testSickLeaveChangesGoToTheCurrentManagerAndHrButNotToWhoMadeThem(): void {
+		$this->hrMembersAre(['hr1', 'hr2', 'alice']);
+		$this->managerResolver->method('getManagerUid')->with('alice')->willReturn('boss');
+		$this->leaveTypeMapper->method('hrOnlyTypeIds')->willReturn([]);
+
+		// Not the manager it was reported under, nor the person, even in HR
+		self::assertSame(['boss', 'hr2'], $this->service->sickLeaveWatchers($this->request('alice', 'former'), 'hr1'));
+		self::assertSame(['hr1', 'hr2'], $this->service->sickLeaveWatchers($this->request('alice'), 'boss'));
+	}
+
+	public function testConfidentialSickLeaveChangesGoToHrAlone(): void {
+		$this->hrMembersAre(['hr1']);
+		$this->managerResolver->method('getManagerUid')->willReturn('boss');
+		$this->leaveTypeMapper->method('hrOnlyTypeIds')->willReturn([1]);
+
+		self::assertSame(['hr1'], $this->service->sickLeaveWatchers($this->request('alice'), null));
+	}
 }

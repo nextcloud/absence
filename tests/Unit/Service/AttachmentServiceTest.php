@@ -12,6 +12,8 @@ use OCA\Absence\Db\Attachment;
 use OCA\Absence\Db\AttachmentMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
+use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
@@ -52,6 +54,7 @@ class AttachmentServiceTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private IEventDispatcher&MockObject $dispatcher;
 	private NotificationService&MockObject $notifications;
+	private LeaveTypeMapper&MockObject $leaveTypes;
 	private AttachmentService $service;
 	/** @var array<string, string> the stored files by name, once {@see storeInMemory()} is called */
 	private array $files = [];
@@ -90,6 +93,7 @@ class AttachmentServiceTest extends TestCase {
 			$this->dispatcher,
 			$crypto,
 			$this->notifications = $this->createMock(NotificationService::class),
+			$this->leaveTypes = $this->createMock(LeaveTypeMapper::class),
 		);
 	}
 
@@ -174,6 +178,27 @@ class AttachmentServiceTest extends TestCase {
 		$this->notifications->expects(self::once())->method('dismissSickNoteMissing')->with(5);
 
 		$this->service->upload('hr', 5, $this->upload());
+	}
+
+	/** @return array<string, array{string, bool}> */
+	public static function uploadedOn(): array {
+		return ['sick leave' => [LeaveType::SICK_KEY, true], 'vacation' => ['annual', false]];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('uploadedOn')]
+	public function testTheManagerAndHrHearTheDoctorsNoteCame(string $typeKey, bool $told): void {
+		$this->request();
+		$type = new LeaveType();
+		$type->setKey($typeKey);
+		$this->leaveTypes->method('find')->willReturn($type);
+		$this->permission->method('isHr')->willReturn(false);
+		$this->permission->method('sickLeaveWatchers')->with(self::anything(), 'emp')->willReturn(['boss', 'hr']);
+		$this->attachmentMapper->method('insert')->willReturnArgument(0);
+
+		$this->notifications->expects($told ? self::once() : self::never())->method('notifySickChanged')
+			->with(self::anything(), NotificationService::SUBJECT_SICK_NOTE_PROVIDED, ['boss', 'hr']);
+
+		$this->service->upload('emp', 5, $this->upload());
 	}
 
 	public function testAFileStoredBeforeEncryptionStillDownloads(): void {
