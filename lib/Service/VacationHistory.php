@@ -52,9 +52,10 @@ class VacationHistory {
 
 		$years = [];
 		foreach ($this->balances->getBalance($uid)['balances'] as $row) {
-			// Only the years HR has vacation days stored for: a year with leave but no
-			// days would show a fallback figure nobody entered
-			if ($row['typeKey'] !== LeaveType::ANNUAL_KEY || $row['entitlementId'] === null) {
+			// Only the years HR has vacation days for: a year with leave but none stored
+			// would show a fallback figure nobody entered, and 0 days is how HR leaves
+			// out a year without clean figures
+			if ($row['typeKey'] !== LeaveType::ANNUAL_KEY || $row['entitlementId'] === null || $row['baseDays'] === 0.0) {
 				continue;
 			}
 			$expired = 0.0;
