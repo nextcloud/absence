@@ -33,6 +33,7 @@ use OCA\Absence\Service\NoticeService;
 use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
+use OCA\Absence\Service\ReplacementService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Service\SessionService;
 use OCA\Absence\Tests\Integration\Fixtures\NextYear;
@@ -271,7 +272,8 @@ class ManagerChangeTest extends TestCase {
 			Server::get(NotificationService::class), Server::get(ActivityPublisher::class),
 			$this->directory(), Server::get(AttachmentService::class), Server::get(IUserManager::class),
 			Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(IDBConnection::class),
-			Server::get(ILockingProvider::class), Server::get(AbsenceProvider::class), Server::get(IEventDispatcher::class));
+			Server::get(ILockingProvider::class), Server::get(AbsenceProvider::class), Server::get(IEventDispatcher::class),
+			Server::get(ReplacementService::class));
 	}
 
 	/**

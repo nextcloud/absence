@@ -10,6 +10,7 @@ namespace OCA\Absence\Tests\Unit\Service;
 
 use OCA\Absence\Db\CommentMailMapper;
 use OCA\Absence\Db\LeaveRequest;
+use OCA\Absence\Db\Replacement;
 use OCA\Absence\Db\RequestComment;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\NoticeService;
@@ -550,10 +551,9 @@ class NotificationServiceTest extends TestCase {
 		// medical. The replacement gets the dates and nothing else.
 		$this->withUsers('emp', 'stand-in');
 		$request = $this->request();
-		$request->setReplacementUid('stand-in');
 		$request->setReason('Surgery.');
 
-		$this->service->notifyReplacementAssigned($request);
+		$this->service->notifyReplacementAssigned($request, [Replacement::covering('stand-in', $request->getStartDate(), $request->getEndDate())]);
 
 		self::assertSame('', $this->pushed[0]['note']);
 		self::assertSame([], $this->emailNotes);

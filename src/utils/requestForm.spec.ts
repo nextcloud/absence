@@ -56,6 +56,8 @@ describe('availablePercent', () => {
 })
 
 describe('canSubmitRequest', () => {
+	const kim = { uid: 'kim', displayName: 'Kim' }
+	const eve = { uid: 'eve', displayName: 'Eve' }
 	const complete = {
 		type: { requiresNote: false },
 		startIso: '2026-03-02',
@@ -64,7 +66,7 @@ describe('canSubmitRequest', () => {
 		hrMode: false,
 		employee: null,
 		replacementRequired: false,
-		replacement: null,
+		replacements: [{ person: null, firstDay: null }],
 		reason: '',
 	}
 
@@ -80,14 +82,16 @@ describe('canSubmitRequest', () => {
 		['for HR without the employee', { hrMode: true }],
 		['without a required replacement', { replacementRequired: true }],
 		['with only spaces for a required note', { type: { requiresNote: true }, reason: '  ' }],
+		['with a next replacement that takes over after the last day', { replacements: [{ person: kim, firstDay: null }, { person: eve, firstDay: '2026-03-07' }] }],
 	])('holds it back %s', (_case, change) => {
 		expect(canSubmitRequest({ ...complete, ...change })).toBe(false)
 	})
 
 	it('sends what HR, a replacement or a note completes', () => {
 		expect(canSubmitRequest({ ...complete, hrMode: true, employee: { uid: 'kim' } })).toBe(true)
-		expect(canSubmitRequest({ ...complete, replacementRequired: true, replacement: { uid: 'sam' } })).toBe(true)
+		expect(canSubmitRequest({ ...complete, replacementRequired: true, replacements: [{ person: kim, firstDay: null }] })).toBe(true)
 		expect(canSubmitRequest({ ...complete, type: { requiresNote: true }, reason: 'Moving house' })).toBe(true)
+		expect(canSubmitRequest({ ...complete, replacements: [{ person: kim, firstDay: null }, { person: eve, firstDay: '2026-03-06' }] })).toBe(true)
 	})
 })
 

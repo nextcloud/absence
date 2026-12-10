@@ -18,6 +18,7 @@ use OCA\Absence\Db\EntitlementEventMapper;
 use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Db\RequestCommentMapper;
 use OCA\Absence\Db\RequestEventMapper;
 use OCP\AppFramework\Db\Entity;
@@ -69,6 +70,7 @@ class RetentionService {
 		private IDBConnection $db,
 		private IEventDispatcher $dispatcher,
 		private LoggerInterface $logger,
+		private ReplacementMapper $replacementMapper,
 	) {
 	}
 
@@ -189,6 +191,7 @@ class RetentionService {
 			$this->commentMapper->deleteForRequests($ids);
 			$this->eventMapper->deleteForRequests($ids);
 			$this->commentMailMapper->deleteForRequests($ids);
+			$this->replacementMapper->deleteForRequests($ids);
 			$this->requestMapper->deleteByIds($ids);
 		}, $this->db);
 		return $counts;

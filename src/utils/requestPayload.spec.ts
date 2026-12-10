@@ -40,7 +40,7 @@ function form(values: Partial<RequestFormValues>): RequestFormValues {
 		workingDays: 5,
 		reason: 'Moving house',
 		asksReplacement: true,
-		replacementUid: 'bob',
+		replacements: [{ uid: 'bob', firstDay: null }],
 		...values,
 	}
 }
@@ -77,11 +77,18 @@ describe('requestChanges', () => {
 	})
 
 	it('clears a replacement that was removed', () => {
-		expect(requestChanges(form({ replacementUid: null }), stored).replacementUid).toBe('')
+		expect(requestChanges(form({ replacements: [] }), stored).replacementUid).toBe('')
 	})
 
 	it('clears the replacement when the type asks for none', () => {
 		expect(requestChanges(form({ typeId: annual.id, asksReplacement: false }), stored).replacementUid).toBe('')
+	})
+
+	it('sends several replacements as a list, the first without a day', () => {
+		const handOver = [{ uid: 'bob', firstDay: null }, { uid: 'eve', firstDay: '2027-06-09' }]
+		expect(requestChanges(form({ replacements: handOver }), stored)).toMatchObject({ replacements: [{ uid: 'bob' }, { uid: 'eve', firstDay: '2027-06-09' }] })
+		expect(requestChanges(form({ replacements: handOver }), stored)).not.toHaveProperty('replacementUid')
+		expect(requestChanges(form({ replacements: handOver, asksReplacement: false }), stored).replacementUid).toBe('')
 	})
 
 	it('sends the disability flag only when the form shows it', () => {
@@ -100,8 +107,13 @@ describe('requestCreation', () => {
 			reason: 'Moving house',
 			replacementUid: 'bob',
 		})
-		expect(requestCreation(form({ replacementUid: null }), null)).not.toHaveProperty('replacementUid')
+		expect(requestCreation(form({ replacements: [] }), null)).not.toHaveProperty('replacementUid')
 		expect(requestCreation(form({ asksReplacement: false }), null)).not.toHaveProperty('replacementUid')
+	})
+
+	it('sends several replacements as a list', () => {
+		expect(requestCreation(form({ replacements: [{ uid: 'bob', firstDay: null }, { uid: 'eve', firstDay: '2027-06-09' }] }), null))
+			.toMatchObject({ replacements: [{ uid: 'bob' }, { uid: 'eve', firstDay: '2027-06-09' }] })
 	})
 
 	it('names the employee HR records the absence for', () => {

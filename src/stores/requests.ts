@@ -5,7 +5,6 @@
 import type {
 	BalanceRow,
 	LeaveRequest,
-	LeaveRequestRecord,
 	RequestCreateData,
 	RequestListParams,
 	RequestUpdateData,
@@ -56,7 +55,7 @@ export const useRequestsStore = defineStore('requests', () => {
 	/**
 	 * @param data the request to send
 	 */
-	async function createRequest(data: RequestCreateData): Promise<LeaveRequestRecord> {
+	async function createRequest(data: RequestCreateData): Promise<LeaveRequest> {
 		const created = await api.createRequest(data)
 		showSuccess(t('absence', 'On its way ✈️'))
 		await sessionStore.refreshSession()

@@ -287,6 +287,28 @@ function rows(IDBConnection $db, string $table, array $columns, string $order = 
 	return $rows;
 }
 
+/**
+ * Who covers each request, by request id: a column of the request up to
+ * 1.0.0-beta.12, a table of their own since.
+ *
+ * @return array<int, list<string>>
+ */
+function replacements(IDBConnection $db): array {
+	$byRequest = [];
+	if ($db->tableExists('absence_replacements')) {
+		foreach (rows($db, 'absence_replacements', ['request_id', 'replacement_uid'], 'first_day') as $r) {
+			$byRequest[(int)$r['request_id']][] = (string)$r['replacement_uid'];
+		}
+		return $byRequest;
+	}
+	foreach (rows($db, 'absence_requests', ['id', 'replacement_uid']) as $r) {
+		if ((string)$r['replacement_uid'] !== '') {
+			$byRequest[(int)$r['id']] = [(string)$r['replacement_uid']];
+		}
+	}
+	return $byRequest;
+}
+
 function flag(mixed $value): bool {
 	return in_array($value, [true, 1, '1', 't', 'true'], true);
 }
@@ -378,11 +400,12 @@ function balances(array $requests, array $entitlements): array {
  */
 function snapshot(IDBConnection $db): array {
 	$types = array_flip(typeIds($db));
+	$replacements = replacements($db);
 	$requests = array_map(static fn (array $r): array => [
 		'id' => (int)$r['id'], 'employee' => $r['employee_uid'], 'manager' => $r['manager_uid'], 'type' => $types[(int)$r['type_id']] ?? null,
 		'from' => day($r['start_date']), 'to' => day($r['end_date']), 'days' => number($r['working_days']), 'status' => $r['status'],
-		'reason' => $r['reason'], 'replacement' => $r['replacement_uid'], 'decidedBy' => $r['decided_by'], 'disability' => flag($r['disability']),
-	], rows($db, 'absence_requests', ['id', 'employee_uid', 'manager_uid', 'type_id', 'start_date', 'end_date', 'working_days', 'status', 'reason', 'replacement_uid', 'decided_by', 'disability']));
+		'reason' => $r['reason'], 'replacements' => $replacements[(int)$r['id']] ?? [], 'decidedBy' => $r['decided_by'], 'disability' => flag($r['disability']),
+	], rows($db, 'absence_requests', ['id', 'employee_uid', 'manager_uid', 'type_id', 'start_date', 'end_date', 'working_days', 'status', 'reason', 'decided_by', 'disability']));
 
 	$entitlements = array_map(static fn (array $r): array => [
 		'id' => (int)$r['id'], 'employee' => $r['employee_uid'], 'year' => (int)$r['year'], 'type' => $types[(int)$r['type_id']] ?? null,
@@ -522,6 +545,7 @@ function verify(IDBConnection $db, array $before): int {
 	}
 	$requests = $db->createSchema()->getTable(Server::get(IConfig::class)->getSystemValueString('dbtableprefix', 'oc_') . 'absence_requests');
 	$check(!$requests->hasColumn('calendar_event_uri'), 'absence_requests.calendar_event_uri: gone');
+	$check(!$requests->hasColumn('replacement_uid'), 'absence_requests.replacement_uid: gone, its values are in absence_replacements');
 
 	// A contract HR entered stays; somebody without one gets their own weekdays as contract
 	$contracts = contracts($db, 'absence_periods');

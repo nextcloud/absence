@@ -29,7 +29,8 @@ class UserPurgeService {
 
 	/** The columns that name somebody, per table, for {@see findOrphanUids()}. */
 	private const UID_COLUMNS = [
-		'absence_requests' => ['employee_uid', 'manager_uid', 'replacement_uid', 'decided_by'],
+		'absence_requests' => ['employee_uid', 'manager_uid', 'decided_by'],
+		'absence_replacements' => ['replacement_uid'],
 		'absence_comments' => ['author_uid'],
 		'absence_comment_mails' => ['recipient_uid'],
 		'absence_request_events' => ['actor_uid'],
@@ -147,6 +148,7 @@ class UserPurgeService {
 			$this->deleteWhereIn('absence_comments', 'request_id', $requestIds, IQueryBuilder::PARAM_INT_ARRAY);
 			$this->deleteWhereIn('absence_comment_mails', 'request_id', $requestIds, IQueryBuilder::PARAM_INT_ARRAY);
 			$this->deleteWhereIn('absence_request_events', 'request_id', $requestIds, IQueryBuilder::PARAM_INT_ARRAY);
+			$this->deleteWhereIn('absence_replacements', 'request_id', $requestIds, IQueryBuilder::PARAM_INT_ARRAY);
 		}
 		$this->deleteWhereEquals('absence_comments', 'author_uid', $uid);
 		// The copy of those comments that HR reads in the history (§3.7)
@@ -172,13 +174,12 @@ class UserPurgeService {
 
 		// Detach the user as a manager or replacement from any remaining requests.
 		$awaitingDecision = $this->requestMapper->findPendingAssignedTo($uid);
-		foreach (['manager_uid', 'replacement_uid'] as $column) {
-			$qb = $this->db->getQueryBuilder();
-			$qb->update('absence_requests')
-				->set($column, $qb->createNamedParameter(null))
-				->where($qb->expr()->eq($column, $qb->createNamedParameter($uid)));
-			$qb->executeStatement();
-		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->update('absence_requests')
+			->set('manager_uid', $qb->createNamedParameter(null))
+			->where($qb->expr()->eq('manager_uid', $qb->createNamedParameter($uid)));
+		$qb->executeStatement();
+		$this->deleteWhereEquals('absence_replacements', 'replacement_uid', $uid);
 
 		// The rows above removed everything *about* the user. What remains is where
 		// the user acted on *someone else's* record: approved/rejected/commented on

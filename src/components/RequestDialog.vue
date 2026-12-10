@@ -170,32 +170,17 @@
 				</template>
 			</NcNoteCard>
 
-			<div v-if="needsReplacement" class="dialog__field">
-				<label class="dialog__label">
-					{{ t('absence', 'Replacement') }}
-					<span v-if="replacementRequired" class="dialog__req">*</span>
-					<span v-else class="dialog__optional">{{ t('absence', '(optional)') }}</span>
-				</label>
-				<!-- eslint-disable @nextcloud/no-deprecated-library-props -- NcSelectUsers migration deferred: needs live-instance testing -->
-				<NcSelect
-					v-model="selectedReplacement"
-					:options="replacementOptions"
-					:loading="replacementLoading"
-					:userSelect="true"
-					label="displayName"
-					:filterable="false"
-					:placeholder="replacementPlaceholder"
-					:required="replacementRequired"
-					:aria-label-combobox="t('absence', 'Replacement')"
-					@search="onReplacementSearch" />
-				<!-- eslint-enable @nextcloud/no-deprecated-library-props -->
-				<p class="dialog__hint">
-					{{ replacementHint }}
-				</p>
-				<NcNoteCard v-if="replacementAway && selectedReplacement" type="warning">
-					{{ t('absence', '{name} is off on some of these days.', { name: selectedReplacement.displayName }, undefined, { escape: false, sanitize: false }) }}
-				</NcNoteCard>
-			</div>
+			<ReplacementList
+				v-if="needsReplacement"
+				v-model="replacementDrafts"
+				class="dialog__field"
+				:subjectUid="subjectUid"
+				:subjectName="subjectName"
+				:isOwnLeave="isOwnLeave"
+				:required="replacementRequired"
+				:past="past"
+				:startIso="startIso"
+				:endIso="endIso" />
 
 			<div class="dialog__field">
 				<label class="dialog__label">
@@ -236,6 +221,7 @@ import type {
 	LeaveType,
 	UserRef,
 } from '../types/index.ts'
+import type { ReplacementDraft } from '../utils/replacements.ts'
 import type { RequestFormValues } from '../utils/requestPayload.ts'
 
 import { showError } from '@nextcloud/dialogs'
@@ -252,7 +238,8 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Send from 'vue-material-design-icons/Send.vue'
-import { useReplacementPicker } from '../composables/useReplacementPicker.ts'
+import ReplacementList from './ReplacementList.vue'
+import { pastReplacements } from '../composables/useReplacementPicker.ts'
 import { useTeamCoverage } from '../composables/useTeamCoverage.ts'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
@@ -417,34 +404,15 @@ const subjectName = computed(() => {
  * and are asked to sort it out before going (§5.1). HR recording an absence for
  * somebody else is stating a fact, often after it happened, and cannot nominate
  * cover on their behalf — so the field is offered there but never required.
- * Mirrors the same rule in RequestService::resolveReplacement().
+ * Mirrors the same rule in ReplacementService::plan().
  */
 const replacementRequired = computed(() => needsReplacement.value && isOwnLeave.value)
 
-const replacementPlaceholder = computed(() => {
-	return isOwnLeave.value
-		? t('absence', 'Who covers for you?')
-		: t('absence', 'Who is the replacement?')
-})
+/** Who covers, in the order they do (§5.1): one empty row until somebody is picked */
+const replacementDrafts = ref<ReplacementDraft[]>([{ person: null, firstDay: null }])
 
-const replacementHint = computed(() => {
-	if (isOwnLeave.value) {
-		return t('absence', 'A colleague who covers your duties while you are away. They are notified once your leave is approved.')
-	}
-	return subjectName.value
-		? t('absence', 'Optional. A colleague who covers for {name} while they are away, and is notified once this is recorded.', { name: subjectName.value }, undefined, { escape: false, sanitize: false })
-		: t('absence', 'Optional. A colleague who covers these duties while this employee is away, and is notified once this is recorded.')
-})
-
-const {
-	selected: selectedReplacement,
-	options: replacementOptions,
-	loading: replacementLoading,
-	away: replacementAway,
-	onSearch: onReplacementSearch,
-	loadTeammates,
-	pastReplacements,
-} = useReplacementPicker({ subjectUid, isOwnLeave, needsReplacement, startIso, endIso })
+/** The colleagues chosen before, offered first on one's own leave */
+const past = computed(() => pastReplacements(requestsStore.requests, sessionStore.session.uid ?? ''))
 
 // Bridge the native date pickers (Date objects) to our ISO string state.
 const startDate = computed<Date | null>({
@@ -605,7 +573,7 @@ const canSubmit = computed(() => canSubmitRequest({
 	hrMode: props.hrMode,
 	employee: selectedEmployee.value,
 	replacementRequired: replacementRequired.value,
-	replacement: selectedReplacement.value,
+	replacements: replacementDrafts.value,
 	reason: reason.value,
 }))
 
@@ -631,15 +599,11 @@ watch(endIso, () => {
 	loadHolidays()
 })
 
-watch(subjectUid, () => {
-	loadSubject()
-	loadTeammates()
-})
+watch(subjectUid, loadSubject)
 
 onMounted(async () => {
 	await initFromProps()
 	loadSubject()
-	loadTeammates()
 	if (!props.hrMode && !requestsStore.balance.balances.length) {
 		// No year on purpose: the server then answers every year, which balanceRow needs for leave booked in another year
 		await requestsStore.loadMyBalance()
@@ -767,8 +731,11 @@ async function initFromProps() {
 		endIso.value = request.endDate
 		workingDays.value = String(request.workingDays)
 		reason.value = request.reason || ''
-		if (request.replacementUid) {
-			selectedReplacement.value = { uid: request.replacementUid, displayName: request.replacementName || request.replacementUid }
+		if (request.replacements.length > 0) {
+			replacementDrafts.value = request.replacements.map((replacement, index) => ({
+				person: { uid: replacement.uid, displayName: replacement.displayName },
+				firstDay: index === 0 ? null : replacement.firstDay,
+			}))
 		}
 	} else {
 		selectedType.value = defaultLeaveType(types, props.hrMode)
@@ -777,7 +744,7 @@ async function initFromProps() {
 		endIso.value = today
 		// Prefill the replacement used last time (self-service only).
 		if (!props.hrMode) {
-			selectedReplacement.value = pastReplacements()[0] || null
+			replacementDrafts.value = [{ person: past.value[0] ?? null, firstDay: null }]
 		}
 	}
 }
@@ -822,7 +789,7 @@ async function submit() {
 		workingDays: workingDaysNum.value,
 		reason: reason.value,
 		asksReplacement: needsReplacement.value,
-		replacementUid: selectedReplacement.value ? selectedReplacement.value.uid : null,
+		replacements: replacementDrafts.value.flatMap(({ person, firstDay }) => person ? [{ uid: person.uid, firstDay }] : []),
 	}
 	if (showDisability.value) {
 		form.disability = disability.value
