@@ -129,6 +129,10 @@ class Notifier implements INotifier {
 				$l->t('Long sick leave: %s', [$employee]),
 				$l->t('Their sick leave within the last 12 months passed the limit HR set. A return-to-work talk may be due.'),
 			],
+			NotificationService::SUBJECT_SICK_NOTE_MISSING => [
+				$l->t('Please add your doctor\'s note'),
+				$l->t('Your sick leave has no doctor\'s note yet. It is required: add it to your sick leave.'),
+			],
 			NotificationService::SUBJECT_SICK_STILL_OPEN => [
 				$l->t('Is %s still on sick leave?', [$employee]),
 				$l->t('Their sick leave has no end date. Confirm it goes on, or say they are back.'),
@@ -248,6 +252,14 @@ class Notifier implements INotifier {
 				->setLink($link . '?sick=back', 'WEB')
 				->setPrimary($subject === NotificationService::SUBJECT_SICK_OPEN);
 			$notification->addParsedAction($back);
+		}
+		if ($subject === NotificationService::SUBJECT_SICK_NOTE_MISSING) {
+			$add = $notification->createAction();
+			$add->setLabel('add')
+				->setParsedLabel($l->t('Add the note'))
+				->setLink($link, 'WEB')
+				->setPrimary(true);
+			$notification->addParsedAction($add);
 		}
 		if ($subject === NotificationService::SUBJECT_SICK_EXPECTED_BACK) {
 			$extend = $notification->createAction();

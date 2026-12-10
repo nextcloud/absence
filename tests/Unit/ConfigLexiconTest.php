@@ -65,6 +65,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_SICK_CONFIRM_DAYS,
 			ConfigLexicon::KEY_SICK_ALERT_WEEKS,
 			ConfigLexicon::KEY_SICK_FOLLOWUP_DAY,
+			ConfigLexicon::KEY_SICK_NOTE_CUTOFF,
 			ConfigLexicon::KEY_WORKING_TIME_APPS,
 			ConfigLexicon::KEY_PRESENCE_SYNC,
 		];

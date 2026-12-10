@@ -41,6 +41,7 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_SICK_REPORT_DAYS_BACK = 'sick_report_days_back';
 	public const KEY_SICK_CONFIRM_DAYS = 'sick_confirm_days';
 	public const KEY_SICK_FOLLOWUP_DAY = 'sick_followup_day';
+	public const KEY_SICK_NOTE_CUTOFF = 'sick_note_cutoff';
 	public const KEY_SICK_ALERT_WEEKS = 'sick_alert_weeks';
 	public const KEY_HOLIDAYS_EVERYONE = 'holidays_everyone_edits';
 	public const KEY_HANDBOOK_URL = 'handbook_url';
@@ -135,6 +136,8 @@ class ConfigLexicon implements ILexicon {
 				'Internal marker: last day (YYYY-MM-DD, server time) the daily digest of requests waiting for HR was sent', lazy: true),
 			new Entry(self::KEY_SICK_FOLLOWUP_DAY, ValueType::STRING, '',
 				'Internal marker: the last day the sick leave follow-ups were sent', lazy: true),
+			new Entry(self::KEY_SICK_NOTE_CUTOFF, ValueType::INT, 0,
+				'Internal marker: sick leave reported before this time (Unix timestamp, a day ago) was reminded of its doctor\'s note', lazy: true),
 			new Entry(self::KEY_CARRYOVER_REMINDER_YEAR, ValueType::INT, 0,
 				'Internal marker: last year whose carry-over expiry reminder was sent to those on the company setting', lazy: true),
 		];

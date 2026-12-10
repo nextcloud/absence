@@ -65,12 +65,27 @@
 			</p>
 
 			<!-- A doctor's note stays with the person and HR: a manager recording for a report adds none -->
-			<div v-if="!forReport" class="sick__field">
-				<span class="sick__label">
+			<fieldset v-if="!forReport" class="sick__field">
+				<legend class="sick__label">
 					{{ t('absence', 'Doctor\'s note') }}
-					<span class="sick__optional">{{ t('absence', '(optional, you can add it later)') }}</span>
-				</span>
-				<div class="sick__note">
+				</legend>
+				<NcCheckboxRadioSwitch
+					v-model="noteChoice"
+					type="radio"
+					value="now"
+					name="sick-note"
+					required>
+					{{ t('absence', 'I already have my doctor\'s note') }}
+				</NcCheckboxRadioSwitch>
+				<NcCheckboxRadioSwitch
+					v-model="noteChoice"
+					type="radio"
+					value="later"
+					name="sick-note"
+					required>
+					{{ t('absence', 'I will provide it later') }}
+				</NcCheckboxRadioSwitch>
+				<div v-if="noteChoice === 'now'" class="sick__note">
 					<NcButton v-if="!note" @click="fileInput?.click()">
 						<template #icon>
 							<Paperclip :size="20" />
@@ -93,8 +108,9 @@
 						tabindex="-1"
 						@change="onFile">
 				</div>
-				<span class="sick__optional">{{ t('absence', 'Only you and HR see it.') }}</span>
-			</div>
+				<span v-if="noteChoice === 'later'" class="sick__optional">{{ t('absence', 'A doctor\'s note is still required. Add it to your sick leave as soon as you have it: you get a reminder after a day.') }}</span>
+				<span class="sick__optional">{{ t('absence', 'Only you and HR see it. Your manager only sees whether it was provided.') }}</span>
+			</fieldset>
 
 			<NcTextArea
 				v-model="message"
@@ -124,6 +140,7 @@
 
 <script setup lang="ts">
 import type { UserRef } from '../types/index.ts'
+import type { NoteChoice } from '../utils/sickReport.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -145,7 +162,7 @@ import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
-import { earliestSickDay, reportableSickTypes } from '../utils/sickReport.ts'
+import { earliestSickDay, noteChoiceDone, reportableSickTypes } from '../utils/sickReport.ts'
 
 const props = withDefaults(defineProps<{
 	// A manager records the sick leave of one of their reports (§5.6)
@@ -172,6 +189,8 @@ const startDate = ref<Date | null>(new Date(today.getFullYear(), today.getMonth(
 const backDate = ref<Date | null>(null)
 const message = ref('')
 const note = ref<File | null>(null)
+// Picked by the person, not preselected: the note is required, they say when it comes
+const noteChoice = ref<NoteChoice | null>(null)
 const submitting = ref(false)
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
@@ -225,7 +244,7 @@ const workingDaysText = computed(() => {
 })
 
 const canSubmit = computed(() => typeId.value !== null && !!startIso.value && !!endIso.value && endIso.value >= startIso.value
-	&& (props.forReport ? report.value !== null : workingDays.value > 0))
+	&& (props.forReport ? report.value !== null : workingDays.value > 0 && noteChoiceDone(noteChoice.value, note.value !== null)))
 
 /**
  * Keeps the picked file, when it is small enough to upload.
@@ -264,7 +283,7 @@ async function submit(): Promise<void> {
 			openEnded: openEnded.value,
 			employeeUid: props.forReport ? report.value?.uid ?? null : null,
 		})
-		if (note.value) {
+		if (noteChoice.value === 'now' && note.value) {
 			try {
 				await api.uploadAttachment(created.id, note.value)
 			} catch (e) {

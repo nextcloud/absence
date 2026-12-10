@@ -427,6 +427,7 @@ not be governed by this app.
 
 Visibility is deliberately narrower than `canView()`: **HR and the employee
 only** — the manager reads the request, not the medical documents on it. On
+sick leave the manager is told whether a file was provided to HR (§5.6). On
 confidential requests (§5.7) even the employee sees none. Upload: HR always;
 the employee on their own non-terminal, non-confidential request (which
 includes HR-recorded sick leave — exactly where a doctor's note belongs).
@@ -727,6 +728,17 @@ employees — sick leave is the canonical example (`employee_requestable = false
   of sick leave is made on the server, from the person's working weekdays and
   public holidays. Attachments stay with the person and HR (§3.8): the manager
   records the sick leave, not the doctor's note.
+- **The doctor's note is required, and can come later.** Reporting their own
+  sick leave, the person picks "I already have my doctor's note", which then
+  needs the file, or "I will provide it later", which tells them it is still
+  required. Nothing is enforced beyond that. A day after sick leave was reported
+  or recorded by the person or their manager, if no file is attached, the person
+  is reminded once to add it (an hourly job, from where its last run stopped, at
+  most 7 days back; the first run only starts counting). Not for sick leave HR
+  recorded, nor confidential categories. Adding the file dismisses the reminder.
+  The manager never opens the note, but sees whether it was provided to HR: on
+  the request ("Doctor's note: Provided to HR" or "Not yet provided to HR") and
+  in the list of who is off sick today.
 - **Sick leave takes its days from vacation it falls on.** Whoever records sick
   leave (or one of its categories) over leave that counts against a balance,
   that leave is shortened, split around the sick days (the rest booked as a new

@@ -294,6 +294,32 @@ class RequestServiceTest extends TestCase {
 		self::assertNull($this->service->getDetail('peer', 5)['balance']);
 	}
 
+	/** @return array<string, array{bool, bool, ?bool}> */
+	public static function noteViewers(): array {
+		return [
+			'the manager, told it was provided' => [true, false, true],
+			'the manager, told it was not' => [true, false, false],
+			'who sees the file itself' => [true, true, null],
+			'on leave that is not sick leave' => [false, false, null],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('noteViewers')]
+	public function testDetailSaysWhetherTheDoctorsNoteWasProvidedToWhoCannotOpenIt(bool $sick, bool $seesFiles, ?bool $expected): void {
+		$request = $this->pendingOwnRequest();
+		$type = $this->type(1, false);
+		$type->setKey($sick ? LeaveType::SICK_KEY : 'annual');
+		$this->leaveTypeMapper->method('find')->willReturn($type);
+		$this->requestMapper->method('find')->with(5)->willReturn($request);
+		$this->permission->method('canView')->willReturn(true);
+		$this->commentMapper->method('findForRequest')->willReturn([]);
+		$this->eventMapper->method('findForRequest')->willReturn([]);
+		$this->attachments->method('canSee')->willReturn($seesFiles);
+		$this->attachments->method('isProvided')->with(5)->willReturn($expected ?? true);
+
+		self::assertSame($expected, $this->service->getDetail('boss', 5)['noteProvided']);
+	}
+
 	public function testDetailHasNoShortNoticeNorCoverageForSomeoneWhoMayNotDecide(): void {
 		$request = $this->pendingOwnRequest();
 		$this->requestMapper->method('find')->with(5)->willReturn($request);

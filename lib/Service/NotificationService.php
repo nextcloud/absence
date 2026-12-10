@@ -42,6 +42,7 @@ class NotificationService {
 	public const SUBJECT_SICK_OPEN = 'sick_open';
 	public const SUBJECT_SICK_BACK = 'sick_back';
 	public const SUBJECT_SICK_EXPECTED_BACK = 'sick_expected_back';
+	public const SUBJECT_SICK_NOTE_MISSING = 'sick_note_missing';
 	public const SUBJECT_SICK_STILL_OPEN = 'sick_still_open';
 	public const SUBJECT_SICK_LONG = 'sick_long';
 	public const SUBJECT_MISSING_REGION = 'missing_region';
@@ -305,6 +306,24 @@ class NotificationService {
 		$this->send($recipientUid, self::SUBJECT_SICK_EXPECTED_BACK, $request, false);
 	}
 
+	/** A day after reporting sick leave, the person is reminded of the doctor's note they have not added (§5.6). */
+	public function notifySickNoteMissing(LeaveRequest $request): void {
+		$this->send($request->getEmployeeUid(), self::SUBJECT_SICK_NOTE_MISSING, $request, true);
+	}
+
+	/** The doctor's note is in: its reminder goes (§5.6). */
+	public function dismissSickNoteMissing(int $requestId): void {
+		try {
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp(ConfigService::APP_ID)
+				->setObject('absence_request', (string)$requestId)
+				->setSubject(self::SUBJECT_SICK_NOTE_MISSING);
+			$this->notificationManager->markProcessed($notification);
+		} catch (\Throwable $e) {
+			$this->logger->debug('Absence: could not dismiss notifications', ['exception' => $e]);
+		}
+	}
+
 	/**
 	 * Open-ended sick leave has run a while without anybody saying it goes on
 	 * (§5.6): the manager and HR confirm it, or say the person is back.
@@ -559,6 +578,10 @@ class NotificationService {
 			self::SUBJECT_SICK_LONG => [
 				$l->t('Long sick leave: %s', [$employee]),
 				$l->t('%s has been on sick leave for more weeks within the last 12 months than the limit HR set. A return-to-work talk may be due.', [$employee]),
+			],
+			self::SUBJECT_SICK_NOTE_MISSING => [
+				$l->t('Please add your doctor\'s note'),
+				$l->t('Your sick leave (%s) has no doctor\'s note yet. It is required: please add it to your sick leave in Absence.', [$range]),
 			],
 			self::SUBJECT_SICK_STILL_OPEN => [
 				$l->t('Is %s still on sick leave?', [$employee]),

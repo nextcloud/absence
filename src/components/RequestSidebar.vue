@@ -100,6 +100,10 @@
 							{{ detail.decidedByName || detail.decidedBy }}<span v-if="decidedAtLabel" class="facts__muted"> · {{ decidedAtLabel }}</span>
 						</dd>
 					</template>
+					<template v-if="detail.noteProvided !== null">
+						<dt>{{ t('absence', 'Doctor\'s note') }}</dt>
+						<dd>{{ detail.noteProvided ? t('absence', 'Provided to HR') : t('absence', 'Not yet provided to HR') }}</dd>
+					</template>
 					<template v-if="detail.decisionComment">
 						<dt>{{ t('absence', 'Decision note') }}</dt>
 						<dd>{{ detail.decisionComment }}</dd>

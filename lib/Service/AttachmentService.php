@@ -67,6 +67,7 @@ class AttachmentService {
 		private LoggerInterface $logger,
 		private IEventDispatcher $dispatcher,
 		private ICrypto $crypto,
+		private NotificationService $notifications,
 	) {
 	}
 
@@ -160,6 +161,7 @@ class AttachmentService {
 		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
 			'Absence request %s: attachment %s added by %s', [(string)$requestId, (string)$attachment->getId(), $actorUid],
 		));
+		$this->notifications->dismissSickNoteMissing($requestId);
 		return $attachment;
 	}
 
@@ -299,6 +301,11 @@ class AttachmentService {
 		}
 		return $actorUid === $request->getEmployeeUid()
 			&& !$this->permission->isHrOnlyRequest($request);
+	}
+
+	/** Whether a file is attached to the request, for who may not open it (§5.6) */
+	public function isProvided(int $requestId): bool {
+		return $this->attachmentMapper->findForRequest($requestId) !== [];
 	}
 
 	private function loadRequest(int $requestId): LeaveRequest {
