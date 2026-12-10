@@ -94,6 +94,7 @@ properly. Every rule and design decision is documented in the
 	<repair-steps>
 		<post-migration>
 			<step>OCA\Absence\Migration\SeedConfidentialLeaveTypes</step>
+			<step>OCA\Absence\Migration\SeedCompensatoryLeaveType</step>
 			<step>OCA\Absence\Migration\RemoveAuditLogCondition</step>
 			<step>OCA\Absence\Migration\ConvertConfigTypes</step>
 			<step>OCA\Absence\Migration\MoveOwnEventsOutOfOldCalendars</step>
@@ -101,6 +102,7 @@ properly. Every rule and design decision is documented in the
 		<install>
 			<step>OCA\Absence\Migration\SeedLeaveTypes</step>
 			<step>OCA\Absence\Migration\SeedConfidentialLeaveTypes</step>
+			<step>OCA\Absence\Migration\SeedCompensatoryLeaveType</step>
 		</install>
 	</repair-steps>
 	<commands>

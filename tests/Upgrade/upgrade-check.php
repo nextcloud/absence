@@ -501,8 +501,8 @@ function verify(IDBConnection $db, array $before): int {
 		}
 	};
 
-	// Leave types the upgrade seeds (SeedConfidentialLeaveTypes) come on top of the ones kept
-	$seeded = ['caregiver', 'family'];
+	// Leave types the upgrade seeds (SeedConfidentialLeaveTypes, SeedCompensatoryLeaveType) come on top of the ones kept
+	$seeded = ['caregiver', 'compensatory', 'family'];
 	$added = array_values(array_diff(array_column($after['leaveTypes'] ?? [], 'key'), array_column($before['kept']['leaveTypes'] ?? [], 'key')));
 	$check(array_diff($added, $seeded) === [], 'leaveTypes: only the seeded ones added', $seeded, $added);
 	$after['leaveTypes'] = array_values(array_filter($after['leaveTypes'] ?? [], static fn (array $type): bool => !in_array($type['key'], $added, true)));
