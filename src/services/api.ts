@@ -165,6 +165,11 @@ export default {
 	rejectRequest: (id: number, comment: string, updatedAt: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/reject`, { comment, updatedAt } satisfies RequestRejectData),
 	addComment: (id: number, body: string) => ocsPost<RequestCommentRecord>(`/requests/${id}/comments`, { body } satisfies RequestCommentData),
 
+	// Sick leave after it is reported (§5.6)
+	sickBack: (id: number, firstDayBack: string) => ocsPost<LeaveRequest>(`/requests/${id}/back`, { firstDayBack }),
+	sickExtend: (id: number, until: string | null) => ocsPost<LeaveRequest>(`/requests/${id}/extend`, until ? { until } : {}),
+	sickConfirm: (id: number) => ocsPost<LeaveRequest>(`/requests/${id}/confirm`),
+
 	// Attachments (doctor's notes etc.): HR and the employee only
 	uploadAttachment: (id: number, file: File) => {
 		const form = new FormData()

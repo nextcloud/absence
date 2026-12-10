@@ -110,6 +110,11 @@ class AccessMatrixTest extends TestCase {
 			'request#reject' => [[self::MANAGER, self::HR], ['id' => '{request}', 'comment' => 'itest', 'updatedAt' => '{updatedAt}'], 'hidden'],
 			'request#addComment' => [$viewers, ['id' => '{request}', 'body' => 'itest'], 'hidden'],
 
+			// The fixture is no sick leave: who may follow sick leave up gets 409, not 403
+			'sick#back' => [$viewers, ['id' => '{request}'], 'hidden'],
+			'sick#extend' => [$viewers, ['id' => '{request}'], 'hidden'],
+			'sick#confirm' => [[self::MANAGER, self::HR], ['id' => '{request}'], 'hidden'],
+
 			'attachment#index' => [[self::OWNER, self::HR], ['id' => '{request}'], 'hidden-empty'],
 			'attachment#create' => [[self::OWNER, self::HR], ['id' => '{request}', 'file' => '{upload}'], 'hidden'],
 			'attachment#download' => [[self::OWNER, self::HR], ['id' => '{attachment}'], 'not-found'],

@@ -37,6 +37,8 @@ export interface SettingsValues {
 	sick_self_report: boolean
 	/** How many days back employees may report their own sick leave. */
 	sick_report_days_back: number
+	/** Every how many days the manager and HR confirm open-ended sick leave goes on, 0 for never. */
+	sick_confirm_days: number
 	/** Whether emails quote reasons and comments; otherwise they say what happened and link to the request. */
 	mail_quote_text: boolean
 	/** A link starting with http(s):// or /, '' for none. */

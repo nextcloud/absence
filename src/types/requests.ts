@@ -45,6 +45,8 @@ export interface LeaveRequestRecord {
 	createdAt: string | null
 	/** Sent back on approve and reject, so the server can tell the request changed meanwhile. */
 	updatedAt: string | null
+	/** Sick leave with no known end: it ends today, and moves on each day until the person is back (§5.6). */
+	openEnded: boolean
 }
 
 /**
@@ -97,6 +99,7 @@ export type RequestEventType = 'request_created'
 	| 'request_updated'
 	| 'request_edited_superseding'
 	| 'request_hr_edited'
+	| 'request_sick_rescheduled'
 	| 'request_imported'
 	| 'request_approved'
 	| 'request_rejected'
@@ -229,6 +232,8 @@ export interface RequestCreateData {
 	/** Who covers when several take over from one another, in the order they do; takes the place of replacementUid */
 	replacements?: { uid: string, firstDay?: string }[]
 	disability?: boolean | null
+	/** Sick leave with no known end, see LeaveRequestRecord.openEnded. */
+	openEnded?: boolean | null
 }
 
 /**

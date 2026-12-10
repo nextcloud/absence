@@ -2093,7 +2093,7 @@ class RequestServiceTest extends TestCase {
 	}
 
 	/** `emp` reports their own sick leave from $daysAgo days ago to today, with self-reporting on or off. */
-	private function reportSick(int $daysAgo, ?string $managerUid = 'boss', bool $allowed = true): LeaveRequest {
+	private function reportSick(int $daysAgo, ?string $managerUid = 'boss', bool $allowed = true, bool $open = false, int $endDaysAgo = 0): LeaveRequest {
 		$sick = $this->type(3, false);
 		$sick->setKey(LeaveType::SICK_KEY);
 		$sick->setRequiresApproval(false);
@@ -2110,9 +2110,10 @@ class RequestServiceTest extends TestCase {
 		return $this->service->create('emp', [
 			'typeId' => 3,
 			'startDate' => date('Y-m-d', strtotime("-{$daysAgo} days")),
-			'endDate' => date('Y-m-d'),
+			'endDate' => date('Y-m-d', strtotime("-{$endDaysAgo} days")),
 			'workingDays' => 1.0,
 			'reason' => 'Tomás covers the queue',
+			'openEnded' => $open,
 		]);
 	}
 
@@ -2151,6 +2152,22 @@ class RequestServiceTest extends TestCase {
 
 		$today = date('Y-m-d');
 		$this->service->create('hr', ['typeId' => 3, 'startDate' => $today, 'endDate' => $today, 'workingDays' => 1.0]);
+	}
+
+	public function testOpenEndedSickLeaveWaitsForThePersonToSayTheyAreBack(): void {
+		$this->notifications->expects(self::once())->method('notifySickLeaveOpen');
+
+		$request = $this->reportSick(0, open: true);
+
+		self::assertTrue($request->getOpenEnded());
+		self::assertNotNull($request->getConfirmedAt());
+	}
+
+	public function testSickLeaveThatIsOverCannotBeOpenEnded(): void {
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->expectException(ValidationException::class);
+
+		$this->reportSick(2, open: true, endDaysAgo: 1);
 	}
 
 	public function testHrIsToldAloneWhenTheReporterHasNoManager(): void {

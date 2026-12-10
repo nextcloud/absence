@@ -39,6 +39,10 @@ class NotificationService {
 	public const SUBJECT_COMMENT = 'comment_added';
 	public const SUBJECT_ABSENCE_RECORDED = 'absence_recorded';
 	public const SUBJECT_SICK_REPORTED = 'sick_reported';
+	public const SUBJECT_SICK_OPEN = 'sick_open';
+	public const SUBJECT_SICK_BACK = 'sick_back';
+	public const SUBJECT_SICK_EXPECTED_BACK = 'sick_expected_back';
+	public const SUBJECT_SICK_STILL_OPEN = 'sick_still_open';
 	public const SUBJECT_MISSING_REGION = 'missing_region';
 	public const SUBJECT_CARRYOVER_EXPIRING = 'carryover_expiring';
 	public const SUBJECT_MANAGER_CHANGED = 'manager_changed';
@@ -274,6 +278,60 @@ class NotificationService {
 	}
 
 	/**
+	 * Leave the person on open-ended sick leave one notification, there when
+	 * they come back, with "I'm back" (§5.6). No email: nobody should read mail
+	 * while sick.
+	 */
+	public function notifySickLeaveOpen(LeaveRequest $request): void {
+		$this->send($request->getEmployeeUid(), self::SUBJECT_SICK_OPEN, $request, false, email: false);
+	}
+
+	/**
+	 * The person is back from sick leave (§5.6): their manager and HR are told,
+	 * and the notifications asking about it go.
+	 *
+	 * @param list<string> $recipientUids
+	 */
+	public function notifySickBack(LeaveRequest $request, array $recipientUids): void {
+		$this->dismissSickFollowUps((int)$request->getId());
+		foreach ($recipientUids as $uid) {
+			$this->send($uid, self::SUBJECT_SICK_BACK, $request, false);
+		}
+	}
+
+	/** Sick leave ended yesterday: the manager hears the person is expected back today (§5.6). */
+	public function notifySickExpectedBack(LeaveRequest $request, string $recipientUid): void {
+		$this->send($recipientUid, self::SUBJECT_SICK_EXPECTED_BACK, $request, false);
+	}
+
+	/**
+	 * Open-ended sick leave has run a while without anybody saying it goes on
+	 * (§5.6): the manager and HR confirm it, or say the person is back.
+	 *
+	 * @param list<string> $recipientUids
+	 */
+	public function notifySickStillOpen(LeaveRequest $request, array $recipientUids): void {
+		foreach ($recipientUids as $uid) {
+			$this->send($uid, self::SUBJECT_SICK_STILL_OPEN, $request, true);
+		}
+	}
+
+	/** Takes back what asked about sick leave that has been settled: "I'm back", "still going on?" */
+	public function dismissSickFollowUps(int $requestId): void {
+		foreach ([self::SUBJECT_SICK_OPEN, self::SUBJECT_SICK_STILL_OPEN, self::SUBJECT_SICK_EXPECTED_BACK] as $subject) {
+			try {
+				$notification = $this->notificationManager->createNotification();
+				$notification->setApp(ConfigService::APP_ID)
+					->setObject('absence_request', (string)$requestId)
+					->setSubject($subject);
+				$this->notificationManager->markProcessed($notification);
+			} catch (\Throwable $e) {
+				$this->logger->debug('Absence: could not dismiss notifications', ['exception' => $e]);
+			}
+		}
+	}
+
+	/**
 	 * Whether somebody can be told anything by this app: an existing, enabled
 	 * account for which the app is enabled. An admin can restrict the app to
 	 * some groups, for example while it is introduced team by team; everyone
@@ -476,6 +534,18 @@ class NotificationService {
 			self::SUBJECT_SICK_REPORTED => [
 				$l->t('%s reported sick leave', [$employee]),
 				$l->t('%1$s reported sick leave for %2$s.', [$employee, $range]),
+			],
+			self::SUBJECT_SICK_BACK => [
+				$l->t('%s is back', [$employee]),
+				$l->t('%1$s is back from sick leave. It lasted %2$s.', [$employee, $range]),
+			],
+			self::SUBJECT_SICK_EXPECTED_BACK => [
+				$l->t('%s is expected back today', [$employee]),
+				$l->t('The sick leave of %1$s ended yesterday (%2$s). If they are still off, extend it in Absence.', [$employee, $range]),
+			],
+			self::SUBJECT_SICK_STILL_OPEN => [
+				$l->t('Is %s still on sick leave?', [$employee]),
+				$l->t('The sick leave of %1$s has no end date and runs since %2$s. Confirm it goes on, or say they are back, in Absence.', [$employee, $range]),
 			],
 			self::SUBJECT_COMMENT => count($notes) > 1 ? [
 				$l->t('New comments on the leave request of %s', [$employee]),

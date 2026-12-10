@@ -416,6 +416,41 @@ class LeaveRequestMapper extends QBMapper {
 	}
 
 	/**
+	 * Approved sick leave with no known end (§5.6).
+	 *
+	 * @return LeaveRequest[]
+	 */
+	public function findOpenEnded(): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('status', $qb->createNamedParameter(LeaveRequest::STATUS_APPROVED)))
+			->andWhere($qb->expr()->eq('open_ended', $qb->createNamedParameter(true, IQueryBuilder::PARAM_BOOL)))
+			->orderBy('id', 'ASC');
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Approved leave of these types that ended on $date ('Y-m-d').
+	 *
+	 * @param list<int> $typeIds
+	 * @return LeaveRequest[]
+	 */
+	public function findApprovedEndingOn(string $date, array $typeIds): array {
+		if ($typeIds === []) {
+			return [];
+		}
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('status', $qb->createNamedParameter(LeaveRequest::STATUS_APPROVED)))
+			->andWhere($qb->expr()->eq('end_date', $qb->createNamedParameter($date)))
+			->andWhere($qb->expr()->in('type_id', $qb->createNamedParameter($typeIds, IQueryBuilder::PARAM_INT_ARRAY)))
+			->orderBy('id', 'ASC');
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * All requests for an employee (any status), used for balance computation.
 	 * With $year, only requests *starting* in that year — the year balances
 	 * attribute them to — so one person's balance never loads their whole

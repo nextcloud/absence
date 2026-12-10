@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\Absence\Tests\Unit\Service;
+
+use OCA\Absence\Db\LeaveRequest;
+use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
+use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Exception\ConflictException;
+use OCA\Absence\Exception\ForbiddenException;
+use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\Service\ClockService;
+use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\ManagerResolver;
+use OCA\Absence\Service\NotificationService;
+use OCA\Absence\Service\PermissionService;
+use OCA\Absence\Service\RequestService;
+use OCA\Absence\Service\SickLeaveService;
+use OCA\Absence\Service\WorkingDayCounter;
+use OCA\Absence\Tests\Unit\L10nMockTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+
+class SickLeaveServiceTest extends TestCase {
+	use L10nMockTrait;
+
+	private const TODAY = '2026-12-09';
+
+	private LeaveRequestMapper&MockObject $requests;
+	private LeaveTypeMapper&MockObject $types;
+	private RequestService&MockObject $requestService;
+	private NotificationService&MockObject $notifications;
+	private ConfigService&MockObject $config;
+	private ClockService&MockObject $clock;
+	private SickLeaveService $service;
+	private LeaveType $sick;
+
+	protected function setUp(): void {
+		parent::setUp();
+		$this->requests = $this->createMock(LeaveRequestMapper::class);
+		$this->types = $this->createMock(LeaveTypeMapper::class);
+		$this->sick = new LeaveType();
+		$this->sick->setId(2);
+		$this->sick->setKey(LeaveType::SICK_KEY);
+		$this->types->method('find')->willReturnCallback(fn (): LeaveType => $this->sick);
+		$this->types->method('findAll')->willReturnCallback(fn (): array => [$this->sick]);
+		$this->requestService = $this->createMock(RequestService::class);
+		// Reschedules hand back the request as changed
+		$this->requestService->method('rescheduleSickLeave')->willReturnCallback(
+			static function (?string $actor, LeaveRequest $r, string $end, bool $open, float $days): LeaveRequest {
+				$r->setEndDate($end);
+				$r->setOpenEnded($open);
+				$r->setWorkingDays($days);
+				return $r;
+			},
+		);
+		$permission = $this->createMock(PermissionService::class);
+		$permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+		$permission->method('getHrUids')->willReturn(['hr']);
+		$managers = $this->createMock(ManagerResolver::class);
+		$managers->method('getManagerUid')->willReturnCallback(static fn (string $uid): ?string => $uid === 'emp' ? 'boss' : null);
+		$counter = $this->createMock(WorkingDayCounter::class);
+		$counter->method('count')->willReturn(3);
+		$this->notifications = $this->createMock(NotificationService::class);
+		$this->clock = $this->createMock(ClockService::class);
+		$this->clock->method('todayFor')->willReturn(self::TODAY);
+		$this->clock->method('serverToday')->willReturn(self::TODAY);
+		$this->clock->method('now')->willReturn(new \DateTime(self::TODAY . ' 08:00'));
+		$this->config = $this->createMock(ConfigService::class);
+		$this->service = new SickLeaveService($this->requests, $this->types, $this->requestService, $permission, $managers,
+			$counter, $this->notifications, $this->clock, $this->config, $this->l10nMock(), $this->createMock(LoggerInterface::class));
+	}
+
+	private function sickLeave(string $start = '2026-12-07', string $end = self::TODAY, bool $open = true, string $status = LeaveRequest::STATUS_APPROVED): LeaveRequest {
+		$request = new LeaveRequest();
+		$request->setId(9);
+		$request->setEmployeeUid('emp');
+		$request->setTypeId(2);
+		$request->setStartDate($start);
+		$request->setEndDate($end);
+		$request->setStatus($status);
+		$request->setOpenEnded($open);
+		$request->setCreatedAt(new \DateTime($start));
+		$this->requestService->method('get')->willReturn($request);
+		return $request;
+	}
+
+	/** @return array<string, array{string}> */
+	public static function followers(): array {
+		return ['the person' => ['emp'], 'their manager' => ['boss'], 'HR' => ['hr']];
+	}
+
+	#[DataProvider('followers')]
+	public function testThePersonTheirManagerAndHrSaySomeoneIsBack(string $actor): void {
+		$this->sickLeave();
+		$this->notifications->expects(self::once())->method('notifySickBack')
+			->with(self::isInstanceOf(LeaveRequest::class), array_values(array_diff(['boss', 'hr'], [$actor])));
+
+		$back = $this->service->back($actor, 9, '2026-12-10');
+
+		self::assertSame(self::TODAY, $back->getEndDate());
+		self::assertFalse($back->getOpenEnded());
+		self::assertSame(3.0, $back->getWorkingDays());
+	}
+
+	public function testBackDefaultsToTodayForThePerson(): void {
+		$this->sickLeave();
+
+		self::assertSame('2026-12-08', $this->service->back('emp', 9, null)->getEndDate());
+	}
+
+	public function testAColleagueCannotSaySomeoneIsBack(): void {
+		$this->sickLeave();
+		$this->requestService->expects(self::never())->method('rescheduleSickLeave');
+
+		$this->expectException(ForbiddenException::class);
+		$this->service->back('colleague', 9, '2026-12-10');
+	}
+
+	public function testAConfidentialCategoryStaysWithHr(): void {
+		$this->sick->setKey('child_sick');
+		$this->sick->setHrOnly(true);
+		$this->sickLeave();
+
+		$this->expectException(ForbiddenException::class);
+		$this->service->back('boss', 9, '2026-12-10');
+	}
+
+	public function testBackOnTheFirstSickDayIsACancellation(): void {
+		$this->sickLeave();
+
+		$this->expectException(ValidationException::class);
+		$this->service->back('emp', 9, '2026-12-07');
+	}
+
+	public function testBackAfterTheEndOfDatedSickLeaveIsAnExtension(): void {
+		$this->sickLeave(end: '2026-12-08', open: false);
+
+		$this->expectException(ValidationException::class);
+		$this->service->back('emp', 9, '2026-12-12');
+	}
+
+	public function testOnlySickLeaveIsFollowedUp(): void {
+		$this->sick->setKey('annual');
+		$this->sickLeave();
+
+		$this->expectException(ConflictException::class);
+		$this->service->extend('emp', 9, '2026-12-11');
+	}
+
+	public function testExtendingWithoutADateLetsItRunOn(): void {
+		$this->sickLeave(end: '2026-12-08', open: false);
+		$this->notifications->expects(self::once())->method('notifySickLeaveOpen');
+
+		$extended = $this->service->extend('boss', 9, null);
+
+		self::assertTrue($extended->getOpenEnded());
+		self::assertSame(self::TODAY, $extended->getEndDate());
+	}
+
+	public function testThePersonCannotConfirmTheirOwnSickLeave(): void {
+		$this->sickLeave();
+
+		$this->expectException(ForbiddenException::class);
+		$this->service->confirm('emp', 9);
+	}
+
+	public function testTheManagerConfirmsItGoesOn(): void {
+		$this->sickLeave();
+		$this->requests->expects(self::once())->method('update')->willReturnArgument(0);
+
+		$confirmed = $this->service->confirm('boss', 9);
+
+		self::assertEquals(new \DateTime(self::TODAY . ' 08:00'), $confirmed->getConfirmedAt());
+	}
+
+	public function testOpenEndedSickLeaveFromBeforeTodayMovesToToday(): void {
+		$stale = $this->sickLeave(end: '2026-12-08');
+		$current = clone $stale;
+		$current->setEndDate(self::TODAY);
+		$this->requests->method('findOpenEnded')->willReturn([$stale, $current]);
+		$this->requestService->expects(self::once())->method('rescheduleSickLeave')
+			->with(null, $stale, self::TODAY, true, 3.0)
+			->willReturnArgument(1);
+
+		self::assertSame(1, $this->service->rollForward());
+	}
+
+	public function testTheManagerHearsWhoIsExpectedBackToday(): void {
+		$ended = $this->sickLeave(end: '2026-12-08', open: false);
+		$this->requests->method('findApprovedEndingOn')->with('2026-12-08', [2])->willReturn([$ended]);
+		$this->requests->method('findOverlapping')->willReturn([]);
+		$this->requests->method('findOpenEnded')->willReturn([]);
+		$this->notifications->expects(self::once())->method('notifySickExpectedBack')->with($ended, 'boss');
+
+		$this->service->followUps();
+	}
+
+	public function testNobodyIsExpectedWhileMoreLeaveFollows(): void {
+		$ended = $this->sickLeave(end: '2026-12-08', open: false);
+		$this->requests->method('findApprovedEndingOn')->willReturn([$ended]);
+		$this->requests->method('findOverlapping')->willReturn([new LeaveRequest()]);
+		$this->requests->method('findOpenEnded')->willReturn([]);
+		$this->notifications->expects(self::never())->method('notifySickExpectedBack');
+
+		$this->service->followUps();
+	}
+
+	/** @return array<string, array{string, bool}> */
+	public static function confirmations(): array {
+		return [
+			'confirmed a week ago' => ['2026-12-02 08:00', true],
+			'confirmed two weeks ago' => ['2026-11-25 08:00', true],
+			'confirmed six days ago' => ['2026-12-03 08:00', false],
+			'confirmed eight days ago' => ['2026-12-01 08:00', false],
+		];
+	}
+
+	#[DataProvider('confirmations')]
+	public function testTheManagerAndHrAreAskedEveryWeek(string $confirmedAt, bool $asked): void {
+		$open = $this->sickLeave(start: '2026-11-01');
+		$open->setConfirmedAt(new \DateTime($confirmedAt));
+		$this->config->method('getSickConfirmDays')->willReturn(7);
+		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findOpenEnded')->willReturn([$open]);
+		$this->notifications->expects($asked ? self::once() : self::never())->method('notifySickStillOpen')->with($open, ['boss', 'hr']);
+
+		$this->service->followUps();
+	}
+}

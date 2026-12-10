@@ -70,6 +70,7 @@ export const SECTION_OF: Record<SettingsKey, SavedSection> = {
 	colleagues_see_sick_leave: 'colleagues',
 	sick_self_report: 'sick-leave',
 	sick_report_days_back: 'sick-leave',
+	sick_confirm_days: 'sick-leave',
 	mail_quote_text: 'emails',
 	presence_sync: 'status',
 	holidays_everyone_edits: 'holidays',

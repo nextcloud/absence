@@ -43,6 +43,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setCreatedAt(\DateTime $createdAt)
  * @method \DateTime getUpdatedAt()
  * @method void setUpdatedAt(\DateTime $updatedAt)
+ * @method bool getOpenEnded()
+ * @method void setOpenEnded(bool $openEnded)
+ * @method \DateTime|null getConfirmedAt()
+ * @method void setConfirmedAt(?\DateTime $confirmedAt)
  *
  * @psalm-type LeaveRequestJson = array{
  *     id: int,
@@ -62,6 +66,7 @@ use OCP\AppFramework\Db\Entity;
  *     supersedesId: ?int,
  *     createdAt: ?string,
  *     updatedAt: ?string,
+ *     openEnded: bool,
  * }
  */
 class LeaveRequest extends Entity implements \JsonSerializable {
@@ -108,6 +113,10 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 	protected ?int $supersedesId = null;
 	protected ?\DateTime $createdAt = null;
 	protected ?\DateTime $updatedAt = null;
+	/** Sick leave with no known end (§5.6): it runs until the person is back, its end moves to today each day. */
+	protected bool $openEnded = false;
+	/** When somebody last said open-ended sick leave is still going on. */
+	protected ?\DateTime $confirmedAt = null;
 
 	public function __construct() {
 		$this->addType('typeId', 'integer');
@@ -118,6 +127,8 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 		$this->addType('supersedesId', 'integer');
 		$this->addType('createdAt', 'datetime');
 		$this->addType('updatedAt', 'datetime');
+		$this->addType('openEnded', 'boolean');
+		$this->addType('confirmedAt', 'datetime');
 	}
 
 	/**
@@ -143,6 +154,7 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 			'supersedesId' => $this->supersedesId,
 			'createdAt' => $this->createdAt?->format(\DateTimeInterface::ATOM),
 			'updatedAt' => $this->updatedAt?->format(\DateTimeInterface::ATOM),
+			'openEnded' => $this->openEnded,
 		];
 	}
 }

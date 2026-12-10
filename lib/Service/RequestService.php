@@ -623,7 +623,7 @@ class RequestService {
 	/**
 	 * Apply for leave (§5.1).
 	 *
-	 * @param array{typeId:int,startDate:string,endDate:string,reason?:?string,employeeUid?:?string,workingDays?:?float,replacementUid?:?string,replacements?:?list<array{uid: string, firstDay?: string}>,disability?:?bool} $data
+	 * @param array{typeId:int,startDate:string,endDate:string,reason?:?string,employeeUid?:?string,workingDays?:?float,replacementUid?:?string,replacements?:?list<array{uid: string, firstDay?: string}>,disability?:?bool,openEnded?:?bool} $data
 	 * @throws ValidationException|ConflictException|ForbiddenException
 	 */
 	public function create(string $actorUid, #[\SensitiveParameter] array $data): LeaveRequest {
@@ -666,6 +666,13 @@ class RequestService {
 		$workingDays = $this->normaliseWorkingDays($data['workingDays'] ?? null);
 		$this->assertWorkingDaysFitRange($workingDays, $start, $end);
 
+		// Sick leave with no known end (§5.6): it ends today for now, and moves on
+		// each day until somebody says the person is back
+		$openEnded = !empty($data['openEnded']) && self::isSickLeave($type);
+		if ($openEnded && $end < $this->clock->userToday()) {
+			throw new ValidationException($this->l->t('Sick leave that is over has an end date.'));
+		}
+
 		$managerUid = $this->managerResolver->getManagerUid($employeeUid);
 		// HR-only flag (§5.8): silently ignored from anyone else, so a crafted
 		// self-service payload cannot set it and does not fail the request either.
@@ -675,7 +682,7 @@ class RequestService {
 		// The overlap check only means anything if nothing else can insert for this
 		// employee between it and the insert below.
 		$request = $this->withEmployeeLock($employeeUid, fn (): LeaveRequest => $this->atomic(function () use (
-			$actorUid, $employeeUid, $onBehalf, $correction, $type, $start, $end, $workingDays, $replacements, $managerUid, $now, $data, $disability,
+			$actorUid, $employeeUid, $onBehalf, $correction, $type, $start, $end, $workingDays, $replacements, $managerUid, $now, $data, $disability, $openEnded,
 		): LeaveRequest {
 			$this->assertNoOverlap($employeeUid, $start, $end);
 
@@ -690,6 +697,8 @@ class RequestService {
 			$request->setDisability($disability);
 			$request->setCreatedAt($now);
 			$request->setUpdatedAt($now);
+			$request->setOpenEnded($openEnded);
+			$request->setConfirmedAt($openEnded ? $now : null);
 
 			// Non-requestable types, auto-approve types, any HR-recorded leave and HR's
 			// corrections of the past are booked straight to APPROVED with no approval
@@ -739,6 +748,10 @@ class RequestService {
 				)));
 				$this->notifications->notifySickReported($request, $told);
 				$audience = [$actorUid, ...$told];
+			}
+			// One notification that waits for their return, with "I'm back"
+			if ($openEnded) {
+				$this->notifications->notifySickLeaveOpen($request);
 			}
 		} elseif ($request->getStatus() === LeaveRequest::STATUS_ESCALATED) {
 			$audience = $this->permission->getHrUids();
@@ -1742,6 +1755,47 @@ class RequestService {
 		if (mb_strlen($reason) > self::MAX_REASON_LENGTH) {
 			throw new ValidationException($this->l->t('The reason is too long.'));
 		}
+	}
+
+	/**
+	 * Sick leave or any of its categories, confidential ones included (§5.6, §5.7).
+	 */
+	public static function isSickLeave(LeaveType $type): bool {
+		return $type->getKey() === LeaveType::SICK_KEY || $type->getParentKey() === LeaveType::SICK_KEY;
+	}
+
+	/**
+	 * Move the end of approved sick leave (§5.6): the person is back, it goes on
+	 * longer, or open-ended leave grows by a day. Booked straight away like any
+	 * sick leave, recorded in the history; the caller checks who may.
+	 *
+	 * @param ?string $actorUid null for the app itself
+	 * @throws ConflictException|NotFoundException|ValidationException
+	 */
+	public function rescheduleSickLeave(?string $actorUid, LeaveRequest $request, string $end, bool $openEnded, float $workingDays): LeaveRequest {
+		$end = $this->normaliseDate($end);
+		if ($end < $request->getStartDate()) {
+			throw new ValidationException($this->l->t('Sick leave cannot end before it starts.'));
+		}
+		$workingDays = $this->normaliseWorkingDays($workingDays);
+		$this->assertWorkingDaysFitRange($workingDays, $request->getStartDate(), $end);
+		[$request, $before] = $this->withEmployeeLock($request->getEmployeeUid(), fn (): array => $this->atomic(function () use ($request, $end, $openEnded, $workingDays): array {
+			$request = $this->freshForTransition((int)$request->getId(), [LeaveRequest::STATUS_APPROVED]);
+			$before = $this->snapshot($request);
+			$request->setEndDate($end);
+			$request->setWorkingDays($workingDays);
+			if ($openEnded && !$request->getOpenEnded()) {
+				$request->setConfirmedAt($this->clock->now());
+			}
+			$request->setOpenEnded($openEnded);
+			$this->assertNoOverlap($request->getEmployeeUid(), $request->getStartDate(), $end, $this->chainExcludeIds($request));
+			$request->setUpdatedAt($this->clock->now());
+			return [$this->requestMapper->update($request), $before];
+		}, $this->db));
+
+		$detail = $this->describeChanges($before, $request, false);
+		$this->audit('request_sick_rescheduled', $request, ['actor' => $actorUid ?? RequestEvent::ACTOR_SYSTEM, 'detail' => $detail, 'hrDetail' => $this->describeChanges($before, $request, true)], $before, history: $detail !== null);
+		return $request;
 	}
 
 	/**

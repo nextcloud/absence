@@ -130,6 +130,7 @@ class RequestController extends OCSController {
 	 * @param ?string $replacementUid Who stands in for the whole leave
 	 * @param ?list<array{uid: string, firstDay?: string}> $replacements Who stands in, in the order they do, when several take over from one another: the first from the first day, each next one from its `firstDay` (`YYYY-MM-DD`). Takes the place of replacementUid
 	 * @param ?bool $disability Whether the leave is related to a disability (HR only)
+	 * @param ?bool $openEnded Sick leave with no known end: it ends today, and moves on each day until the person is back
 	 * @return DataResponse<Http::STATUS_OK, AbsenceRequest, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The request as stored
@@ -142,8 +143,9 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
-	public function create(int $typeId, string $startDate, string $endDate, ?float $workingDays = null, #[\SensitiveParameter] ?string $reason = null, ?string $employeeUid = null, ?string $replacementUid = null, ?bool $disability = null, ?array $replacements = null): DataResponse {
+	public function create(int $typeId, string $startDate, string $endDate, ?float $workingDays = null, #[\SensitiveParameter] ?string $reason = null, ?string $employeeUid = null, ?string $replacementUid = null, ?bool $disability = null, ?array $replacements = null, ?bool $openEnded = null): DataResponse {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->create((string)$this->userId, [
+			'openEnded' => $openEnded,
 			'typeId' => $typeId,
 			'startDate' => $startDate,
 			'endDate' => $endDate,

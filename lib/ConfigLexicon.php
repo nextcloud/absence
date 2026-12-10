@@ -39,6 +39,8 @@ class ConfigLexicon implements ILexicon {
 	public const KEY_COLLEAGUES_SEE_SICK = 'colleagues_see_sick_leave';
 	public const KEY_SICK_SELF_REPORT = 'sick_self_report';
 	public const KEY_SICK_REPORT_DAYS_BACK = 'sick_report_days_back';
+	public const KEY_SICK_CONFIRM_DAYS = 'sick_confirm_days';
+	public const KEY_SICK_FOLLOWUP_DAY = 'sick_followup_day';
 	public const KEY_HOLIDAYS_EVERYONE = 'holidays_everyone_edits';
 	public const KEY_HANDBOOK_URL = 'handbook_url';
 	public const KEY_HR_HANDBOOK_URL = 'hr_handbook_url';
@@ -107,6 +109,8 @@ class ConfigLexicon implements ILexicon {
 				'Employees may report their own sick leave: it is booked at once, without approval, and their manager and HR are told', lazy: true),
 			new Entry(self::KEY_SICK_REPORT_DAYS_BACK, ValueType::INT, 2,
 				'How many days back employees may report their own sick leave; older days are recorded by HR', lazy: true),
+			new Entry(self::KEY_SICK_CONFIRM_DAYS, ValueType::INT, 7,
+				'Days after which the manager and HR are asked whether sick leave with no end is still going on, and again as often; 0 never asks', lazy: true),
 			new Entry(self::KEY_MAIL_QUOTE_TEXT, ValueType::BOOL, true,
 				'Quote reasons, decision comments and comments in emails; off sends the summary and the link to the request only', lazy: true),
 			new Entry(self::KEY_LEAVE_RETENTION, ValueType::INT, 0,
@@ -125,6 +129,8 @@ class ConfigLexicon implements ILexicon {
 				'Internal marker: withdrawal time (Unix time) up to which the reminder job has handed unanswered withdrawals to HR', lazy: true),
 			new Entry(self::KEY_ESCALATION_DIGEST_DAY, ValueType::STRING, '',
 				'Internal marker: last day (YYYY-MM-DD, server time) the daily digest of requests waiting for HR was sent', lazy: true),
+			new Entry(self::KEY_SICK_FOLLOWUP_DAY, ValueType::STRING, '',
+				'Internal marker: the last day the sick leave follow-ups were sent', lazy: true),
 			new Entry(self::KEY_CARRYOVER_REMINDER_YEAR, ValueType::INT, 0,
 				'Internal marker: last year whose carry-over expiry reminder was sent to those on the company setting', lazy: true),
 		];

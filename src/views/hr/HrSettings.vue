@@ -220,6 +220,16 @@
 						:label="t('absence', 'Report up to (days back)')"
 						:helperText="t('absence', '0 allows today and later only.')"
 						@change="saveField('sick_report_days_back')" />
+					<NcTextField
+						v-model="form.sick_confirm_days"
+						class="settings__field"
+						type="number"
+						min="0"
+						max="365"
+						step="1"
+						:label="t('absence', 'Ask about sick leave with no end date every (days)')"
+						:helperText="t('absence', 'The manager and HR confirm it still goes on. 0 never asks.')"
+						@change="saveField('sick_confirm_days')" />
 				</div>
 			</section>
 
@@ -464,7 +474,7 @@ const route = useRoute()
 const router = useRouter()
 
 /** The settings a text field edits */
-type TextKey = 'default_entitlement' | 'carryover_cap' | 'carryover_expiry' | 'handbook_url' | 'hr_handbook_url' | 'sick_report_days_back' | ApprovalField['key'] | RetentionField['key']
+type TextKey = 'default_entitlement' | 'carryover_cap' | 'carryover_expiry' | 'handbook_url' | 'hr_handbook_url' | 'sick_report_days_back' | 'sick_confirm_days' | ApprovalField['key'] | RetentionField['key']
 
 /** The settings as the fields hold them: a text field hands back a string or a number, whatever the setting is */
 type SettingsForm = {
