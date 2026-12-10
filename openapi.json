@@ -818,7 +818,8 @@
                                         "field": {
                                             "type": "string",
                                             "enum": [
-                                                "vacation"
+                                                "vacation",
+                                                "adjustment"
                                             ]
                                         },
                                         "year": {
@@ -832,6 +833,9 @@
                                         "after": {
                                             "type": "number",
                                             "format": "double"
+                                        },
+                                        "note": {
+                                            "type": "string"
                                         }
                                     }
                                 },

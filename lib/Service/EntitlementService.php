@@ -157,7 +157,7 @@ class EntitlementService {
 	 * Create (or fetch) the entitlement row for a single employee and apply the
 	 * given values (HR). Unlike bulkSet() this never touches other employees.
 	 *
-	 * @param array{baseDays?:float,carryOverDays?:float,manualAdjustment?:float,adjustmentNote?:string} $data
+	 * @param array{baseDays?:float,carryOverDays?:float,manualAdjustment?:float,adjustmentDelta?:float,adjustmentNote?:string} $data
 	 */
 	public function setForEmployee(?string $actorUid, string $employeeUid, int $year, int $typeId, #[\SensitiveParameter] array $data): Entitlement {
 		// Also rejects guests: they have no entitlement to set (§2.2).

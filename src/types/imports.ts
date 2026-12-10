@@ -97,6 +97,15 @@ export interface EmployeeJsonVacationChange {
 	after: number
 }
 
+/** What is added to or taken from the vacation days of one year, with why. */
+export interface EmployeeJsonAdjustmentChange {
+	field: 'adjustment'
+	year: number
+	before: number
+	after: number
+	note: string
+}
+
 /** The person's own carry-over rule, null for the company setting. */
 export interface EmployeeJsonCarryOverChange {
 	field: 'carryOver'
@@ -108,6 +117,7 @@ export type EmployeeJsonFieldChange = EmployeeJsonRegionChange
 	| EmployeeJsonDateChange
 	| EmployeeJsonContractChange
 	| EmployeeJsonVacationChange
+	| EmployeeJsonAdjustmentChange
 	| EmployeeJsonCarryOverChange
 
 export interface EmployeeJsonChange {

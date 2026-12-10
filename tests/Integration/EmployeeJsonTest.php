@@ -23,6 +23,7 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeJsonService;
 use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\RegionReminderService;
 use OCP\AppFramework\Http;
@@ -202,6 +203,30 @@ class EmployeeJsonTest extends TestCase {
 		self::assertSame(24.0, $this->annual($year)['baseDays']);
 		self::assertSame(22.0, $this->annual($year + 1)['baseDays']);
 		self::assertSame([$year => 24.0, $year + 1 => 22.0], $this->entry($this->service->export(), self::ROBIN)['vacation']);
+	}
+
+	public function testAnAdjustmentNeedsANoteAndImportsAgainWithoutChanges(): void {
+		$year = $this->year();
+		$entry = ['user' => self::ROBIN, 'region' => 'DE-BY', 'start' => '2024-03-01', 'end' => null,
+			'contract' => [['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]]];
+		$adjust = fn (array $adjustment): string => $this->json([[...$entry, 'adjustment' => [(string)$year => $adjustment]]]);
+
+		self::assertSame(['Robin Sample: the adjustment of ' . $year . ' needs a "note" saying why'], array_column($this->service->plan($adjust(['days' => 2]))['errors'], 'message'));
+
+		$this->apply($adjust(['days' => 2, 'note' => 'Community event']));
+		self::assertSame(2.0, $this->annual($year)['manualAdjustment']);
+		// The export lists it and imports again as it is, the note being in the history
+		$entries = $this->service->export();
+		self::assertSame([$year => ['days' => 2.0]], $this->entry($entries, self::ROBIN)['adjustment']);
+		self::assertSame([], $this->service->plan(EmployeeJsonService::format($entries))['changes']);
+
+		// A new figure replaces it, applied as the difference
+		$json = $adjust(['days' => 3, 'note' => 'Company week']);
+		self::assertSame([['field' => 'adjustment', 'year' => $year, 'before' => 2.0, 'after' => 3.0, 'note' => 'Company week']], $this->service->plan($json)['changes'][0]['fields']);
+		$this->apply($json);
+		$history = Server::get(EntitlementService::class)->historyFor((int)$this->annual($year)['entitlementId']);
+		self::assertSame(['Community event', 'Company week'], array_map(static fn (EntitlementEvent $event): ?string => $event->getNote(), $history));
+		self::assertSame(3.0, $this->annual($year)['manualAdjustment']);
 	}
 
 	public function testAYearOutsideTheContractHasNoDefaultDays(): void {
