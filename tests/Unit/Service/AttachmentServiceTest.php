@@ -211,6 +211,31 @@ class AttachmentServiceTest extends TestCase {
 		self::assertSame('doctor says rest', $this->service->download('hr', 9)['content']);
 	}
 
+	/** @return array<string, array{string, list<string>}> */
+	public static function downloadedBy(): array {
+		return [
+			'HR' => ['hr', ['Absence request 5: attachment 9 of emp downloaded by hr']],
+			'the employee' => ['emp', []],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('downloadedBy')]
+	public function testADownloadByAnyoneButTheEmployeeIsAudited(string $actor, array $expected): void {
+		$this->request();
+		$this->permission->method('isHr')->willReturn(true);
+		$this->storeInMemory();
+		$this->files['9'] = 'doctor says rest';
+		$this->attachment('emp');
+		$audited = [];
+		$this->dispatcher->method('dispatchTyped')->willReturnCallback(function (CriticalActionPerformedEvent $event) use (&$audited): void {
+			$audited[] = vsprintf($event->getLogMessage(), $event->getParameters());
+		});
+
+		$this->service->download($actor, 9);
+
+		self::assertSame($expected, $audited);
+	}
+
 	public function testAFileChangedOnDiskIsRefusedAndLogged(): void {
 		$this->request();
 		$this->permission->method('isHr')->willReturn(true);

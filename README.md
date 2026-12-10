@@ -511,6 +511,9 @@ message without the operation id.
 | `absence.comment.added` | A comment is added to a request | `requestId`, `action`, `actor` |
 | `absence.attachment.added` | An attachment is added to a request | `requestId`, `attachmentId`, `actor` |
 | `absence.attachment.removed` | An attachment is removed from a request | `requestId`, `attachmentId`, `actor` |
+| `absence.attachment.downloaded` | Someone other than the employee downloads an attachment of a request | `requestId`, `attachmentId`, `employee`, `actor` |
+| `absence.requests.exported` | HR exports the leave requests of a range as CSV | `from`, `to`, `actor`, `filters` |
+| `absence.balances.exported` | HR exports the balances of a year as CSV | `year`, `group`, `actor` |
 | `absence.requests.imported` | Leave is imported | `count`, `actor` |
 | `absence.leave_type.created` | A leave type is created | `leaveTypeId`, `actor` |
 | `absence.leave_type.updated` | A leave type is changed | `leaveTypeId`, `actor` |

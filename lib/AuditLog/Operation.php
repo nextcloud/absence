@@ -30,6 +30,9 @@ enum Operation: string {
 	case CommentAdded = 'absence.comment.added';
 	case AttachmentAdded = 'absence.attachment.added';
 	case AttachmentRemoved = 'absence.attachment.removed';
+	case AttachmentDownloaded = 'absence.attachment.downloaded';
+	case RequestsExported = 'absence.requests.exported';
+	case BalancesExported = 'absence.balances.exported';
 	case RequestsImported = 'absence.requests.imported';
 	case LeaveTypeCreated = 'absence.leave_type.created';
 	case LeaveTypeUpdated = 'absence.leave_type.updated';

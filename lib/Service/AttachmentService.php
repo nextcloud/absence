@@ -176,13 +176,14 @@ class AttachmentService {
 	 */
 	public function download(string $actorUid, int $attachmentId): array {
 		$attachment = $this->loadAttachment($attachmentId);
-		$this->loadVisibleAttachmentRequest($actorUid, $attachment);
+		$request = $this->loadVisibleAttachmentRequest($actorUid, $attachment);
 		try {
 			$stored = $this->storage()->getFile($this->storedName($attachment))->getContent();
 		} catch (FilesNotFoundException) {
 			throw new NotFoundException($this->l->t('Attachment not found'));
 		}
 		if (!$attachment->getEncrypted()) {
+			$this->auditDownload($actorUid, $request, $attachment);
 			return ['attachment' => $attachment, 'content' => $stored];
 		}
 		try {
@@ -196,7 +197,20 @@ class AttachmentService {
 			]);
 			throw new NotFoundException($this->l->t('This attachment can no longer be read'));
 		}
+		$this->auditDownload($actorUid, $request, $attachment);
 		return ['attachment' => $attachment, 'content' => $content];
+	}
+
+	/**
+	 * Records a download of an attachment by anyone but the employee the request belongs to.
+	 */
+	private function auditDownload(string $actorUid, LeaveRequest $request, Attachment $attachment): void {
+		if ($actorUid === $request->getEmployeeUid()) {
+			return;
+		}
+		$this->dispatcher->dispatchTyped(Operation::AttachmentDownloaded->event(
+			'Absence request %s: attachment %s of %s downloaded by %s', ['requestId' => (string)$attachment->getRequestId(), 'attachmentId' => (string)$attachment->getId(), 'employee' => $request->getEmployeeUid(), 'actor' => $actorUid],
+		));
 	}
 
 	/**
