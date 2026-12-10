@@ -66,16 +66,16 @@ class NotifierTest extends TestCase {
 		// Routing is what the buttons are: a mislabelled one is cosmetic, a
 		// mis-routed one silently approves nothing (or the wrong thing).
 		$urlGenerator = $this->createMock(IURLGenerator::class);
+		// As the real one: an API route is an OCS route, which linkToRouteAbsolute()
+		// does not find and answers with the bare server URL
 		$urlGenerator->method('linkToRouteAbsolute')->willReturnCallback(
-			static fn (string $route, array $args = []): string => match ($route) {
-				'absence.page.index' => 'https://cloud.example/apps/absence/',
-				'absence.request.approve' => 'https://cloud.example/apps/absence/api/requests/' . $args['id'] . '/approve'
-					. (count($args) > 1 ? '?' . http_build_query(array_diff_key($args, ['id' => 0])) : ''),
-				default => 'https://cloud.example/' . $route,
-			},
+			static fn (string $route): string => $route === 'absence.page.index' ? 'https://cloud.example/apps/absence/' : 'https://cloud.example/',
 		);
 		$urlGenerator->method('linkToOCSRouteAbsolute')->willReturnCallback(
 			static fn (string $route, array $args = []): string => match ($route) {
+				'absence.request.approve' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/requests/' . $args['id'] . '/approve'
+					. (count($args) > 1 ? '?' . http_build_query(array_diff_key($args, ['id' => 0])) : ''),
+				'absence.sick.confirm' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/requests/' . $args['id'] . '/confirm',
 				'absence.profile.approveRegion' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/' . $args['uid'] . '/region/approve',
 				'absence.profile.rejectRegion' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/' . $args['uid'] . '/region/reject',
 				default => 'https://cloud.example/ocs/v2.php/' . $route,
@@ -246,7 +246,7 @@ class NotifierTest extends TestCase {
 		$this->prepare(NotificationService::SUBJECT_NEW_REQUEST, ['employee' => 'emp', 'requestId' => '7', 'updatedAt' => '2026-02-01T09:00:00+00:00']);
 
 		self::assertSame(
-			'https://cloud.example/apps/absence/api/requests/7/approve?updatedAt=2026-02-01T09%3A00%3A00%2B00%3A00',
+			'https://cloud.example/ocs/v2.php/apps/absence/api/v1/requests/7/approve?updatedAt=2026-02-01T09%3A00%3A00%2B00%3A00',
 			$this->actions[0]['link'],
 		);
 	}
@@ -262,7 +262,7 @@ class NotifierTest extends TestCase {
 		);
 		self::assertSame([
 			'label' => 'Approve',
-			'link' => 'https://cloud.example/apps/absence/api/requests/7/approve?updatedAt=2026-02-01T09%3A00%3A00%2B00%3A00',
+			'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/requests/7/approve?updatedAt=2026-02-01T09%3A00%3A00%2B00%3A00',
 			'verb' => 'POST',
 			'primary' => true,
 		], $this->actions[0]);
@@ -420,5 +420,14 @@ class NotifierTest extends TestCase {
 		$this->prepare(NotificationService::SUBJECT_REGION_DECIDED, ['code' => 'DE-BE', 'approved' => false, 'actor' => 'hr'], 'emp');
 
 		self::assertSame(['Your public holiday region stays as it was', 'Hr did not approve DE-BE. Ask HR if it should change.'], [$this->parsedSubject, $this->parsedMessage]);
+	}
+
+	public function testStillOnSickLeaveIsConfirmedInPlace(): void {
+		$this->prepare(NotificationService::SUBJECT_SICK_STILL_OPEN, ['employee' => 'emp', 'requestId' => '7', 'startDate' => '2026-12-01', 'endDate' => '2026-12-10'], 'boss');
+
+		self::assertSame(
+			['label' => 'Still on sick leave', 'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/requests/7/confirm', 'verb' => 'POST', 'primary' => true],
+			$this->actions[0],
+		);
 	}
 }

@@ -225,7 +225,7 @@ class Notifier implements INotifier {
 			$approve = $notification->createAction();
 			$approve->setLabel('approve')
 				->setParsedLabel($isWithdrawal ? $l->t('Approve withdrawal') : $l->t('Approve'))
-				->setLink($this->urlGenerator->linkToRouteAbsolute('absence.request.approve', ['id' => $requestId, 'updatedAt' => $updatedAt]), 'POST')
+				->setLink($this->urlGenerator->linkToOCSRouteAbsolute('absence.request.approve', ['id' => $requestId, 'updatedAt' => $updatedAt]), 'POST')
 				->setPrimary(true);
 			$notification->addParsedAction($approve);
 		}
@@ -257,7 +257,7 @@ class Notifier implements INotifier {
 			$confirm = $notification->createAction();
 			$confirm->setLabel('confirm')
 				->setParsedLabel($l->t('Still on sick leave'))
-				->setLink($this->urlGenerator->linkToRouteAbsolute('absence.sick.confirm', ['id' => $requestId]), 'POST')
+				->setLink($this->urlGenerator->linkToOCSRouteAbsolute('absence.sick.confirm', ['id' => $requestId]), 'POST')
 				->setPrimary(true);
 			$notification->addParsedAction($confirm);
 		}
