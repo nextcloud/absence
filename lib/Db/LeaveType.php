@@ -47,9 +47,9 @@ class LeaveType extends Entity implements \JsonSerializable {
 	public const FAMILY_KEY = 'family';
 
 	/**
-	 * The parent each seeded confidential type is recorded under (§5.7).
-	 * Confidential types HR adds themselves nest under sick leave, as before
-	 * family leave existed.
+	 * The parent each seeded category is recorded under (§5.7), HR-only or not.
+	 * HR-only types HR adds themselves nest under sick leave, as before family
+	 * leave existed.
 	 */
 	private const PARENT_KEYS = [
 		'doctors_note' => self::SICK_KEY,
@@ -116,12 +116,26 @@ class LeaveType extends Entity implements \JsonSerializable {
 
 	/**
 	 * Key of the type this one is picked under in the record dialog (§5.7),
-	 * or null when it is listed on its own. Only confidential types nest.
+	 * or null when it is listed on its own. The seeded categories of sick leave
+	 * nest whether HR-only or not, other types only when HR-only.
 	 */
 	public function getParentKey(): ?string {
+		// The categories of sick leave stay under it when the person and their manager may see them too
+		if ((self::PARENT_KEYS[$this->key] ?? null) === self::SICK_KEY) {
+			return self::SICK_KEY;
+		}
 		if (!$this->hrOnly || $this->key === self::SICK_KEY || $this->key === self::FAMILY_KEY) {
 			return null;
 		}
 		return self::PARENT_KEYS[$this->key] ?? self::SICK_KEY;
+	}
+
+	/**
+	 * A confidential category of sick leave, like child sick leave, that the
+	 * person and their manager see besides HR; nobody else does, colleagues and
+	 * other managers see "Absent" (§5.7, §8).
+	 */
+	public function isSickCategory(): bool {
+		return !$this->hrOnly && $this->getParentKey() === self::SICK_KEY;
 	}
 }

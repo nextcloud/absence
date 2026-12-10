@@ -154,11 +154,12 @@ class ColleaguesSeeThreeWordsTest extends TestCase {
 		], $this->timelineOf(self::SAM));
 	}
 
-	public function testThePersonAndTheirManagerSeeTheTypeButNotAConfidentialOne(): void {
+	public function testThePersonAndTheirManagerSeeTheTypeButNotAnHrOnlyOne(): void {
 		$expected = [
 			'annual' => [$this->typeIds['annual'], 'vacation'],
 			'sick' => [$this->typeIds['sick'], 'sick'],
-			'doctors_note' => [null, 'absent'],
+			// A confidential category of sick leave, seen by the person and their manager (§5.7)
+			'doctors_note' => [$this->typeIds['doctors_note'], 'absent'],
 			'unpaid' => [$this->typeIds['unpaid'], 'absent'],
 			'family' => [$this->typeIds['family'], 'absent'],
 			'maternity' => [null, 'absent'],

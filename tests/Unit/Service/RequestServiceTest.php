@@ -2163,7 +2163,38 @@ class RequestServiceTest extends TestCase {
 		$this->reportSick(0, allowed: false);
 	}
 
-	public function testSelfReportingCoversPlainSickLeaveOnly(): void {
+	public function testAnEmployeeReportsACategoryOfSickLeaveTheyMaySee(): void {
+		$childSick = $this->type(4, false);
+		$childSick->setKey('child_sick');
+		$childSick->setRequiresApproval(false);
+		$this->leaveTypeMapper->method('find')->willReturn($childSick);
+		$this->config->method('canEmployeesReportSick')->willReturn(true);
+		$this->config->method('getSickReportDaysBack')->willReturn(2);
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->method('insert')->willReturnArgument(0);
+		$this->rebuildService();
+
+		$today = date('Y-m-d');
+		$request = $this->service->create('emp', ['typeId' => 4, 'startDate' => $today, 'endDate' => $today, 'workingDays' => 1.0]);
+
+		self::assertSame(LeaveRequest::STATUS_APPROVED, $request->getStatus());
+	}
+
+	public function testAnHrOnlyCategoryStaysWithHr(): void {
+		$hrOnly = $this->type(4, false);
+		$hrOnly->setKey('child_sick');
+		$hrOnly->setHrOnly(true);
+		$this->leaveTypeMapper->method('find')->willReturn($hrOnly);
+		$this->config->method('canEmployeesReportSick')->willReturn(true);
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->rebuildService();
+
+		$this->expectException(ForbiddenException::class);
+		$today = date('Y-m-d');
+		$this->service->create('emp', ['typeId' => 4, 'startDate' => $today, 'endDate' => $today, 'workingDays' => 1.0]);
+	}
+
+	public function testSelfReportingCoversSickLeaveOnly(): void {
 		// Any other HR-recorded type stays HR's, whatever the setting says
 		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, false));
 		$this->config->method('canEmployeesReportSick')->willReturn(true);

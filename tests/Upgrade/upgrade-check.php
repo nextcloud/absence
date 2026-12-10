@@ -530,9 +530,18 @@ function verify(IDBConnection $db, array $before): int {
 	$check(array_diff($added, $seeded) === [], 'leaveTypes: only the seeded ones added', $seeded, $added);
 	$after['leaveTypes'] = array_values(array_filter($after['leaveTypes'] ?? [], static fn (array $type): bool => !in_array($type['key'], $added, true)));
 
-	// The seeded name of the annual type is now "Vacation"; a name HR chose stays
+	// The seeded name of the annual type is now "Vacation"; a name HR chose stays.
+	// The categories of sick leave are no longer HR-only (Version1032).
 	$before['kept']['leaveTypes'] = array_map(
-		static fn (array $type): array => $type['key'] === 'annual' && $type['label'] === 'Annual leave' ? [...$type, 'label' => 'Vacation'] : $type,
+		static function (array $type): array {
+			if ($type['key'] === 'annual' && $type['label'] === 'Annual leave') {
+				$type['label'] = 'Vacation';
+			}
+			if (in_array($type['key'], ['child_sick', 'doctors_note', 'work_prohibition'], true)) {
+				$type['hrOnly'] = false;
+			}
+			return $type;
+		},
 		$before['kept']['leaveTypes'] ?? [],
 	);
 

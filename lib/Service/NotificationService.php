@@ -262,8 +262,8 @@ class NotificationService {
 
 	/**
 	 * Tell the manager and HR that an employee reported their own sick leave
-	 * (§5.6), with the message they left. Plain sick leave only: the manager sees
-	 * that type in the app too.
+	 * (§5.6), with the message they left. Sick leave and its categories the
+	 * manager sees in the app too, never an HR-only type.
 	 *
 	 * @param list<string> $recipientUids
 	 */

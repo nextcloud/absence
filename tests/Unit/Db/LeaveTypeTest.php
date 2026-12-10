@@ -23,6 +23,21 @@ class LeaveTypeTest extends TestCase {
 		self::assertSame($parentKey, $type->jsonSerialize()['parentKey']);
 	}
 
+	public function testOnlyTheVisibleCategoriesOfSickLeaveAreSickCategories(): void {
+		$category = static function (string $key, bool $hrOnly): LeaveType {
+			$type = new LeaveType();
+			$type->setKey($key);
+			$type->setHrOnly($hrOnly);
+			return $type;
+		};
+
+		self::assertTrue($category('child_sick', false)->isSickCategory());
+		self::assertFalse($category('child_sick', true)->isSickCategory());
+		self::assertFalse($category('sick', false)->isSickCategory());
+		self::assertFalse($category('sabbatical', true)->isSickCategory());
+		self::assertFalse($category('maternity', false)->isSickCategory());
+	}
+
 	/**
 	 * @return array<string, array{string, bool, ?string}>
 	 */
@@ -38,6 +53,8 @@ class LeaveTypeTest extends TestCase {
 			'a confidential type HR added' => ['sabbatical', true, 'sick'],
 			// only confidential types are categories, and a parent never nests
 			'maternity leave made public' => ['maternity', false, null],
+			// the categories of sick leave stay under it when the person may see them
+			'child sick leave, not HR-only' => ['child_sick', false, 'sick'],
 			'sick leave' => ['sick', false, null],
 			'confidential sick leave' => ['sick', true, null],
 			'confidential family leave' => ['family', true, null],
