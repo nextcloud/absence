@@ -64,6 +64,8 @@ export interface PersonalConfig {
 	workWeekdays: string
 	holidayCountry: string
 	holidayRegion: string
+	/** The code they asked for, waiting for HR (§7.2); '' when none. */
+	proposedRegion: string
 	/** Whether the person's status shows sick leave as out of office. */
 	sickAsOutOfOffice: boolean
 }

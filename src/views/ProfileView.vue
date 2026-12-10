@@ -143,6 +143,7 @@
 					:uid="profile.self ? undefined : profileUid"
 					:savedCode="profile.regionCode"
 					:suggestion="profile.suggestedRegion"
+					:proposedCode="profile.proposedRegion"
 					@saved="onRegionSaved" />
 				<p v-else class="profile__value">
 					{{ profile.regionCode ? `${regionFlag(profile.regionCode)} ${profile.regionCode}` : t('absence', 'No region code yet') }}

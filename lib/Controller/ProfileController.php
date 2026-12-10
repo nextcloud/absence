@@ -169,4 +169,58 @@ class ProfileController extends OCSController {
 			return ['regionCode' => $this->employees->regionCodeOf($uid)];
 		});
 	}
+
+	/**
+	 * Approve the holiday region code someone asked for (HR)
+	 *
+	 * It becomes their region code, and they hear of it.
+	 *
+	 * @param string $uid The employee
+	 * @return DataResponse<Http::STATUS_OK, array{regionCode: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: Their region code now
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: No change is waiting
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function approveRegion(string $uid): DataResponse {
+		return $this->decideRegion($uid, true);
+	}
+
+	/**
+	 * Reject the holiday region code someone asked for (HR)
+	 *
+	 * Their region code stays, and they hear of it.
+	 *
+	 * @param string $uid The employee
+	 * @return DataResponse<Http::STATUS_OK, array{regionCode: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: Their region code, unchanged
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: No change is waiting
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function rejectRegion(string $uid): DataResponse {
+		return $this->decideRegion($uid, false);
+	}
+
+	/**
+	 * @return DataResponse<Http::STATUS_OK, array{regionCode: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 */
+	private function decideRegion(string $uid, bool $approve): DataResponse {
+		return $this->handle(function () use ($uid, $approve): array {
+			$this->permission->assertHr((string)$this->userId);
+			return ['regionCode' => $this->employees->decideRegion((string)$this->userId, $uid, $approve)];
+		});
+	}
 }

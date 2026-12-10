@@ -173,6 +173,8 @@ export interface Profile {
 	contacts: boolean
 	/** Holiday region code such as 'DE' or 'DE-BY', '' when the person set none. */
 	regionCode: string
+	/** The code they asked for, waiting for HR (§7.2); '' when none, or not for this viewer. */
+	proposedRegion: string
 	suggestedRegion: RegionSuggestion | null
 	/** Whether the person's status shows sick leave as out of office; null unless it is their own profile and statuses are set. */
 	sickAsOutOfOffice: boolean | null
@@ -202,6 +204,8 @@ export interface EmployeeRow {
 	displayName: string
 	/** '' when the person set none. */
 	regionCode: string
+	/** The code they asked for, waiting for HR (§7.2); '' when none. */
+	proposedRegion: string
 	suggestedRegion: RegionSuggestion | null
 	/** A country-only code while that country has regional holidays in the list. */
 	regionIncomplete: boolean

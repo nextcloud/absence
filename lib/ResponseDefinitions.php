@@ -19,6 +19,7 @@ namespace OCA\Absence;
  *     workWeekdays: string,
  *     holidayCountry: string,
  *     holidayRegion: string,
+ *     proposedRegion: string,
  *     sickAsOutOfOffice: bool,
  * }
  *
@@ -434,6 +435,7 @@ namespace OCA\Absence;
  *     timezone: string,
  *     contacts: bool,
  *     regionCode: string,
+ *     proposedRegion: string,
  *     suggestedRegion: ?AbsenceRegionSuggestion,
  *     sickAsOutOfOffice: ?bool,
  *     holidays: array{
@@ -453,6 +455,7 @@ namespace OCA\Absence;
  *     uid: string,
  *     displayName: string,
  *     regionCode: string,
+ *     proposedRegion: string,
  *     suggestedRegion: ?AbsenceRegionSuggestion,
  *     regionIncomplete: bool,
  *     disabled: bool,

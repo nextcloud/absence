@@ -51,6 +51,10 @@ class Notifier implements INotifier {
 				return $this->prepareCarryOverExpiring($notification, $l);
 			case NotificationService::SUBJECT_MANAGER_CHANGED:
 				return $this->prepareManagerChange($notification, $l);
+			case NotificationService::SUBJECT_REGION_SET:
+			case NotificationService::SUBJECT_REGION_PROPOSED:
+			case NotificationService::SUBJECT_REGION_DECIDED:
+				return $this->prepareRegionChange($notification, $l);
 		}
 		$params = $notification->getSubjectParameters();
 		$employee = $this->displayName($l, (string)($params['employee'] ?? ''));
@@ -300,6 +304,50 @@ class Notifier implements INotifier {
 				: $l->t('HR asks you to set it on your profile: it decides which public holidays are days off for you.'))
 			->setIcon($this->icon())
 			->setLink($this->appLink('#/profile'));
+	}
+
+	/**
+	 * A region code someone set or asked for (§7.2): HR read it, and approve or
+	 * reject a change; the person reads what HR decided.
+	 */
+	private function prepareRegionChange(INotification $notification, IL10N $l): INotification {
+		$params = $notification->getSubjectParameters();
+		$subject = $notification->getSubject();
+		if ($subject === NotificationService::SUBJECT_REGION_DECIDED) {
+			$code = (string)($params['code'] ?? '');
+			return $notification->setParsedSubject(!empty($params['approved'])
+				? $l->t('Your public holiday region is now %s', [$code])
+				: $l->t('Your public holiday region stays as it was'))
+				->setParsedMessage(!empty($params['approved'])
+					? $l->t('%s approved the change you asked for.', [$this->displayName($l, (string)($params['actor'] ?? ''))])
+					: $l->t('%1$s did not approve %2$s. Ask HR if it should change.', [$this->displayName($l, (string)($params['actor'] ?? '')), $code]))
+				->setIcon($this->icon())
+				->setLink($this->appLink('#/profile'));
+		}
+		$uid = (string)($params['employee'] ?? '');
+		if ($uid === '') {
+			throw new UnknownNotificationException('Incomplete region change');
+		}
+		$name = $this->displayName($l, $uid);
+		$before = (string)($params['before'] ?? '');
+		$after = (string)($params['after'] ?? '');
+		$notification->setIcon($this->icon())
+			->setLink($this->appLink('#/profile/' . rawurlencode($uid)));
+		if ($subject === NotificationService::SUBJECT_REGION_SET) {
+			return $notification->setParsedSubject($l->t('%1$s set their public holiday region to %2$s', [$name, $after]))
+				->setParsedMessage($before === '' ? $l->t('They had none before.') : $l->t('It was %s, without the region.', [$before]));
+		}
+		$notification->setParsedSubject($l->t('%1$s asks to change their public holiday region to %2$s', [$name, $after]))
+			->setParsedMessage($l->t('It is %s now. It changes once you approve.', [$before]));
+		foreach (['approve' => $l->t('Approve'), 'reject' => $l->t('Reject')] as $action => $label) {
+			$button = $notification->createAction();
+			$button->setLabel($action)
+				->setParsedLabel($label)
+				->setLink($this->urlGenerator->linkToOCSRouteAbsolute('absence.profile.' . $action . 'Region', ['uid' => $uid]), 'POST')
+				->setPrimary($action === 'approve');
+			$notification->addParsedAction($button);
+		}
+		return $notification;
 	}
 
 	private function prepareCarryOverExpiring(INotification $notification, IL10N $l): INotification {

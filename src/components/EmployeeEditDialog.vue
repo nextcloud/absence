@@ -19,6 +19,7 @@
 				:uid="uid"
 				:savedCode="profile.regionCode"
 				:suggestion="profile.suggestedRegion"
+				:proposedCode="profile.proposedRegion"
 				@saved="changed" />
 		</NcAppSettingsSection>
 

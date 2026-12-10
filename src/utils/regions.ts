@@ -227,3 +227,17 @@ export function offersRegion(suggestion: RegionSuggestion | null | undefined, sa
 		&& suggestion.code !== savedCode.slice(0, 2)
 		&& (savedCode === '' || suggestion.from === 'both')
 }
+
+/**
+ * Whether someone's own change of their region code waits for HR (§7.2): it
+ * does once the code is complete, as the server's HolidayService::needsRegion().
+ *
+ * @param savedCode their code now, '' when none
+ * @param knownCodes the codes that have public holidays
+ */
+export function regionChangeNeedsHr(savedCode: string, knownCodes: string[]): boolean {
+	if (savedCode === '') {
+		return false
+	}
+	return savedCode.includes('-') || !knownCodes.some((code) => code.startsWith(savedCode + '-'))
+}
