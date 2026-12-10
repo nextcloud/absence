@@ -25,8 +25,10 @@ export interface LeaveType {
 	hrOnly: boolean
 	enabled: boolean
 	sortOrder: number
-	/** Key of the type this confidential one is recorded under (sick or family leave), null when it is listed on its own. */
+	/** Key of the type this category is recorded under (sick or family leave), null when it is listed on its own. */
 	parentKey: string | null
+	/** When to pick it, written by HR; '' for none. */
+	description: string
 }
 
 /** Query of GET /ocs/v2.php/apps/absence/api/v1/leave-types. */
@@ -48,6 +50,7 @@ export interface LeaveTypeCreateData {
 	employeeRequestable?: boolean
 	hrOnly?: boolean
 	sortOrder?: number
+	description?: string
 }
 
 /**

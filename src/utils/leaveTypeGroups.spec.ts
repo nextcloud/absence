@@ -24,6 +24,7 @@ function type(key: string, parentKey: string | null = null, enabled = true): Lea
 		enabled,
 		sortOrder: nextId,
 		parentKey,
+		description: '',
 	}
 }
 

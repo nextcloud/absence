@@ -63,6 +63,13 @@
 						</NcButton>
 					</NcColorPicker>
 				</div>
+				<NcTextArea
+					:modelValue="form.description"
+					:label="t('absence', 'Description')"
+					:helperText="t('absence', 'One line telling people when to pick this type, shown where they choose it.')"
+					maxlength="500"
+					resize="vertical"
+					@update:modelValue="form.description = String($event)" />
 				<NcCheckboxRadioSwitch
 					v-for="flag in flags"
 					:key="flag.key"
@@ -95,6 +102,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcColorPicker from '@nextcloud/vue/components/NcColorPicker'
 import NcModal from '@nextcloud/vue/components/NcModal'
+import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import api from '../services/api.ts'
@@ -138,7 +146,7 @@ const types = computed(() => [...leaveTypesStore.leaveTypes].sort((a, b) => a.so
 function edit(type: LeaveType | null) {
 	form.value = type
 		? { ...type }
-		: { key: '', label: '', icon: '🌴', color: '#0082c9', countsAgainstBalance: false, requiresApproval: true, requiresNote: false, requiresReplacement: false, employeeRequestable: true, hrOnly: false, sortOrder: types.value.length }
+		: { key: '', label: '', icon: '🌴', color: '#0082c9', countsAgainstBalance: false, requiresApproval: true, requiresNote: false, requiresReplacement: false, employeeRequestable: true, hrOnly: false, sortOrder: types.value.length, description: '' }
 }
 
 /**
@@ -152,8 +160,8 @@ async function save() {
 	saving.value = true
 	try {
 		if (edited.id) {
-			const { label, color, icon, countsAgainstBalance, requiresApproval, requiresNote, requiresReplacement, employeeRequestable, hrOnly, enabled } = edited
-			form.value = { ...await api.updateLeaveType(edited.id, { label, color, icon, countsAgainstBalance, requiresApproval, requiresNote, requiresReplacement, employeeRequestable, hrOnly, enabled }) }
+			const { label, color, icon, countsAgainstBalance, requiresApproval, requiresNote, requiresReplacement, employeeRequestable, hrOnly, enabled, description } = edited
+			form.value = { ...await api.updateLeaveType(edited.id, { label, color, icon, countsAgainstBalance, requiresApproval, requiresNote, requiresReplacement, employeeRequestable, hrOnly, enabled, description }) }
 		} else {
 			form.value = { ...await api.createLeaveType(edited) }
 		}
