@@ -45,8 +45,9 @@ const emit = defineEmits<{
 <style scoped lang="scss">
 .radio-tiles {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 180px));
-	gap: 12px;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 180px));
+	justify-content: center;
+	gap: 32px;
 	margin-block: 8px;
 
 	&__tile {

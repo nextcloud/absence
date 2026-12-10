@@ -182,7 +182,7 @@ const note = ref<File | null>(null)
 // Picked by the person, not preselected: the note is required, they say when it comes
 const noteChoice = ref<NoteChoice | null>(null)
 const noteOptions: { value: NoteChoice, label: string, emoji: string, hint: string }[] = [
-	{ value: 'now', label: t('absence', 'I already have my doctor\'s note'), emoji: '📄', hint: t('absence', 'Add the file now') },
+	{ value: 'now', label: t('absence', 'I already have my doctor\'s note'), emoji: '🧑‍⚕️', hint: t('absence', 'Add the file now') },
 	{ value: 'later', label: t('absence', 'I will provide it later'), emoji: '⏳', hint: t('absence', 'You get a reminder after a day') },
 ]
 const submitting = ref(false)
