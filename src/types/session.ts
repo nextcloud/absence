@@ -36,6 +36,10 @@ export interface Session {
 	/** Requests escalated to HR, 0 for anyone but HR. */
 	escalatedCount: number
 	maxAttachmentBytes: number
+	/** Whether this person may report their own sick leave (§5.6). */
+	canReportSick: boolean
+	/** How many days back they may report it. */
+	sickReportDaysBack: number
 }
 
 /**

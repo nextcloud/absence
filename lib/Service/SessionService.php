@@ -69,6 +69,9 @@ class SessionService {
 			'pendingApprovals' => $this->requestMapper->countPendingForEmployees($reports),
 			'escalatedCount' => $isHr ? $this->requestMapper->countEscalated() : 0,
 			'maxAttachmentBytes' => AttachmentService::MAX_SIZE_BYTES,
+			// The "I'm sick" button (§5.6)
+			'canReportSick' => $this->config->canEmployeesReportSick() && $this->directory->isEmployee($uid),
+			'sickReportDaysBack' => $this->config->getSickReportDaysBack(),
 		];
 	}
 }

@@ -11,6 +11,16 @@
 						<Plus :size="20" />
 					</template>
 				</NcAppNavigationNew>
+				<NcAppNavigationNew
+					v-if="session.canReportSick"
+					class="navigation__sick"
+					variant="secondary"
+					:text="t('absence', 'I\'m sick')"
+					@click="showSickReport = true">
+					<template #icon>
+						<Thermometer :size="20" />
+					</template>
+				</NcAppNavigationNew>
 
 				<NcAppNavigationItem :name="t('absence', 'Profile')" :to="{ name: 'profile' }">
 					<template #icon>
@@ -174,6 +184,11 @@
 			@close="closeDialog"
 			@saved="onChanged" />
 
+		<SickReportDialog
+			v-if="showSickReport"
+			@close="showSickReport = false"
+			@saved="onChanged" />
+
 		<ConfettiBurst />
 	</NcContent>
 </template>
@@ -217,6 +232,7 @@ import Thermometer from 'vue-material-design-icons/Thermometer.vue'
 import ConfettiBurst from './components/ConfettiBurst.vue'
 import RequestDialog from './components/RequestDialog.vue'
 import RequestSidebar from './components/RequestSidebar.vue'
+import SickReportDialog from './components/SickReportDialog.vue'
 import { useRequestsStore } from './stores/requests.ts'
 import { useSessionStore } from './stores/session.ts'
 import { openNewKey, openRecordKey } from './utils/injectionKeys.ts'
@@ -242,6 +258,7 @@ const showDialog = ref(false)
 const editRequest = ref<LeaveRequest | null>(null)
 const recordMode = ref(false)
 const recordFor = ref<UserRef | null>(null)
+const showSickReport = ref(false)
 
 const session = computed(() => sessionStore.session)
 
