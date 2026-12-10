@@ -18,6 +18,7 @@ use OCA\Absence\Db\PresenceMapper;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
 use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\RequestService;
@@ -273,7 +274,7 @@ class PresenceStatusTest extends TestCase {
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get(self::ROBIN));
 		return new ConfigController('absence', Server::get(IRequest::class), self::ROBIN, Server::get(ConfigService::class),
 			Server::get(PersonalDefaultsService::class), Server::get(EmployeeService::class),
-			Server::get(SessionService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(PresenceService::class));
+			Server::get(SessionService::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(PresenceService::class), Server::get(PermissionService::class));
 	}
 
 	private function presence(): PresenceService {

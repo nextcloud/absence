@@ -80,6 +80,7 @@ class ConfigLexiconTest extends TestCase {
 			ConfigLexicon::KEY_CARRYOVER_REMINDED_YEAR,
 			ConfigLexicon::KEY_HOLIDAY_COUNTRY,
 			ConfigLexicon::KEY_HOLIDAY_REGION,
+			ConfigLexicon::KEY_HOLIDAY_REGION_PROPOSED,
 			ConfigLexicon::KEY_REGION_REMINDED_AT,
 			ConfigLexicon::KEY_SICK_ALERTED_ON,
 			ConfigLexicon::KEY_SICK_AS_OUT_OF_OFFICE,

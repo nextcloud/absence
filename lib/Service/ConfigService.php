@@ -333,6 +333,57 @@ class ConfigService {
 	 * @throws ValidationException for a holiday country or region that cannot be part of a region code (§7.2)
 	 */
 	public function setPersonalValues(string $uid, array $values): void {
+		$values = $this->validatedPersonalValues($values);
+		foreach ($values as $key => $value) {
+			if ($value === '') {
+				// Not stored as '': Oracle keeps it as NULL, which getValuesByUsers() refuses
+				$this->userConfig->deleteUserConfig($uid, self::APP_ID, $key);
+				continue;
+			}
+			$this->userConfig->setValueString($uid, self::APP_ID, $key, $value);
+		}
+	}
+
+	/**
+	 * A country and a region in upper case, once they make a region code.
+	 *
+	 * @return array{string, string}
+	 * @throws ValidationException
+	 */
+	public function normalizeRegionParts(string $country, string $region): array {
+		$values = $this->validatedPersonalValues([ConfigLexicon::KEY_HOLIDAY_COUNTRY => $country, ConfigLexicon::KEY_HOLIDAY_REGION => $region]);
+		return [$values[ConfigLexicon::KEY_HOLIDAY_COUNTRY], $values[ConfigLexicon::KEY_HOLIDAY_REGION]];
+	}
+
+	/** The region code someone asked for, waiting for HR (§7.2); '' when none */
+	public function getProposedRegion(string $uid): string {
+		return $this->userConfig->getValueString($uid, self::APP_ID, ConfigLexicon::KEY_HOLIDAY_REGION_PROPOSED);
+	}
+
+	/** @param string $code a code like `DE-BY`, '' to drop it */
+	public function setProposedRegion(string $uid, string $code): void {
+		if ($code === '') {
+			$this->userConfig->deleteUserConfig($uid, self::APP_ID, ConfigLexicon::KEY_HOLIDAY_REGION_PROPOSED);
+			return;
+		}
+		$this->userConfig->setValueString($uid, self::APP_ID, ConfigLexicon::KEY_HOLIDAY_REGION_PROPOSED, $code);
+	}
+
+	/**
+	 * Everybody's region code waiting for HR, by uid.
+	 *
+	 * @return array<string, string>
+	 */
+	public function getProposedRegions(): array {
+		return array_filter(array_map('strval', $this->userConfig->getValuesByUsers(self::APP_ID, ConfigLexicon::KEY_HOLIDAY_REGION_PROPOSED)), static fn (string $code): bool => $code !== '');
+	}
+
+	/**
+	 * @param array<string, string> $values
+	 * @return array<string, string> the same, region codes in upper case
+	 * @throws ValidationException
+	 */
+	private function validatedPersonalValues(array $values): array {
 		foreach ($values as $key => $value) {
 			$pattern = match ($key) {
 				ConfigLexicon::KEY_HOLIDAY_COUNTRY => '/^([A-Z]{2})?$/',
@@ -346,14 +397,7 @@ class ConfigService {
 				}
 			}
 		}
-		foreach ($values as $key => $value) {
-			if ($value === '') {
-				// Not stored as '': Oracle keeps it as NULL, which getValuesByUsers() refuses
-				$this->userConfig->deleteUserConfig($uid, self::APP_ID, $key);
-				continue;
-			}
-			$this->userConfig->setValueString($uid, self::APP_ID, $key, $value);
-		}
+		return $values;
 	}
 
 	/**

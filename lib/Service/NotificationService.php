@@ -49,9 +49,14 @@ class NotificationService {
 	public const SUBJECT_SICK_STILL_OPEN = 'sick_still_open';
 	public const SUBJECT_SICK_LONG = 'sick_long';
 	public const SUBJECT_MISSING_REGION = 'missing_region';
+	public const SUBJECT_REGION_SET = 'region_set';
+	public const SUBJECT_REGION_PROPOSED = 'region_proposed';
+	public const SUBJECT_REGION_DECIDED = 'region_decided';
 	public const SUBJECT_CARRYOVER_EXPIRING = 'carryover_expiring';
 	public const SUBJECT_MANAGER_CHANGED = 'manager_changed';
 	private const OBJECT_REGION = 'absence_region';
+	/** HR's notices of a region code someone changed or asked for, by that person */
+	private const OBJECT_REGION_CHANGE = 'absence_region_change';
 	private const OBJECT_CARRYOVER = 'absence_carryover';
 	private const OBJECT_MANAGER = 'absence_manager';
 
@@ -649,6 +654,65 @@ class NotificationService {
 			$this->notificationManager->notify($notification);
 		} catch (\Throwable $e) {
 			$this->logger->warning('Absence: notification failed', ['exception' => $e]);
+		}
+	}
+
+	/** Someone set their missing or incomplete region code (§7.2): HR hear of it. */
+	public function notifyRegionSet(string $uid, string $before, string $after): void {
+		$this->notifyHrOfRegion(self::SUBJECT_REGION_SET, $uid, $before, $after);
+	}
+
+	/** Someone asks to change their region code (§7.2): HR approve or reject it. */
+	public function notifyRegionProposed(string $uid, string $before, string $after): void {
+		$this->notifyHrOfRegion(self::SUBJECT_REGION_PROPOSED, $uid, $before, $after);
+	}
+
+	/** HR decided the region code someone asked for (§7.2): they hear which way. */
+	public function notifyRegionDecided(string $uid, string $code, bool $approved, string $actorUid): void {
+		if (!$this->canReceive($uid)) {
+			return;
+		}
+		try {
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp(ConfigService::APP_ID)
+				->setUser($uid)
+				->setDateTime(new \DateTime())
+				->setObject(self::OBJECT_REGION, $uid)
+				->setSubject(self::SUBJECT_REGION_DECIDED, ['code' => $code, 'approved' => $approved, 'actor' => $actorUid]);
+			$this->notificationManager->notify($notification);
+		} catch (\Throwable $e) {
+			$this->logger->warning('Absence: notification failed', ['exception' => $e]);
+		}
+	}
+
+	/** Takes back HR's notices of someone's region change, once it is decided or withdrawn. */
+	public function dismissRegionProposal(string $uid): void {
+		try {
+			$notification = $this->notificationManager->createNotification();
+			$notification->setApp(ConfigService::APP_ID)
+				->setObject(self::OBJECT_REGION_CHANGE, $uid);
+			$this->notificationManager->markProcessed($notification);
+		} catch (\Throwable $e) {
+			$this->logger->debug('Absence: could not dismiss notifications', ['exception' => $e]);
+		}
+	}
+
+	private function notifyHrOfRegion(string $subject, string $uid, string $before, string $after): void {
+		foreach ($this->permission->getHrUids() as $hrUid) {
+			if ($hrUid === $uid || !$this->canReceive($hrUid)) {
+				continue;
+			}
+			try {
+				$notification = $this->notificationManager->createNotification();
+				$notification->setApp(ConfigService::APP_ID)
+					->setUser($hrUid)
+					->setDateTime(new \DateTime())
+					->setObject(self::OBJECT_REGION_CHANGE, $uid)
+					->setSubject($subject, ['employee' => $uid, 'before' => $before, 'after' => $after]);
+				$this->notificationManager->notify($notification);
+			} catch (\Throwable $e) {
+				$this->logger->warning('Absence: notification failed', ['exception' => $e]);
+			}
 		}
 	}
 

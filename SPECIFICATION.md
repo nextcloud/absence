@@ -1308,6 +1308,14 @@ its days may be added later. The code is stored as `holiday_country` and
 `holiday_region` (`DE-BY` is `DE` + `BY`), uppercase and checked on save.
 HR can also set it for someone from the edit dialog on HR → Employees, or on
 their profile, with the same preview; the change goes to the person's history.
+**A complete code changes once HR approves.** Where the person had none, or only
+a country that has regional holidays, their pick applies at once and HR get a
+notification. Otherwise it waits (`holiday_region_proposed`): HR get a
+notification with Approve and Reject, the person's profile and edit dialog show
+it with the same two buttons, and the Employees list marks it. The person reads
+the decision; until then their holidays stay as they are, and they can withdraw
+it by picking their code again. A code HR set replaces a change asked for. HR
+change their own code at once.
 Both pickers offer a country, the way the entitlement dialog offers a pro rata
 figure: with no code, the country of the person's Nextcloud locale (`de_AT` is
 `AT`), else the one of their time zone; with a code, only when the locale and the

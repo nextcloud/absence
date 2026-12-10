@@ -18,6 +18,7 @@ use OCA\Absence\Db\EmployeeChange;
 use OCA\Absence\Db\EmployeeChangeMapper;
 use OCA\Absence\Db\Employment;
 use OCA\Absence\Db\EmploymentMapper;
+use OCA\Absence\Exception\ConflictException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
 use OCP\AppFramework\Db\TTransactional;
@@ -199,6 +200,8 @@ class EmployeeService {
 		if (!$this->directory->isEmployee($uid)) {
 			throw new NotFoundException($this->l->t('Employee not found'));
 		}
+		// What HR set replaces a change the person asked for
+		$this->withdrawProposedRegion($uid);
 		$before = $this->regionCodeOf($uid);
 		if ($before === $code) {
 			return;
@@ -212,6 +215,72 @@ class EmployeeService {
 		$this->audit->record(
 			'Region code of %s changed by %s', [$uid, $actor ?? 'occ'],
 		);
+	}
+
+	/**
+	 * Someone changes their own region code (§7.2). Where they had none, or only
+	 * their country, it applies at once and HR hears of it. A complete one
+	 * changes once HR approves; HR change their own at once.
+	 *
+	 * @return bool whether it applied, false when it waits for HR
+	 * @throws ValidationException
+	 */
+	public function changeOwnRegion(string $uid, string $country, string $region, bool $isHr): bool {
+		[$country, $region] = $this->config->normalizeRegionParts($country, $region);
+		$code = ConfigService::regionCode($country, $region);
+		$before = $this->regionCodeOf($uid);
+		if ($code === $before) {
+			$this->withdrawProposedRegion($uid);
+			return true;
+		}
+		if ($isHr || $this->holidays->needsRegion($before)) {
+			$this->config->setPersonalValues($uid, [ConfigLexicon::KEY_HOLIDAY_COUNTRY => $country, ConfigLexicon::KEY_HOLIDAY_REGION => $region]);
+			$this->recordRegionChange($uid, $before, $code, $uid);
+			$this->withdrawProposedRegion($uid);
+			if (!$isHr) {
+				$this->notifications->notifyRegionSet($uid, $before, $code);
+			}
+			return true;
+		}
+		$this->config->setProposedRegion($uid, $code);
+		$this->notifications->notifyRegionProposed($uid, $before, $code);
+		return false;
+	}
+
+	/** The region code someone asked for, waiting for HR (§7.2); '' when none */
+	public function proposedRegionOf(string $uid): string {
+		return $this->config->getProposedRegion($uid);
+	}
+
+	/**
+	 * HR approve or reject the region code someone asked for (§7.2); the person
+	 * hears which.
+	 *
+	 * @return string the person's region code after it
+	 * @throws ConflictException|NotFoundException|ValidationException
+	 */
+	public function decideRegion(string $hrUid, string $uid, bool $approve): string {
+		$proposed = $this->proposedRegionOf($uid);
+		if ($proposed === '') {
+			throw new ConflictException($this->l->t('No region change is waiting for a decision.'));
+		}
+		if ($approve) {
+			$this->saveRegion($uid, $proposed, $hrUid);
+		}
+		$this->withdrawProposedRegion($uid);
+		$this->notifications->notifyRegionDecided($uid, $proposed, $approve, $hrUid);
+		$this->audit->record(
+			'Region code %s asked by %s %s by %s', [$proposed, $uid, $approve ? 'approved' : 'rejected', $hrUid],
+		);
+		return $this->regionCodeOf($uid);
+	}
+
+	private function withdrawProposedRegion(string $uid): void {
+		if ($this->config->getProposedRegion($uid) === '') {
+			return;
+		}
+		$this->config->setProposedRegion($uid, '');
+		$this->notifications->dismissRegionProposal($uid);
 	}
 
 	/** Someone's region code, `DE-BY` or `DE`, '' when they have none (§7.2) */

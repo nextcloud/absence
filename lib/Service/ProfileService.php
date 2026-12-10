@@ -94,6 +94,8 @@ class ProfileService {
 			'timezone' => $this->userConfig->getValueString($uid, 'core', 'timezone'),
 			'contacts' => $this->appManager->isEnabledForUser('contacts'),
 			'regionCode' => $code,
+			// The change they asked for, to themselves and HR (§7.2)
+			'proposedRegion' => $viewer === $uid || $isHr ? $this->config->getProposedRegion($uid) : '',
 			'suggestedRegion' => $this->suggestions->suggest($uid, $code),
 			// Their own choice, while colleagues may see sick leave at all (§8)
 			'sickAsOutOfOffice' => $viewer === $uid && $this->config->colleaguesSeeSickLeave() ? $this->config->isSickShownAsOutOfOffice($uid) : null,

@@ -175,6 +175,8 @@ class AccessMatrixTest extends TestCase {
 			'profile#updateContract' => [$hr, ['uid' => '{owner}', 'start' => '2020-01-01']],
 			'profile#updateCarryOver' => [$hr, ['uid' => '{owner}', 'policy' => 'unlimited']],
 			'profile#updateRegion' => [$hr, ['uid' => '{owner}', 'code' => 'DE-BY']],
+			'profile#approveRegion' => [$hr, ['uid' => '{owner}']],
+			'profile#rejectRegion' => [$hr, ['uid' => '{owner}']],
 
 			'settings#show' => [[self::HR, self::ADMIN], []],
 			'settings#update' => [[self::HR, self::ADMIN], ['values' => [ConfigLexicon::KEY_NOTICE_PERIOD => 3]]],

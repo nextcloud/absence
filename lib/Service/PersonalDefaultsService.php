@@ -47,7 +47,7 @@ class PersonalDefaultsService {
 	 * (contract ?: Availability ?: Mon-Fri) and their region code. And whether
 	 * their status shows sick leave as out of office (§10.1).
 	 *
-	 * @return array{workWeekdays: string, holidayCountry: string, holidayRegion: string, sickAsOutOfOffice: bool}
+	 * @return array{workWeekdays: string, holidayCountry: string, holidayRegion: string, proposedRegion: string, sickAsOutOfOffice: bool}
 	 */
 	public function resolve(string $uid): array {
 		$stored = $this->appConfig->getPersonalConfig($uid);
@@ -58,6 +58,8 @@ class PersonalDefaultsService {
 			'workWeekdays' => $weekdays !== null ? implode(',', $weekdays) : ConfigService::DEFAULT_WORK_WEEKDAYS,
 			'holidayCountry' => $stored[ConfigLexicon::KEY_HOLIDAY_COUNTRY],
 			'holidayRegion' => $stored[ConfigLexicon::KEY_HOLIDAY_REGION],
+			// A change of a complete region code waits for HR (§7.2)
+			'proposedRegion' => $this->appConfig->getProposedRegion($uid),
 			'sickAsOutOfOffice' => $this->appConfig->isSickShownAsOutOfOffice($uid),
 		];
 	}

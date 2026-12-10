@@ -4,7 +4,8 @@
   -
   - The holiday region code a person sets for themselves (§7.2), never guessed:
   - a country their locale or time zone points to is only offered.
-  - A changed code first shows which days off it adds and removes.
+  - A changed code first shows which days off it adds and removes. A person's
+  - change of a complete code waits for HR, who approve or reject it here.
 -->
 <template>
 	<div class="region-code">
@@ -41,6 +42,26 @@
 			</template>
 		</NcSelect>
 
+		<div v-if="proposedCode" class="region-code__suggestion">
+			<p>
+				<strong>{{ uid ? t('absence', 'Asked for {region}', { region: describeCode(proposedCode) }) : t('absence', 'Waiting for HR: {region}', { region: describeCode(proposedCode) }) }}</strong>
+				<span class="region-code__hint">
+					{{ uid ? t('absence', 'Their region changes once you approve.') : t('absence', 'Your region changes once HR approves.') }}
+				</span>
+			</p>
+			<div v-if="uid" class="region-code__actions">
+				<NcButton :disabled="saving" @click="decide(false)">
+					{{ t('absence', 'Reject') }}
+				</NcButton>
+				<NcButton variant="primary" :disabled="saving" @click="decide(true)">
+					{{ t('absence', 'Approve') }}
+				</NcButton>
+			</div>
+			<NcButton v-else :disabled="saving" @click="withdraw">
+				{{ t('absence', 'Withdraw') }}
+			</NcButton>
+		</div>
+
 		<!-- Like the pro rata figure: offered, never applied by itself -->
 		<div v-if="offer" class="region-code__suggestion">
 			<p>
@@ -55,7 +76,7 @@
 		<NcDialog
 			:open="change !== null"
 			size="normal"
-			:name="uid ? t('absence', 'Change their public holiday region?') : t('absence', 'Change your public holiday region?')"
+			:name="dialogName"
 			:buttons="changeButtons"
 			@update:open="onDialogClosed">
 			<template v-if="change">
@@ -97,6 +118,9 @@
 				<p class="region-code__hint">
 					{{ n('absence', '{count} day stays the same.', '{count} days stay the same.', change.kept, { count: change.kept }) }}
 				</p>
+				<p v-if="needsHr" class="region-code__hint">
+					{{ t('absence', 'HR approves the change first: your public holidays stay as they are until then.') }}
+				</p>
 			</template>
 		</NcDialog>
 	</div>
@@ -119,7 +143,7 @@ import { parseWeekdays } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { compareHolidays, formatRegionCode, groupByYear, parseRegionCode } from '../utils/holidays.ts'
 import { locale } from '../utils/locale.ts'
-import { filterRegionPickerItems, offersRegion, regionFlag, regionName, regionPickerItems } from '../utils/regions.ts'
+import { filterRegionPickerItems, offersRegion, regionChangeNeedsHr, regionFlag, regionName, regionPickerItems } from '../utils/regions.ts'
 
 const props = defineProps<{
 	/** The saved code, e.g. `DE-BY`, empty when none */
@@ -128,6 +152,8 @@ const props = defineProps<{
 	uid?: string
 	/** A country their locale or time zone points to, when the code is missing or looks wrong */
 	suggestion?: RegionSuggestion | null
+	/** The code the person asked for, waiting for HR; empty or left out when none */
+	proposedCode?: string
 }>()
 
 const emit = defineEmits<{
@@ -195,6 +221,16 @@ const offer = computed(() => {
 	}
 })
 
+// HR change their own and others' codes at once
+const needsHr = computed(() => !props.uid && !sessionStore.session.isHr && regionChangeNeedsHr(props.savedCode, knownCodes.value))
+
+const dialogName = computed(() => {
+	if (props.uid) {
+		return t('absence', 'Change their public holiday region?')
+	}
+	return needsHr.value ? t('absence', 'Ask HR to change your public holiday region?') : t('absence', 'Change your public holiday region?')
+})
+
 const selected = computed(() => items.value.find((item) => !item.heading && item.code === code.value) ?? null)
 
 /** The days lost and gained, each split by year */
@@ -214,7 +250,7 @@ const workingWeekdays = computed(() => parseWeekdays(props.uid ? '1,2,3,4,5' : s
 
 const changeButtons = computed<DialogButton[]>(() => [
 	{ label: t('absence', 'Cancel'), callback: () => {} },
-	{ label: t('absence', 'Change region'), variant: 'primary', callback: () => storeCode() },
+	{ label: needsHr.value ? t('absence', 'Ask HR') : t('absence', 'Change region'), variant: 'primary', callback: () => storeCode() },
 ])
 
 watch(() => props.savedCode, (saved) => {
@@ -308,12 +344,12 @@ function onDialogClosed() {
  * @param parsed.country Its country, e.g. `DE`
  * @param parsed.region Its region, e.g. `BY`, empty when none
  */
-async function saveCode(parsed: { country: string, region: string }): Promise<string> {
+async function saveCode(parsed: { country: string, region: string }): Promise<{ saved: string, proposed: string }> {
 	if (props.uid) {
-		return (await api.updateRegion(props.uid, code.value)).regionCode
+		return { saved: (await api.updateRegion(props.uid, code.value)).regionCode, proposed: '' }
 	}
 	const updated = await api.updatePersonalConfig({ holiday_country: parsed.country, holiday_region: parsed.region })
-	return formatRegionCode(updated.holidayCountry, updated.holidayRegion)
+	return { saved: formatRegionCode(updated.holidayCountry, updated.holidayRegion), proposed: updated.proposedRegion }
 }
 
 /**
@@ -326,14 +362,53 @@ function storeCode() {
 	}
 	saving.value = true
 	saveCode(parsed)
-		.then((saved) => {
+		.then(({ saved, proposed }) => {
 			emit('saved', saved)
-			showSuccess(t('absence', 'Region code saved'))
+			showSuccess(proposed ? t('absence', 'Sent to HR for approval') : t('absence', 'Region code saved'))
 		})
 		.catch((e: unknown) => {
 			code.value = props.savedCode
 			showError(serverMessage(e) || t('absence', 'Could not save the region code'))
 		})
+		.finally(() => {
+			saving.value = false
+		})
+}
+
+/**
+ * HR approve or reject the code the person asked for.
+ *
+ * @param approve true to approve it
+ */
+function decide(approve: boolean) {
+	const uid = props.uid
+	if (!uid) {
+		return
+	}
+	saving.value = true
+	;(approve ? api.approveRegion(uid) : api.rejectRegion(uid))
+		.then(({ regionCode }) => {
+			emit('saved', regionCode)
+			showSuccess(approve ? t('absence', 'Region change approved') : t('absence', 'Region change rejected'))
+		})
+		.catch((e: unknown) => showError(serverMessage(e) || t('absence', 'Could not decide the region change')))
+		.finally(() => {
+			saving.value = false
+		})
+}
+
+/**
+ * The person takes back the change they asked for, by keeping their code.
+ */
+function withdraw() {
+	const parsed = parseRegionCode(props.savedCode)
+	saving.value = true
+	api.updatePersonalConfig({ holiday_country: parsed?.country ?? '', holiday_region: parsed?.region ?? '' })
+		.then(() => {
+			emit('saved', props.savedCode)
+			showSuccess(t('absence', 'Region change withdrawn'))
+		})
+		.catch((e: unknown) => showError(serverMessage(e) || t('absence', 'Could not withdraw the region change')))
 		.finally(() => {
 			saving.value = false
 		})
@@ -344,6 +419,11 @@ function storeCode() {
 .region-code {
 	&__select {
 		max-width: 420px;
+	}
+
+	&__actions {
+		display: flex;
+		gap: 8px;
 	}
 
 	&__suggestion {

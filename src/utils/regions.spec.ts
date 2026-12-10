@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it, vi } from 'vitest'
-import { filterRegionPickerItems, holidayAppliesTo, holidaySources, offersRegion, regionFlag, regionLabel, regionName, regionPickerItems } from './regions.ts'
+import { filterRegionPickerItems, holidayAppliesTo, holidaySources, offersRegion, regionChangeNeedsHr, regionFlag, regionLabel, regionName, regionPickerItems } from './regions.ts'
 
 vi.mock('@nextcloud/l10n', () => ({
 	getLanguage: () => 'en',
@@ -121,5 +121,17 @@ describe('offersRegion', () => {
 		['no suggestion', null, '', false],
 	])('%s', (_name, suggestion, saved, expected) => {
 		expect(offersRegion(suggestion, saved)).toBe(expected)
+	})
+})
+
+describe('regionChangeNeedsHr', () => {
+	const known = ['DE-BY', 'DE-BE', 'FR', 'IT']
+
+	it('lets people set a missing code, or complete a country that has regional holidays', () => {
+		expect([regionChangeNeedsHr('', known), regionChangeNeedsHr('DE', known)]).toEqual([false, false])
+	})
+
+	it('asks HR to change a complete code, a region or a country without regions', () => {
+		expect([regionChangeNeedsHr('DE-BY', known), regionChangeNeedsHr('FR', known)]).toEqual([true, true])
 	})
 })

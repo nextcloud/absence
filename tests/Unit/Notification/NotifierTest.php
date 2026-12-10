@@ -74,6 +74,13 @@ class NotifierTest extends TestCase {
 				default => 'https://cloud.example/' . $route,
 			},
 		);
+		$urlGenerator->method('linkToOCSRouteAbsolute')->willReturnCallback(
+			static fn (string $route, array $args = []): string => match ($route) {
+				'absence.profile.approveRegion' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/' . $args['uid'] . '/region/approve',
+				'absence.profile.rejectRegion' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/' . $args['uid'] . '/region/reject',
+				default => 'https://cloud.example/ocs/v2.php/' . $route,
+			},
+		);
 
 		$this->notifier = new Notifier($l10nFactory, $urlGenerator, $userManager);
 		$this->actions = [];
@@ -391,5 +398,27 @@ class NotifierTest extends TestCase {
 
 		self::assertSame('Emp no longer reports to you', $this->parsedSubject);
 		self::assertSame('https://cloud.example/apps/absence/#/team', $this->link);
+	}
+
+	public function testHrApproveOrRejectARegionChangeFromTheNotification(): void {
+		$this->prepare(NotificationService::SUBJECT_REGION_PROPOSED, ['employee' => 'emp', 'before' => 'DE-BY', 'after' => 'DE-BE'], 'hr');
+
+		self::assertSame('Emp asks to change their public holiday region to DE-BE', $this->parsedSubject);
+		self::assertSame([
+			['label' => 'Approve', 'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/emp/region/approve', 'verb' => 'POST', 'primary' => true],
+			['label' => 'Reject', 'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/emp/region/reject', 'verb' => 'POST', 'primary' => false],
+		], $this->actions);
+	}
+
+	public function testARegionSetWhereNoneWasOnlyInformsHr(): void {
+		$this->prepare(NotificationService::SUBJECT_REGION_SET, ['employee' => 'emp', 'before' => '', 'after' => 'DE-BE'], 'hr');
+
+		self::assertSame(['Emp set their public holiday region to DE-BE', [], 'https://cloud.example/apps/absence/#/profile/emp'], [$this->parsedSubject, $this->actions, $this->link]);
+	}
+
+	public function testThePersonReadsWhatHrDecided(): void {
+		$this->prepare(NotificationService::SUBJECT_REGION_DECIDED, ['code' => 'DE-BE', 'approved' => false, 'actor' => 'hr'], 'emp');
+
+		self::assertSame(['Your public holiday region stays as it was', 'Hr did not approve DE-BE. Ask HR if it should change.'], [$this->parsedSubject, $this->parsedMessage]);
 	}
 }

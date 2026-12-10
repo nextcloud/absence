@@ -81,6 +81,7 @@ class EmployeeListService {
 		$balances = $this->balances->getBalancesForEmployees($uids, $year);
 		$managers = $this->managers->getManagerUidsOf($uids);
 		$regions = $this->config->getRegionCodes();
+		$proposed = $this->config->getProposedRegions();
 		$suggestions = $this->suggestions->suggestMany($uids, $regions);
 		$sick = $this->reports->sickDays($uids, $year);
 		$today = $this->clock->userToday();
@@ -110,6 +111,7 @@ class EmployeeListService {
 				'uid' => $uid,
 				'displayName' => $this->displayName($uid),
 				'regionCode' => $region,
+				'proposedRegion' => $proposed[$uid] ?? '',
 				'suggestedRegion' => $disabled ? null : $suggestions[$uid],
 				'regionIncomplete' => !$disabled && $region !== '' && $this->holidays->needsRegion($region),
 				'disabled' => $disabled,

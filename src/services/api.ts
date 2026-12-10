@@ -147,6 +147,9 @@ export default {
 	// HR overrides the company carry-over setting for one person (§6.2); policy null goes back to it
 	updateCarryOver: (uid: string, rule: CarryOverUpdateData) => ocsPut<ProfileCarryOver>(`/profiles/${user(uid)}/carryover`, rule),
 	updateRegion: (uid: string, code: string) => ocsPut<{ regionCode: string }>(`/profiles/${user(uid)}/region`, { code }),
+	// HR decide the code someone asked for (§7.2)
+	approveRegion: (uid: string) => ocsPost<{ regionCode: string }>(`/profiles/${user(uid)}/region/approve`),
+	rejectRegion: (uid: string) => ocsPost<{ regionCode: string }>(`/profiles/${user(uid)}/region/reject`),
 	// App settings page (HR and admins)
 	getSettings: () => ocsGet<Settings>('/settings'),
 	updateSettings: (values: SettingsInput) => ocsPut<Settings>('/settings', { values } satisfies SettingsUpdateData),

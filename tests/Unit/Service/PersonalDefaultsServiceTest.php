@@ -49,7 +49,7 @@ class PersonalDefaultsServiceTest extends TestCase {
 		$this->logger->expects(self::once())->method('warning');
 
 		self::assertSame(
-			['workWeekdays' => ConfigService::DEFAULT_WORK_WEEKDAYS, 'holidayCountry' => 'ZZ', 'holidayRegion' => 'ZZ-T1', 'sickAsOutOfOffice' => false],
+			['workWeekdays' => ConfigService::DEFAULT_WORK_WEEKDAYS, 'holidayCountry' => 'ZZ', 'holidayRegion' => 'ZZ-T1', 'proposedRegion' => '', 'sickAsOutOfOffice' => false],
 			$this->service->resolve('itest-emp'),
 		);
 	}
