@@ -12,6 +12,8 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\Replacement;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Service\CalendarService;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
@@ -53,6 +55,8 @@ class CalendarServiceTest extends TestCase {
 	private bool $colleaguesSeeSick = true;
 	/** @var array<string, bool> uid => whether they hide their sick leave, for those who chose */
 	private array $hidingSick = [];
+	/** @var array<int, list<Replacement>> request id => who covers */
+	private array $covering = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -73,7 +77,8 @@ class CalendarServiceTest extends TestCase {
 		);
 		$this->l10nFactory->method('get')->willReturnCallback(function (string $app, ?string $lang): IL10N {
 			$l = $this->createMock(IL10N::class);
-			$l->method('t')->willReturnCallback(fn (string $text): string => $lang === 'de' ? ($this->translations[$text] ?? $text) : $text);
+			$l->method('t')->willReturnCallback(fn (string $text, array $parameters = []): string => vsprintf($lang === 'de' ? ($this->translations[$text] ?? $text) : $text, $parameters));
+			$l->method('l')->willReturnCallback(static fn (string $type, \DateTime $date): string => $date->format('F j, Y'));
 			return $l;
 		});
 	}
@@ -106,6 +111,9 @@ class CalendarServiceTest extends TestCase {
 			$user->method('getUID')->willReturn($uid);
 			return $user;
 		});
+		$users->method('getDisplayName')->willReturnCallback(static fn (string $uid): string => ucfirst($uid) . ' Example');
+		$replacements = $this->createMock(ReplacementMapper::class);
+		$replacements->method('findForRequests')->willReturnCallback(fn (array $ids): array => array_intersect_key($this->covering, array_flip($ids)));
 		$contracts = $this->createMock(EmployeeService::class);
 		$contracts->method('getContract')->willReturnCallback(fn (string $uid): array => ['start' => null, 'end' => '2026-09-30', 'periods' => $this->periods[$uid] ?? []]);
 		return new CalendarService(
@@ -119,6 +127,7 @@ class CalendarServiceTest extends TestCase {
 			$this->employees,
 			$this->clock,
 			$contracts,
+			$replacements,
 		);
 	}
 
@@ -162,6 +171,20 @@ class CalendarServiceTest extends TestCase {
 		self::assertSame('TRANSPARENT', (string)$event->TRANSP);
 		self::assertSame('20270105', (string)$events['absence-team-3.ics']->DTEND);
 		self::assertSame('Numeric Example · Vacation', (string)$events['absence-team-4.ics']->SUMMARY);
+	}
+
+	public function testTheDescriptionSaysWhoCoversAndWhen(): void {
+		$this->requestMapper->method('findInForceBetween')->willReturn([$this->leave(1, 'alice'), $this->leave(2, 'bob'), $this->leave(3, '90817')]);
+		$this->covering = [
+			1 => [Replacement::covering('kim', '2026-07-06', '2026-07-10')],
+			2 => [Replacement::covering('kim', '2026-07-06', '2026-07-07'), Replacement::covering('lou', '2026-07-08', '2026-07-10')],
+		];
+
+		$events = $this->teamEvents();
+
+		self::assertSame('Replacement: Kim Example', (string)$events['absence-team-1.ics']->DESCRIPTION);
+		self::assertSame("Replacements:\nKim Example, from July 6, 2026 to July 7, 2026\nLou Example, from July 8, 2026 to July 10, 2026", (string)$events['absence-team-2.ics']->DESCRIPTION);
+		self::assertNull($events['absence-team-3.ics']->DESCRIPTION);
 	}
 
 	public static function years(): array {

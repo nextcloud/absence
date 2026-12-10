@@ -15,6 +15,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Service\CalendarService;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
@@ -245,7 +246,7 @@ class ColleaguesSeeThreeWordsTest extends TestCase {
 		[$directory, $resolver, $permission] = $this->fresh();
 		$calendar = new CalendarService(Server::get(ConfigService::class), Server::get(LeaveVisibility::class), Server::get(LeaveRequestMapper::class),
 			Server::get(LeaveTypeMapper::class), Server::get(IUserManager::class), Server::get(IFactory::class), $permission, $directory,
-			Server::get(ClockService::class), Server::get(EmployeeService::class));
+			Server::get(ClockService::class), Server::get(EmployeeService::class), Server::get(ReplacementMapper::class));
 		$titles = [];
 		foreach ($this->requests as $key => $id) {
 			$ics = $calendar->teamEvents($viewer)['absence-team-' . $id . '.ics']['ics'] ?? null;
@@ -263,7 +264,7 @@ class ColleaguesSeeThreeWordsTest extends TestCase {
 		[$directory, $resolver, $permission] = $this->fresh();
 		return new CoverageService(Server::get(LeaveRequestMapper::class), Server::get(LeaveTypeMapper::class), $resolver, $permission,
 			Server::get(ConfigService::class), Server::get(LeaveVisibility::class), $directory, Server::get(IUserManager::class),
-			Server::get(IFactory::class)->get(ConfigService::APP_ID, 'en'));
+			Server::get(IFactory::class)->get(ConfigService::APP_ID, 'en'), Server::get(ReplacementMapper::class));
 	}
 
 	/**

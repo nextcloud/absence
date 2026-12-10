@@ -40,6 +40,23 @@ class ReplacementMapper extends QBMapper {
 	}
 
 	/**
+	 * Who the person covers for, on days from $from to $to ('Y-m-d', inclusive).
+	 * Any request status: the caller keeps the ones it wants.
+	 *
+	 * @return list<Replacement> by first day
+	 */
+	public function findCoveredBy(string $uid, string $from, string $to): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('replacement_uid', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->lte('first_day', $qb->createNamedParameter($to)))
+			->andWhere($qb->expr()->gte('last_day', $qb->createNamedParameter($from)))
+			->orderBy('first_day')
+			->addOrderBy('id');
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Puts these replacements on the request instead of the ones it had.
 	 *
 	 * @param list<Replacement> $replacements

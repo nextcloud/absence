@@ -13,6 +13,7 @@ use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
@@ -227,6 +228,7 @@ class ReplacementPickerTest extends TestCase {
 			$directory,
 			Server::get(IUserManager::class),
 			$l,
+			Server::get(ReplacementMapper::class),
 		);
 	}
 
