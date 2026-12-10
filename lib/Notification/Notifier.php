@@ -129,6 +129,18 @@ class Notifier implements INotifier {
 				$l->t('Long sick leave: %s', [$employee]),
 				$l->t('Their sick leave within the last 12 months passed the limit HR set. A return-to-work talk may be due.'),
 			],
+			NotificationService::SUBJECT_SICK_DATES_CHANGED => [
+				$l->t('Sick leave of %s changed', [$employee]),
+				$this->absentSubject($l, $employee, (string)($params['start'] ?? ''), (string)($params['end'] ?? '')),
+			],
+			NotificationService::SUBJECT_SICK_CANCELLED => [
+				$l->t('Sick leave of %s cancelled', [$employee]),
+				$this->absentSubject($l, $employee, (string)($params['start'] ?? ''), (string)($params['end'] ?? '')),
+			],
+			NotificationService::SUBJECT_SICK_NOTE_PROVIDED => [
+				$l->t('%s provided their doctor\'s note', [$employee]),
+				$l->t('It went to HR with their sick leave.'),
+			],
 			NotificationService::SUBJECT_SICK_NOTE_MISSING => [
 				$l->t('Please add your doctor\'s note'),
 				$l->t('Your sick leave has no doctor\'s note yet. It is required: add it to your sick leave.'),

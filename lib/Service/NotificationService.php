@@ -43,6 +43,9 @@ class NotificationService {
 	public const SUBJECT_SICK_BACK = 'sick_back';
 	public const SUBJECT_SICK_EXPECTED_BACK = 'sick_expected_back';
 	public const SUBJECT_SICK_NOTE_MISSING = 'sick_note_missing';
+	public const SUBJECT_SICK_DATES_CHANGED = 'sick_dates_changed';
+	public const SUBJECT_SICK_CANCELLED = 'sick_cancelled';
+	public const SUBJECT_SICK_NOTE_PROVIDED = 'sick_note_provided';
 	public const SUBJECT_SICK_STILL_OPEN = 'sick_still_open';
 	public const SUBJECT_SICK_LONG = 'sick_long';
 	public const SUBJECT_MISSING_REGION = 'missing_region';
@@ -309,6 +312,19 @@ class NotificationService {
 	/** A day after reporting sick leave, the person is reminded of the doctor's note they have not added (§5.6). */
 	public function notifySickNoteMissing(LeaveRequest $request): void {
 		$this->send($request->getEmployeeUid(), self::SUBJECT_SICK_NOTE_MISSING, $request, true);
+	}
+
+	/**
+	 * Sick leave changed after it was reported (§5.6): its days moved, it was
+	 * cancelled, or the doctor's note came.
+	 *
+	 * @param self::SUBJECT_SICK_DATES_CHANGED|self::SUBJECT_SICK_CANCELLED|self::SUBJECT_SICK_NOTE_PROVIDED $subject
+	 * @param list<string> $recipientUids
+	 */
+	public function notifySickChanged(LeaveRequest $request, string $subject, array $recipientUids): void {
+		foreach ($recipientUids as $uid) {
+			$this->send($uid, $subject, $request, false);
+		}
 	}
 
 	/** The doctor's note is in: its reminder goes (§5.6). */
@@ -578,6 +594,18 @@ class NotificationService {
 			self::SUBJECT_SICK_LONG => [
 				$l->t('Long sick leave: %s', [$employee]),
 				$l->t('%s has been on sick leave for more weeks within the last 12 months than the limit HR set. A return-to-work talk may be due.', [$employee]),
+			],
+			self::SUBJECT_SICK_DATES_CHANGED => [
+				$l->t('Sick leave of %s changed', [$employee]),
+				$l->t('The sick leave of %1$s now runs %2$s.', [$employee, $range]),
+			],
+			self::SUBJECT_SICK_CANCELLED => [
+				$l->t('Sick leave of %s cancelled', [$employee]),
+				$l->t('The sick leave of %1$s (%2$s) was cancelled.', [$employee, $range]),
+			],
+			self::SUBJECT_SICK_NOTE_PROVIDED => [
+				$l->t('%s provided their doctor\'s note', [$employee]),
+				$l->t('%1$s provided the doctor\'s note for their sick leave (%2$s) to HR.', [$employee, $range]),
 			],
 			self::SUBJECT_SICK_NOTE_MISSING => [
 				$l->t('Please add your doctor\'s note'),

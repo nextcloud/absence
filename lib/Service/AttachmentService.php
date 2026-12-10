@@ -12,6 +12,7 @@ use OCA\Absence\Db\Attachment;
 use OCA\Absence\Db\AttachmentMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
@@ -68,6 +69,7 @@ class AttachmentService {
 		private IEventDispatcher $dispatcher,
 		private ICrypto $crypto,
 		private NotificationService $notifications,
+		private LeaveTypeMapper $leaveTypes,
 	) {
 	}
 
@@ -162,6 +164,9 @@ class AttachmentService {
 			'Absence request %s: attachment %s added by %s', [(string)$requestId, (string)$attachment->getId(), $actorUid],
 		));
 		$this->notifications->dismissSickNoteMissing($requestId);
+		if ($this->isSickLeave($request)) {
+			$this->notifications->notifySickChanged($request, NotificationService::SUBJECT_SICK_NOTE_PROVIDED, $this->permission->sickLeaveWatchers($request, $actorUid));
+		}
 		return $attachment;
 	}
 
@@ -306,6 +311,14 @@ class AttachmentService {
 	/** Whether a file is attached to the request, for who may not open it (§5.6) */
 	public function isProvided(int $requestId): bool {
 		return $this->attachmentMapper->findForRequest($requestId) !== [];
+	}
+
+	private function isSickLeave(LeaveRequest $request): bool {
+		try {
+			return RequestService::isSickLeave($this->leaveTypes->find($request->getTypeId()));
+		} catch (DoesNotExistException) {
+			return false;
+		}
 	}
 
 	private function loadRequest(int $requestId): LeaveRequest {

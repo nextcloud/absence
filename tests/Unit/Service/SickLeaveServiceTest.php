@@ -380,4 +380,12 @@ class SickLeaveServiceTest extends TestCase {
 
 		$this->service->remindNotes(new \DateTimeImmutable('2026-12-08'), new \DateTimeImmutable('2026-12-09'));
 	}
+
+	public function testTheManagerAndHrHearTheSickLeaveGoesOnLonger(): void {
+		$this->sickLeave(open: false);
+		$this->notifications->expects(self::once())->method('notifySickChanged')
+			->with(self::anything(), NotificationService::SUBJECT_SICK_DATES_CHANGED, ['hr']);
+
+		$this->service->extend('boss', 9, '2026-12-14');
+	}
 }

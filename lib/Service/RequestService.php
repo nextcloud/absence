@@ -1172,6 +1172,11 @@ class RequestService {
 		if ($request->getDisability() !== $hadDisability) {
 			$this->recordDisability($request, $actorUid);
 		}
+		$after = $this->snapshot($request);
+		if ($this->isSickLeaveRequest($request)
+			&& [$before['typeId'], $before['startDate'], $before['endDate']] !== [$after['typeId'], $after['startDate'], $after['endDate']]) {
+			$this->notifications->notifySickChanged($request, NotificationService::SUBJECT_SICK_DATES_CHANGED, $this->permission->sickLeaveWatchers($request, $actorUid));
+		}
 		return $request;
 	}
 
@@ -1255,6 +1260,9 @@ class RequestService {
 		// The current line manager: manager_uid keeps who was asked at the time
 		$this->activity->publish(ActivityPublisher::SUBJECT_CANCELLED, $this->activityParams($request), [$request->getEmployeeUid(), (string)$this->managerResolver->getManagerUid($request->getEmployeeUid())], $request);
 		$this->audit($action, $request, ['actor' => $actorUid]);
+		if ($this->isSickLeaveRequest($request)) {
+			$this->notifications->notifySickChanged($request, NotificationService::SUBJECT_SICK_CANCELLED, $this->permission->sickLeaveWatchers($request, $actorUid));
+		}
 		return $request;
 	}
 

@@ -320,6 +320,44 @@ class RequestServiceTest extends TestCase {
 		self::assertSame($expected, $this->service->getDetail('boss', 5)['noteProvided']);
 	}
 
+	private function ownSickLeave(): LeaveRequest {
+		$request = $this->pendingOwnRequest();
+		$request->setStatus(LeaveRequest::STATUS_APPROVED);
+		$request->setTypeId(3);
+		$sick = $this->type(3, false);
+		$sick->setKey(LeaveType::SICK_KEY);
+		$this->leaveTypeMapper->method('find')->willReturn($sick);
+		$this->decidable($request);
+		$this->requestMapper->method('update')->willReturnArgument(0);
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+		$this->permission->method('sickLeaveWatchers')->with(self::anything(), 'hr')->willReturn(['boss']);
+		return $request;
+	}
+
+	public function testTheManagerHearsTheSickLeaveWasCancelled(): void {
+		$this->ownSickLeave();
+		$this->notifications->expects(self::once())->method('notifySickChanged')
+			->with(self::anything(), NotificationService::SUBJECT_SICK_CANCELLED, ['boss']);
+
+		$this->service->cancel('hr', 5);
+	}
+
+	public function testTheManagerHearsHrMovedTheSickLeave(): void {
+		$this->ownSickLeave();
+		$this->notifications->expects(self::once())->method('notifySickChanged')
+			->with(self::anything(), NotificationService::SUBJECT_SICK_DATES_CHANGED, ['boss']);
+
+		$this->service->update('hr', 5, ['startDate' => '2026-02-10', 'endDate' => '2026-02-13']);
+	}
+
+	public function testNobodyHearsOfAnHrEditThatLeavesTheSickDaysAlone(): void {
+		$this->ownSickLeave();
+		$this->notifications->expects(self::never())->method('notifySickChanged');
+
+		$this->service->update('hr', 5, ['reason' => 'itest']);
+	}
+
 	public function testDetailHasNoShortNoticeNorCoverageForSomeoneWhoMayNotDecide(): void {
 		$request = $this->pendingOwnRequest();
 		$this->requestMapper->method('find')->with(5)->willReturn($request);
