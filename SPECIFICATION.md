@@ -1417,7 +1417,10 @@ refused.
      The owner and their calendar delegates read it. It is offered for every user
      principal with leave in force, so free/busy lookups by colleagues see it, while
      the ACL keeps everyone else out. Event titles follow the employee's language and
-     never name a confidential type (§5.7).
+     never name a confidential type (§5.7). An event with replacements has a
+     `DESCRIPTION`: "Replacement: <name>", or "Replacements:" then one line per
+     person with the days they cover (§5.1). The team calendar's events have it too,
+     in the viewer's language.
   2. **Team absences:** a calendar in the calendar home of every employee and HR
      member (`PermissionService::isEmployeeOrHr()`), while *Keep a shared team
      calendar* is on and the app is set up (§12). It holds the leave in force of
@@ -2275,7 +2278,11 @@ NcContent(app-name="absence")
   month calendar of their absences: approved leave in force only (§3.1), on working
   days, with their non-working days hatched and the public holidays of their region code;
   each leave shows its type's emoji, and its name where the card is wide enough, "Absent"
-  for a confidential type unless the viewer is HR (§5.7). It goes back at most 12 months
+  for a confidential type unless the viewer is HR (§5.7); its tooltip names who covers,
+  with their days when there are several (§5.1). The days the person covers for a
+  colleague on leave in force show as a dashed 🤝 entry, "Covering for <name>", from
+  `GET /api/v1/employees/{uid}/covering` (the person and HR always, their manager while
+  the team calendar is shared, §10; a failed read leaves them out). It goes back at most 12 months
   from the current one and forward without limit, and links to the full list (*My leave*
   for the person, *Absences* for HR, *Team* for the manager). It reads the request list
   (`mine`, `hr` with the employee, or `reports` filtered to the person) and

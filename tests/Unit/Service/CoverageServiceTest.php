@@ -12,6 +12,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
@@ -88,6 +89,7 @@ class CoverageServiceTest extends TestCase {
 			),
 			$this->userManager,
 			$this->l10nMock(),
+			$this->createMock(ReplacementMapper::class),
 		);
 	}
 

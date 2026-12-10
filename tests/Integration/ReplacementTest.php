@@ -15,8 +15,10 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Db\Replacement;
+use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\ReplacementService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Tests\Integration\Fixtures\NextYear;
@@ -184,6 +186,20 @@ class ReplacementTest extends TestCase {
 		$this->service->update(self::EMPLOYEE, $request->getId(), ['replacements' => [['uid' => self::COLLEAGUE]]]);
 
 		self::assertSame([[self::COLLEAGUE, self::nextYear(23), self::nextYear(23, 5)]], $this->covering($request->getId()));
+	}
+
+	public function testTheProfileListsWhoTheyCoverForOnLeaveInForceOnly(): void {
+		$this->seed(LeaveRequest::STATUS_APPROVED);
+		$this->seed(LeaveRequest::STATUS_PENDING);
+		$coverage = Server::get(CoverageService::class);
+
+		$expected = [['employeeUid' => self::EMPLOYEE, 'firstDay' => self::nextYear(23), 'lastDay' => self::nextYear(23, 5)]];
+		$range = [self::nextYear(22), self::nextYear(24)];
+		$who = static fn (array $covering): array => array_map(static fn (array $row): array => array_diff_key($row, ['displayName' => true]), $covering);
+		self::assertSame($expected, $who($coverage->coveredBy(self::COLLEAGUE, self::COLLEAGUE, ...$range)), 'the person themselves');
+		self::assertSame($expected, $who($coverage->coveredBy(self::HR, self::COLLEAGUE, ...$range)), 'HR');
+		$this->expectException(ForbiddenException::class);
+		$coverage->coveredBy(self::EMPLOYEE, self::COLLEAGUE, ...$range);
 	}
 
 	/**

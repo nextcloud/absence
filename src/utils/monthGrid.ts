@@ -86,3 +86,17 @@ export function monthGrid<T extends CalendarLeave>(year: number, month: number, 
 export function canGoBack(year: number, month: number, today: Date): boolean {
 	return (today.getFullYear() - year) * 12 + today.getMonth() - month < 12
 }
+
+/**
+ * The periods on a day, each with whether to name it there: where it starts,
+ * and again at the start of each week it runs into.
+ *
+ * @param periods the periods, 'YYYY-MM-DD' first and last days
+ * @param iso the day
+ * @param weekStart whether the day opens a row of the calendar
+ */
+export function periodsOn<T extends { firstDay: string, lastDay: string }>(periods: T[], iso: string, weekStart: boolean): { period: T, named: boolean }[] {
+	return periods
+		.filter((period) => period.firstDay <= iso && period.lastDay >= iso)
+		.map((period) => ({ period, named: weekStart || period.firstDay === iso }))
+}

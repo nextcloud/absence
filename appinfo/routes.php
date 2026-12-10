@@ -38,6 +38,7 @@ return [
 		['name' => 'employee#search', 'url' => '/api/v1/employees/search', 'verb' => 'GET'],
 		['name' => 'employee#teammates', 'url' => '/api/v1/employees/teammates', 'verb' => 'GET'],
 		['name' => 'employee#away', 'url' => '/api/v1/employees/{uid}/away', 'verb' => 'GET'],
+		['name' => 'employee#covering', 'url' => '/api/v1/employees/{uid}/covering', 'verb' => 'GET'],
 		['name' => 'employee#exportJson', 'url' => '/api/v1/employees/json', 'verb' => 'GET'],
 		['name' => 'employee#importJson', 'url' => '/api/v1/employees/json', 'verb' => 'POST'],
 		['name' => 'employee#groups', 'url' => '/api/v1/groups', 'verb' => 'GET'],

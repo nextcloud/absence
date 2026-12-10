@@ -11,6 +11,8 @@ namespace OCA\Absence\Service;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\Replacement;
+use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\ResponseDefinitions;
@@ -21,6 +23,7 @@ use OCP\IUserManager;
  * Team coverage / who's-off computation and conflict detection (spec §8).
  *
  * @psalm-import-type AbsenceCoverage from ResponseDefinitions
+ * @psalm-import-type AbsenceCovering from ResponseDefinitions
  * @psalm-import-type AbsenceRequestCoverage from ResponseDefinitions
  */
 class CoverageService {
@@ -43,6 +46,7 @@ class CoverageService {
 		private EmployeeDirectory $employees,
 		private IUserManager $userManager,
 		private IL10N $l,
+		private ReplacementMapper $replacementMapper,
 	) {
 	}
 
@@ -268,6 +272,42 @@ class CoverageService {
 			return null;
 		}
 		return $this->requestMapper->findForEmployeesInRange([$uid], $from, $to, $statuses) !== [];
+	}
+
+	/**
+	 * Who somebody covers for, and on which days, for their profile calendar
+	 * (§5.1). Only leave in force. The person and HR always see it; their manager
+	 * while the team calendar is shared, as that leave is no secret then.
+	 *
+	 * @return list<AbsenceCovering>
+	 * @throws ForbiddenException
+	 * @throws ValidationException
+	 */
+	public function coveredBy(string $actorUid, string $uid, string $from, string $to): array {
+		if (!$this->permission->canViewBalanceOf($actorUid, $uid)) {
+			throw new ForbiddenException($this->l->t('You cannot see this.'));
+		}
+		[$from, $to] = $this->assertValidRange($from, $to, self::MAX_AWAY_SPAN_DAYS);
+		if ($actorUid !== $uid && !$this->permission->isHr($actorUid)
+			&& !($this->config->isCalDavSharedEnabled() && $this->config->isConfigured())) {
+			return [];
+		}
+		$replacements = $this->replacementMapper->findCoveredBy($uid, $from, $to);
+		$requests = $this->requestMapper->findByIds(array_map(static fn (Replacement $replacement): int => $replacement->getRequestId(), $replacements));
+		$covering = [];
+		foreach ($replacements as $replacement) {
+			$request = $requests[$replacement->getRequestId()] ?? null;
+			if ($request === null || !in_array($request->getStatus(), LeaveRequest::USED_STATUSES, true)) {
+				continue;
+			}
+			$covering[] = [
+				'employeeUid' => $request->getEmployeeUid(),
+				'displayName' => $this->userManager->getDisplayName($request->getEmployeeUid()) ?? $request->getEmployeeUid(),
+				'firstDay' => $replacement->getFirstDay(),
+				'lastDay' => $replacement->getLastDay(),
+			];
+		}
+		return $covering;
 	}
 
 	/**

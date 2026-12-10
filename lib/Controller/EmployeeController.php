@@ -30,6 +30,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * @psalm-import-type AbsenceAway from ResponseDefinitions
+ * @psalm-import-type AbsenceCovering from ResponseDefinitions
  * @psalm-import-type AbsenceEmployeeList from ResponseDefinitions
  * @psalm-import-type AbsenceEmployeesJsonExport from ResponseDefinitions
  * @psalm-import-type AbsenceEmployeesJsonPlan from ResponseDefinitions
@@ -300,6 +301,32 @@ class EmployeeController extends OCSController {
 	#[UserRateLimit(limit: 60, period: 60)]
 	public function away(string $uid, string $from, string $to): DataResponse {
 		return $this->handle(fn (): array => ['away' => $this->coverage->isAway((string)$this->userId, $uid, $from, $to)]);
+	}
+
+	/**
+	 * Who an employee covers for
+	 *
+	 * The colleagues on leave in force the employee replaces, and the days they
+	 * do, for their profile calendar (§5.1). Empty for their manager while the
+	 * team calendar is not shared.
+	 *
+	 * @param string $uid The employee
+	 * @param string $from The first day, `YYYY-MM-DD`
+	 * @param string $to The last day, `YYYY-MM-DD`
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceCovering>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: Who they cover for
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function covering(string $uid, string $from, string $to): DataResponse {
+		return $this->handle(fn (): array => $this->coverage->coveredBy((string)$this->userId, $uid, $from, $to));
 	}
 
 	/**

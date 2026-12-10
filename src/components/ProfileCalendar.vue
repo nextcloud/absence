@@ -62,6 +62,17 @@
 									{{ leaveTypesStore.leaveType(item.typeId).icon }}<span class="profile-calendar__label"> {{ leaveTypesStore.leaveType(item.typeId).label }}</span>
 								</template>
 							</span>
+							<template v-if="!day.weekend && !day.nonWorking && !day.holiday">
+								<span
+									v-for="{ period, named } in periodsOn(covering, day.iso, day === week[0])"
+									:key="period.employeeUid + period.firstDay"
+									class="profile-calendar__chip profile-calendar__chip--covering"
+									:title="t('absence', 'Covering for {name}', { name: period.displayName }, undefined, { escape: false, sanitize: false })">
+									<template v-if="named">
+										🤝<span class="profile-calendar__label"> {{ period.displayName }}</span>
+									</template>
+								</span>
+							</template>
 						</template>
 					</td>
 				</tr>
@@ -71,6 +82,7 @@
 		<p class="profile-calendar__legend">
 			<span><i class="profile-calendar__swatch" />{{ t('absence', 'Non-working day') }}</span>
 			<span>🎉 {{ t('absence', 'Public holiday') }}</span>
+			<span v-if="covering.length > 0">🤝 {{ t('absence', 'Covering for a colleague') }}</span>
 		</p>
 		<p v-if="!loading && empty" class="profile-calendar__empty">
 			{{ t('absence', 'No absences in {month}', { month: monthName }) }}
@@ -88,7 +100,7 @@
 
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
-import type { ContractPeriod, LeaveRequest } from '../types/index.ts'
+import type { ContractPeriod, Covering, LeaveRequest } from '../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { getCanonicalLocale, t } from '@nextcloud/l10n'
@@ -98,10 +110,10 @@ import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
-import { toIso } from '../utils/dates.ts'
+import { formatRange, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { latestOnly } from '../utils/latest.ts'
-import { canGoBack, monthGrid } from '../utils/monthGrid.ts'
+import { canGoBack, monthGrid, periodsOn } from '../utils/monthGrid.ts'
 
 const props = defineProps<{
 	uid: string
@@ -121,6 +133,8 @@ const today = new Date()
 const todayIso = toIso(today)
 const shown = ref({ year: today.getFullYear(), month: today.getMonth() })
 const leave = ref<LeaveRequest[]>([])
+/** The colleagues they cover for, and when */
+const covering = ref<Covering[]>([])
 const holidays = ref(new Map<string, string>())
 const loading = ref(false)
 const startLoad = latestOnly()
@@ -129,7 +143,7 @@ const weekdayNames = computed(() => [1, 2, 3, 4, 5, 6, 7].map((day) => new Date(
 const monthName = computed(() => new Date(shown.value.year, shown.value.month, 1).toLocaleDateString(getCanonicalLocale(), { month: 'long', year: 'numeric' }))
 const isCurrentMonth = computed(() => shown.value.year === today.getFullYear() && shown.value.month === today.getMonth())
 const weeks = computed(() => monthGrid(shown.value.year, shown.value.month, leave.value, holidays.value, props.periods))
-const empty = computed(() => !weeks.value.some((week) => week.some((day) => day.inMonth && day.leave.length > 0)))
+const empty = computed(() => !weeks.value.some((week) => week.some((day) => day.inMonth && (day.leave.length > 0 || periodsOn(covering.value, day.iso, false).length > 0))))
 
 // The person reads theirs in My leave, HR in Absences, a manager in Team
 const fullList = computed<RouteLocationRaw>(() => {
@@ -157,13 +171,21 @@ function move(step: number): void {
 }
 
 /**
- * The type's emoji and label, or "Absent" when the viewer may not know it (§5.7).
+ * The type's emoji and label, or "Absent" when the viewer may not know it (§5.7),
+ * and who covers.
  *
  * @param request the leave
  */
 function label(request: LeaveRequest): string {
 	const type = leaveTypesStore.leaveType(request.typeId)
-	return `${type.icon} ${type.label}`
+	const lines = [`${type.icon} ${type.label}`]
+	if (request.replacements.length === 1) {
+		lines.push(t('absence', 'Replacement: {name}', { name: request.replacements[0]!.displayName }, undefined, { escape: false, sanitize: false }))
+	} else if (request.replacements.length > 1) {
+		lines.push(t('absence', 'Replacements:'))
+		lines.push(...request.replacements.map((replacement) => `${replacement.displayName}, ${formatRange(replacement.firstDay, replacement.lastDay)}`))
+	}
+	return lines.join('\n')
 }
 
 /** Loads the month's leave and public holidays, the days around it included */
@@ -178,9 +200,11 @@ async function load(): Promise<void> {
 	loading.value = true
 	try {
 		const scope = props.self ? 'mine' : (props.isHr ? 'hr' : 'reports')
-		const [requests, applying] = await Promise.all([
+		const [requests, applying, covers] = await Promise.all([
 			api.listRequests({ scope, status: IN_FORCE, from, to, limit: 500, ...(scope === 'hr' ? { employeeUid: props.uid } : {}) }),
 			props.regionCode ? api.listApplyingHolidays(props.regionCode, from, to) : Promise.resolve([]),
+			// A nice to have: a failure leaves the calendar as it was before
+			api.covering(props.uid, from, to).catch(() => []),
 		])
 		if (!isLatest()) {
 			return
@@ -188,6 +212,7 @@ async function load(): Promise<void> {
 		// A manager's list holds all their reports
 		leave.value = requests.filter((request) => request.employeeUid === props.uid)
 		holidays.value = new Map(applying.map((holiday) => [holiday.date, holiday.label]))
+		covering.value = covers
 	} catch (e) {
 		if (isLatest()) {
 			showError(serverMessage(e) || t('absence', 'Could not load the absences'))
@@ -307,6 +332,11 @@ async function load(): Promise<void> {
 	}
 
 	// Names only where a day is wide enough to read them: the emoji and the title stay
+	&__chip--covering {
+		border: 1px dashed var(--color-primary-element);
+		background: transparent;
+	}
+
 	&__label {
 		display: none;
 	}
