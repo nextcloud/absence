@@ -747,6 +747,9 @@ employees — sick leave is the canonical example (`employee_requestable = false
   and to HR, never to the person or to whoever made the change; on a
   confidential category to HR alone. The open-ended end moving to today each
   day tells nobody.
+- **"I'm back" is only for sick leave with no end date.** The person, their
+  manager or HR say the first day back, and the sick leave ends the day before.
+  Sick leave with an end date ends on its own; if it was shorter, HR corrects it.
 - **Sick leave takes its days from vacation it falls on.** Whoever records sick
   leave (or one of its categories) over leave that counts against a balance,
   that leave is shortened, split around the sick days (the rest booked as a new
