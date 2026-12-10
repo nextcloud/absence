@@ -11,6 +11,7 @@ namespace OCA\Absence\Controller;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\HolidayService;
+use OCA\Absence\Service\PeopleFilter;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
@@ -35,6 +36,7 @@ class CalendarController extends OCSController {
 		private ?string $userId,
 		private CoverageService $service,
 		private HolidayService $holidays,
+		private PeopleFilter $people,
 		private IL10N $l,
 		private LoggerInterface $logger,
 	) {
@@ -49,6 +51,9 @@ class CalendarController extends OCSController {
 	 * @param string $from The first day, `YYYY-MM-DD`
 	 * @param string $to The last day, `YYYY-MM-DD`
 	 * @param 'team'|'company' $scope The caller's team, or everyone (HR only)
+	 * @param ?string $group Only the members of this group
+	 * @param ?string $manager Only the direct reports of this manager
+	 * @param ?string $region Only the people of this region code; a country, such as `DE`, keeps its regions
 	 * @return DataResponse<Http::STATUS_OK, AbsenceCalendar, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: The absences and holidays
@@ -61,9 +66,14 @@ class CalendarController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
-	public function index(string $from, string $to, string $scope = 'team'): DataResponse {
-		return $this->handle(function () use ($from, $to, $scope) {
+	public function index(string $from, string $to, string $scope = 'team', ?string $group = null, ?string $manager = null, ?string $region = null): DataResponse {
+		return $this->handle(function () use ($from, $to, $scope, $group, $manager, $region) {
 			$uids = $this->service->resolveScopeUids((string)$this->userId, $scope, withOwnManager: true);
+			// Narrows the scope, never widens it
+			$kept = $this->people->uids(['group' => $group, 'manager' => $manager, 'region' => $region]);
+			if ($kept !== null) {
+				$uids = array_values(array_filter($uids, static fn (string $uid): bool => isset($kept[$uid])));
+			}
 			$coverage = $this->service->getCoverage($uids, $from, $to, null, (string)$this->userId);
 			// A team is shown whole, the company only with who is off: their own
 			// public holidays are shaded on their row (§15.2).

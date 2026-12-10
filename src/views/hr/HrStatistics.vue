@@ -13,6 +13,7 @@
 				<NcDateTimePickerNative v-model="to" type="date" :label="t('absence', 'To')" />
 			</div>
 		</header>
+		<PeopleFilters v-model="people" class="statistics__filters" />
 
 		<SkeletonList v-if="loading" :rows="4" />
 
@@ -113,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import type { EmployeeBalanceRow, SickLeaveTotals, Trends } from '../../types/index.ts'
+import type { EmployeeBalanceRow, PeopleFilterValues, SickLeaveTotals, Trends } from '../../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -131,6 +132,7 @@ import DonutChart from '../../components/DonutChart.vue'
 import EmployeeName from '../../components/EmployeeName.vue'
 import LineChart from '../../components/LineChart.vue'
 import MeterBar from '../../components/MeterBar.vue'
+import PeopleFilters from '../../components/PeopleFilters.vue'
 import SkeletonList from '../../components/SkeletonList.vue'
 import StatTile from '../../components/StatTile.vue'
 import api from '../../services/api.ts'
@@ -163,6 +165,7 @@ const now = new Date()
 const loading = ref(true)
 // A response overtaken by a newer reload is discarded.
 const startReload = latestOnly()
+const people = ref<PeopleFilterValues>({ group: null, manager: null, region: null })
 const from = ref<Date | null>(new Date(now.getFullYear(), 0, 1))
 const to = ref<Date | null>(new Date(now.getFullYear(), 11, 31))
 const trends = ref<Trends>({ byMonth: {}, byType: [], total: 0 })
@@ -254,6 +257,10 @@ const rangeCaption = computed<string>(() => {
 	return `${formatDate(toIso(from.value))} – ${formatDate(toIso(to.value))}`
 })
 
+watch(people, () => {
+	reload()
+})
+
 watch(from, () => {
 	reload()
 })
@@ -300,9 +307,9 @@ async function reload(): Promise<void> {
 	try {
 		const year = to.value.getFullYear()
 		const [trendsReport, sick, balances] = await Promise.all([
-			api.reportTrends(toIso(from.value), toIso(to.value)),
-			api.reportSickLeave(year),
-			api.reportBalances(year),
+			api.reportTrends(toIso(from.value), toIso(to.value), people.value),
+			api.reportSickLeave(year, people.value),
+			api.reportBalances(year, people.value),
 		])
 		if (!isLatest()) {
 			return
@@ -329,6 +336,9 @@ async function reload(): Promise<void> {
 </script>
 
 <style scoped lang="scss">
+.statistics__filters {
+	margin-block-end: 12px;
+}
 
 .range {
 	display: flex;

@@ -139,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CalendarResponse, CoverageEvent, CoverageScope, JsonMap, PersonHoliday } from '../types/index.ts'
+import type { CalendarResponse, CoverageEvent, CoverageScope, JsonMap, PeopleFilterValues, PersonHoliday } from '../types/index.ts'
 import type { TimelineRow } from '../utils/timeline.ts'
 
 import { t } from '@nextcloud/l10n'
@@ -168,9 +168,12 @@ const props = withDefaults(defineProps<{
 	// viewer may actually read every request in the timeline (HR's "Who's off") —
 	// elsewhere the calendar can include leave whose detail the API would refuse.
 	selectable?: boolean
+	/** Only these people, see PeopleFilters */
+	filters?: PeopleFilterValues | null
 }>(), {
 	scope: 'team',
 	selectable: false,
+	filters: null,
 })
 defineEmits<{
 	select: [requestId: number]
@@ -229,7 +232,7 @@ const hasHolidays = computed(() => rows.value.some((row) => row.holidays.size > 
 
 const legend = computed(() => timelineLegend(events.value, leaveTypesStore.leaveTypes, leaveTypesStore.eventLook))
 
-watch(() => props.scope, () => {
+watch([() => props.scope, () => props.filters], () => {
 	load()
 })
 
@@ -251,7 +254,7 @@ async function load() {
 	loading.value = true
 	loadError.value = false
 	try {
-		const fetched = await api.getCalendar(toIso(firstDay.value), toIso(lastDay.value), props.scope)
+		const fetched = await api.getCalendar(toIso(firstDay.value), toIso(lastDay.value), props.scope, props.filters ?? {})
 		if (isLatest()) {
 			events.value = fetched.events
 			people.value = fetched.people

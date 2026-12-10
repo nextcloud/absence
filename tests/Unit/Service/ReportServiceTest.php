@@ -16,6 +16,7 @@ use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\ManagerResolver;
+use OCA\Absence\Service\PeopleFilter;
 use OCA\Absence\Service\ReportService;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCP\IGroup;
@@ -33,6 +34,7 @@ class ReportServiceTest extends TestCase {
 	private IUserManager&MockObject $userManager;
 	private IGroupManager&MockObject $groupManager;
 	private ManagerResolver&MockObject $managerResolver;
+	private PeopleFilter&MockObject $people;
 	private ReportService $service;
 
 	protected function setUp(): void {
@@ -45,6 +47,7 @@ class ReportServiceTest extends TestCase {
 		$this->userManager->method('getDisplayName')->willReturnCallback(fn (string $uid): ?string => $this->userManager->get($uid)?->getDisplayName());
 		$this->groupManager = $this->createMock(IGroupManager::class);
 		$this->managerResolver = $this->createMock(ManagerResolver::class);
+		$this->people = $this->createMock(PeopleFilter::class);
 		$this->service = new ReportService(
 			$this->balanceService,
 			$this->requestMapper,
@@ -58,6 +61,7 @@ class ReportServiceTest extends TestCase {
 			$this->managerResolver,
 			$this->userManager,
 			$this->l10nMock(),
+			$this->people,
 		);
 	}
 
@@ -250,6 +254,18 @@ class ReportServiceTest extends TestCase {
 		self::assertSame(['2027-01' => 4.0], $january['byMonth']);
 		self::assertSame([4.0], array_column($january['byType'], 'days'));
 		self::assertSame(4.0, $january['total']);
+	}
+
+	public function testTrendsCountOnlyThePeopleTheFilterKeeps(): void {
+		$this->leaveTypeMapper->method('findAll')->willReturn([]);
+		$this->requestMapper->method('findAllInRange')->willReturn([
+			$this->request('alice', 1, 3.0, '2026-03-02', '2026-03-04'),
+			$this->request('bob', 1, 2.0, '2026-03-09', '2026-03-10'),
+		]);
+		$this->people->method('uids')->willReturnCallback(static fn (array $filter): ?array => ($filter['manager'] ?? null) === 'mia' ? ['alice' => true] : null);
+
+		self::assertSame(5.0, $this->service->trends('2026-01-01', '2026-12-31')['total']);
+		self::assertSame(3.0, $this->service->trends('2026-01-01', '2026-12-31', null, 'mia')['total']);
 	}
 
 	public function testTrendsMonthsAreAnObjectInJsonAlsoWhenThereIsNone(): void {

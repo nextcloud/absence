@@ -19964,6 +19964,36 @@
                         }
                     },
                     {
+                        "name": "group",
+                        "in": "query",
+                        "description": "Only the members of this group",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "manager",
+                        "in": "query",
+                        "description": "Only the direct reports of this manager",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "region",
+                        "in": "query",
+                        "description": "Only the people of this region code; a country, such as `DE`, keeps its regions",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
                         "name": "OCS-APIRequest",
                         "in": "header",
                         "description": "Required to be true for the API request to pass",
@@ -20247,6 +20277,26 @@
                         "name": "group",
                         "in": "query",
                         "description": "Only the employees in this group",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "manager",
+                        "in": "query",
+                        "description": "Only the direct reports of this manager",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "region",
+                        "in": "query",
+                        "description": "Only the people of this region code; a country, such as `DE`, keeps its regions",
                         "schema": {
                             "type": "string",
                             "nullable": true,
@@ -20541,6 +20591,36 @@
                         "required": true,
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "group",
+                        "in": "query",
+                        "description": "Only the employees in this group",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "manager",
+                        "in": "query",
+                        "description": "Only the direct reports of this manager",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "region",
+                        "in": "query",
+                        "description": "Only the people of this region code; a country, such as `DE`, keeps its regions",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
                         }
                     },
                     {
@@ -20841,6 +20921,26 @@
                         "schema": {
                             "type": "integer",
                             "format": "int64",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "manager",
+                        "in": "query",
+                        "description": "Only the direct reports of this manager",
+                        "schema": {
+                            "type": "string",
+                            "nullable": true,
+                            "default": null
+                        }
+                    },
+                    {
+                        "name": "region",
+                        "in": "query",
+                        "description": "Only the people of this region code; a country, such as `DE`, keeps its regions",
+                        "schema": {
+                            "type": "string",
                             "nullable": true,
                             "default": null
                         }

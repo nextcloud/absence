@@ -61,20 +61,20 @@ export interface SickLeaveReport {
 }
 
 /** Query of GET /ocs/v2.php/apps/absence/api/v1/reports/balances and the CSV at GET /ocs/v2.php/apps/absence/api/v1/export/balances. */
-export interface BalancesReportParams {
+export interface BalancesReportParams extends Partial<PeopleFilterValues> {
 	year?: number | null
 	/** Gid to restrict the report to. */
 	group?: string | null
 }
 
 /** Query of GET /ocs/v2.php/apps/absence/api/v1/reports/trends. Both 'YYYY-MM-DD'. */
-export interface TrendsParams {
+export interface TrendsParams extends Partial<PeopleFilterValues> {
 	from: string
 	to: string
 }
 
 /** Query of GET /ocs/v2.php/apps/absence/api/v1/reports/sick-leave. */
-export interface SickLeaveParams {
+export interface SickLeaveParams extends Partial<PeopleFilterValues> {
 	year?: number | null
 	group?: string | null
 	/** Count this leave type instead of the one keyed 'sick'. */
