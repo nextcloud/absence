@@ -19,6 +19,7 @@ use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\ReportService;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCP\AppFramework\Http;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
 use OCP\IUserManager;
 use PHPUnit\Framework\TestCase;
@@ -29,6 +30,8 @@ class ExportControllerTest extends TestCase {
 	public function testAnInvalidRangeIsAClientError(): void {
 		$permission = $this->createMock(PermissionService::class);
 		$permission->method('isHr')->willReturn(true);
+		$dispatcher = $this->createMock(IEventDispatcher::class);
+		$dispatcher->expects(self::never())->method('dispatchTyped');
 		$controller = new ExportController(
 			'absence',
 			$this->createMock(IRequest::class),
@@ -44,6 +47,7 @@ class ExportControllerTest extends TestCase {
 			$permission,
 			$this->createMock(ClockService::class),
 			$this->createMock(EntitlementValidator::class),
+			$dispatcher,
 		);
 
 		$response = $controller->requests('2027-02-01', '2027-01-01');

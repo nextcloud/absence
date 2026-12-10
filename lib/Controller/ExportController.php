@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Controller;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Exception\AbsenceException;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\ClockService;
@@ -21,6 +22,7 @@ use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\OCSController;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
 
 /**
@@ -38,6 +40,7 @@ class ExportController extends OCSController {
 		private PermissionService $permission,
 		private ClockService $clock,
 		private EntitlementValidator $validator,
+		private IEventDispatcher $dispatcher,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -69,10 +72,15 @@ class ExportController extends OCSController {
 		try {
 			$this->permission->assertHr((string)$this->userId);
 			$statuses = array_values(array_filter(array_map('trim', explode(',', (string)$status)), static fn (string $one): bool => $one !== ''));
-			$export = $this->service->requestsCsv($from, $to, ['group' => $group, 'manager' => $manager, 'region' => $region, 'employeeUid' => $employeeUid, 'typeId' => $typeId, 'statuses' => $statuses]);
+			$filters = ['group' => $group, 'manager' => $manager, 'region' => $region, 'employeeUid' => $employeeUid, 'typeId' => $typeId, 'statuses' => $statuses];
+			$export = $this->service->requestsCsv($from, $to, $filters);
 		} catch (AbsenceException $e) {
 			return new DataResponse(['message' => $e->getMessage()], $e->getHttpStatus());
 		}
+		$this->dispatcher->dispatchTyped(Operation::RequestsExported->event(
+			'Absence requests from %s to %s exported by %s with filters %s',
+			['from' => $from, 'to' => $to, 'actor' => (string)$this->userId, 'filters' => (string)json_encode(array_filter($filters, static fn ($value): bool => $value !== null && $value !== []))],
+		));
 		return new DataDownloadResponse($export['content'], $export['filename'], 'text/csv');
 	}
 
@@ -102,6 +110,10 @@ class ExportController extends OCSController {
 		} catch (AbsenceException $e) {
 			return new DataResponse(['message' => $e->getMessage()], $e->getHttpStatus());
 		}
+		$this->dispatcher->dispatchTyped(Operation::BalancesExported->event(
+			'Absence balances of %s for group "%s" exported by %s',
+			['year' => $year, 'group' => (string)$group, 'actor' => (string)$this->userId],
+		));
 		return new DataDownloadResponse($export['content'], $export['filename'], 'text/csv');
 	}
 }
