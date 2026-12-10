@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Controller;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\NotFoundException;
@@ -23,7 +24,6 @@ use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IL10N;
 use OCP\IRequest;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -139,7 +139,7 @@ class LeaveTypeController extends OCSController {
 			$this->assertConfidentialIsHrRecorded($type);
 			$type = $this->mapper->insert($type);
 			$this->logger->info('Absence action: leave_type_created', ['app' => 'absence', 'action' => 'leave_type_created', 'actor' => $this->userId, 'typeId' => $type->getId(), 'key' => $type->getKey()]);
-			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent('Absence leave type %s created by %s', [(string)$type->getId(), (string)$this->userId]));
+			$this->dispatcher->dispatchTyped(Operation::LeaveTypeCreated->event('Absence leave type %s created by %s', ['leaveTypeId' => (string)$type->getId(), 'actor' => (string)$this->userId]));
 			return $type->jsonSerialize();
 		});
 	}
@@ -225,7 +225,7 @@ class LeaveTypeController extends OCSController {
 			}
 			$type = $this->mapper->update($type);
 			$this->logger->info('Absence action: leave_type_updated', ['app' => 'absence', 'action' => 'leave_type_updated', 'actor' => $this->userId, 'typeId' => $type->getId(), 'key' => $type->getKey(), 'enabled' => $type->getEnabled()]);
-			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent('Absence leave type %s updated by %s', [(string)$type->getId(), (string)$this->userId]));
+			$this->dispatcher->dispatchTyped(Operation::LeaveTypeUpdated->event('Absence leave type %s updated by %s', ['leaveTypeId' => (string)$type->getId(), 'actor' => (string)$this->userId]));
 			return $type->jsonSerialize();
 		});
 	}
@@ -308,7 +308,7 @@ class LeaveTypeController extends OCSController {
 			$type->setEnabled(false);
 			$type = $this->mapper->update($type);
 			$this->logger->info('Absence action: leave_type_disabled', ['app' => 'absence', 'action' => 'leave_type_disabled', 'actor' => $this->userId, 'typeId' => $type->getId(), 'key' => $type->getKey()]);
-			$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent('Absence leave type %s disabled by %s', [(string)$type->getId(), (string)$this->userId]));
+			$this->dispatcher->dispatchTyped(Operation::LeaveTypeDisabled->event('Absence leave type %s disabled by %s', ['leaveTypeId' => (string)$type->getId(), 'actor' => (string)$this->userId]));
 			return $type->jsonSerialize();
 		});
 	}

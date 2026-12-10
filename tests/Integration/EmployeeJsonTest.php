@@ -140,8 +140,8 @@ class EmployeeJsonTest extends TestCase {
 		self::assertEqualsCanonicalizing(['contract', 'region'], array_column($history, 'field'));
 		self::assertSame([self::HR, self::HR], array_column($history, 'actor'));
 		$messages = array_map(static fn (CriticalActionPerformedEvent $e): array => [$e->getLogMessage(), $e->getParameters()], $this->audit);
-		self::assertContains(['Contract of %s changed by %s', [self::ROBIN, self::HR]], $messages);
-		self::assertContains(['Region code of %s changed by %s', [self::ROBIN, self::HR]], $messages);
+		self::assertContains(['Contract of %s changed by %s', ['uid' => self::ROBIN, 'actor' => self::HR]], $messages);
+		self::assertContains(['Region code of %s changed by %s', ['uid' => self::ROBIN, 'actor' => self::HR]], $messages);
 	}
 
 	public function testACarryOverRuleIsSetKeptAndTakenBack(): void {
@@ -166,7 +166,7 @@ class EmployeeJsonTest extends TestCase {
 		self::assertSame([['carryover', self::HR], ['carryover', self::HR]], array_map(static fn (array $change): array => [$change['field'], $change['actor']], $history));
 		self::assertSame([null, ['policy' => 'capped', 'cap' => 10.0, 'expiry' => '06-30']], [$history[0]['after'], array_diff_key($history[0]['before'] ?? [], ['from' => true])]);
 		$messages = array_map(static fn (CriticalActionPerformedEvent $e): array => [$e->getLogMessage(), $e->getParameters()], $this->audit);
-		self::assertContains(['Carry-over rule of %s changed by %s', [self::ROBIN, self::HR]], $messages);
+		self::assertContains(['Carry-over rule of %s changed by %s', ['uid' => self::ROBIN, 'actor' => self::HR]], $messages);
 	}
 
 	public function testAWrongCarryOverRuleIsReported(): void {

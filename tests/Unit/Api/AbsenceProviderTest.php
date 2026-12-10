@@ -182,7 +182,7 @@ class AbsenceProviderTest extends TestCase {
 			]]],
 		]);
 		$this->dispatcher->expects(self::once())->method('dispatchTyped')->with(self::callback(
-			static fn (CriticalActionPerformedEvent $event): bool => $event->getParameters() === ['robin, kim', 'supporttriage'],
+			static fn (CriticalActionPerformedEvent $event): bool => $event->getParameters() === ['userIds' => 'robin, kim', 'appId' => 'supporttriage'],
 		));
 
 		self::assertSame([

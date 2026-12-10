@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Db\CarryOverRule;
 use OCA\Absence\Db\CarryOverRuleMapper;
@@ -184,7 +185,7 @@ class EmployeeService {
 		}, $this->db);
 		$this->contracts[$uid] = $after;
 		$this->audit->record(
-			'Contract of %s changed by %s', [$uid, $actor ?? 'occ'],
+			Operation::ContractUpdated, 'Contract of %s changed by %s', ['uid' => $uid, 'actor' => $actor ?? 'occ'],
 		);
 		return $after;
 	}
@@ -213,7 +214,7 @@ class EmployeeService {
 		]);
 		$this->recordRegionChange($uid, $before, $code, $actor);
 		$this->audit->record(
-			'Region code of %s changed by %s', [$uid, $actor ?? 'occ'],
+			Operation::RegionUpdated, 'Region code of %s changed by %s', ['uid' => $uid, 'actor' => $actor ?? 'occ'],
 		);
 	}
 
@@ -270,7 +271,8 @@ class EmployeeService {
 		$this->withdrawProposedRegion($uid);
 		$this->notifications->notifyRegionDecided($uid, $proposed, $approve, $hrUid);
 		$this->audit->record(
-			'Region code %s asked by %s %s by %s', [$proposed, $uid, $approve ? 'approved' : 'rejected', $hrUid],
+			$approve ? Operation::RegionChangeApproved : Operation::RegionChangeRejected,
+			'Region code %s asked by %s %s by %s', ['regionCode' => $proposed, 'uid' => $uid, 'decision' => $approve ? 'approved' : 'rejected', 'actor' => $hrUid],
 		);
 		return $this->regionCodeOf($uid);
 	}
@@ -320,7 +322,7 @@ class EmployeeService {
 		}
 		$this->record($uid, EmployeeChange::MANAGER, $before, $after, $actor);
 		$this->audit->record(
-			'Manager of %s changed from "%s" to "%s" by %s', [$uid, implode(',', $before), implode(',', $after), $actor ?? 'system'],
+			Operation::ManagerUpdated, 'Manager of %s changed from "%s" to "%s" by %s', ['uid' => $uid, 'oldManagers' => implode(',', $before), 'newManagers' => implode(',', $after), 'actor' => $actor ?? 'system'],
 		);
 		if ($actor !== null) {
 			$this->notifications->notifyManagerChanged($uid, $before, $after, $actor);
@@ -448,7 +450,7 @@ class EmployeeService {
 			$this->carryOverRules = null;
 		}
 		$this->audit->record(
-			'Carry-over rule of %s changed by %s', [$uid, $actor ?? 'occ'],
+			Operation::CarryOverRuleUpdated, 'Carry-over rule of %s changed by %s', ['uid' => $uid, 'actor' => $actor ?? 'occ'],
 		);
 		return $after;
 	}

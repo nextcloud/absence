@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
@@ -20,7 +21,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IUserManager;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -207,8 +207,8 @@ class LeaveImportService {
 			'people' => count(array_filter($preview['people'], static fn (array $p): bool => $p['entries'] > 0)),
 			'workingDays' => $preview['days'],
 		]);
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
-			'Absence leave import of %s entries by %s', [(string)$preview['entries'], $actorUid],
+		$this->dispatcher->dispatchTyped(Operation::RequestsImported->event(
+			'Absence leave import of %s entries by %s', ['count' => (string)$preview['entries'], 'actor' => $actorUid ?? 'system'],
 		));
 		return $preview;
 	}

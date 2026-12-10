@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Api;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Db\Holiday;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
@@ -21,7 +22,6 @@ use OCA\Absence\Service\LeaveVisibility;
 use OCA\Absence\Service\PersonalDefaultsService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 
 class AbsenceProvider implements IAbsenceProvider {
 	public function __construct(
@@ -124,8 +124,8 @@ class AbsenceProvider implements IAbsenceProvider {
 				}
 			}
 		}
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent(
-			'Working time percentage of %s read by the app %s', [implode(', ', $userIds), $appId],
+		$this->dispatcher->dispatchTyped(Operation::WorkingTimeRead->event(
+			'Working time percentage of %s read by the app %s', ['userIds' => implode(', ', $userIds), 'appId' => $appId],
 		));
 		return $shares;
 	}

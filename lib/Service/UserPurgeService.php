@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Db\EntitlementEvent;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
@@ -17,7 +18,6 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IUserManager;
-use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -106,7 +106,7 @@ class UserPurgeService {
 				$this->logger->warning('Absence: could not hand a request of a deleted manager over to HR', ['exception' => $e]);
 			}
 		}
-		$this->dispatcher->dispatchTyped(new CriticalActionPerformedEvent('Absence data of %s purged', [$uid]));
+		$this->dispatcher->dispatchTyped(Operation::UserDataPurged->event('Absence data of %s purged', ['uid' => $uid]));
 	}
 
 	/**

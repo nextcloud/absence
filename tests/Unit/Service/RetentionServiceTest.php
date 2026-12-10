@@ -169,7 +169,7 @@ class RetentionServiceTest extends TestCase {
 		$this->requestMapper->expects(self::once())->method('deleteByIds')->with([4, 9]);
 		$this->dispatcher->expects(self::once())->method('dispatchTyped')->with($this->callback(
 			// Counts only: no uid, no date, no request id
-			static fn (CriticalActionPerformedEvent $event): bool => $event->getParameters() === ['2', '1', '0', '0'],
+			static fn (CriticalActionPerformedEvent $event): bool => $event->getParameters() === ['requests' => '2', 'attachments' => '1', 'entitlements' => '0', 'people' => '0'],
 		));
 
 		self::assertSame(['requests' => 2, 'attachments' => 1, 'entitlements' => 0, 'people' => 0], $this->service->apply());

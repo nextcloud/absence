@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\Api\AbsenceProvider;
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Db\Attachment;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
@@ -1564,8 +1565,24 @@ class RequestService {
 			'requestId' => $request->getId(),
 			'employee' => $request->getEmployeeUid(),
 		]);
-		$this->eventDispatcher->dispatchTyped(new \OCP\Log\Audit\CriticalActionPerformedEvent(
-			'Absence request %s: %s by %s', [(string)$request->getId(), $action, $actor],
+		$operation = match ($action) {
+			'request_created' => Operation::RequestCreated,
+			'request_updated' => Operation::RequestUpdated,
+			'request_edited_superseding' => Operation::RequestResubmitted,
+			'request_hr_edited' => Operation::RequestHrEdited,
+			'request_approved' => Operation::RequestApproved,
+			'request_rejected' => Operation::RequestRejected,
+			'request_escalated' => Operation::RequestEscalated,
+			'request_cancelled' => Operation::RequestCancelled,
+			'request_restored' => Operation::RequestRestored,
+			'request_sick_rescheduled' => Operation::RequestRescheduled,
+			'withdrawal_requested' => Operation::WithdrawalRequested,
+			'withdrawal_approved' => Operation::WithdrawalApproved,
+			'withdrawal_rejected' => Operation::WithdrawalRejected,
+			'comment_added' => Operation::CommentAdded,
+		};
+		$this->eventDispatcher->dispatchTyped($operation->event(
+			'Absence request %s: %s by %s', ['requestId' => (string)$request->getId(), 'action' => $action, 'actor' => $actor],
 		));
 
 		// Other apps learn about changes to the absence itself, not about comments

@@ -487,6 +487,57 @@ grep '"app":"absence"' nextcloud.log            # everything
 grep '"action":"request_approved"' nextcloud.log  # one kind of decision
 ```
 
+### Operations
+
+On Nextcloud 36 and later, every admin audit log entry carries an operation id
+(`absence.<entity>.<action>`) and its parameters by name. Older servers log the same
+message without the operation id.
+
+| Operation | Logged when | Parameters |
+|---|---|---|
+| `absence.request.created` | A request is created, also the rest of a leave split by sick leave | `requestId`, `action`, `actor` |
+| `absence.request.updated` | A request is edited in place | `requestId`, `action`, `actor` |
+| `absence.request.resubmitted` | An edit of approved leave is submitted for re-approval | `requestId`, `action`, `actor` |
+| `absence.request.hr_edited` | HR edits a request | `requestId`, `action`, `actor` |
+| `absence.request.approved` | A request is approved | `requestId`, `action`, `actor` |
+| `absence.request.rejected` | A request is rejected | `requestId`, `action`, `actor` |
+| `absence.request.escalated` | A pending request is escalated to HR | `requestId`, `action`, `actor` |
+| `absence.request.cancelled` | A request is cancelled, also when sick leave replaces it | `requestId`, `action`, `actor` |
+| `absence.request.restored` | Vacation is restored after the sick leave on its days was cancelled | `requestId`, `action`, `actor` |
+| `absence.request.rescheduled` | Sick leave shortens a request | `requestId`, `action`, `actor` |
+| `absence.withdrawal.requested` | The employee asks to withdraw approved leave | `requestId`, `action`, `actor` |
+| `absence.withdrawal.approved` | A withdrawal is approved | `requestId`, `action`, `actor` |
+| `absence.withdrawal.rejected` | A withdrawal is rejected | `requestId`, `action`, `actor` |
+| `absence.comment.added` | A comment is added to a request | `requestId`, `action`, `actor` |
+| `absence.attachment.added` | An attachment is added to a request | `requestId`, `attachmentId`, `actor` |
+| `absence.attachment.removed` | An attachment is removed from a request | `requestId`, `attachmentId`, `actor` |
+| `absence.requests.imported` | Leave is imported | `count`, `actor` |
+| `absence.leave_type.created` | A leave type is created | `leaveTypeId`, `actor` |
+| `absence.leave_type.updated` | A leave type is changed | `leaveTypeId`, `actor` |
+| `absence.leave_type.disabled` | A leave type is disabled | `leaveTypeId`, `actor` |
+| `absence.entitlement.updated` | HR changes an entitlement | `entitlementId`, `actor` |
+| `absence.entitlements.updated` | HR sets the entitlements of a leave type for many people | `leaveTypeId`, `year`, `count` |
+| `absence.default_entitlement.applied` | A new default entitlement is applied to the people on the default | `from`, `to`, `count` |
+| `absence.carryover.applied` | The year rollover carries days over | `fromYear`, `toYear`, `count` |
+| `absence.carryover.expired` | Carried-over days expire | `year`, `count` |
+| `absence.contract.updated` | Someone's contract changes | `uid`, `actor` |
+| `absence.carryover_rule.updated` | Someone's carry-over rule changes | `uid`, `actor` |
+| `absence.manager.updated` | Someone's managers change | `uid`, `oldManagers`, `newManagers`, `actor` |
+| `absence.region.updated` | Someone's region code changes | `uid`, `actor` |
+| `absence.region_change.approved` | HR approves a requested region code | `regionCode`, `uid`, `decision`, `actor` |
+| `absence.region_change.rejected` | HR rejects a requested region code | `regionCode`, `uid`, `decision`, `actor` |
+| `absence.region_reminder.sent` | Employees without a region code are reminded | `count`, `actor` |
+| `absence.holiday.added` | A public holiday is added | `label`, `region`, `date`, `actor` |
+| `absence.holiday.updated` | A public holiday is changed | `oldLabel`, `oldRegion`, `oldDate`, `label`, `region`, `date`, `actor` |
+| `absence.holiday.deleted` | A public holiday is deleted | `label`, `region`, `date`, `actor` |
+| `absence.holidays.imported` | Public holidays are imported | `count`, `actor` |
+| `absence.holiday_editors.updated` | Who may edit public holidays is switched | `actor` |
+| `absence.config.updated` | An app setting changes | `key`, `value`, `actor` |
+| `absence.group.created` | The HR or employees group is created from the settings | `groupId`, `actor` |
+| `absence.working_time.read` | Another app reads working time percentages | `userIds`, `appId` |
+| `absence.retention.applied` | Retention deletes old data | `requests`, `attachments`, `entitlements`, `people` |
+| `absence.user_data.purged` | The data of a deleted user is purged | `uid` |
+
 ---
 
 ## What is not in the box (yet)

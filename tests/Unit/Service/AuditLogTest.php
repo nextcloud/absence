@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Tests\Unit\Service;
 
+use OCA\Absence\AuditLog\Operation;
 use OCA\Absence\Service\AuditLog;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
@@ -29,15 +30,15 @@ class AuditLogTest extends TestCase {
 	}
 
 	public function testALineGoesOutAtOnceOutsideATransaction(): void {
-		$this->log(false)->record('Saved %s', ['a']);
+		$this->log(false)->record(Operation::ConfigUpdated, 'Saved %s', ['key' => 'a']);
 
 		self::assertSame(['Saved a'], $this->sent);
 	}
 
 	public function testInsideATransactionLinesWaitForTheCommit(): void {
 		$log = $this->log(true);
-		$log->record('Saved %s', ['a']);
-		$log->record('Saved %s', ['b']);
+		$log->record(Operation::ConfigUpdated, 'Saved %s', ['key' => 'a']);
+		$log->record(Operation::ConfigUpdated, 'Saved %s', ['key' => 'b']);
 		self::assertSame([], $this->sent);
 
 		$log->flush();
@@ -47,7 +48,7 @@ class AuditLogTest extends TestCase {
 
 	public function testARollbackDropsThem(): void {
 		$log = $this->log(true);
-		$log->record('Saved %s', ['a']);
+		$log->record(Operation::ConfigUpdated, 'Saved %s', ['key' => 'a']);
 
 		$log->discard();
 		$log->flush();
