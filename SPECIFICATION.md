@@ -1092,7 +1092,7 @@ current data of every employee, *Download* saves the same text, and
   `capped` only and `expiry` (`MM-DD`, `""` for never) not for `none`. The export
   lists everybody's: `null`, or the rule the next rollover follows.
 - `vacation` is optional: the annual leave base days (§6.4) of each year it lists, from
-  two years back to next year, in whole days. Years it leaves out keep their
+  2000 (as the API, §6.2) to next year, in whole days. Years it leaves out keep their
   days. The export lists the current year (while HR set nothing, what the balance
   shows: the default, or 0 in a year the contract does not cover, §6.1) and next
   year once set. A listed year is compared with the same figure, so the default of a
