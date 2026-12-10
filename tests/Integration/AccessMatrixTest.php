@@ -127,6 +127,7 @@ class AccessMatrixTest extends TestCase {
 			'balance#mine' => [self::LOGGED_IN, []],
 			'balance#team' => [self::LOGGED_IN, []],
 			'balance#forEmployee' => [$viewers, ['uid' => '{owner}']],
+			'balance#history' => [$viewers, ['uid' => '{owner}']],
 			'entitlement#index' => [$hr, ['employeeUid' => '{owner}']],
 			'entitlement#create' => [$hr, ['employeeUid' => '{owner}', 'year' => 2028, 'typeId' => '{type}', 'baseDays' => 1.0]],
 			'entitlement#update' => [$hr, ['id' => '{entitlement}', 'adjustmentDelta' => 1.0, 'adjustmentNote' => 'itest']],
