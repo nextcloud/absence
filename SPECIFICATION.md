@@ -879,7 +879,11 @@ statutory entitlement for employees with a recognised disability. Rules:
 - Manual adjustments (+/−) require a note, kept in the entitlement history (§3.7b) and
   the activity entry.
 - **Vacation by year** on the profile (`GET /api/v1/employees/{uid}/vacation-history`),
-  for whoever sees the balance (the person, their manager, HR), the newest year first:
+  for whoever sees the balance (the person, their manager, HR), the newest year first,
+  only the years HR has vacation days for: a year with leave but no stored days is left
+  out rather than shown with a fallback figure nobody entered, and so is a year whose
+  days are 0, which is how HR leaves out years without clean figures (in the employees
+  JSON, §6.5). The balance and the rollover are unchanged:
   the base days, what was carried in and how much of it expired (§6.2), the
   adjustments, what was taken (and is waiting) and what was left. The notes of the
   adjustments are shown to HR only, as the entitlement history (§3.7b).
