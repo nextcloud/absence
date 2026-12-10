@@ -1971,7 +1971,11 @@ cookie is enough.
   the types it aggregated, so the page can name what it is counting rather than
   implying "sickness" is a fixed concept — and can say so plainly when an instance has
   no matching type instead of showing a table of zeroes.
-- `GET  /api/v1/export/requests?from&to&group`, `GET /api/v1/export/balances?year&group`: CSV files.
+- `GET  /api/v1/export/requests?from&to&group&manager&region&employeeUid&typeId&status`, `GET /api/v1/export/balances?year&group`: CSV files.
+  The people filter (`PeopleFilter`) keeps the members of a group, the direct reports of a
+  manager and the people of a region code (a country keeps its regions: `DE` keeps `DE-BY`),
+  each optional and narrowing the others; one that matches nobody keeps nobody, never
+  everybody. `status` takes one status or several separated by commas.
 
 **Settings (§12, HR and admins)**
 - `GET  /api/v1/settings`: current values, the group list, and the employees-group member count.
@@ -2227,7 +2231,9 @@ NcContent(app-name="absence")
   skeleton on load; `#/hr/balances` redirects there), *Statistics* (stat tiles + a **`LineChart`** area for monthly trend and a
   **`DonutChart`** with legend for by-type, following the `dataviz` palette & a11y
   rules, themed to Nextcloud vars), *Who's off* (org-wide Gantt timeline), *Exports*
-  (filter form + CSV buttons), plus entitlement / leave-type / public holiday management.
+  (a month or a date range, group, manager, country or region, type and status, + CSV
+  buttons), and *Export current view* on the Absences list downloads the list as it is
+  filtered (with a year picked), plus entitlement / leave-type / public holiday management.
 - **Profile** (`#/profile`, `#/profile/:uid`) — the first entry of the navigation. The person's
   vacation balance and next leave (HR edits the vacation days there with the entitlement
   editor of the Employees list, §13): on one's own profile the ring and a link to *My

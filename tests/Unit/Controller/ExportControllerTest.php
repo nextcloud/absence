@@ -12,9 +12,9 @@ use OCA\Absence\Controller\ExportController;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\ClockService;
-use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\ExportService;
+use OCA\Absence\Service\PeopleFilter;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\ReportService;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
@@ -37,7 +37,7 @@ class ExportControllerTest extends TestCase {
 				$this->createMock(LeaveRequestMapper::class),
 				$this->createMock(LeaveTypeMapper::class),
 				$this->createMock(ReportService::class),
-				$this->createMock(EmployeeDirectory::class),
+				$this->createMock(PeopleFilter::class),
 				$this->createMock(IUserManager::class),
 				$this->l10nMock(),
 			),

@@ -12,8 +12,8 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ValidationException;
-use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\ExportService;
+use OCA\Absence\Service\PeopleFilter;
 use OCA\Absence\Service\ReportService;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCP\IUser;
@@ -28,7 +28,7 @@ class ExportServiceTest extends TestCase {
 	private LeaveTypeMapper&MockObject $leaveTypeMapper;
 	private ReportService&MockObject $reportService;
 	private IUserManager&MockObject $userManager;
-	private EmployeeDirectory&MockObject $employees;
+	private PeopleFilter&MockObject $people;
 	private ExportService $service;
 
 	protected function setUp(): void {
@@ -37,12 +37,12 @@ class ExportServiceTest extends TestCase {
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->reportService = $this->createMock(ReportService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
-		$this->employees = $this->createMock(EmployeeDirectory::class);
+		$this->people = $this->createMock(PeopleFilter::class);
 		$this->service = new ExportService(
 			$this->requestMapper,
 			$this->leaveTypeMapper,
 			$this->reportService,
-			$this->employees,
+			$this->people,
 			$this->userManager,
 			$this->l10nMock(),
 		);
@@ -141,15 +141,45 @@ class ExportServiceTest extends TestCase {
 		$bob->setId(2);
 		$bob->setEmployeeUid('bob');
 		$this->requestMapper->method('findAllInRange')->willReturn([$alice, $bob]);
-		// An unknown group resolves to [] downstream, so the same path also keeps a
-		// stale group name from widening the export to everyone.
-		$this->employees->method('listInGroup')->with('team')->willReturn(['alice']);
+		$this->people->method('uids')->with(['group' => 'team', 'manager' => null, 'region' => null])->willReturn(['alice' => true]);
 
-		$export = $this->service->requestsCsv('2026-01-01', '2026-01-31', 'team');
+		$export = $this->service->requestsCsv('2026-01-01', '2026-01-31', ['group' => 'team']);
 
 		self::assertStringContainsString('alice', $export['content']);
 		self::assertStringNotContainsString('bob', $export['content']);
 		self::assertStringContainsString('team', $export['filename']);
+	}
+
+	public function testRequestsCsvKeepsTheTypeTheStatusesAndThePersonAsked(): void {
+		$this->leaveTypeMapper->method('findAll')->willReturn([]);
+		$request = static function (int $id, string $uid, int $typeId, string $status): LeaveRequest {
+			$request = new LeaveRequest();
+			$request->setId($id);
+			$request->setEmployeeUid($uid);
+			$request->setTypeId($typeId);
+			$request->setStartDate('2026-01-05');
+			$request->setEndDate('2026-01-06');
+			$request->setWorkingDays(2.0);
+			$request->setStatus($status);
+			return $request;
+		};
+		$this->requestMapper->method('findAllInRange')->willReturn([
+			$request(1, 'alice', 1, LeaveRequest::STATUS_APPROVED),
+			$request(2, 'alice', 2, LeaveRequest::STATUS_APPROVED),
+			$request(3, 'alice', 1, LeaveRequest::STATUS_CANCELLED),
+			$request(4, 'bob', 1, LeaveRequest::STATUS_PENDING),
+			$request(5, 'carol', 1, LeaveRequest::STATUS_APPROVED),
+		]);
+		$this->people->method('uids')->willReturn(['alice' => true, 'bob' => true]);
+		$ids = fn (array $filter): array => array_map(
+			static fn (string $line): string => trim(explode(',', $line)[0], '"'),
+			array_slice(array_filter(explode("\n", trim($this->service->requestsCsv('2026-01-01', '2026-01-31', $filter)['content']))), 1),
+		);
+
+		self::assertSame(['1', '4'], array_values($ids(['typeId' => 1, 'statuses' => [LeaveRequest::STATUS_APPROVED, LeaveRequest::STATUS_PENDING]])));
+		self::assertSame(['1', '2', '3'], array_values($ids(['employeeUid' => 'alice'])));
+		// somebody the people filter leaves out stays out
+		self::assertSame([], $ids(['employeeUid' => 'carol']));
 	}
 
 	public function testBalancesCsvPassesTheGroupToTheReport(): void {
