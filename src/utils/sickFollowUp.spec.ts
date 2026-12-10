@@ -30,8 +30,9 @@ describe('sickFollowUps', () => {
 		expect(sickFollowUps(request, sick, session)).toEqual(expected)
 	})
 
-	it('asks nobody to confirm sick leave that has an end date', () => {
-		expect(sickFollowUps({ ...request, openEnded: false }, sick, { uid: 'boss' }).confirm).toBe(false)
+	it('asks nobody to confirm sick leave that has an end date, nor say they are back from it', () => {
+		const dated = sickFollowUps({ ...request, openEnded: false }, sick, { uid: 'boss' })
+		expect([dated.confirm, dated.back, dated.extend]).toEqual([false, false, true])
 	})
 
 	it('lets HR not confirm their own sick leave', () => {

@@ -49,7 +49,8 @@ export function sickFollowUps(
 	const manager = request.managerUid === session.uid
 	const followsUp = own || manager || !!session.isHr
 	return {
-		back: followsUp,
+		// Only without an end date: dated sick leave ends on its own
+		back: followsUp && request.openEnded,
 		extend: followsUp,
 		confirm: request.openEnded && !own && (manager || !!session.isHr),
 	}

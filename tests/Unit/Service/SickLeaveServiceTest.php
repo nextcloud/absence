@@ -153,11 +153,13 @@ class SickLeaveServiceTest extends TestCase {
 		$this->service->back('emp', 9, '2026-12-07');
 	}
 
-	public function testBackAfterTheEndOfDatedSickLeaveIsAnExtension(): void {
-		$this->sickLeave(end: '2026-12-08', open: false);
+	public function testNobodyIsBackFromSickLeaveThatHasAnEndDate(): void {
+		// It ends on its own; ending it earlier over vacation would leave the vacation days nowhere
+		$this->sickLeave(end: '2026-12-12', open: false);
 
-		$this->expectException(ValidationException::class);
-		$this->service->back('emp', 9, '2026-12-12');
+		$this->requestService->expects(self::never())->method('rescheduleSickLeave');
+		$this->expectException(ConflictException::class);
+		$this->service->back('emp', 9, '2026-12-10');
 	}
 
 	public function testOnlySickLeaveIsFollowedUp(): void {

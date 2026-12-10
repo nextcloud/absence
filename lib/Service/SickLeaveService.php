@@ -135,12 +135,16 @@ class SickLeaveService {
 
 	/**
 	 * The person is back: their sick leave ends the day before $firstDayBack,
-	 * their today when it is null.
+	 * their today when it is null. Only sick leave with no end date: the
+	 * other ends on its own, and HR corrects it if it was shorter.
 	 *
 	 * @throws ConflictException|ForbiddenException|NotFoundException|ValidationException
 	 */
 	public function back(string $actorUid, int $id, ?string $firstDayBack): LeaveRequest {
 		[$request] = $this->sickLeaveFor($actorUid, $id, managerOnly: false);
+		if (!$request->getOpenEnded()) {
+			throw new ConflictException($this->l->t('This sick leave has an end date. If it ended earlier, ask HR to correct it.'));
+		}
 		$firstDayBack ??= $this->clock->todayFor($request->getEmployeeUid());
 		$back = \DateTimeImmutable::createFromFormat('!Y-m-d', $firstDayBack);
 		if ($back === false || $back->format('Y-m-d') !== $firstDayBack) {
@@ -149,9 +153,6 @@ class SickLeaveService {
 		$end = $back->modify('-1 day')->format('Y-m-d');
 		if ($end < $request->getStartDate()) {
 			throw new ValidationException($this->l->t('The first day back must come after the first sick day. To take the sick leave back, cancel it.'));
-		}
-		if (!$request->getOpenEnded() && $end > $request->getEndDate()) {
-			throw new ValidationException($this->l->t('This sick leave ends earlier. To make it longer, extend it.'));
 		}
 		$request = $this->requestService->rescheduleSickLeave($actorUid, $request, $end, false, $this->count($request, $end));
 		$this->notifications->notifySickBack($request, $this->toTell($request, $actorUid, withHr: true));
