@@ -314,6 +314,17 @@ class CarryOverTest extends TestCase {
 		self::assertSame([[2.0, null]], array_map(static fn (array $a): array => [$a['days'], $a['note']], $history(false)['adjustments']));
 	}
 
+	public function testTheVacationHistoryListsOnlyTheYearsWithVacationDaysStored(): void {
+		$this->entitlement(self::WITH_ROW, 2033, 30.0);
+		// leave in a year HR set no days for: the balance falls back, the history leaves it out
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2031-06-01', 3.0);
+
+		$years = array_column($this->vacationHistory(true)->forEmployee('viewer', self::WITH_ROW), 'year');
+
+		self::assertContains(2033, $years);
+		self::assertNotContains(2031, $years);
+	}
+
 	private function vacationHistory(bool $hr): VacationHistory {
 		$permission = $this->createMock(PermissionService::class);
 		$permission->method('canViewBalanceOf')->willReturn(true);

@@ -52,12 +52,14 @@ class VacationHistory {
 
 		$years = [];
 		foreach ($this->balances->getBalance($uid)['balances'] as $row) {
-			if ($row['typeKey'] !== LeaveType::ANNUAL_KEY) {
+			// Only the years HR has vacation days stored for: a year with leave but no
+			// days would show a fallback figure nobody entered
+			if ($row['typeKey'] !== LeaveType::ANNUAL_KEY || $row['entitlementId'] === null) {
 				continue;
 			}
 			$expired = 0.0;
 			$adjustments = [];
-			foreach ($row['entitlementId'] === null ? [] : $events[$row['entitlementId']] ?? [] as $event) {
+			foreach ($events[$row['entitlementId']] ?? [] as $event) {
 				$delta = $event->getNewValue() - $event->getOldValue();
 				if ($event->getField() === EntitlementEvent::FIELD_CARRY_OVER_DAYS && $event->getActorUid() === EntitlementEvent::ACTOR_SYSTEM && $delta < 0) {
 					// The carry-over expiry; the rollover only ever sets it
