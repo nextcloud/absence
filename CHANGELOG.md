@@ -15,7 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > leave with no end date, a doctor's note reminder and the manager and HR told
 > of every change. People still set a missing region code themselves, but
 > changing a complete one now waits for HR. Admin audit log entries carry an
-> operation id on Nextcloud 36.
+> operation id on Nextcloud 36, and CSV exports and attachment downloads are
+> logged too.
 
 ### Added
 * feat(sick): let employees report their own sick leave by @skjnldsv in [#338](https://github.com/nextcloud/absence/pull/338)
@@ -41,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 * feat: vacation by year on the profile by @skjnldsv in [#366](https://github.com/nextcloud/absence/pull/366)
 * feat(replacements): a list of replacements who take over from one another by @skjnldsv in [#369](https://github.com/nextcloud/absence/pull/369)
 * feat(replacements): show who covers in the calendars by @skjnldsv in [#370](https://github.com/nextcloud/absence/pull/370)
+* feat(audit): log CSV exports and attachment downloads by @AndyScherzinger in [#383](https://github.com/nextcloud/absence/pull/383)
 
 ### Changed
 * feat(region): a change of a complete region code waits for HR by @skjnldsv in [#379](https://github.com/nextcloud/absence/pull/379)
