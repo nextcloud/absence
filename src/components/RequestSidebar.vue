@@ -31,7 +31,7 @@
 							:displayName="employeeName"
 							:size="20"
 							hideStatus />
-						{{ employeeName }}
+						<EmployeeName :uid="detail.employeeUid" :name="employeeName" :link="canOpenProfile" />
 					</dd>
 					<dt>{{ t('absence', 'Type') }}</dt>
 					<dd><LeaveTypeChip :typeId="detail.typeId" /></dd>
@@ -226,6 +226,7 @@ import History from 'vue-material-design-icons/History.vue'
 import InformationOutline from 'vue-material-design-icons/InformationOutline.vue'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import CoveragePanel from './CoveragePanel.vue'
+import EmployeeName from './EmployeeName.vue'
 import LeaveTypeChip from './LeaveTypeChip.vue'
 import RequestAttachments from './RequestAttachments.vue'
 import RequestComments from './RequestComments.vue'
@@ -236,6 +237,7 @@ import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
+import { canOpenProfileOf } from '../utils/access.ts'
 import { formatDateTime, formatRange } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { cancelLabel, canEditStatus, isDecidable, isHrOverride, isModifiable } from '../utils/requestActions.ts'
@@ -265,6 +267,7 @@ const rangeLabel = computed(() => detail.value ? formatRange(detail.value.startD
 
 /** Older payloads carry no name; the uid is a poor label but better than blank. */
 const employeeName = computed(() => detail.value?.employeeName || detail.value?.employeeUid || '')
+const canOpenProfile = computed(() => !!detail.value && canOpenProfileOf(sessionStore.session, detail.value.employeeUid, detail.value.managerUid))
 
 /**
  * Whose absence this is, shown under the title — but only for other people's

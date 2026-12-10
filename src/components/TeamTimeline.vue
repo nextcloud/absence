@@ -75,7 +75,11 @@
 							:displayName="row.name"
 							:size="26"
 							hideStatus />
-						<span class="gantt__name-text">{{ row.name }}</span>
+						<EmployeeName
+							class="gantt__name-text"
+							:uid="row.uid"
+							:name="row.name"
+							:link="selectable || row.uid === sessionStore.session.uid" />
 					</div>
 					<div class="gantt__track">
 						<span
@@ -147,10 +151,12 @@ import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue
 import CalendarBlank from 'vue-material-design-icons/CalendarBlank.vue'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
+import EmployeeName from './EmployeeName.vue'
 import SkeletonList from './SkeletonList.vue'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
+import { useSessionStore } from '../stores/session.ts'
 import { formatDate, toIso } from '../utils/dates.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { locale } from '../utils/locale.ts'
@@ -171,6 +177,7 @@ defineEmits<{
 }>()
 const requestsStore = useRequestsStore()
 const leaveTypesStore = useLeaveTypesStore()
+const sessionStore = useSessionStore()
 
 /** One day column of the month */
 interface TimelineDay {
