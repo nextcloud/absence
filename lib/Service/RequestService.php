@@ -110,6 +110,7 @@ class RequestService {
 		private IEventDispatcher $eventDispatcher,
 		private ReplacementService $replacements,
 		private ConfigService $config,
+		private WorkingDayCounter $workingDayCounter,
 	) {
 	}
 
@@ -634,7 +635,11 @@ class RequestService {
 		$employeeUid = $named === '' ? $actorUid : $this->employees->canonicalUid($named);
 		$onBehalf = $employeeUid !== $actorUid;
 		$isHr = $this->permission->isHr($actorUid);
-		if ($onBehalf && !$isHr) {
+		// A line manager records the sick leave of their own reports (§5.6)
+		$managerRecordsSick = $onBehalf && !$isHr && $employeeUid !== null
+			&& $this->isSelfReportableSick($type)
+			&& $this->managerResolver->getManagerUid($employeeUid) === $actorUid;
+		if ($onBehalf && !$isHr && !$managerRecordsSick) {
 			throw new ForbiddenException($this->l->t('Only HR can record leave for another employee.'));
 		}
 		// Guests are external accounts, not staff: they have no entitlement and take
@@ -647,13 +652,13 @@ class RequestService {
 		// unless employees may report their own sick leave.
 		// HR reporting their own is a report too: their manager and colleagues in HR hear of it
 		$selfReportedSick = !$onBehalf && $this->isSelfReportableSick($type);
-		if (!$type->getEmployeeRequestable() && !$isHr && !$selfReportedSick) {
+		if (!$type->getEmployeeRequestable() && !$isHr && !$selfReportedSick && !$managerRecordsSick) {
 			throw new ForbiddenException($this->l->t('This leave type is recorded by HR, not self-requested.'));
 		}
 
 		$start = $this->normaliseDate((string)($data['startDate'] ?? ''));
 		$end = $this->normaliseDate((string)($data['endDate'] ?? ''));
-		$this->validateRange($actorUid, $start, $end, $type, (string)($data['reason'] ?? ''));
+		$this->validateRange($actorUid, $start, $end, $type, (string)($data['reason'] ?? ''), byManager: $managerRecordsSick);
 		// HR adding leave that is already over corrects the record (§5.6): only HR
 		// may enter it at all (validateRange()), it is booked straight through, and
 		// nobody is asked or pinged about days that are gone, HR's own included.
@@ -663,7 +668,10 @@ class RequestService {
 		$replacements = $this->replacements->plan($employeeUid, $type, $start, $end, $this->replacements->wanted([], $data), required: !$onBehalf && !$correction);
 
 		// The employee enters the number of working days; the manager verifies it (§7).
-		$workingDays = $this->normaliseWorkingDays($data['workingDays'] ?? null);
+		// Sick leave can leave the count to the server: a manager recording it does not know their report's week
+		$workingDays = ($data['workingDays'] ?? null) === null && self::isSickLeave($type)
+			? (float)max(1, $this->workingDayCounter->count($employeeUid, $start, $end))
+			: $this->normaliseWorkingDays($data['workingDays'] ?? null);
 		$this->assertWorkingDaysFitRange($workingDays, $start, $end);
 
 		// Sick leave with no known end (§5.6): it ends today for now, and moves on
@@ -740,11 +748,11 @@ class RequestService {
 			$audience = [$actorUid];
 			// Nobody approves sick leave, so the report is the news (§5.6): the
 			// manager and HR hear of it at once, HR in the manager's place when
-			// there is none.
-			if ($selfReportedSick) {
+			// there is none. What a manager records, HR hears of.
+			if ($selfReportedSick || $managerRecordsSick) {
 				$told = array_values(array_unique(array_filter(
-					[$managerUid, ...$this->permission->getHrUids()],
-					static fn (?string $uid): bool => $uid !== null && $uid !== $employeeUid,
+					[$selfReportedSick ? $managerUid : null, ...$this->permission->getHrUids()],
+					static fn (?string $uid): bool => $uid !== null && $uid !== $employeeUid && $uid !== $actorUid,
 				)));
 				$this->notifications->notifySickReported($request, $told);
 				$audience = [$actorUid, ...$told];
@@ -763,8 +771,8 @@ class RequestService {
 		$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($request), [$employeeUid, ...$audience], $request);
 		$this->audit('request_created', $request, [
 			'actor' => $actorUid,
-			'detail' => $this->createdDetail($request, $type, $onBehalf, false, $selfReportedSick),
-			'hrDetail' => $this->createdDetail($request, $type, $onBehalf, true, $selfReportedSick),
+			'detail' => $this->createdDetail($request, $type, $onBehalf, false, $selfReportedSick, $managerRecordsSick),
+			'hrDetail' => $this->createdDetail($request, $type, $onBehalf, true, $selfReportedSick, $managerRecordsSick),
 		]);
 		if ($request->getDisability()) {
 			$this->recordDisability($request, $actorUid);
@@ -775,7 +783,7 @@ class RequestService {
 	/**
 	 * @param bool $withReason whether to quote the reason, which only HR is shown (§3.7)
 	 */
-	private function createdDetail(LeaveRequest $request, LeaveType $type, bool $onBehalf, bool $withReason, bool $selfReported = false): ?string {
+	private function createdDetail(LeaveRequest $request, LeaveType $type, bool $onBehalf, bool $withReason, bool $selfReported = false, bool $byManager = false): ?string {
 		// Lead with what was actually asked for. The history is the one place the
 		// original ask survives: the request itself only ever shows its *current*
 		// state, so once HR corrects the dates or the reason, nothing else can say
@@ -787,6 +795,7 @@ class RequestService {
 		}
 		$how = match (true) {
 			$selfReported => 'Reported by the employee',
+			$byManager => 'Recorded by their manager',
 			!$type->getEmployeeRequestable() => 'Recorded by HR',
 			$onBehalf => 'Recorded by HR on behalf',
 			$request->getStatus() === LeaveRequest::STATUS_APPROVED => 'Automatically approved',
@@ -1731,8 +1740,9 @@ class RequestService {
 		return $this->requestMapper->hasApprovedAbsenceCovering($managerUid, $today, $today);
 	}
 
-	private function validateRange(string $actorUid, string $start, string $end, LeaveType $type, #[\SensitiveParameter] string $reason): void {
-		$isHr = $this->permission->isHr($actorUid);
+	private function validateRange(string $actorUid, string $start, string $end, LeaveType $type, #[\SensitiveParameter] string $reason, bool $byManager = false): void {
+		// A manager recording sick leave may go back further than the person themselves (§5.6)
+		$isHr = $this->permission->isHr($actorUid) || $byManager;
 		$this->assertValidRange($start, $end, $isHr ? self::MAX_HR_SPAN_DAYS : self::MAX_SPAN_DAYS);
 		// the employee's own today, not UTC's — see ClockService
 		$today = $this->clock->userToday();

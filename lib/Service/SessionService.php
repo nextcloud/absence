@@ -71,6 +71,10 @@ class SessionService {
 			'maxAttachmentBytes' => AttachmentService::MAX_SIZE_BYTES,
 			// The "I'm sick" button (§5.6)
 			'canReportSick' => $this->config->canEmployeesReportSick() && $this->directory->isEmployee($uid),
+			// Whose sick leave a manager may record (§5.6)
+			'sickReports' => $this->config->canEmployeesReportSick()
+				? array_map(fn (string $report): array => ['uid' => $report, 'displayName' => $this->userManager->getDisplayName($report) ?? $report], $reports)
+				: [],
 			'sickReportDaysBack' => $this->config->getSickReportDaysBack(),
 		];
 	}

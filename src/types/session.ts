@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { UserRef } from './common.ts'
 import type { LeaveType } from './leaveTypes.ts'
 
 /** The signed-in user, from SessionService::getSessionInfo(): GET /ocs/v2.php/apps/absence/api/v1/session and the 'session' initial state. */
@@ -40,6 +41,8 @@ export interface Session {
 	canReportSick: boolean
 	/** How many days back they may report it. */
 	sickReportDaysBack: number
+	/** The reports whose sick leave this manager may record, [] for anyone else. */
+	sickReports: UserRef[]
 }
 
 /**

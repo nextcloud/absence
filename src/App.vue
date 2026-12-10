@@ -16,7 +16,7 @@
 					class="navigation__sick"
 					variant="secondary"
 					:text="t('absence', 'I\'m sick')"
-					@click="showSickReport = true">
+					@click="openSickReport(false)">
 					<template #icon>
 						<Thermometer :size="20" />
 					</template>
@@ -186,6 +186,7 @@
 
 		<SickReportDialog
 			v-if="showSickReport"
+			:forReport="sickForReport"
 			@close="showSickReport = false"
 			@saved="onChanged" />
 
@@ -235,7 +236,7 @@ import RequestSidebar from './components/RequestSidebar.vue'
 import SickReportDialog from './components/SickReportDialog.vue'
 import { useRequestsStore } from './stores/requests.ts'
 import { useSessionStore } from './stores/session.ts'
-import { openNewKey, openRecordKey } from './utils/injectionKeys.ts'
+import { openNewKey, openRecordKey, openSickRecordKey } from './utils/injectionKeys.ts'
 import { newTabUrl } from './utils/links.ts'
 
 const requestsStore = useRequestsStore()
@@ -251,6 +252,7 @@ interface ClosedState {
 // Let any descendant view open the create/record dialog.
 provide(openNewKey, () => window.dispatchEvent(new CustomEvent('absence:open-new')))
 provide(openRecordKey, (employee?: UserRef) => window.dispatchEvent(new CustomEvent('absence:open-record', { detail: employee })))
+provide(openSickRecordKey, () => openSickReport(true))
 
 const route = useRoute()
 
@@ -259,6 +261,18 @@ const editRequest = ref<LeaveRequest | null>(null)
 const recordMode = ref(false)
 const recordFor = ref<UserRef | null>(null)
 const showSickReport = ref(false)
+// A manager recording the sick leave of a report, rather than reporting their own
+const sickForReport = ref(false)
+
+/**
+ * Opens the sick leave form
+ *
+ * @param forReport whether a manager records it for one of their reports
+ */
+function openSickReport(forReport: boolean): void {
+	sickForReport.value = forReport
+	showSickReport.value = true
+}
 
 const session = computed(() => sessionStore.session)
 

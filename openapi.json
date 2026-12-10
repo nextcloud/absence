@@ -3010,6 +3010,7 @@
                     "escalatedCount",
                     "maxAttachmentBytes",
                     "canReportSick",
+                    "sickReports",
                     "sickReportDaysBack"
                 ],
                 "properties": {
@@ -3077,6 +3078,12 @@
                     },
                     "canReportSick": {
                         "type": "boolean"
+                    },
+                    "sickReports": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UserRef"
+                        }
                     },
                     "sickReportDaysBack": {
                         "type": "integer",
