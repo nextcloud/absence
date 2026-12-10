@@ -36,3 +36,17 @@ export function earliestSickDay(today: Date, daysBack: number): string {
 	const earliest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - Math.max(0, daysBack))
 	return toIso(earliest)
 }
+
+/** Whether the person has their doctor's note at hand, or brings it later */
+export type NoteChoice = 'now' | 'later'
+
+/**
+ * Whether the doctor's note part of the report is done: the person said when
+ * they bring it, and attached it when they said they have it.
+ *
+ * @param choice what the person picked, null before they pick
+ * @param hasFile whether a file is attached
+ */
+export function noteChoiceDone(choice: NoteChoice | null, hasFile: boolean): boolean {
+	return choice === 'later' || (choice === 'now' && hasFile)
+}

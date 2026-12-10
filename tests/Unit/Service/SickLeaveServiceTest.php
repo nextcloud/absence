@@ -296,7 +296,8 @@ class SickLeaveServiceTest extends TestCase {
 		$today = $this->service->offSickToday('boss');
 
 		self::assertSame(['emp'], array_column($today, 'employeeUid'));
-		self::assertNull($today[0]['hasNote'], 'documents stay with the person and HR');
+		// Whether it was provided to HR, never the document itself
+		self::assertTrue($today[0]['hasNote']);
 	}
 
 	public function testAnyoneElseSeesNobody(): void {
@@ -334,5 +335,49 @@ class SickLeaveServiceTest extends TestCase {
 		$this->notifications->expects($asked ? self::once() : self::never())->method('notifySickStillOpen')->with($open, ['boss', 'hr']);
 
 		$this->service->followUps();
+	}
+
+	public function testThePersonIsRemindedOfTheDoctorsNoteTheyHaveNotAdded(): void {
+		$reported = $this->sickLeave();
+		$reported->setDecidedBy('emp');
+		$recorded = clone $reported;
+		$recorded->setId(10);
+		$recorded->setDecidedBy('boss');
+		$after = new \DateTimeImmutable('2026-12-08 08:00');
+		$before = new \DateTimeImmutable('2026-12-09 08:00');
+		$this->requests->expects(self::once())->method('findApprovedCreatedBetween')->with($after, $before, [2])->willReturn([$reported, $recorded]);
+		$this->attachments->method('findForRequests')->willReturn([]);
+
+		$reminded = [];
+		$this->notifications->method('notifySickNoteMissing')->willReturnCallback(static function (LeaveRequest $r) use (&$reminded): void {
+			$reminded[] = $r->getId();
+		});
+
+		$this->service->remindNotes($after, $before);
+
+		self::assertSame([9, 10], $reminded);
+	}
+
+	public function testNoReminderOnceTheNoteIsInOrWhenHrRecordedTheSickLeave(): void {
+		$withNote = $this->sickLeave();
+		$withNote->setDecidedBy('emp');
+		$byHr = clone $withNote;
+		$byHr->setId(10);
+		$byHr->setDecidedBy('hr');
+		$this->requests->method('findApprovedCreatedBetween')->willReturn([$withNote, $byHr]);
+		$note = new Attachment();
+		$note->setRequestId(9);
+		$this->attachments->method('findForRequests')->willReturn([$note]);
+
+		$this->notifications->expects(self::never())->method('notifySickNoteMissing');
+
+		$this->service->remindNotes(new \DateTimeImmutable('2026-12-08'), new \DateTimeImmutable('2026-12-09'));
+	}
+
+	public function testConfidentialSickLeaveIsNotReminded(): void {
+		$this->sick->setHrOnly(true);
+		$this->requests->expects(self::never())->method('findApprovedCreatedBetween');
+
+		$this->service->remindNotes(new \DateTimeImmutable('2026-12-08'), new \DateTimeImmutable('2026-12-09'));
 	}
 }

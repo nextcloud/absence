@@ -194,5 +194,6 @@ export interface SickToday {
 	/** No end date yet: it runs on until somebody says they are back. */
 	openEnded: boolean
 	/** Whether a doctor's note is attached; null for a manager, documents stay with the person and HR. */
-	hasNote: boolean | null
+	/** Whether a doctor's note was provided to HR; the file stays with the person and HR */
+	hasNote: boolean
 }

@@ -18,7 +18,7 @@
 						<th>{{ t('absence', 'Type') }}</th>
 						<th>{{ t('absence', 'Since') }}</th>
 						<th>{{ t('absence', 'Until') }}</th>
-						<th v-if="showNotes">
+						<th>
 							{{ t('absence', 'Doctor\'s note') }}
 						</th>
 					</tr>
@@ -35,9 +35,9 @@
 						<td>{{ typeLabel(row.typeId) }}</td>
 						<td>{{ formatDate(row.startDate) }}</td>
 						<td>{{ row.openEnded ? t('absence', 'No end date yet') : formatDate(row.endDate) }}</td>
-						<td v-if="showNotes">
+						<td>
 							<span class="sick-today__note" :class="{ 'sick-today__note--in': row.hasNote }">
-								{{ row.hasNote ? t('absence', 'Attached') : t('absence', 'None yet') }}
+								{{ row.hasNote ? t('absence', 'Provided to HR') : t('absence', 'Not yet provided') }}
 							</span>
 						</td>
 					</tr>
@@ -51,7 +51,7 @@
 import type { SickToday } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
-import { computed, onMounted, shallowRef } from 'vue'
+import { onMounted, shallowRef } from 'vue'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
@@ -60,8 +60,6 @@ import { formatDate } from '../utils/dates.ts'
 const requestsStore = useRequestsStore()
 const leaveTypesStore = useLeaveTypesStore()
 const rows = shallowRef<SickToday[]>([])
-// HR only: whether a document exists is the person's and HR's business
-const showNotes = computed(() => rows.value.some((row) => row.hasNote !== null))
 
 /**
  * The label of a leave type, with its icon.

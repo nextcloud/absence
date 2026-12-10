@@ -59,8 +59,8 @@ class SickLeaveService {
 	/**
 	 * Who is off sick today (§5.6): everybody for HR, their reports for a
 	 * manager, nobody for anyone else. A confidential category is HR's alone.
-	 * Whether a doctor's note is attached is for HR only (null for a manager):
-	 * documents stay with the person and HR.
+	 * The manager sees whether the doctor's note was provided to HR, never the
+	 * note: documents stay with the person and HR.
 	 *
 	 * @return list<AbsenceSickToday>
 	 */
@@ -83,10 +83,7 @@ class SickLeaveService {
 				&& isset($types[$r->getTypeId()])
 				&& ($isHr || in_array($r->getEmployeeUid(), $reports, true)),
 		));
-		$withNote = $isHr ? array_flip(array_map(
-			static fn (Attachment $a): int => $a->getRequestId(),
-			$this->attachments->findForRequests(array_map(static fn (LeaveRequest $r): int => (int)$r->getId(), $sick)),
-		)) : [];
+		$withNote = $this->withNote($sick);
 		return array_map(fn (LeaveRequest $r): array => [
 			'requestId' => (int)$r->getId(),
 			'employeeUid' => $r->getEmployeeUid(),
@@ -95,8 +92,45 @@ class SickLeaveService {
 			'startDate' => $r->getStartDate(),
 			'endDate' => $r->getEndDate(),
 			'openEnded' => $r->getOpenEnded(),
-			'hasNote' => $isHr ? isset($withNote[(int)$r->getId()]) : null,
+			'hasNote' => isset($withNote[(int)$r->getId()]),
 		], $sick);
+	}
+
+	/**
+	 * A day after sick leave was reported, the person is reminded to add the
+	 * doctor's note when none is attached yet (§5.6). Not for sick leave HR
+	 * recorded, who have the note then, nor for confidential categories.
+	 */
+	public function remindNotes(\DateTimeInterface $after, \DateTimeInterface $before): void {
+		$typeIds = array_map(
+			static fn (LeaveType $type): int => (int)$type->getId(),
+			array_values(array_filter($this->types->findAll(), static fn (LeaveType $type): bool => RequestService::isSickLeave($type) && !$type->getHrOnly())),
+		);
+		if ($typeIds === []) {
+			return;
+		}
+		$reported = $this->requests->findApprovedCreatedBetween($after, $before, $typeIds);
+		$withNote = $this->withNote($reported);
+		foreach ($reported as $request) {
+			if (isset($withNote[(int)$request->getId()]) || $this->permission->isHr((string)$request->getDecidedBy())) {
+				continue;
+			}
+			$this->notifications->notifySickNoteMissing($request);
+		}
+	}
+
+	/**
+	 * @param list<LeaveRequest> $requests
+	 * @return array<int, int> the ids of those with a file attached, as keys
+	 */
+	private function withNote(array $requests): array {
+		if ($requests === []) {
+			return [];
+		}
+		return array_flip(array_map(
+			static fn (Attachment $a): int => $a->getRequestId(),
+			$this->attachments->findForRequests(array_map(static fn (LeaveRequest $r): int => (int)$r->getId(), $requests)),
+		));
 	}
 
 	/**

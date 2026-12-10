@@ -263,6 +263,7 @@ class RequestService {
 				'canModify' => false,
 				'attachments' => [],
 				'canAttach' => false,
+				'noteProvided' => null,
 				'balance' => null,
 				'shortNotice' => null,
 			];
@@ -307,6 +308,10 @@ class RequestService {
 				$this->attachments->listForRequest($actorUid, $id),
 			),
 			'canAttach' => $this->attachments->canAttach($actorUid, $request),
+			// The manager learns whether the doctor's note was provided to HR, never the note (§5.6)
+			'noteProvided' => $this->isSickLeaveRequest($request) && !$this->attachments->canSee($actorUid, $request)
+				? $this->attachments->isProvided($id)
+				: null,
 			// What this absence leaves the person with. Without it, seeing that somebody
 			// took three days says nothing about whether they have any left, and the only
 			// way to find out was to abandon the view for the Balances report and come
@@ -1696,6 +1701,15 @@ class RequestService {
 	private function isHrRecordedType(LeaveRequest $request): bool {
 		try {
 			return !$this->leaveTypeMapper->find($request->getTypeId())->getEmployeeRequestable();
+		} catch (DoesNotExistException) {
+			return false;
+		}
+	}
+
+	/** Whether the request is sick leave or one of its categories (§5.6). */
+	private function isSickLeaveRequest(LeaveRequest $request): bool {
+		try {
+			return self::isSickLeave($this->leaveTypeMapper->find($request->getTypeId()));
 		} catch (DoesNotExistException) {
 			return false;
 		}

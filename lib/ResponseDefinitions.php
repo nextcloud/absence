@@ -216,6 +216,7 @@ namespace OCA\Absence;
  *     canModify: bool,
  *     attachments: list<AbsenceAttachment>,
  *     canAttach: bool,
+ *     noteProvided: ?bool,
  *     balance: ?AbsenceRequestBalance,
  *     coverage?: AbsenceRequestCoverage,
  *     shortNotice: ?AbsenceShortNotice,
@@ -229,7 +230,7 @@ namespace OCA\Absence;
  *     startDate: string,
  *     endDate: string,
  *     openEnded: bool,
- *     hasNote: ?bool,
+ *     hasNote: bool,
  * }
  *
  * @psalm-type AbsenceUserRef = array{uid: string, displayName: string}

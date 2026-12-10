@@ -354,6 +354,24 @@ class LeaveRequestMapper extends QBMapper {
 	}
 
 	/**
+	 * Approved leave of the given types created in the half-open window
+	 * [$after, $before).
+	 *
+	 * @param list<int> $typeIds
+	 * @return list<LeaveRequest>
+	 */
+	public function findApprovedCreatedBetween(\DateTimeInterface $after, \DateTimeInterface $before, array $typeIds): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('status', $qb->createNamedParameter(LeaveRequest::STATUS_APPROVED)))
+			->andWhere($qb->expr()->in('type_id', $qb->createNamedParameter($typeIds, IQueryBuilder::PARAM_INT_ARRAY)))
+			->andWhere($qb->expr()->lt('created_at', $qb->createNamedParameter($this->asStoredTimestamp($before), IQueryBuilder::PARAM_STR)))
+			->andWhere($qb->expr()->gte('created_at', $qb->createNamedParameter($this->asStoredTimestamp($after), IQueryBuilder::PARAM_STR)));
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Withdrawals still awaiting a decision, asked for in [$after, $before): the
 	 * request was last changed when the employee withdrew it.
 	 *

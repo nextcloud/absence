@@ -5,7 +5,7 @@
 import type { LeaveType } from '../types/index.ts'
 
 import { describe, expect, it } from 'vitest'
-import { earliestSickDay, reportableSickTypes } from './sickReport.ts'
+import { earliestSickDay, noteChoiceDone, reportableSickTypes } from './sickReport.ts'
 
 function type(key: string, parentKey: string | null, sortOrder: number, extra: Partial<LeaveType> = {}): LeaveType {
 	return {
@@ -58,5 +58,21 @@ describe('earliestSickDay', () => {
 		[10, '2026-11-27'],
 	])('goes %i days back from 7 December', (daysBack, expected) => {
 		expect(earliestSickDay(new Date(2026, 11, 7, 9, 30), daysBack)).toBe(expected)
+	})
+})
+
+describe('noteChoiceDone', () => {
+	it('waits until the person says when they bring the note', () => {
+		expect(noteChoiceDone(null, false)).toBe(false)
+		expect(noteChoiceDone(null, true)).toBe(false)
+	})
+
+	it('needs the file from who says they have it', () => {
+		expect(noteChoiceDone('now', false)).toBe(false)
+		expect(noteChoiceDone('now', true)).toBe(true)
+	})
+
+	it('lets who brings it later report without one', () => {
+		expect(noteChoiceDone('later', false)).toBe(true)
 	})
 })

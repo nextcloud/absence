@@ -2689,6 +2689,7 @@
                     "canModify",
                     "attachments",
                     "canAttach",
+                    "noteProvided",
                     "balance",
                     "shortNotice"
                 ],
@@ -2806,6 +2807,10 @@
                     },
                     "canAttach": {
                         "type": "boolean"
+                    },
+                    "noteProvided": {
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "balance": {
                         "nullable": true,
@@ -3405,8 +3410,7 @@
                         "type": "boolean"
                     },
                     "hasNote": {
-                        "type": "boolean",
-                        "nullable": true
+                        "type": "boolean"
                     }
                 }
             },

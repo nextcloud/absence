@@ -174,6 +174,8 @@ export interface LeaveRequestDetail extends Omit<LeaveRequest, 'decision'> {
 	/** Empty for anyone but HR and the employee. */
 	attachments: Attachment[]
 	canAttach: boolean
+	/** Sick leave, for who may not open the doctor's note (the manager): whether it was provided to HR */
+	noteProvided: boolean | null
 	/** Null when the viewer may not see the employee's balance, or for a type without a ceiling. */
 	balance: RequestBalance | null
 	/** Present when the viewer may decide. */

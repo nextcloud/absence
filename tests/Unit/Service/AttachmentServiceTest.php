@@ -16,6 +16,7 @@ use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\AttachmentService;
+use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
@@ -50,6 +51,7 @@ class AttachmentServiceTest extends TestCase {
 	private ISimpleFolder&MockObject $folder;
 	private LoggerInterface&MockObject $logger;
 	private IEventDispatcher&MockObject $dispatcher;
+	private NotificationService&MockObject $notifications;
 	private AttachmentService $service;
 	/** @var array<string, string> the stored files by name, once {@see storeInMemory()} is called */
 	private array $files = [];
@@ -87,6 +89,7 @@ class AttachmentServiceTest extends TestCase {
 			$this->logger,
 			$this->dispatcher,
 			$crypto,
+			$this->notifications = $this->createMock(NotificationService::class),
 		);
 	}
 
@@ -161,6 +164,16 @@ class AttachmentServiceTest extends TestCase {
 		// The limits count what was uploaded, not what is stored
 		self::assertSame(16, $attachment->getSize());
 		self::assertSame('doctor says rest', $this->service->download('hr', 77)['content']);
+	}
+
+	public function testTheReminderOfTheDoctorsNoteGoesOnceItIsAdded(): void {
+		$this->request();
+		$this->permission->method('isHr')->willReturn(true);
+		$this->attachmentMapper->method('insert')->willReturnArgument(0);
+
+		$this->notifications->expects(self::once())->method('dismissSickNoteMissing')->with(5);
+
+		$this->service->upload('hr', 5, $this->upload());
 	}
 
 	public function testAFileStoredBeforeEncryptionStillDownloads(): void {
