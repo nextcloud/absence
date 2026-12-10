@@ -46,6 +46,8 @@ class SeedConfidentialLeaveTypesTest extends TestCase {
 			self::assertFalse($type->getRequiresApproval());
 			self::assertFalse($type->getCountsAgainstBalance());
 		}
+		$workProhibition = $inserted[2];
+		self::assertSame(['Work prohibition (pregnancy)', '🤰', SeedConfidentialLeaveTypes::WORK_PROHIBITION_DESCRIPTION], [$workProhibition->getLabel(), $workProhibition->getIcon(), $workProhibition->getDescription()]);
 		// Appended after the existing types, not interleaved.
 		self::assertSame([2, 3, 4, 5, 6, 7, 8], array_map(
 			static fn (LeaveType $t): int => $t->getSortOrder(),
