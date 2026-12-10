@@ -69,22 +69,11 @@
 				<legend class="sick__label">
 					{{ t('absence', 'Doctor\'s note') }}
 				</legend>
-				<NcCheckboxRadioSwitch
+				<RadioTiles
 					v-model="noteChoice"
-					type="radio"
-					value="now"
 					name="sick-note"
-					required>
-					{{ t('absence', 'I already have my doctor\'s note') }}
-				</NcCheckboxRadioSwitch>
-				<NcCheckboxRadioSwitch
-					v-model="noteChoice"
-					type="radio"
-					value="later"
-					name="sick-note"
-					required>
-					{{ t('absence', 'I will provide it later') }}
-				</NcCheckboxRadioSwitch>
+					:options="noteOptions"
+					required />
 				<div v-if="noteChoice === 'now'" class="sick__note">
 					<NcButton v-if="!note" @click="fileInput?.click()">
 						<template #icon>
@@ -108,7 +97,7 @@
 						tabindex="-1"
 						@change="onFile">
 				</div>
-				<span v-if="noteChoice === 'later'" class="sick__optional">{{ t('absence', 'A doctor\'s note is still required. Add it to your sick leave as soon as you have it: you get a reminder after a day.') }}</span>
+				<span v-if="noteChoice === 'later'" class="sick__optional">{{ t('absence', 'A doctor\'s note is still required. Add it to your sick leave as soon as you have it.') }}</span>
 				<span class="sick__optional">{{ t('absence', 'Only you and HR see it. Your manager only sees whether it was provided.') }}</span>
 			</fieldset>
 
@@ -155,6 +144,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import Close from 'vue-material-design-icons/Close.vue'
 import Paperclip from 'vue-material-design-icons/Paperclip.vue'
+import RadioTiles from './RadioTiles.vue'
 import { useOwnWorkingDays } from '../composables/useOwnWorkingDays.ts'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
@@ -191,6 +181,10 @@ const message = ref('')
 const note = ref<File | null>(null)
 // Picked by the person, not preselected: the note is required, they say when it comes
 const noteChoice = ref<NoteChoice | null>(null)
+const noteOptions: { value: NoteChoice, label: string, emoji: string, hint: string }[] = [
+	{ value: 'now', label: t('absence', 'I already have my doctor\'s note'), emoji: '🧑‍⚕️', hint: t('absence', 'Add the file now') },
+	{ value: 'later', label: t('absence', 'I will provide it later'), emoji: '⏳', hint: t('absence', 'You get a reminder after a day') },
+]
 const submitting = ref(false)
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
