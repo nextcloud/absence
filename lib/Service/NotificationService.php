@@ -38,6 +38,7 @@ class NotificationService {
 	public const SUBJECT_REPLACEMENT_CANCELLED = 'replacement_cancelled';
 	public const SUBJECT_COMMENT = 'comment_added';
 	public const SUBJECT_ABSENCE_RECORDED = 'absence_recorded';
+	public const SUBJECT_SICK_REPORTED = 'sick_reported';
 	public const SUBJECT_MISSING_REGION = 'missing_region';
 	public const SUBJECT_CARRYOVER_EXPIRING = 'carryover_expiring';
 	public const SUBJECT_MANAGER_CHANGED = 'manager_changed';
@@ -260,6 +261,19 @@ class NotificationService {
 	}
 
 	/**
+	 * Tell the manager and HR that an employee reported their own sick leave
+	 * (§5.6), with the message they left. Plain sick leave only: the manager sees
+	 * that type in the app too.
+	 *
+	 * @param list<string> $recipientUids
+	 */
+	public function notifySickReported(LeaveRequest $request, array $recipientUids): void {
+		foreach ($recipientUids as $uid) {
+			$this->send($uid, self::SUBJECT_SICK_REPORTED, $request, false, $request->getReason(), $request->getEmployeeUid());
+		}
+	}
+
+	/**
 	 * Whether somebody can be told anything by this app: an existing, enabled
 	 * account for which the app is enabled. An admin can restrict the app to
 	 * some groups, for example while it is introduced team by team; everyone
@@ -458,6 +472,10 @@ class NotificationService {
 			self::SUBJECT_ABSENCE_RECORDED => [
 				$l->t('%s is absent', [$employee]),
 				$l->t('HR recorded an absence for %1$s for %2$s.', [$employee, $range]),
+			],
+			self::SUBJECT_SICK_REPORTED => [
+				$l->t('%s reported sick leave', [$employee]),
+				$l->t('%1$s reported sick leave for %2$s.', [$employee, $range]),
 			],
 			self::SUBJECT_COMMENT => count($notes) > 1 ? [
 				$l->t('New comments on the leave request of %s', [$employee]),

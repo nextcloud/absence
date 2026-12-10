@@ -33,6 +33,10 @@ export interface SettingsValues {
 	holidays_everyone_edits: boolean
 	/** Whether colleagues and other apps may see sick leave as "Sick", unless the person hides theirs; otherwise "Absent". */
 	colleagues_see_sick_leave: boolean
+	/** Whether employees may report their own sick leave, booked at once without approval. */
+	sick_self_report: boolean
+	/** How many days back employees may report their own sick leave. */
+	sick_report_days_back: number
 	/** Whether emails quote reasons and comments; otherwise they say what happened and link to the request. */
 	mail_quote_text: boolean
 	/** A link starting with http(s):// or /, '' for none. */

@@ -21,6 +21,9 @@ trait L10nMockTrait {
 		$l->method('t')->willReturnCallback(
 			static fn (string $text, $parameters = []): string => vsprintf($text, (array)$parameters),
 		);
+		$l->method('n')->willReturnCallback(
+			static fn (string $singular, string $plural, int $count, $parameters = []): string => vsprintf(str_replace('%n', (string)$count, $count === 1 ? $singular : $plural), (array)$parameters),
+		);
 		return $l;
 	}
 }

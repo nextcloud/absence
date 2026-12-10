@@ -172,6 +172,7 @@ class RequestServiceTest extends TestCase {
 			new AbsenceProvider($this->requestMapper, $this->leaveTypeMapper, $this->createMock(PersonalDefaultsService::class), $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class), new LeaveVisibility($this->leaveTypeMapper, $this->config, $this->createMock(IUserConfig::class)), $this->eventDispatcher),
 			$this->eventDispatcher,
 			new ReplacementService($this->replacementMapper, $this->employees, $this->userManager, $this->l10nMock()),
+			$this->config,
 		);
 	}
 
@@ -2089,6 +2090,89 @@ class RequestServiceTest extends TestCase {
 		$edit = $this->service->update('emp', 5, ['startDate' => $start, 'endDate' => $start, 'workingDays' => 1.0, 'reason' => '']);
 
 		self::assertSame('', $edit->getReason());
+	}
+
+	/** `emp` reports their own sick leave from $daysAgo days ago to today, with self-reporting on or off. */
+	private function reportSick(int $daysAgo, ?string $managerUid = 'boss', bool $allowed = true): LeaveRequest {
+		$sick = $this->type(3, false);
+		$sick->setKey(LeaveType::SICK_KEY);
+		$sick->setRequiresApproval(false);
+		$this->leaveTypeMapper->method('find')->willReturn($sick);
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+		$this->permission->method('getHrUids')->willReturn(['hr', 'emp']);
+		$this->managerResolver->method('getManagerUid')->with('emp')->willReturn($managerUid);
+		$this->config->method('canEmployeesReportSick')->willReturn($allowed);
+		$this->config->method('getSickReportDaysBack')->willReturn(2);
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->method('insert')->willReturnArgument(0);
+		$this->rebuildService();
+
+		return $this->service->create('emp', [
+			'typeId' => 3,
+			'startDate' => date('Y-m-d', strtotime("-{$daysAgo} days")),
+			'endDate' => date('Y-m-d'),
+			'workingDays' => 1.0,
+			'reason' => 'Tomás covers the queue',
+		]);
+	}
+
+	public function testAnEmployeeReportsTheirOwnSickLeaveWithoutApproval(): void {
+		$this->notifications->expects(self::once())->method('notifySickReported')
+			->with(self::isInstanceOf(LeaveRequest::class), ['boss', 'hr']);
+
+		$request = $this->reportSick(0);
+
+		self::assertSame(LeaveRequest::STATUS_APPROVED, $request->getStatus());
+		self::assertSame('emp', $request->getDecidedBy());
+	}
+
+	public function testTheHistorySaysTheEmployeeReportedIt(): void {
+		$this->eventMapper->expects(self::once())->method('insert')->with(self::callback(
+			static fn (\OCA\Absence\Db\RequestEvent $event): bool => str_ends_with((string)$event->getDetail(), 'Reported by the employee'),
+		))->willReturnArgument(0);
+
+		$this->reportSick(0);
+	}
+
+	public function testHrIsToldAloneWhenTheReporterHasNoManager(): void {
+		$this->notifications->expects(self::once())->method('notifySickReported')
+			->with(self::isInstanceOf(LeaveRequest::class), ['hr']);
+
+		$this->reportSick(0, null);
+	}
+
+	public function testSickLeaveCanBeReportedAFewDaysBack(): void {
+		$request = $this->reportSick(2);
+
+		self::assertSame(date('Y-m-d', strtotime('-2 days')), $request->getStartDate());
+	}
+
+	public function testOlderSickDaysAreLeftToHr(): void {
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage('Sick leave can be reported up to 2 days back. Ask HR to record older days.');
+
+		$this->reportSick(3);
+	}
+
+	public function testSickLeaveStaysWithHrWhileSelfReportingIsOff(): void {
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->expectException(ForbiddenException::class);
+		$this->expectExceptionMessage('This leave type is recorded by HR, not self-requested.');
+
+		$this->reportSick(0, allowed: false);
+	}
+
+	public function testSelfReportingCoversPlainSickLeaveOnly(): void {
+		// Any other HR-recorded type stays HR's, whatever the setting says
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, false));
+		$this->config->method('canEmployeesReportSick')->willReturn(true);
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->rebuildService();
+
+		$this->expectException(ForbiddenException::class);
+		$today = date('Y-m-d');
+		$this->service->create('emp', ['typeId' => 1, 'startDate' => $today, 'endDate' => $today, 'workingDays' => 1.0]);
 	}
 
 	/** HR records leave of the given type for `emp`, whose line manager is $managerUid. */

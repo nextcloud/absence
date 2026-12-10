@@ -109,6 +109,10 @@ class Notifier implements INotifier {
 				$this->absentSubject($l, $employee, (string)($params['start'] ?? ''), (string)($params['end'] ?? '')),
 				$l->t('HR recorded this absence.'),
 			],
+			NotificationService::SUBJECT_SICK_REPORTED => [
+				$l->t('%s reported sick leave', [$employee]),
+				$this->absentSubject($l, $employee, (string)($params['start'] ?? ''), (string)($params['end'] ?? '')),
+			],
 			NotificationService::SUBJECT_COMMENT => [
 				$noteAuthor !== ''
 					? $l->t('%s commented on a leave request', [$noteAuthor])
