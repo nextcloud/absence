@@ -722,6 +722,19 @@ employees — sick leave is the canonical example (`employee_requestable = false
   of sick leave is made on the server, from the person's working weekdays and
   public holidays. Attachments stay with the person and HR (§3.8): the manager
   records the sick leave, not the doctor's note.
+- **Sick leave takes its days from vacation it falls on.** Whoever records sick
+  leave (or one of its categories) over leave that counts against a balance,
+  that leave is shortened, split around the sick days (the rest booked as a new
+  request in the same status), or cancelled when the sick days cover all of it,
+  and its working days are counted again, which gives the days back to the
+  balance. Each change is in the history ("Shortened by sick leave", "Replaced
+  by sick leave", "Rest of a leave split by sick leave"). Other leave on those
+  days still refuses the sick leave, and so does leave with an edit or a
+  withdrawal waiting for a decision. The days it took are kept as cancelled
+  leave tied to the sick leave (`taken_by_id`): if the sick leave is cancelled,
+  for instance because it turns out not to be valid, they are vacation again
+  ("Vacation again" in their history) and the person does not keep the days.
+  Days other leave covers by then stay cancelled.
 - **HR records it on the employee's behalf.** A `create` call may include an
   `employeeUid`; only HR may set it. The `PermissionService` rejects (403) any attempt
   by a non-HR user to record on behalf of someone else, or to create a

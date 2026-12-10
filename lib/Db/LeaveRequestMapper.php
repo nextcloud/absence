@@ -324,6 +324,19 @@ class LeaveRequestMapper extends QBMapper {
 	}
 
 	/**
+	 * The vacation days a sick leave took (§5.6).
+	 *
+	 * @return list<LeaveRequest>
+	 */
+	public function findTakenBy(int $sickLeaveId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('taken_by_id', $qb->createNamedParameter($sickLeaveId, IQueryBuilder::PARAM_INT)));
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * Pending requests created in the half-open window [$after, $before) — used to
 	 * send a reminder exactly once as a request crosses the reminder threshold.
 	 *
