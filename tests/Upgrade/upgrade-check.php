@@ -18,9 +18,8 @@ declare(strict_types=1);
  * to rehearse the upgrade on a copy of a real database. A snapshot of real
  * data is personal data: keep it out of the repository.
  *
- * `seed` writes the rows the way the old version stored them: 1.0.12 (commit
- * 0d84f4d), the version HR used before the betas, or 1.0.0-beta.1. Every
- * person and value in it is invented.
+ * `seed` writes the rows the way 1.0.0-beta.1 stored them. Every person and
+ * value in it is invented.
  *
  * Only OCP and plain queries are used to read and write, so the same file runs
  * against every version. The balances are asked from the app itself, to
@@ -50,14 +49,6 @@ require rtrim($serverRoot, '/') . '/lib/base.php';
 const APP = 'absence';
 const USERS = ['upgrade-alice', 'upgrade-bob', 'upgrade-carol', 'upgrade-dave', 'upgrade-hr'];
 
-/** Weekdays people set for themselves on 1.0.12: sorted, short, unsorted and not weekdays at all */
-const WEEKDAYS = [
-	'upgrade-alice' => '1,2,3,4,5',
-	'upgrade-bob' => '1,2,3,4',
-	'upgrade-carol' => '5,1,3',
-	'upgrade-dave' => 'every day',
-];
-
 $db = Server::get(IDBConnection::class);
 
 if ($mode === 'seed') {
@@ -71,9 +62,6 @@ if ($mode === 'seed') {
 }
 
 function seed(IDBConnection $db): void {
-	// 1.0.12 keeps the entitlement history under its long name and has no contracts yet
-	$before1013 = !$db->tableExists('absence_ent_events');
-
 	$users = Server::get(IUserManager::class);
 	foreach (USERS as $uid) {
 		$users->get($uid) ?? $users->createUser($uid, bin2hex(random_bytes(16)) . 'Aa1!');
@@ -85,16 +73,10 @@ function seed(IDBConnection $db): void {
 		$users->get($uid)->setManagerUids(['upgrade-dave']);
 	}
 
+	// HR entered a contract for somebody
+	insert($db, 'absence_employments', ['employee_uid' => 'upgrade-alice', 'start_date' => '2022-04-01', 'end_date' => null]);
+	insert($db, 'absence_periods', ['employee_uid' => 'upgrade-alice', 'valid_from' => '2022-04-01', 'weekdays' => '1,2,3,4', 'percent' => [80, IQueryBuilder::PARAM_INT]]);
 	$config = Server::get(IUserConfig::class);
-	if ($before1013) {
-		foreach (WEEKDAYS as $uid => $stored) {
-			$config->setValueString($uid, APP, 'work_weekdays', $stored);
-		}
-	} else {
-		// The betas keep contracts: HR entered one for somebody
-		insert($db, 'absence_employments', ['employee_uid' => 'upgrade-alice', 'start_date' => '2022-04-01', 'end_date' => null]);
-		insert($db, 'absence_periods', ['employee_uid' => 'upgrade-alice', 'valid_from' => '2022-04-01', 'weekdays' => '1,2,3,4', 'percent' => [80, IQueryBuilder::PARAM_INT]]);
-	}
 	$config->setValueString('upgrade-alice', APP, 'holiday_country', 'DE');
 	$config->setValueString('upgrade-alice', APP, 'holiday_region', 'BY');
 	$config->setValueString('upgrade-bob', APP, 'holiday_country', 'FR');
@@ -132,9 +114,8 @@ function seed(IDBConnection $db): void {
 	foreach ($requests as [$uid, $type, $from, $to, $days, $status, $reason, $replacement, $decidedBy, $disability]) {
 		$ids[] = insert($db, 'absence_requests', [
 			'employee_uid' => $uid, 'manager_uid' => 'upgrade-dave', 'type_id' => [$types[$type], IQueryBuilder::PARAM_INT],
-			// 1.0.12 keeps days in date columns, the betas as text
-			'start_date' => $before1013 ? [new DateTime($from), IQueryBuilder::PARAM_DATE] : $from,
-			'end_date' => $before1013 ? [new DateTime($to), IQueryBuilder::PARAM_DATE] : $to,
+			'start_date' => $from,
+			'end_date' => $to,
 			'working_days' => $days, 'status' => $status, 'reason' => $reason, 'replacement_uid' => $replacement,
 			'decided_by' => $decidedBy, 'decided_at' => [$decidedBy === null ? null : new DateTime('2026-01-10 09:00:00'), $decidedBy === null ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_DATETIME_MUTABLE],
 			'escalated' => [false, IQueryBuilder::PARAM_BOOL], 'disability' => [$disability, IQueryBuilder::PARAM_BOOL],
@@ -170,7 +151,7 @@ function seed(IDBConnection $db): void {
 			'created_at' => [new DateTime('2026-01-02 08:00:00'), IQueryBuilder::PARAM_DATETIME_MUTABLE],
 			'updated_at' => [new DateTime('2026-01-02 08:00:00'), IQueryBuilder::PARAM_DATETIME_MUTABLE],
 		]);
-		insert($db, $before1013 ? 'absence_entitlement_events' : 'absence_ent_events', [
+		insert($db, 'absence_ent_events', [
 			'entitlement_id' => [$id, IQueryBuilder::PARAM_INT], 'employee_uid' => $uid, 'actor_uid' => 'upgrade-hr',
 			'field' => 'base_days', 'old_value' => '0', 'new_value' => $base, 'note' => $note,
 			'created_at' => [new DateTime('2026-01-02 08:00:00'), IQueryBuilder::PARAM_DATETIME_MUTABLE],
@@ -185,14 +166,7 @@ function seed(IDBConnection $db): void {
 	]);
 	attachmentFolder()->newFile((string)$attachment, $content);
 
-	if ($before1013) {
-		// The personal calendars 1.0.12 wrote approved leave into, one with an event of the person's own
-		storedCalendar($db, 'upgrade-alice', ['absence-' . $ids[0] . '-0a1b2c3d.ics']);
-		storedCalendar($db, 'upgrade-bob', ['absence-' . $ids[1] . '-0a1b2c3d.ics', 'invented-dentist.ics']);
-		// Somewhere for bob's own event to go
-		storedCalendar($db, 'upgrade-bob', [], 'personal', 'Personal');
-	}
-	echo 'seeded the data of ' . ($before1013 ? '1.0.12' : 'a beta') . "\n";
+	echo "seeded the data of 1.0.0-beta.1\n";
 }
 
 /** @param array<string, mixed> $values a value, or [value, parameter type] */
@@ -205,23 +179,6 @@ function insert(IDBConnection $db, string $table, array $values): int {
 	}
 	$qb->executeStatement();
 	return $qb->getLastInsertId();
-}
-
-/** @param list<string> $events */
-function storedCalendar(IDBConnection $db, string $uid, array $events, string $uri = 'absence', string $name = 'Absence'): void {
-	$calendar = insert($db, 'calendars', [
-		'principaluri' => 'principals/users/' . $uid, 'uri' => $uri, 'displayname' => $name,
-		'synctoken' => [1, IQueryBuilder::PARAM_INT], 'components' => 'VEVENT',
-	]);
-	foreach ($events as $uri) {
-		$ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:$uri\r\nSUMMARY:Vacation\r\nDTSTART;VALUE=DATE:20260706\r\nDTEND;VALUE=DATE:20260707\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
-		insert($db, 'calendarobjects', [
-			'calendarid' => [$calendar, IQueryBuilder::PARAM_INT], 'uri' => $uri, 'uid' => $uri,
-			'calendardata' => [$ics, IQueryBuilder::PARAM_LOB], 'lastmodified' => [time(), IQueryBuilder::PARAM_INT],
-			'etag' => md5($ics), 'size' => [strlen($ics), IQueryBuilder::PARAM_INT], 'componenttype' => 'VEVENT',
-			'firstoccurence' => [1783296000, IQueryBuilder::PARAM_INT], 'lastoccurence' => [1783382400, IQueryBuilder::PARAM_INT],
-		]);
-	}
 }
 
 /** Whether one of the person's calendars holds this event */

@@ -4,7 +4,7 @@
 # Installs an older Absence, fills it with invented data, moves to the code of
 # the pull request and checks that everything entered is still there.
 #
-# From: 1.0.12 (commit 0d84f4d), which HR used before the betas, and 1.0.0-beta.1.
+# From: 1.0.0-beta.1, the oldest version still in use.
 # How: `occ upgrade` over the replaced folder, or app removed and enabled again.
 
 name: Upgrade from older versions
@@ -63,11 +63,9 @@ jobs:
       fail-fast: false
       matrix:
         database: ['sqlite', 'mysql', 'pgsql', 'oci']
-        from: ['1.0.12', '1.0.0-beta.1']
+        from: ['1.0.0-beta.1']
         how: ['upgrade', 'reinstall']
         include:
-          - from: '1.0.12'
-            ref: 0d84f4da14aea8564ba666d3cfd31f60123302bc
           - from: '1.0.0-beta.1'
             ref: v1.0.0-beta.1
 
