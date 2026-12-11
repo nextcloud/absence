@@ -320,8 +320,11 @@ class RequestServiceTest extends TestCase {
 		self::assertSame($expected, $this->service->getDetail('boss', 5)['noteProvided']);
 	}
 
-	private function ownSickLeave(): LeaveRequest {
+	/** Sick leave of `emp` that HR changes; in force today unless it ended these days ago */
+	private function ownSickLeave(int $endedDaysAgo = 0): LeaveRequest {
 		$request = $this->pendingOwnRequest();
+		$request->setStartDate(date('Y-m-d', strtotime('-' . ($endedDaysAgo + 2) . ' days')));
+		$request->setEndDate(date('Y-m-d', strtotime('-' . $endedDaysAgo . ' days')));
 		$request->setStatus(LeaveRequest::STATUS_APPROVED);
 		$request->setTypeId(3);
 		$sick = $this->type(3, false);
@@ -348,7 +351,21 @@ class RequestServiceTest extends TestCase {
 		$this->notifications->expects(self::once())->method('notifySickChanged')
 			->with(self::anything(), NotificationService::SUBJECT_SICK_DATES_CHANGED, ['boss']);
 
-		$this->service->update('hr', 5, ['startDate' => '2026-02-10', 'endDate' => '2026-02-13']);
+		$this->service->update('hr', 5, ['endDate' => date('Y-m-d', strtotime('+1 day'))]);
+	}
+
+	public function testNobodyHearsHrCorrectedPastSickLeave(): void {
+		$this->ownSickLeave(endedDaysAgo: 30);
+		$this->notifications->expects(self::never())->method('notifySickChanged');
+
+		$this->service->update('hr', 5, ['endDate' => date('Y-m-d', strtotime('-29 days'))]);
+	}
+
+	public function testNobodyHearsHrCancelledPastSickLeave(): void {
+		$this->ownSickLeave(endedDaysAgo: 30);
+		$this->notifications->expects(self::never())->method('notifySickChanged');
+
+		$this->service->cancel('hr', 5);
 	}
 
 	public function testNobodyHearsOfAnHrEditThatLeavesTheSickDaysAlone(): void {
