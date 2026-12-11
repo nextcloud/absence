@@ -11,6 +11,8 @@ namespace OCA\Absence\Tests\Unit\Service;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\RequestEvent;
+use OCA\Absence\Db\RequestEventMapper;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ExportService;
 use OCA\Absence\Service\PeopleFilter;
@@ -25,6 +27,7 @@ use PHPUnit\Framework\TestCase;
 class ExportServiceTest extends TestCase {
 	use L10nMockTrait;
 	private LeaveRequestMapper&MockObject $requestMapper;
+	private RequestEventMapper&MockObject $eventMapper;
 	private LeaveTypeMapper&MockObject $leaveTypeMapper;
 	private ReportService&MockObject $reportService;
 	private IUserManager&MockObject $userManager;
@@ -34,12 +37,14 @@ class ExportServiceTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->requestMapper = $this->createMock(LeaveRequestMapper::class);
+		$this->eventMapper = $this->createMock(RequestEventMapper::class);
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->reportService = $this->createMock(ReportService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->people = $this->createMock(PeopleFilter::class);
 		$this->service = new ExportService(
 			$this->requestMapper,
+			$this->eventMapper,
 			$this->leaveTypeMapper,
 			$this->reportService,
 			$this->people,
@@ -52,6 +57,8 @@ class ExportServiceTest extends TestCase {
 		$this->leaveTypeMapper->method('findAll')->willReturn([]);
 
 		$request = new LeaveRequest();
+
+		$request->setCreatedAt(new \DateTime('2026-01-01 08:00:00'));
 		$request->setId(1);
 		$request->setEmployeeUid('evil');
 		$request->setTypeId(7);
@@ -130,6 +137,7 @@ class ExportServiceTest extends TestCase {
 	public function testRequestsCsvFiltersByGroup(): void {
 		$this->leaveTypeMapper->method('findAll')->willReturn([]);
 		$alice = new LeaveRequest();
+		$alice->setCreatedAt(new \DateTime('2026-01-01 08:00:00'));
 		$alice->setId(1);
 		$alice->setEmployeeUid('alice');
 		$alice->setTypeId(1);
@@ -154,6 +162,7 @@ class ExportServiceTest extends TestCase {
 		$this->leaveTypeMapper->method('findAll')->willReturn([]);
 		$request = static function (int $id, string $uid, int $typeId, string $status): LeaveRequest {
 			$request = new LeaveRequest();
+			$request->setCreatedAt(new \DateTime('2026-01-01 08:00:00'));
 			$request->setId($id);
 			$request->setEmployeeUid($uid);
 			$request->setTypeId($typeId);
@@ -198,6 +207,7 @@ class ExportServiceTest extends TestCase {
 
 	private function approvedRequest(int $id, string $employeeUid): LeaveRequest {
 		$request = new LeaveRequest();
+		$request->setCreatedAt(new \DateTime('2026-01-01 08:00:00'));
 		$request->setId($id);
 		$request->setEmployeeUid($employeeUid);
 		$request->setTypeId(1);
@@ -240,11 +250,42 @@ class ExportServiceTest extends TestCase {
 		$rows = $this->cells($this->service->requestsCsv('2026-01-01', '2026-01-31')['content']);
 
 		self::assertSame(
-			['ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Decided by', 'Decided at'],
+			['ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Entered by', 'Entered at', 'Approved by', 'Approved at'],
 			$rows[0],
 		);
-		self::assertSame(['1', 'Jo Miller', 'jmiller', 'jo.miller@example.com', '', '1', '2026-01-05', '2026-01-06', '2', 'APPROVED', '', ''], $rows[1]);
+		self::assertSame(['1', 'Jo Miller', 'jmiller', 'jo.miller@example.com', '', '1', '2026-01-05', '2026-01-06', '2', 'APPROVED', '', '2026-01-01 08:00', '', ''], $rows[1]);
 		self::assertSame(['Jo Miller', 'jmiller2', 'jo.miller2@example.com'], array_slice($rows[2], 1, 3));
+	}
+
+	public function testRequestsCsvSaysWhoEnteredAndWhoApprovedEachRequest(): void {
+		$this->leaveTypeMapper->method('findAll')->willReturn([]);
+		$asked = $this->approvedRequest(1, 'alice');
+		$asked->setCreatedAt(new \DateTime('2026-01-02 09:00:00'));
+		$recorded = $this->approvedRequest(2, 'bob');
+		$recorded->setCreatedAt(new \DateTime('2026-01-03 10:00:00'));
+		$this->requestMapper->method('findAllInRange')->willReturn([$asked, $recorded]);
+		$this->userManager->method('getDisplayName')->willReturnCallback(static fn (string $uid): string => ['alice' => 'Alice Adams', 'dave' => 'Dave Doe', 'eve' => 'Eve Evans'][$uid]);
+		$event = static function (int $requestId, string $type, ?string $actor, string $at): RequestEvent {
+			$e = new RequestEvent();
+			$e->setRequestId($requestId);
+			$e->setEventType($type);
+			$e->setActorUid($actor);
+			$e->setCreatedAt(new \DateTime($at));
+			return $e;
+		};
+		$this->eventMapper->expects(self::once())->method('findOfTypesForRequests')->with([1, 2])->willReturn([
+			$event(1, 'request_created', 'alice', '2026-01-02 09:00:00'),
+			$event(2, 'request_created', 'eve', '2026-01-03 10:00:00'),
+			$event(1, 'request_approved', 'eve', '2026-01-04 11:00:00'),
+			// a later approval, after an edit, is the one that counts
+			$event(1, 'request_approved', 'dave', '2026-01-05 12:00:00'),
+		]);
+
+		$rows = $this->cells($this->service->requestsCsv('2026-01-01', '2026-01-31')['content']);
+
+		self::assertSame(['Alice Adams', '2026-01-02 09:00', 'Dave Doe', '2026-01-05 12:00'], array_slice($rows[1], 10));
+		// recorded by HR: entered, never approved
+		self::assertSame(['Eve Evans', '2026-01-03 10:00', '', ''], array_slice($rows[2], 10));
 	}
 
 	public function testRequestsCsvKeepsTheAccountIdOfADeletedAccount(): void {

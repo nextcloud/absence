@@ -8,8 +8,11 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\RequestEvent;
+use OCA\Absence\Db\RequestEventMapper;
 use OCP\IL10N;
 use OCP\IUserManager;
 
@@ -20,8 +23,12 @@ use OCP\IUserManager;
 class ExportService {
 	use DateRangeTrait;
 
+	/** The history entries that start a request */
+	private const ENTERED_EVENTS = [ActivityPublisher::SUBJECT_CREATED, RequestEvent::TYPE_IMPORTED, 'request_edited_superseding'];
+
 	public function __construct(
 		private LeaveRequestMapper $requestMapper,
+		private RequestEventMapper $eventMapper,
 		private LeaveTypeMapper $leaveTypeMapper,
 		private ReportService $reportService,
 		private PeopleFilter $people,
@@ -50,14 +57,19 @@ class ExportService {
 		$group = $filter['group'] ?? null;
 		$types = $this->typeLabels();
 		$rows = [[
-			'ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Decided by', 'Decided at',
+			'ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Entered by', 'Entered at', 'Approved by', 'Approved at',
 		]];
-		foreach ($this->requestMapper->findAllInRange($from, $to) as $r) {
-			if (($memberUids !== null && !isset($memberUids[$r->getEmployeeUid()]))
-				|| ($typeId !== null && $r->getTypeId() !== $typeId)
-				|| ($statuses !== [] && !in_array($r->getStatus(), $statuses, true))) {
-				continue;
-			}
+		$requests = array_values(array_filter(
+			$this->requestMapper->findAllInRange($from, $to),
+			static fn (LeaveRequest $r): bool => ($memberUids === null || isset($memberUids[$r->getEmployeeUid()]))
+				&& ($typeId === null || $r->getTypeId() === $typeId)
+				&& ($statuses === [] || in_array($r->getStatus(), $statuses, true)),
+		));
+		[$entered, $approved] = $this->enteredAndApproved($requests);
+		foreach ($requests as $r) {
+			$id = (int)$r->getId();
+			$enteredBy = $entered[$id] ?? null;
+			$approval = $approved[$id] ?? null;
 			// One lookup serves the name and the address.
 			$employee = $this->userManager->get($r->getEmployeeUid());
 			$rows[] = [
@@ -71,8 +83,10 @@ class ExportService {
 				$r->getEndDate(),
 				(string)$r->getWorkingDays(),
 				$r->getStatus(),
-				$r->getDecidedBy() !== null ? $this->displayName($r->getDecidedBy()) : '',
-				$r->getDecidedAt()?->format('Y-m-d H:i') ?? '',
+				$enteredBy !== null ? $this->displayName($enteredBy) : '',
+				$r->getCreatedAt()->format('Y-m-d H:i'),
+				$approval?->getActorUid() !== null ? $this->displayName($approval->getActorUid()) : '',
+				$approval?->getCreatedAt()->format('Y-m-d H:i') ?? '',
 			];
 		}
 		return ['filename' => 'absence-requests-' . $from . '_' . $to . $this->groupSuffix($group) . '.csv', 'content' => $this->toCsv($rows)];
@@ -109,6 +123,30 @@ class ExportService {
 			];
 		}
 		return ['filename' => 'absence-balances-' . $year . $this->groupSuffix($group) . '.csv', 'content' => $this->toCsv($rows)];
+	}
+
+	/**
+	 * Who entered each request, from its history: the person who asked, HR who
+	 * recorded or imported it, or who edited it into a new one. And its last
+	 * approval: leave HR recorded straight away was entered, nobody approved it.
+	 *
+	 * @param list<LeaveRequest> $requests
+	 * @return array{0: array<int,?string>, 1: array<int,RequestEvent>} the actor who entered it, the approval event, by request id
+	 */
+	private function enteredAndApproved(array $requests): array {
+		$entered = [];
+		$approved = [];
+		$ids = array_map(static fn (LeaveRequest $r): int => (int)$r->getId(), $requests);
+		$events = $ids === [] ? [] : $this->eventMapper->findOfTypesForRequests($ids, [...self::ENTERED_EVENTS, ActivityPublisher::SUBJECT_APPROVED]);
+		foreach ($events as $event) {
+			$id = $event->getRequestId();
+			if ($event->getEventType() === ActivityPublisher::SUBJECT_APPROVED) {
+				$approved[$id] = $event;
+			} elseif (!array_key_exists($id, $entered)) {
+				$entered[$id] = $event->getActorUid();
+			}
+		}
+		return [$entered, $approved];
 	}
 
 	/** Group marker for a filename, reduced to filesystem-safe characters. */
