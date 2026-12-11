@@ -11,6 +11,7 @@ namespace OCA\Absence\Tests\Unit\Controller;
 use OCA\Absence\Controller\ExportController;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Db\RequestEventMapper;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\ExportService;
@@ -38,6 +39,7 @@ class ExportControllerTest extends TestCase {
 			'itest-hr',
 			new ExportService(
 				$this->createMock(LeaveRequestMapper::class),
+				$this->createMock(RequestEventMapper::class),
 				$this->createMock(LeaveTypeMapper::class),
 				$this->createMock(ReportService::class),
 				$this->createMock(PeopleFilter::class),
