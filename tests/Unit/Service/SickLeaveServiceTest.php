@@ -256,6 +256,32 @@ class SickLeaveServiceTest extends TestCase {
 		$this->service->followUps();
 	}
 
+	/** @return array<string, array{string, bool}> */
+	public static function limitReached(): array {
+		return [
+			// 21 days in June, then 21 days ending on these days
+			'over the summer, long finished' => ['2026-07-21', false],
+			'four days ago' => ['2026-12-05', true],
+			'a week ago' => ['2026-12-02', false],
+		];
+	}
+
+	#[DataProvider('limitReached')]
+	public function testOnlyALimitReachedLatelyTells(string $secondSpellEnd, bool $told): void {
+		$june = $this->sickLeave(start: '2026-06-01', end: '2026-06-21', open: false);
+		$second = clone $june;
+		$second->setStartDate((new \DateTimeImmutable($secondSpellEnd))->modify('-20 days')->format('Y-m-d'));
+		$second->setEndDate($secondSpellEnd);
+		$this->config->method('getSickAlertWeeks')->willReturn(6);
+		$this->requests->method('findInForceBetween')->willReturn([$second, $june]);
+		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findOpenEnded')->willReturn([]);
+		$this->userConfig->method('getValueString')->willReturn('');
+		$this->notifications->expects($told ? self::once() : self::never())->method('notifyLongSickLeave');
+
+		$this->service->followUps();
+	}
+
 	public function testOnlyPlainSickLeaveCounts(): void {
 		$childSick = $this->sickLeave(start: '2026-06-01', end: '2026-08-01', open: false);
 		$childSick->setTypeId(7);
