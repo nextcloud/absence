@@ -33,7 +33,7 @@ class VacationHistory {
 	}
 
 	/**
-	 * Every year with vacation days or leave, the newest first.
+	 * Every year of the contract with vacation days set, and the current one, the newest first.
 	 *
 	 * @return list<AbsenceVacationYear>
 	 * @throws ForbiddenException
@@ -51,11 +51,20 @@ class VacationHistory {
 		}
 
 		$years = [];
+		$currentYear = $this->balances->currentYear();
 		foreach ($this->balances->getBalance($uid)['balances'] as $row) {
-			// Only the years HR has vacation days for: a year with leave but none stored
-			// would show a fallback figure nobody entered, and 0 days is how HR leaves
-			// out a year without clean figures
-			if ($row['typeKey'] !== LeaveType::ANNUAL_KEY || $row['entitlementId'] === null || $row['baseDays'] === 0.0) {
+			// 0 days is how HR leaves out a year without clean figures
+			if ($row['typeKey'] !== LeaveType::ANNUAL_KEY || $row['baseDays'] === 0.0) {
+				continue;
+			}
+			// Only the years HR has vacation days for: a past year with leave but none stored
+			// would show a fallback figure nobody entered. The current year shows the
+			// default its balance counts with, like the JSON export does.
+			if ($row['entitlementId'] === null && $row['year'] !== $currentYear) {
+				continue;
+			}
+			// Days stored for a year the contract does not cover, like one before somebody started
+			if (!$this->balances->isEmployedIn($uid, $row['year'])) {
 				continue;
 			}
 			$expired = 0.0;

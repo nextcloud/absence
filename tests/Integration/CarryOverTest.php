@@ -329,6 +329,26 @@ class CarryOverTest extends TestCase {
 		self::assertNotContains(2032, $years);
 	}
 
+	public function testTheVacationHistoryShowsTheCurrentYearOnTheDefault(): void {
+		$current = $this->fresh(BalanceService::class)->currentYear();
+
+		$years = $this->vacationHistory(true)->forEmployee('viewer', self::ON_DEFAULT);
+
+		self::assertSame([[$current, 28.0]], array_map(static fn (array $year): array => [$year['year'], $year['baseDays']], $years));
+	}
+
+	public function testTheVacationHistoryLeavesOutTheYearsOutsideTheContract(): void {
+		$this->contract(self::WITH_ROW, '2032-07-14', '2033-06-30');
+		$this->entitlement(self::WITH_ROW, 2031, 28.0);
+		$this->entitlement(self::WITH_ROW, 2032, 30.0);
+		$this->entitlement(self::WITH_ROW, 2033, 30.0);
+		$this->entitlement(self::WITH_ROW, 2034, 30.0);
+
+		$years = array_column($this->vacationHistory(true)->forEmployee('viewer', self::WITH_ROW), 'year');
+
+		self::assertSame([2033, 2032], $years);
+	}
+
 	private function vacationHistory(bool $hr): VacationHistory {
 		$permission = $this->createMock(PermissionService::class);
 		$permission->method('canViewBalanceOf')->willReturn(true);
