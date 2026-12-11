@@ -222,8 +222,10 @@ class SickLeaveService {
 	/**
 	 * Once a day: the manager hears who is expected back today, and the manager
 	 * and HR are asked about open-ended sick leave nobody confirmed for a while.
+	 * $daysSinceLastRun lets a run after a missed day still ask what fell due in
+	 * between, once.
 	 */
-	public function followUps(): void {
+	public function followUps(int $daysSinceLastRun = 1): void {
 		$sickTypeIds = array_map(
 			static fn (LeaveType $type): int => (int)$type->getId(),
 			array_values(array_filter($this->types->findAll(), RequestService::isSickLeave(...))),
@@ -251,7 +253,8 @@ class SickLeaveService {
 		foreach ($this->requests->findOpenEnded() as $request) {
 			$since = $request->getConfirmedAt() ?? $request->getCreatedAt();
 			$days = (int)$since->diff($now)->days;
-			if ($days >= $every && $days % $every === 0) {
+			// A multiple of the period passed since the last run
+			if ($days >= $every && intdiv($days, $every) > intdiv(max(0, $days - $daysSinceLastRun), $every)) {
 				$this->notifications->notifySickStillOpen($request, $this->toTell($request, null, withHr: true));
 			}
 		}
