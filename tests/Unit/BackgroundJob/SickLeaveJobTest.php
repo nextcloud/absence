@@ -80,6 +80,29 @@ class SickLeaveJobTest extends TestCase {
 		self::assertSame([['2026-12-12 09:00', '2026-12-19 09:00']], $this->windows);
 	}
 
+	/** @return array<string, array{string, int}> */
+	public static function lastFollowUps(): array {
+		return [
+			'never ran' => ['', 1],
+			'ran yesterday' => ['2026-12-09', 1],
+			'missed two days' => ['2026-12-07', 3],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('lastFollowUps')]
+	public function testTheFollowUpsKnowHowLongAgoTheyLastRan(string $lastDay, int $days): void {
+		$clock = $this->createMock(ClockService::class);
+		$clock->method('now')->willReturn(new \DateTime('2026-12-10 09:00'));
+		$clock->method('serverNow')->willReturn(new \DateTimeImmutable('2026-12-10 09:00'));
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getValueString')->willReturnCallback(static fn (string $app, string $key): string => $key === ConfigLexicon::KEY_SICK_FOLLOWUP_DAY ? $lastDay : '');
+		$sickLeave = $this->createMock(SickLeaveService::class);
+		$sickLeave->expects(self::once())->method('followUps')->with($days);
+		$job = new SickLeaveJob($this->createMock(ITimeFactory::class), $sickLeave, $clock, $appConfig, $this->createMock(LoggerInterface::class));
+
+		(new \ReflectionMethod($job, 'run'))->invoke($job, null);
+	}
+
 	private function runAt(string $time): void {
 		$this->now = $time;
 		(new \ReflectionMethod($this->job, 'run'))->invoke($this->job, null);

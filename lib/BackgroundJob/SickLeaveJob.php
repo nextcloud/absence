@@ -53,13 +53,13 @@ class SickLeaveJob extends TimedJob {
 
 		$now = $this->clock->serverNow();
 		$today = $now->format('Y-m-d');
-		if ((int)$now->format('G') < self::SEND_FROM_HOUR
-			|| $this->appConfig->getValueString(ConfigService::APP_ID, ConfigLexicon::KEY_SICK_FOLLOWUP_DAY) === $today) {
+		$lastRun = $this->appConfig->getValueString(ConfigService::APP_ID, ConfigLexicon::KEY_SICK_FOLLOWUP_DAY);
+		if ((int)$now->format('G') < self::SEND_FROM_HOUR || $lastRun === $today) {
 			return;
 		}
 		// Stored before sending: a run that dies half way must not send the first half again
 		$this->appConfig->setValueString(ConfigService::APP_ID, ConfigLexicon::KEY_SICK_FOLLOWUP_DAY, $today);
-		$this->sickLeave->followUps();
+		$this->sickLeave->followUps($lastRun === '' ? 1 : (int)(new \DateTimeImmutable($lastRun))->diff(new \DateTimeImmutable($today))->days);
 	}
 
 	/**

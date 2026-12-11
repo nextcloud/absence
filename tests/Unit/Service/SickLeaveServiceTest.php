@@ -366,6 +366,28 @@ class SickLeaveServiceTest extends TestCase {
 		$this->service->followUps();
 	}
 
+	/** @return array<string, array{string, int, bool}> */
+	public static function missedRuns(): array {
+		return [
+			'due yesterday, the job did not run' => ['2026-12-01 08:00', 2, true],
+			'due three days ago, last run four days ago' => ['2026-11-29 08:00', 4, true],
+			'due three days ago, asked then' => ['2026-11-29 08:00', 1, false],
+			'not due since the last run' => ['2026-12-04 08:00', 3, false],
+		];
+	}
+
+	#[DataProvider('missedRuns')]
+	public function testARunAfterAMissedDayStillAsksOnce(string $confirmedAt, int $daysSinceLastRun, bool $asked): void {
+		$open = $this->sickLeave(start: '2026-11-01');
+		$open->setConfirmedAt(new \DateTime($confirmedAt));
+		$this->config->method('getSickConfirmDays')->willReturn(7);
+		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findOpenEnded')->willReturn([$open]);
+		$this->notifications->expects($asked ? self::once() : self::never())->method('notifySickStillOpen');
+
+		$this->service->followUps($daysSinceLastRun);
+	}
+
 	public function testThePersonIsRemindedOfTheDoctorsNoteTheyHaveNotAdded(): void {
 		$reported = $this->sickLeave();
 		$reported->setDecidedBy('emp');
