@@ -257,27 +257,28 @@ class SickLeaveServiceTest extends TestCase {
 	}
 
 	/** @return array<string, array{string, bool}> */
-	public static function limitReached(): array {
+	public static function stillSick(): array {
 		return [
 			// 21 days in June, then 21 days ending on these days
-			'over the summer, long finished' => ['2026-07-21', false],
-			'four days ago' => ['2026-12-05', true],
-			'a week ago' => ['2026-12-02', false],
+			'ended in the summer' => ['2026-07-21', false],
+			'ended yesterday' => ['2026-12-08', false],
+			'ends today' => ['2026-12-09', true],
+			'ends next week' => ['2026-12-16', true],
 		];
 	}
 
-	#[DataProvider('limitReached')]
-	public function testOnlyALimitReachedLatelyTells(string $secondSpellEnd, bool $told): void {
+	#[DataProvider('stillSick')]
+	public function testOnlySickLeaveStillGoingOnTells(string $secondSpellEnd, bool $told): void {
 		$june = $this->sickLeave(start: '2026-06-01', end: '2026-06-21', open: false);
 		$second = clone $june;
-		$second->setStartDate((new \DateTimeImmutable($secondSpellEnd))->modify('-20 days')->format('Y-m-d'));
+		$second->setStartDate((new \DateTimeImmutable(min($secondSpellEnd, self::TODAY)))->modify('-20 days')->format('Y-m-d'));
 		$second->setEndDate($secondSpellEnd);
 		$this->config->method('getSickAlertWeeks')->willReturn(6);
-		$this->requests->method('findInForceBetween')->willReturn([$second, $june]);
+		$this->requests->method('findInForceBetween')->willReturn([$june, $second]);
 		$this->requests->method('findApprovedEndingOn')->willReturn([]);
 		$this->requests->method('findOpenEnded')->willReturn([]);
 		$this->userConfig->method('getValueString')->willReturn('');
-		$this->notifications->expects($told ? self::once() : self::never())->method('notifyLongSickLeave');
+		$this->notifications->expects($told ? self::once() : self::never())->method('notifyLongSickLeave')->with($second, ['boss', 'hr']);
 
 		$this->service->followUps();
 	}

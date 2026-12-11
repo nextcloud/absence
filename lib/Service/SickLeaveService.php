@@ -38,9 +38,6 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type AbsenceSickToday from ResponseDefinitions
  */
 class SickLeaveService {
-	/** A limit reached up to this many days ago still tells, after a break of the jobs or sick leave recorded late */
-	private const LONG_SICK_CATCH_UP_DAYS = 7;
-
 	public function __construct(
 		private LeaveRequestMapper $requests,
 		private LeaveTypeMapper $types,
@@ -264,9 +261,8 @@ class SickLeaveService {
 	 * HR and the manager hear when someone's sick leave within the last 12
 	 * months reaches the configured number of weeks, counted in calendar days
 	 * of plain sick leave like the sick leave report; once a year per person.
-	 * A return-to-work talk is due then in some countries. Only when the limit
-	 * was reached lately: sick leave that passed it months ago, before the
-	 * alert existed or the limit was set, tells nobody.
+	 * A return-to-work talk is due then in some countries. Only while the
+	 * person is still on sick leave: sick leave that ended tells nobody.
 	 */
 	private function alertLongSickLeave(): void {
 		$weeks = $this->config->getSickAlertWeeks();
@@ -279,21 +275,22 @@ class SickLeaveService {
 		);
 		$today = new \DateTimeImmutable($this->clock->serverToday());
 		$from = $today->modify('-1 year +1 day');
-		/** @var array<string, list<array{\DateTimeImmutable, \DateTimeImmutable}>> $spells */
-		$spells = [];
-		$latest = [];
+		$days = [];
+		$ongoing = [];
 		foreach ($this->requests->findInForceBetween($from->format('Y-m-d'), $today->format('Y-m-d')) as $request) {
 			if (!in_array($request->getTypeId(), $sickIds, true)) {
 				continue;
 			}
 			$uid = $request->getEmployeeUid();
-			$spells[$uid][] = [max(new \DateTimeImmutable($request->getStartDate()), $from), min(new \DateTimeImmutable($request->getEndDate()), $today)];
-			$latest[$uid] = $request;
+			$start = max(new \DateTimeImmutable($request->getStartDate()), $from);
+			$end = new \DateTimeImmutable($request->getEndDate());
+			$days[$uid] = ($days[$uid] ?? 0) + (int)$start->diff(min($end, $today))->days + 1;
+			if ($end >= $today) {
+				$ongoing[$uid] = $request;
+			}
 		}
-		$lately = $today->modify('-' . self::LONG_SICK_CATCH_UP_DAYS . ' days');
-		foreach ($spells as $uid => $periods) {
-			$reached = self::limitReachedOn($periods, $weeks * 7);
-			if ($reached === null || $reached <= $lately) {
+		foreach ($ongoing as $uid => $request) {
+			if ($days[$uid] < $weeks * 7) {
 				continue;
 			}
 			$alerted = $this->userConfig->getValueString($uid, ConfigService::APP_ID, ConfigLexicon::KEY_SICK_ALERTED_ON);
@@ -301,27 +298,8 @@ class SickLeaveService {
 				continue;
 			}
 			$this->userConfig->setValueString($uid, ConfigService::APP_ID, ConfigLexicon::KEY_SICK_ALERTED_ON, $today->format('Y-m-d'));
-			$this->notifications->notifyLongSickLeave($latest[$uid], $this->toTell($latest[$uid], null, withHr: true));
+			$this->notifications->notifyLongSickLeave($request, $this->toTell($request, null, withHr: true));
 		}
-	}
-
-	/**
-	 * The day the sick days of these spells add up to $limit, counted in
-	 * order; null when they never do.
-	 *
-	 * @param list<array{\DateTimeImmutable, \DateTimeImmutable}> $spells
-	 */
-	private static function limitReachedOn(array $spells, int $limit): ?\DateTimeImmutable {
-		usort($spells, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
-		$count = 0;
-		foreach ($spells as [$start, $end]) {
-			$days = (int)$start->diff($end)->days + 1;
-			if ($count + $days >= $limit) {
-				return $start->modify('+' . ($limit - $count - 1) . ' days');
-			}
-			$count += $days;
-		}
-		return null;
 	}
 
 	/**
