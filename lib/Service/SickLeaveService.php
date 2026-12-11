@@ -261,7 +261,8 @@ class SickLeaveService {
 	 * HR and the manager hear when someone's sick leave within the last 12
 	 * months reaches the configured number of weeks, counted in calendar days
 	 * of plain sick leave like the sick leave report; once a year per person.
-	 * A return-to-work talk is due then in some countries.
+	 * A return-to-work talk is due then in some countries. Only while the
+	 * person is still on sick leave: sick leave that ended tells nobody.
 	 */
 	private function alertLongSickLeave(): void {
 		$weeks = $this->config->getSickAlertWeeks();
@@ -275,19 +276,21 @@ class SickLeaveService {
 		$today = new \DateTimeImmutable($this->clock->serverToday());
 		$from = $today->modify('-1 year +1 day');
 		$days = [];
-		$latest = [];
+		$ongoing = [];
 		foreach ($this->requests->findInForceBetween($from->format('Y-m-d'), $today->format('Y-m-d')) as $request) {
 			if (!in_array($request->getTypeId(), $sickIds, true)) {
 				continue;
 			}
 			$uid = $request->getEmployeeUid();
 			$start = max(new \DateTimeImmutable($request->getStartDate()), $from);
-			$end = min(new \DateTimeImmutable($request->getEndDate()), $today);
-			$days[$uid] = ($days[$uid] ?? 0) + (int)$start->diff($end)->days + 1;
-			$latest[$uid] = $request;
+			$end = new \DateTimeImmutable($request->getEndDate());
+			$days[$uid] = ($days[$uid] ?? 0) + (int)$start->diff(min($end, $today))->days + 1;
+			if ($end >= $today) {
+				$ongoing[$uid] = $request;
+			}
 		}
-		foreach ($days as $uid => $count) {
-			if ($count < $weeks * 7) {
+		foreach ($ongoing as $uid => $request) {
+			if ($days[$uid] < $weeks * 7) {
 				continue;
 			}
 			$alerted = $this->userConfig->getValueString($uid, ConfigService::APP_ID, ConfigLexicon::KEY_SICK_ALERTED_ON);
@@ -295,7 +298,7 @@ class SickLeaveService {
 				continue;
 			}
 			$this->userConfig->setValueString($uid, ConfigService::APP_ID, ConfigLexicon::KEY_SICK_ALERTED_ON, $today->format('Y-m-d'));
-			$this->notifications->notifyLongSickLeave($latest[$uid], $this->toTell($latest[$uid], null, withHr: true));
+			$this->notifications->notifyLongSickLeave($request, $this->toTell($request, null, withHr: true));
 		}
 	}
 
