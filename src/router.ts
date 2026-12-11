@@ -22,26 +22,26 @@ import api from './services/api.ts'
 import { useRequestsStore } from './stores/requests.ts'
 import { useSessionStore } from './stores/session.ts'
 import { canOpenRoute } from './utils/access.ts'
-import { requestPage } from './utils/decision.ts'
+import { requestRoute } from './utils/decision.ts'
 
 /**
- * Select the linked request and show the page behind it. A request that cannot
- * be read opens over My leave, where the sidebar says why.
+ * Select the linked request and show the profile of the person it is for. A
+ * request that cannot be read opens over My leave, where the sidebar says why.
  *
  * @param to the link followed
  */
 async function openRequest(to: RouteLocationNormalized): Promise<RouteLocationRaw> {
 	const id = Number(to.params.id)
 	const session = useSessionStore().session
-	let page = 'my'
+	let page: RouteLocationRaw = { name: 'my' }
 	try {
-		page = requestPage(await api.getRequest(id), session)
+		page = requestRoute(await api.getRequest(id), session)
 	} catch {
 		// The sidebar loads the request again and shows the error
 	}
 	useRequestsStore().select(id)
 	// The query carries what the link asks of the sidebar, like ?decide=decline
-	return { name: page, query: to.query, replace: true }
+	return { ...page, query: to.query, replace: true }
 }
 
 const routes: RouteRecordRaw[] = [
@@ -63,7 +63,7 @@ const routes: RouteRecordRaw[] = [
 	{ path: '/profile', name: 'profile', component: ProfileView },
 	{ path: '/profile/:uid', name: 'profile-of', component: ProfileView, props: true },
 	// Deep link from notifications, activity and the dashboard: the request opens in
-	// the sidebar over the page it belongs to for the viewer.
+	// the sidebar over the profile of the person it is for.
 	{ path: '/requests/:id', name: 'request', component: MyLeave, beforeEnter: openRequest },
 	{ path: '/:pathMatch(.*)*', redirect: '/my' },
 ]

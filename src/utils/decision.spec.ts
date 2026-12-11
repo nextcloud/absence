@@ -2,10 +2,8 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-import type { RequestStatus } from '../types/index.ts'
-
 import { describe, expect, it } from 'vitest'
-import { requestPage, waitingFor } from './decision.ts'
+import { requestRoute, waitingFor } from './decision.ts'
 
 describe('waitingFor', () => {
 	const now = new Date(2026, 10, 17, 9, 0)
@@ -20,31 +18,25 @@ describe('waitingFor', () => {
 	})
 })
 
-describe('requestPage', () => {
-	const request = (employeeUid: string, status: RequestStatus, canDecide: boolean, managerUid: string | null = 'dave') => ({ employeeUid, managerUid, status, canDecide })
+describe('requestRoute', () => {
+	const request = (employeeUid: string, managerUid: string | null = 'dave') => ({ employeeUid, managerUid })
 	const manager = { uid: 'dave', isHr: false }
 	const hr = { uid: 'eve', isHr: true }
 
-	it('opens the viewer\'s own request over My leave', () => {
-		expect(requestPage(request('dave', 'PENDING', false, 'eve'), manager)).toBe('my')
+	it('opens the viewer\'s own request over their profile', () => {
+		expect(requestRoute(request('dave', 'eve'), manager)).toEqual({ name: 'profile' })
+		expect(requestRoute(request('eve', null), hr)).toEqual({ name: 'profile' })
 	})
 
-	it('opens a request waiting for the viewer over Approvals', () => {
-		expect(requestPage(request('alice', 'PENDING', true), manager)).toBe('approvals')
-		expect(requestPage(request('alice', 'WITHDRAWAL_PENDING', true), manager)).toBe('approvals')
-		expect(requestPage(request('frank', 'ESCALATED', true, 'grace'), hr)).toBe('approvals')
+	it('opens a request of a report over their profile', () => {
+		expect(requestRoute(request('alice'), manager)).toEqual({ name: 'profile-of', params: { uid: 'alice' } })
 	})
 
-	it('opens a decided request of a report over the Team view', () => {
-		expect(requestPage(request('alice', 'APPROVED', true), manager)).toBe('team')
+	it('opens anybody\'s request over their profile for HR', () => {
+		expect(requestRoute(request('frank', 'grace'), hr)).toEqual({ name: 'profile-of', params: { uid: 'frank' } })
 	})
 
-	it('opens somebody else\'s request over the Team view', () => {
-		expect(requestPage(request('bob', 'PENDING', false), { uid: 'alice', isHr: false })).toBe('team')
-	})
-
-	it('opens a request HR could override but that is not in its queue over Absences', () => {
-		expect(requestPage(request('alice', 'PENDING', true), hr)).toBe('hr-absences')
-		expect(requestPage(request('alice', 'APPROVED', true), hr)).toBe('hr-absences')
+	it('opens a request over the Team view for a viewer who may not see the profile', () => {
+		expect(requestRoute(request('bob'), { uid: 'alice', isHr: false })).toEqual({ name: 'team' })
 	})
 })
