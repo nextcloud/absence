@@ -36,6 +36,29 @@ class RequestEventMapper extends QBMapper {
 	}
 
 	/**
+	 * The events of some types for many requests, oldest first per request.
+	 *
+	 * @param list<int> $requestIds
+	 * @param list<string> $types
+	 * @return list<RequestEvent>
+	 */
+	public function findOfTypesForRequests(array $requestIds, array $types): array {
+		$events = [];
+		// Oracle accepts at most 1000 values in one IN() list; a request's events all share one chunk
+		foreach (array_chunk($requestIds, 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->in('request_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->in('event_type', $qb->createNamedParameter($types, IQueryBuilder::PARAM_STR_ARRAY)))
+				->orderBy('created_at', 'ASC')
+				->addOrderBy('id', 'ASC');
+			array_push($events, ...$this->findEntities($qb));
+		}
+		return $events;
+	}
+
+	/**
 	 * @param list<int> $requestIds
 	 */
 	public function deleteForRequests(array $requestIds): void {
