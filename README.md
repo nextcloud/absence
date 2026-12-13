@@ -129,6 +129,19 @@ available), monthly charts of leave taken and sick days, and your request histor
 You can **edit or cancel** a pending request outright. Withdrawing leave that has
 already been approved politely asks your manager first, because they planned around it.
 
+![Report sick leave dialog](screenshots/sick-report.png)
+
+**Off sick, one button.** Once HR turns it on, *I'm sick* in the navigation reports
+sick leave for today or the last few days, with or without an end date. Your manager
+and HR are told right away, and the dialog asks whether the doctor's note is already
+there or comes later, with a reminder for later. Colleagues only ever see "Sick" or
+"Absent".
+
+![Public holidays](screenshots/public-holidays.png)
+
+**Public holidays** lists the days off for your region and the ones for everyone, the
+same days the working-day count of a request leaves out.
+
 ---
 
 ## For line managers
@@ -152,6 +165,11 @@ When you do open a request, the sidebar gives you the whole picture:
 - the employee's **reason**, the full **comment thread**, and a complete **history**
   of every edit, escalation and decision.
 
+![Approvals waiting for a decision](screenshots/approvals.png)
+
+**Approvals** collects every request waiting for you, with how long it has waited, the
+balance left afterwards and who else is off then. The navigation counts them.
+
 ![Team timeline](screenshots/team-timeline.png)
 
 **Team timeline** is a Gantt-style month view of your direct reports: continuous
@@ -160,6 +178,11 @@ the view you want open when somebody asks "can I take that week?" Below it, a
 **team balances table** shows each report's entitlement, used, pending and available
 days for the current year — the other half of "can I take that week?", answered on
 the same screen.
+
+![Team absences](screenshots/team-absences.png)
+
+**Team absences** lists every absence of your reports for the year, filterable by
+person, type and status.
 
 Everything a manager needs sits on the request itself — coverage, notice, reason,
 history — so approving never means going looking for context elsewhere.
@@ -176,6 +199,14 @@ Filter by employee, leave type, status and year. Selecting a record opens the sa
 detail sidebar, where HR can fix the dates, type or working days, or cancel it.
 **Cancelling keeps the record and its history** for the audit trail — there is
 deliberately no delete.
+
+### Sick leave at a glance
+
+![Sick leave per employee](screenshots/hr-sick-leave.png)
+
+**Sick leave** shows the sick days of everyone for the year: days, absences, the
+longest stretch and the most recent one, with the totals on top. HR and the manager
+are told about long sick leave while it goes on.
 
 ### Confidential categories, HR-only
 
@@ -210,6 +241,8 @@ semicolon-separated, straight out of Excel.
 
 Per-employee entitlement, used, pending, remaining and available, per year and type,
 filterable by group. Set entitlements individually or **in bulk for a whole group**.
+Filters show who is missing a contract, a region or vacation days for the year, and a
+warning sign next to *Employees* in the navigation tells HR there is something to fill in.
 
 ![Edit entitlement dialog](screenshots/edit-entitlement.png)
 
@@ -272,6 +305,12 @@ an external HR system.
 Everything is configured on the **Settings** page inside the app, at the bottom of
 its navigation. HR and Nextcloud admins can open it. Only admins can change the HR
 group, so on a fresh install an admin picks it first.
+
+![Changing the default vacation days](screenshots/hr-default-change.png)
+
+Changing the **default vacation days** asks first who gets them: only people who join
+from now on, or everyone, scaled to their working days and contract dates, from this
+year or the next. HR sees every change before saving and can untick anyone.
 
 | Setting | Default | What it does |
 |---|---|---|
