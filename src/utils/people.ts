@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import type { NcSelectUsersModel } from '@nextcloud/vue/components/NcSelectUsers'
 import type { UserRef } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
@@ -55,4 +56,25 @@ export function replacementSuggestions({ past, teammates, selected, subjectUid }
 		}
 	}
 	return selected && !seen.has(selected.uid) ? [selected, ...list] : list
+}
+
+/**
+ * A person as the user pickers list them. The avatar and status load by user id.
+ *
+ * @param person the person
+ */
+export function userOption(person: UserRef): NcSelectUsersModel {
+	return { id: person.uid, user: person.uid, displayName: person.displayName }
+}
+
+/**
+ * The person picked in a single user picker, null once it is cleared.
+ *
+ * @param option what the picker emitted
+ */
+export function pickedUser(option: NcSelectUsersModel | NcSelectUsersModel[] | null | undefined): UserRef | null {
+	if (!option || Array.isArray(option)) {
+		return null
+	}
+	return { uid: option.id, displayName: option.displayName }
 }

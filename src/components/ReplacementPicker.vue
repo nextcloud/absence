@@ -6,19 +6,16 @@
 <template>
 	<div class="replacement-picker">
 		<div class="replacement-picker__fields">
-			<!-- eslint-disable @nextcloud/no-deprecated-library-props -- NcSelectUsers migration deferred: needs live-instance testing -->
-			<NcSelect
-				v-model="selected"
+			<NcSelectUsers
+				:modelValue="selected ? userOption(selected) : undefined"
 				:options="offered"
 				:loading="loading"
-				:userSelect="true"
-				label="displayName"
 				:filterable="false"
 				:placeholder="placeholder"
 				:required="required"
 				:aria-label-combobox="ariaLabel"
+				@update:modelValue="selected = pickedUser($event)"
 				@search="onSearch" />
-			<!-- eslint-enable @nextcloud/no-deprecated-library-props -->
 			<!-- @slot What goes on the same line, after the person -->
 			<slot />
 		</div>
@@ -39,8 +36,9 @@ import type { UserRef } from '../types/index.ts'
 import { t } from '@nextcloud/l10n'
 import { computed, toRef } from 'vue'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import NcSelect from '@nextcloud/vue/components/NcSelect'
+import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import { useReplacementPicker } from '../composables/useReplacementPicker.ts'
+import { pickedUser, userOption } from '../utils/people.ts'
 
 const selected = defineModel<UserRef | null>({ required: true })
 
@@ -69,7 +67,7 @@ const { options, loading, away, onSearch } = useReplacementPicker({
 	lastIso: toRef(props, 'lastIso'),
 })
 
-const offered = computed(() => options.value.filter((person) => !props.exclude?.includes(person.uid)))
+const offered = computed(() => options.value.filter((person) => !props.exclude?.includes(person.uid)).map(userOption))
 </script>
 
 <style scoped lang="scss">

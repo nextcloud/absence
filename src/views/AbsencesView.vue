@@ -45,19 +45,16 @@
 		</header>
 
 		<div class="page__tools filters">
-			<!-- eslint-disable @nextcloud/no-deprecated-library-props -- NcSelectUsers migration deferred: needs live-instance testing -->
-			<NcSelect
-				v-model="employee"
+			<NcSelectUsers
+				:modelValue="employee ? userOption(employee) : undefined"
 				class="filters__employee"
-				:options="employeeOptions"
+				:options="employeeChoices"
 				:loading="employeeLoading"
-				:userSelect="true"
-				label="displayName"
 				:filterable="scope === 'reports'"
 				:placeholder="t('absence', 'All employees')"
 				:aria-label-combobox="t('absence', 'Employee')"
+				@update:modelValue="employee = pickedUser($event)"
 				@search="onEmployeeSearch" />
-			<!-- eslint-enable @nextcloud/no-deprecated-library-props -->
 
 			<NcSelect
 				v-model="type"
@@ -152,6 +149,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
+import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import CalendarSearch from 'vue-material-design-icons/CalendarSearch.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
 import Download from 'vue-material-design-icons/Download.vue'
@@ -166,6 +164,7 @@ import { useSessionStore } from '../stores/session.ts'
 import { openRecordKey } from '../utils/injectionKeys.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { yearFromQuery } from '../utils/numbers.ts'
+import { pickedUser, userOption } from '../utils/people.ts'
 import { STATUSES, statusMeta } from '../utils/status.ts'
 
 const props = defineProps<{
@@ -216,6 +215,7 @@ const rows = shallowRef<LeaveRequest[]>([])
 const hasMore = ref(false)
 const employee = shallowRef<UserRef | null>(presetEmployee)
 const employeeOptions = shallowRef<UserRef[]>(presetEmployee ? [presetEmployee] : [])
+const employeeChoices = computed(() => employeeOptions.value.map(userOption))
 const employeeLoading = ref(false)
 const type = ref<LeaveType | null>(q.type ? leaveTypesStore.leaveTypes.find((lt) => lt.id === Number(q.type)) || null : null)
 const status = ref<StatusOption | null>(isStatus(q.status) ? { value: q.status, label: statusMeta(q.status).label } : null)

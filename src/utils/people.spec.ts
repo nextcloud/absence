@@ -31,7 +31,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	t: (app: string, text: string) => text,
 }))
 
-const { namesAndMore, namesOrNobody, replacementSuggestions } = await import('./people.js')
+const { namesAndMore, namesOrNobody, pickedUser, replacementSuggestions, userOption } = await import('./people.js')
 
 describe('namesAndMore', () => {
 	it('lists everyone when all names are known', () => {
@@ -85,5 +85,22 @@ describe('replacementSuggestions', () => {
 			.toEqual(['dave', 'bob'])
 		expect(uids(replacementSuggestions({ past: [], teammates: [bob], selected: bob, subjectUid: 'alice' })))
 			.toEqual(['bob'])
+	})
+})
+
+describe('user picker options', () => {
+	it('keys a person by user id, so the picker loads their avatar and status', () => {
+		expect(userOption({ uid: 'alice', displayName: 'Alice Martin' }))
+			.toEqual({ id: 'alice', user: 'alice', displayName: 'Alice Martin' })
+	})
+
+	it('gives back the person picked, without the picker fields', () => {
+		expect(pickedUser({ id: 'bob', user: 'bob', displayName: 'Bob Keller', subname: 'bob@example.com' }))
+			.toEqual({ uid: 'bob', displayName: 'Bob Keller' })
+	})
+
+	it('picks nobody once the picker is cleared', () => {
+		expect(pickedUser(null)).toBeNull()
+		expect(pickedUser(undefined)).toBeNull()
 	})
 })
