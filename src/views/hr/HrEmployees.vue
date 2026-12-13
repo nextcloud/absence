@@ -24,7 +24,7 @@
 					v-model="year"
 					:options="years"
 					:clearable="false"
-					:aria-label-combobox="t('absence', 'Year')" />
+					:inputLabel="t('absence', 'Year')" />
 				<NcButton v-if="withoutRegion" @click="reminding = true">
 					<template #icon>
 						<BellRingOutline :size="20" />

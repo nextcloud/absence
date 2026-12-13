@@ -17,31 +17,26 @@
 			</NcNoteCard>
 
 			<div v-if="hrMode" class="dialog__field">
-				<label class="dialog__label">{{ t('absence', 'Employee') }}</label>
-				<!-- eslint-disable @nextcloud/no-deprecated-library-props -- NcSelectUsers migration deferred: needs live-instance testing -->
-				<NcSelect
-					v-model="selectedEmployee"
-					:options="employeeOptions"
+				<NcSelectUsers
+					:modelValue="selectedEmployee ? userOption(selectedEmployee) : undefined"
+					:options="employeeChoices"
 					:loading="employeeLoading"
-					:userSelect="true"
-					label="displayName"
 					:filterable="false"
+					:inputLabel="t('absence', 'Employee')"
 					:placeholder="t('absence', 'Search for an employee…')"
 					required
-					:aria-label-combobox="t('absence', 'Employee')"
+					@update:modelValue="selectedEmployee = pickedUser($event)"
 					@search="onEmployeeSearch" />
-				<!-- eslint-enable @nextcloud/no-deprecated-library-props -->
 			</div>
 
 			<div class="dialog__field">
-				<label class="dialog__label">{{ t('absence', 'Leave type') }}</label>
 				<NcSelect
 					v-model="selectedType"
 					:options="typeOptions"
 					label="label"
 					:clearable="false"
 					required
-					:aria-label-combobox="t('absence', 'Leave type')">
+					:inputLabel="t('absence', 'Leave type')">
 					<template #option="{ icon, label, enabled }">
 						<span class="opt">
 							<span class="opt__icon">{{ icon }}</span>{{ label }}
@@ -58,14 +53,13 @@
 			</div>
 
 			<div v-if="showCategories" class="dialog__field">
-				<label class="dialog__label">{{ t('absence', 'Category') }}</label>
 				<NcSelect
 					v-model="category"
 					:options="categoryOptions"
 					label="label"
 					:clearable="false"
 					:helperText="t('absence', 'Only HR ever sees this category. Everyone else, including the employee, sees a neutral absence.')"
-					:aria-label-combobox="t('absence', 'Category')">
+					:inputLabel="t('absence', 'Category')">
 					<template #option="{ icon, label, enabled }">
 						<span class="opt">
 							<span class="opt__icon">{{ icon }}</span>{{ label }}
@@ -234,6 +228,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
+import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Send from 'vue-material-design-icons/Send.vue'
@@ -252,7 +247,7 @@ import { missingYears } from '../utils/holidayYears.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { categoriesOf, parentType, topLevelTypes } from '../utils/leaveTypeGroups.ts'
 import { formatNumber } from '../utils/locale.ts'
-import { namesAndMore } from '../utils/people.ts'
+import { namesAndMore, pickedUser, userOption } from '../utils/people.ts'
 import { defaultLeaveType, estimateMismatch, isStoredRange, prefilledWorkingDays } from '../utils/prefill.ts'
 import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, wouldGoNegative } from '../utils/requestForm.ts'
 import { offeredLeaveTypes, requestChanges, requestCreation } from '../utils/requestPayload.ts'
@@ -304,6 +299,7 @@ const reason = ref('')
 const submitting = ref(false)
 const selectedEmployee = ref<UserRef | null>(props.employee)
 const employeeOptions = ref<UserRef[]>([])
+const employeeChoices = computed(() => employeeOptions.value.map(userOption))
 const employeeLoading = ref(false)
 
 // HR picking one employee after another: only the last one's data may land.
