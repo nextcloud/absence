@@ -44,6 +44,7 @@ class YearRolloverJobTest extends TestCase {
 			->willReturn(['affected' => 3, 'skipped' => 1, 'failed' => 0]);
 		$this->appConfig->expects($this->once())->method('setValueInt')
 			->with(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, 2027);
+		$this->entitlementService->expects($this->once())->method('storeDefaultForYear')->with(2027);
 
 		$this->runJob();
 	}
@@ -52,9 +53,23 @@ class YearRolloverJobTest extends TestCase {
 		$this->entitlementService->method('rollover')->with(2026)
 			->willReturn(['affected' => 2, 'skipped' => 0, 'failed' => 1]);
 		$this->appConfig->expects($this->never())->method('setValueInt');
+		// a row stored now would keep the default instead of last year's base
+		$this->entitlementService->expects($this->never())->method('storeDefaultForYear');
 		// the expiry pass does not depend on the rollover
 		$this->entitlementService->expects($this->once())->method('expireCarryOver')->with(2027);
 
 		$this->runJob();
+	}
+
+	public function testAYearAlreadyRolledOverStillStoresTheDefaultEveryDay(): void {
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getValueInt')->willReturn(2027);
+		$clock = $this->createMock(ClockService::class);
+		$clock->method('serverYear')->willReturn(2027);
+		$job = new YearRolloverJob($this->createMock(ITimeFactory::class), $this->entitlementService, $clock, $appConfig);
+		$this->entitlementService->expects($this->never())->method('rollover');
+		$this->entitlementService->expects($this->once())->method('storeDefaultForYear')->with(2027);
+
+		(new \ReflectionMethod($job, 'run'))->invoke($job, null);
 	}
 }

@@ -334,6 +334,55 @@ class EntitlementService {
 	}
 
 	/**
+	 * Stores the vacation days of $year for every active employee who works that
+	 * year and has none stored yet, at what their balance already counts with
+	 * (§6.1). A new account gets its row on the next daily run, and a later change
+	 * of the default no longer moves it by itself. No balance moves, so nothing
+	 * goes to the history.
+	 *
+	 * @return int the entitlements created
+	 */
+	public function storeDefaultForYear(int $year): int {
+		$annualTypeId = $this->annualTypeId();
+		if ($annualTypeId === null) {
+			return 0;
+		}
+		$has = [];
+		foreach ($this->entitlementMapper->findForYear($year) as $ent) {
+			if ($ent->getTypeId() === $annualTypeId) {
+				$has[$ent->getEmployeeUid()] = true;
+			}
+		}
+		$created = 0;
+		foreach ($this->employees->listActive() as $uid) {
+			if (isset($has[$uid]) || !$this->balanceService->isEmployedIn($uid, $year)) {
+				continue;
+			}
+			// One employee failing must not keep the others from getting their row
+			try {
+				$this->balanceService->ensureEntitlement($uid, $year, $annualTypeId);
+				$created++;
+			} catch (\Throwable $e) {
+				$this->logger->error('Absence: failed to store the default vacation days', [
+					'app' => 'absence',
+					'employee' => $uid,
+					'year' => $year,
+					'exception' => $e,
+				]);
+			}
+		}
+		if ($created > 0) {
+			$this->logger->info('Absence action: default_entitlements_stored', [
+				'app' => 'absence',
+				'action' => 'default_entitlements_stored',
+				'year' => $year,
+				'created' => $created,
+			]);
+		}
+		return $created;
+	}
+
+	/**
 	 * Carry-over rollover from $fromYear into $fromYear + 1 (§6.2). Recomputed from
 	 * $fromYear on every run, so running it again is safe.
 	 *

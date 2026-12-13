@@ -274,6 +274,31 @@ class EntitlementHistoryTest extends TestCase {
 		$mapper->findFor(self::BEN, $year, $this->annual);
 	}
 
+	public function testTheRunningYearGetsTheDefaultStoredForWhoWorksIt(): void {
+		$this->onlyTheTeamIsEmployed();
+		$year = Server::get(ClockService::class)->serverYear();
+		$default = Server::get(ConfigService::class)->getDefaultEntitlement();
+		$service = $this->service();
+		$service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => 20.0]);
+		// Left at the end of last year: no vacation days this year
+		Server::get(EmployeeService::class)->saveContract(self::BEN, '2020-01-01', ($year - 1) . '-12-31', [
+			['from' => '2020-01-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+		], self::HR);
+
+		self::assertSame(0, $service->storeDefaultForYear($year));
+		$mapper = Server::get(EntitlementMapper::class);
+		self::assertSame(20.0, $mapper->findFor(self::ANA, $year, $this->annual)->getBaseDays(), 'a stored row stays as it is');
+
+		Server::get(EmployeeService::class)->saveContract(self::BEN, '2020-01-01', null, [
+			['from' => '2020-01-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+		], self::HR);
+		self::assertSame(1, $service->storeDefaultForYear($year));
+		$ben = $mapper->findFor(self::BEN, $year, $this->annual);
+		self::assertSame($default, $ben->getBaseDays());
+		self::assertSame([], $service->historyFor((int)$ben->getId()), 'the balance did not move');
+		self::assertSame(0, $service->storeDefaultForYear($year), 'a second run stores nothing');
+	}
+
 	public function testNobodyChangesTheirOwnEntitlement(): void {
 		$id = (int)$this->entitlement(self::ANA, 20.0)->getId();
 		$service = $this->service();
