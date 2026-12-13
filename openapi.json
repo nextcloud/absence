@@ -863,6 +863,9 @@
                                         },
                                         "note": {
                                             "type": "string"
+                                        },
+                                        "stored": {
+                                            "type": "boolean"
                                         }
                                     }
                                 },

@@ -35,7 +35,7 @@ use OCP\IUserManager;
  * @psalm-import-type Period from EmployeeService
  * @psalm-import-type CarryOverOverrideValues from EmployeeService
  * @psalm-type Entry = array{user: string, name: string, region: ?string, start: ?string, end: ?string, contract: list<Period>, carryOver: ?CarryOverOverrideValues, vacation: array<int, float>, adjustment?: array<int, array{days: float}>}
- * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<Period>, after: list<Period>}|array{field: 'vacation'|'adjustment', year: int, before: float, after: float, note?: string}|array{field: 'carryOver', before: ?CarryOverOverrideValues, after: ?CarryOverOverrideValues}>}
+ * @psalm-type Change = array{user: string, name: string, line: ?int, fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<Period>, after: list<Period>}|array{field: 'vacation'|'adjustment', year: int, before: float, after: float, note?: string, stored?: bool}|array{field: 'carryOver', before: ?CarryOverOverrideValues, after: ?CarryOverOverrideValues}>}
  * @psalm-type Wanted = array{region: string, contract: Contract, carryOver: CarryOverOverrideValues|null|false, vacation: array<int, float>, adjustment: array<int, array{days: float, note: string}>}
  * @psalm-type Write = array{contract: ?Contract, region: ?string, carryOver: CarryOverOverrideValues|null|false, vacation: array<int, float>, adjustment: array<int, array{delta: float, note: string}>}
  * @psalm-type Problem = array{line: ?int, entry: ?int, message: string}
@@ -83,10 +83,12 @@ class EmployeeJsonService {
 		$entries = [];
 		foreach ($uids as $uid) {
 			$contract = $this->employees->getContract($uid);
-			// The current year always, with what the balance shows while HR set nothing; the next one once set
-			$days = [$year => isset($annual[$uid][$year]) ? $annual[$uid][$year]->getBaseDays() : $this->balances->defaultAnnualDays($uid, $year)];
-			if (isset($annual[$uid][$year + 1])) {
-				$days[$year + 1] = $annual[$uid][$year + 1]->getBaseDays();
+			// The current year and the next one, as stored: a year without a row is left out
+			$days = [];
+			foreach ([$year, $year + 1] as $entitlementYear) {
+				if (isset($annual[$uid][$entitlementYear])) {
+					$days[$entitlementYear] = $annual[$uid][$entitlementYear]->getBaseDays();
+				}
 			}
 			$entry = [
 				'user' => $uid,
@@ -515,12 +517,15 @@ class EmployeeJsonService {
 			$days = [];
 			$stored = [];
 			foreach ($after['vacation'] as $year => $wantedDays) {
+				$row = $annual[$uid][$year] ?? null;
 				// No row yet means what the balance shows
-				$current = isset($annual[$uid][$year]) ? $annual[$uid][$year]->getBaseDays() : $this->balances->defaultAnnualDays($uid, $year);
-				$stored[$year] = $current;
-				if ($current !== $wantedDays) {
+				$current = $row !== null ? $row->getBaseDays() : $this->balances->defaultAnnualDays($uid, $year);
+				$stored[$year] = $row?->getBaseDays();
+				// Days the list gives are stored, also when the balance already counts with them.
+				// Not your own: somebody else from HR stores those.
+				if ($current !== $wantedDays || ($row === null && $wantedDays > 0.0 && $uid !== $actor)) {
 					$days[$year] = $wantedDays;
-					$fields[] = ['field' => 'vacation', 'year' => $year, 'before' => $current, 'after' => $wantedDays];
+					$fields[] = ['field' => 'vacation', 'year' => $year, 'before' => $current, 'after' => $wantedDays, 'stored' => $row !== null];
 				}
 			}
 			$adjustments = [];
