@@ -188,7 +188,9 @@
 						:disabled="saving"
 						@update:modelValue="(on: boolean) => save({ colleagues_see_sick_leave: on })">
 						{{ t('absence', 'Colleagues may see sick leave') }}
-						<span class="settings__muted">{{ t('absence', '(each person can still hide theirs on their profile; off shows "Absent" for everyone)') }}</span>
+						<template #description>
+							{{ t('absence', 'Each person can still hide theirs on their profile. Off shows "Absent" for everyone.') }}
+						</template>
 					</NcCheckboxRadioSwitch>
 				</div>
 			</section>
@@ -283,7 +285,9 @@
 						:disabled="saving"
 						@update:modelValue="(on: boolean) => save({ presence_sync: on })">
 						{{ t('absence', 'Set the status and out-of-office of people on leave') }}
-						<span class="settings__muted">{{ t('absence', '(off removes the statuses and out-of-office Absence set)') }}</span>
+						<template #description>
+							{{ t('absence', 'Off removes the statuses and out-of-office Absence set.') }}
+						</template>
 					</NcCheckboxRadioSwitch>
 				</div>
 			</section>
@@ -303,7 +307,9 @@
 						:disabled="saving"
 						@update:modelValue="(on: boolean) => save({ mail_quote_text: on })">
 						{{ t('absence', 'Quote reasons and comments in emails') }}
-						<span class="settings__muted">{{ t('absence', '(otherwise just what happened, with a link)') }}</span>
+						<template #description>
+							{{ t('absence', 'Otherwise just what happened, with a link.') }}
+						</template>
 					</NcCheckboxRadioSwitch>
 				</div>
 			</section>
