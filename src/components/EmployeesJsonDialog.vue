@@ -194,7 +194,8 @@ function fieldLabel(change: EmployeeJsonFieldChange): string {
 function describe(change: EmployeeJsonFieldChange): { now: string[], after: string[] } {
 	const none = t('absence', 'none')
 	if (change.field === 'vacation') {
-		return { now: [String(change.before)], after: [String(change.after)] }
+		const now = change.stored ? String(change.before) : t('absence', '{days} by default, not stored', { days: change.before })
+		return { now: [now], after: [String(change.after)] }
 	}
 	if (change.field === 'adjustment') {
 		const signed = (days: number) => (days > 0 ? `+${days}` : String(days))

@@ -93,8 +93,11 @@ export interface EmployeeJsonContractChange {
 export interface EmployeeJsonVacationChange {
 	field: 'vacation'
 	year: number
+	/** What the balance counts with, the default when no row is stored */
 	before: number
 	after: number
+	/** Whether a row is stored for that year */
+	stored: boolean
 }
 
 /** What is added to or taken from the vacation days of one year, with why. */

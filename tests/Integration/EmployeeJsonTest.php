@@ -105,7 +105,7 @@ class EmployeeJsonTest extends TestCase {
 		self::assertSame(['user' => self::ROBIN, 'name' => 'Robin Sample', 'region' => 'DE-BY', 'start' => '2024-03-01', 'end' => null,
 			'contract' => [['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]],
 			'carryOver' => null,
-			'vacation' => [$this->year() => Server::get(ConfigService::class)->getDefaultEntitlement()]], $robin);
+			'vacation' => []], $robin);
 		self::assertNull($this->entry($entries, self::SAM)['region']);
 
 		$plan = $this->service->plan(EmployeeJsonService::format($entries));
@@ -192,8 +192,8 @@ class EmployeeJsonTest extends TestCase {
 
 		$json = $this->json([[...$entry, 'vacation' => [(string)$year => 24, (string)($year + 1) => 20]]]);
 		self::assertSame([
-			['field' => 'vacation', 'year' => $year, 'before' => $default, 'after' => 24.0],
-			['field' => 'vacation', 'year' => $year + 1, 'before' => $default, 'after' => 20.0],
+			['field' => 'vacation', 'year' => $year, 'before' => $default, 'after' => 24.0, 'stored' => false],
+			['field' => 'vacation', 'year' => $year + 1, 'before' => $default, 'after' => 20.0, 'stored' => false],
 		], $this->service->plan($json)['changes'][0]['fields']);
 		$this->apply($json);
 
@@ -203,6 +203,24 @@ class EmployeeJsonTest extends TestCase {
 		self::assertSame(24.0, $this->annual($year)['baseDays']);
 		self::assertSame(22.0, $this->annual($year + 1)['baseDays']);
 		self::assertSame([$year => 24.0, $year + 1 => 22.0], $this->entry($this->service->export(), self::ROBIN)['vacation']);
+	}
+
+	public function testDaysListedAtTheDefaultAreStored(): void {
+		$year = $this->year();
+		$default = Server::get(ConfigService::class)->getDefaultEntitlement();
+		$entry = ['user' => self::ROBIN, 'region' => 'DE-BY', 'start' => '2024-03-01', 'end' => null,
+			'contract' => [['from' => '2024-03-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]]];
+		$json = $this->json([[...$entry, 'vacation' => [(string)$year => (int)$default]]]);
+
+		self::assertSame(
+			[['field' => 'vacation', 'year' => $year, 'before' => $default, 'after' => $default, 'stored' => false]],
+			$this->service->plan($json)['changes'][0]['fields'],
+		);
+		$this->apply($json);
+
+		self::assertNotNull($this->annual($year)['entitlementId']);
+		self::assertSame([$year => $default], $this->entry($this->service->export(), self::ROBIN)['vacation']);
+		self::assertSame([], $this->service->plan($json)['changes']);
 	}
 
 	public function testAnAdjustmentNeedsANoteAndImportsAgainWithoutChanges(): void {
@@ -244,12 +262,12 @@ class EmployeeJsonTest extends TestCase {
 		// Like the balance, which gives no default before the start date
 		self::assertSame(0.0, $balance[0]['entitlement']);
 		$entries = $this->service->export();
-		self::assertSame([$year => 0.0], $this->entry($entries, self::SAM)['vacation']);
+		self::assertSame([], $this->entry($entries, self::SAM)['vacation']);
 		self::assertSame([], $this->service->plan(EmployeeJsonService::format($entries))['changes']);
 
 		// The default days are a change for that year, not what is there
 		self::assertSame(
-			[['field' => 'vacation', 'year' => $year, 'before' => 0.0, 'after' => $default]],
+			[['field' => 'vacation', 'year' => $year, 'before' => 0.0, 'after' => $default, 'stored' => false]],
 			$this->service->plan($this->json([[...$entry, 'vacation' => [(string)$year => (int)$default]]]))['changes'][0]['fields'],
 		);
 	}
