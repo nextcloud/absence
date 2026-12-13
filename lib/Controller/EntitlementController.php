@@ -25,10 +25,10 @@ use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
 /**
+ * @psalm-import-type AbsenceDefaultPreview from ResponseDefinitions
  * @psalm-import-type AbsenceEntitlement from ResponseDefinitions
  * @psalm-import-type AbsenceEntitlementBulkResult from ResponseDefinitions
  * @psalm-import-type AbsenceEntitlementEvent from ResponseDefinitions
- * @psalm-import-type AbsenceEntitlementsOnDefault from ResponseDefinitions
  * @psalm-import-type AbsenceError from ResponseDefinitions
  * @psalm-import-type AbsenceProRata from ResponseDefinitions
  */
@@ -194,14 +194,17 @@ class EntitlementController extends OCSController {
 	}
 
 	/**
-	 * How many employees have this many days as base this year
+	 * What a changed default would give each employee who works the year
 	 *
-	 * The ones a changed default can be handed on to (§6.1).
+	 * For HR to pick who gets it before the default changes (§6.1). Only the
+	 * people whose days would change are listed, without the caller.
 	 *
-	 * @param float $days The base days
-	 * @return DataResponse<Http::STATUS_OK, AbsenceEntitlementsOnDefault, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 * @param float $from The default as it is
+	 * @param float $to The new default
+	 * @param int $year The year the new default counts from: this year or the next
+	 * @return DataResponse<Http::STATUS_OK, AbsenceDefaultPreview, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
-	 * 200: The year and the count
+	 * 200: Whose days would change, and how many keep theirs
 	 * 400: The request is not valid
 	 * 403: Not allowed
 	 * 404: Not found
@@ -211,21 +214,23 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
-	public function onDefault(float $days): DataResponse {
-		return $this->handle(function () use ($days) {
+	public function defaultPreview(float $from, float $to, int $year): DataResponse {
+		return $this->handle(function () use ($from, $to, $year) {
 			$this->permission->assertCanManageSettings((string)$this->userId);
-			return $this->service->countOnDefault($days);
+			return $this->service->previewDefault((string)$this->userId, $from, $to, $year);
 		});
 	}
 
 	/**
-	 * Hand a changed default on to the employees who had the old one
+	 * Give a changed default to the chosen employees
 	 *
-	 * Somebody with a base of their own keeps it, and the caller's own entitlement
-	 * is left to somebody else from HR.
+	 * Worked out again as the preview does: somebody it would not change is
+	 * left alone, and the caller's own entitlement is left to somebody else from HR.
 	 *
 	 * @param float $from The old default
 	 * @param float $to The new default
+	 * @param int $year The year the new default counts from: this year or the next
+	 * @param list<string> $uids The employees who get it
 	 * @return DataResponse<Http::STATUS_OK, AbsenceEntitlementBulkResult, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
 	 *
 	 * 200: How many changed
@@ -238,10 +243,10 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
-	public function applyDefault(float $from, float $to): DataResponse {
-		return $this->handle(function () use ($from, $to) {
+	public function applyDefault(float $from, float $to, int $year, array $uids = []): DataResponse {
+		return $this->handle(function () use ($from, $to, $year, $uids) {
 			$this->permission->assertCanManageSettings((string)$this->userId);
-			return $this->service->applyDefault((string)$this->userId, $from, $to);
+			return $this->service->applyDefault((string)$this->userId, $from, $to, $year, $uids);
 		});
 	}
 

@@ -125,6 +125,7 @@ class CarryOverTest extends TestCase {
 			$l,
 			Server::get(LoggerInterface::class),
 			Server::get(AuditLog::class),
+			$this->fresh(EmployeeService::class),
 		);
 	}
 

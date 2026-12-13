@@ -59,7 +59,7 @@ return [
 		['name' => 'entitlement#create', 'url' => '/api/v1/entitlements', 'verb' => 'POST'],
 		['name' => 'entitlement#update', 'url' => '/api/v1/entitlements/{id}', 'verb' => 'PUT'],
 		['name' => 'entitlement#bulk', 'url' => '/api/v1/entitlements/bulk', 'verb' => 'POST'],
-		['name' => 'entitlement#onDefault', 'url' => '/api/v1/entitlements/on-default', 'verb' => 'GET'],
+		['name' => 'entitlement#defaultPreview', 'url' => '/api/v1/entitlements/default-preview', 'verb' => 'GET'],
 		['name' => 'entitlement#applyDefault', 'url' => '/api/v1/entitlements/apply-default', 'verb' => 'POST'],
 		['name' => 'entitlement#proRata', 'url' => '/api/v1/entitlements/pro-rata', 'verb' => 'GET'],
 		['name' => 'entitlement#history', 'url' => '/api/v1/entitlements/{id}/history', 'verb' => 'GET'],

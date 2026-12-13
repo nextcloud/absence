@@ -16,6 +16,7 @@ use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
+use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ActivityPublisher;
 use OCA\Absence\Service\AuditLog;
 use OCA\Absence\Service\BalanceService;
@@ -114,6 +115,7 @@ class EntitlementHistoryTest extends TestCase {
 			$l,
 			Server::get(LoggerInterface::class),
 			Server::get(AuditLog::class),
+			Server::get(EmployeeService::class),
 		);
 	}
 
@@ -130,8 +132,8 @@ class EntitlementHistoryTest extends TestCase {
 		return Server::get(EntitlementMapper::class)->insert($ent);
 	}
 
-	private function stored(string $uid): Entitlement {
-		return Server::get(EntitlementMapper::class)->findFor($uid, self::YEAR, $this->annual);
+	private function stored(string $uid, int $year = self::YEAR): Entitlement {
+		return Server::get(EntitlementMapper::class)->findFor($uid, $year, $this->annual);
 	}
 
 	/**
@@ -235,25 +237,142 @@ class EntitlementHistoryTest extends TestCase {
 		Server::get(IAppConfig::class)->setValueString(ConfigService::APP_ID, ConfigLexicon::KEY_EMPLOYEES_GROUP, self::GROUP);
 	}
 
-	public function testAChangedDefaultIsHandedOnOnlyToThoseOnTheOldOne(): void {
+	/** Four days a week since 2020: the default for them is 4/5 of it, rounded up. */
+	private function fourDaysAWeek(string $uid): void {
+		Server::get(EmployeeService::class)->saveContract($uid, '2020-01-01', null, [
+			['from' => '2020-01-01', 'weekdays' => [1, 2, 3, 4], 'percent' => 80],
+		], self::HR);
+	}
+
+	/**
+	 * @param array{rows: list<array{uid: string, current: float, proposed: float, setByHand: bool, daysPerWeek: float, start: ?string}>} $preview
+	 * @return list<array{string, float, float, bool, float, ?string}> uid, current, proposed, set by hand, days a week, start
+	 */
+	private function previewRows(array $preview): array {
+		return array_map(
+			static fn (array $row): array => [$row['uid'], $row['current'], $row['proposed'], $row['setByHand'], $row['daysPerWeek'], $row['start']],
+			$preview['rows'],
+		);
+	}
+
+	public function testAChangedDefaultIsPreviewedForEachContract(): void {
+		$this->onlyTheTeamIsEmployed();
+		$year = Server::get(ClockService::class)->serverYear();
+		$this->fourDaysAWeek(self::ANA);
+		$service = $this->service();
+		// 4/5 of the old 28, as the pro rata suggestion gives it, and days of Ben's own
+		$service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => 23.0]);
+		$service->setForEmployee(self::HR, self::BEN, $year, $this->annual, ['baseDays' => 25.0]);
+
+		$preview = $service->previewDefault(self::HR, 28.0, 30.0, $year);
+
+		self::assertSame([$year, 0, false], [$preview['year'], $preview['unchanged'], $preview['ownSkipped']]);
+		self::assertSame([
+			[self::ANA, 23.0, 24.0, false, 4.0, '2020-01-01'],
+			[self::BEN, 25.0, 30.0, true, 5.0, null],
+		], $this->previewRows($preview));
+		// Nothing is saved by looking
+		self::assertSame(23.0, $this->stored(self::ANA, $year)->getBaseDays());
+
+		// Ben already has what the new default gives him
+		$preview = $service->previewDefault(self::HR, 28.0, 25.0, $year);
+		self::assertSame([1, [self::ANA, 23.0, 20.0, false, 4.0, '2020-01-01']], [$preview['unchanged'], ...$this->previewRows($preview)]);
+	}
+
+	public function testAChangedDefaultIsNotPreviewedForTheOneWhoChangesIt(): void {
 		$this->onlyTheTeamIsEmployed();
 		$year = Server::get(ClockService::class)->serverYear();
 		$service = $this->service();
-		$ana = $service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => 28.0]);
-		$service->setForEmployee(self::HR, self::BEN, $year, $this->annual, ['baseDays' => 25.0]);
+		$service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => 28.0]);
+		$service->setForEmployee(self::HR, self::BEN, $year, $this->annual, ['baseDays' => 28.0]);
 
-		self::assertSame(['year' => $year, 'count' => 1], $service->countOnDefault(28.0));
-		self::assertSame(['affected' => 1, 'ownSkipped' => false], $service->applyDefault(self::HR, 28.0, 30.0));
+		$preview = $service->previewDefault(self::ANA, 28.0, 30.0, $year);
 
-		$mapper = Server::get(EntitlementMapper::class);
-		self::assertSame(30.0, $mapper->findFor(self::ANA, $year, $this->annual)->getBaseDays());
-		self::assertSame(25.0, $mapper->findFor(self::BEN, $year, $this->annual)->getBaseDays());
+		self::assertTrue($preview['ownSkipped']);
+		self::assertSame([[self::BEN, 28.0, 30.0, false, 5.0, null]], $this->previewRows($preview));
+	}
+
+	public function testOnlyTheTickedPeopleGetTheNewDefault(): void {
+		$this->onlyTheTeamIsEmployed();
+		$year = Server::get(ClockService::class)->serverYear();
+		$service = $this->service();
+		$service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => 28.0]);
+		$service->setForEmployee(self::HR, self::BEN, $year, $this->annual, ['baseDays' => 28.0]);
+		$ana = $this->stored(self::ANA, $year);
+
+		// Somebody the preview does not list is ignored, whatever the client sends
+		self::assertSame(['affected' => 1, 'ownSkipped' => false], $service->applyDefault(self::HR, 28.0, 30.0, $year, [self::ANA, 'itest-enthist-nobody']));
+
+		self::assertSame([30.0, 28.0], [$this->stored(self::ANA, $year)->getBaseDays(), $this->stored(self::BEN, $year)->getBaseDays()]);
 		$handedOn = array_values(array_filter(
 			$service->historyFor((int)$ana->getId()),
-			static fn (EntitlementEvent $event): bool => $event->getField() === EntitlementEvent::FIELD_BASE_DAYS && $event->getNewValue() === 30.0,
+			static fn (EntitlementEvent $event): bool => $event->getNewValue() === 30.0,
 		));
 		self::assertCount(1, $handedOn);
-		self::assertSame([28.0, self::HR], [$handedOn[0]->getOldValue(), $handedOn[0]->getActorUid()]);
+		self::assertSame(
+			[self::HR, EntitlementEvent::FIELD_BASE_DAYS, 28.0, 'Default entitlement changed from 28 to 30 days'],
+			[$handedOn[0]->getActorUid(), $handedOn[0]->getField(), $handedOn[0]->getOldValue(), $handedOn[0]->getNote()],
+		);
+	}
+
+	public function testAChangedDefaultIsNotHandedOnToTheOneWhoChangesIt(): void {
+		$this->onlyTheTeamIsEmployed();
+		$year = Server::get(ClockService::class)->serverYear();
+		$service = $this->service();
+		$service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => 28.0]);
+		$service->setForEmployee(self::HR, self::BEN, $year, $this->annual, ['baseDays' => 28.0]);
+
+		self::assertSame(['affected' => 1, 'ownSkipped' => true], $service->applyDefault(self::ANA, 28.0, 30.0, $year, [self::ANA, self::BEN]));
+
+		self::assertSame([28.0, 30.0], [$this->stored(self::ANA, $year)->getBaseDays(), $this->stored(self::BEN, $year)->getBaseDays()]);
+	}
+
+	public function testANewDefaultFromNextYearStoresTheRowForIt(): void {
+		$this->onlyTheTeamIsEmployed();
+		$year = Server::get(ClockService::class)->serverYear();
+		$default = Server::get(ConfigService::class)->getDefaultEntitlement();
+		$service = $this->service();
+		// Ana's days of her own continue into next year, Ben has none stored and lives on the default
+		$service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => $default - 3.0]);
+
+		$preview = $service->previewDefault(self::HR, $default, $default + 2.0, $year + 1);
+		self::assertSame([
+			[self::ANA, $default - 3.0, $default + 2.0, true, 5.0, null],
+			[self::BEN, $default, $default + 2.0, false, 5.0, null],
+		], $this->previewRows($preview));
+
+		self::assertSame(['affected' => 1, 'ownSkipped' => false], $service->applyDefault(self::HR, $default, $default + 2.0, $year + 1, [self::ANA]));
+
+		$next = $this->stored(self::ANA, $year + 1);
+		self::assertSame([$default + 2.0, 0.0, 0.0], [$next->getBaseDays(), $next->getCarryOverDays(), $next->getManualAdjustment()]);
+		self::assertSame(
+			[[self::HR, EntitlementEvent::FIELD_BASE_DAYS, $default - 3.0, $default + 2.0]],
+			array_map(static fn (EntitlementEvent $e): array => [$e->getActorUid(), $e->getField(), $e->getOldValue(), $e->getNewValue()], $service->historyFor((int)$next->getId())),
+		);
+		self::assertSame($default - 3.0, $this->stored(self::ANA, $year)->getBaseDays(), 'this year stays as it is');
+		self::assertSame([], Server::get(EntitlementMapper::class)->findForEmployee(self::BEN, $year + 1));
+	}
+
+	public function testANewDefaultCountsFromThisYearOrTheNext(): void {
+		$this->onlyTheTeamIsEmployed();
+		$year = Server::get(ClockService::class)->serverYear();
+		$service = $this->service();
+		$service->setForEmployee(self::HR, self::ANA, $year - 1, $this->annual, ['baseDays' => 28.0]);
+		$refused = [
+			'last year' => fn () => $service->previewDefault(self::HR, 28.0, 30.0, $year - 1),
+			'in two years' => fn () => $service->previewDefault(self::HR, 28.0, 30.0, $year + 2),
+			'applied to last year' => fn () => $service->applyDefault(self::HR, 28.0, 30.0, $year - 1, [self::ANA]),
+		];
+		foreach ($refused as $name => $call) {
+			try {
+				$call();
+				self::fail($name . ' was accepted');
+			} catch (ValidationException $e) {
+				self::assertSame('A new default counts from this year or the next.', $e->getMessage());
+			}
+		}
+
+		self::assertSame(28.0, $this->stored(self::ANA, $year - 1)->getBaseDays());
 	}
 
 	public function testThePastKeepsTheDefaultItHad(): void {
@@ -334,19 +453,5 @@ class EntitlementHistoryTest extends TestCase {
 
 		self::assertSame([20.0, 30.0], [$this->stored(self::ANA)->getBaseDays(), $this->stored(self::BEN)->getBaseDays()]);
 		self::assertSame([], $this->history(self::ANA));
-	}
-
-	public function testAChangedDefaultIsNotHandedOnToTheOneWhoChangesIt(): void {
-		$this->onlyTheTeamIsEmployed();
-		$year = Server::get(ClockService::class)->serverYear();
-		$service = $this->service();
-		$service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => 28.0]);
-		$service->setForEmployee(self::HR, self::BEN, $year, $this->annual, ['baseDays' => 28.0]);
-
-		self::assertSame(['affected' => 1, 'ownSkipped' => true], $service->applyDefault(self::ANA, 28.0, 30.0));
-
-		$mapper = Server::get(EntitlementMapper::class);
-		self::assertSame(28.0, $mapper->findFor(self::ANA, $year, $this->annual)->getBaseDays());
-		self::assertSame(30.0, $mapper->findFor(self::BEN, $year, $this->annual)->getBaseDays());
 	}
 }

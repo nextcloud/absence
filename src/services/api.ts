@@ -16,6 +16,7 @@ import type {
 	CoverageParams,
 	CoverageScope,
 	Covering,
+	DefaultPreview,
 	EmployeeBalance,
 	EmployeeBalanceRow,
 	EmployeeList,
@@ -194,8 +195,8 @@ export default {
 	createEntitlement: (data: EntitlementCreateData) => ocsPost<Entitlement>('/entitlements', data),
 	updateEntitlement: (id: number, data: EntitlementUpdateData) => ocsPut<Entitlement>(`/entitlements/${id}`, data),
 	// A changed default can be handed on to the people who had the old one this year.
-	entitlementsOnDefault: (days: number) => ocsGet<{ year: number, count: number }>('/entitlements/on-default', { days }),
-	applyDefaultEntitlement: (from: number, to: number) => ocsPost<EntitlementBulkResult>('/entitlements/apply-default', { from, to }),
+	previewDefaultEntitlement: (from: number, to: number, year: number) => ocsGet<DefaultPreview>('/entitlements/default-preview', { from, to, year }),
+	applyDefaultEntitlement: (from: number, to: number, year: number, uids: string[]) => ocsPost<EntitlementBulkResult>('/entitlements/apply-default', { from, to, year, uids }),
 	// What the contract would give for the year, for HR to take over or not.
 	proRataEntitlement: (employeeUid: string, year: number) => ocsGet<ProRataSuggestion>('/entitlements/pro-rata', { employeeUid, year }),
 	// Who changed an entitlement, which figure, from what to what, and why.
