@@ -30,6 +30,20 @@
 	--absence-font-size-figure: calc(var(--default-font-size) * 1.6);
 }
 
+/*
+ * Arrows and chevrons that point along the reading direction: neither the
+ * Material icons nor the → glyph mirror on their own in a right-to-left
+ * language. Outside the app container too, for the dialogs.
+ */
+.absence-directional:dir(rtl) {
+	transform: scaleX(-1);
+}
+
+/* The → glyph: a transform needs a box, which inline text does not have. */
+.absence-arrow {
+	display: inline-block;
+}
+
 .app-absence :is(h2, h3, h4, h5, h6) {
 	font-size: var(--default-font-size);
 	font-weight: 600;
@@ -132,7 +146,7 @@
 	.surface {
 		background: var(--color-main-background);
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large, 12px);
+		border-radius: var(--border-radius-container);
 		padding: calc(var(--default-grid-baseline, 4px) * 4);
 	}
 
@@ -159,7 +173,7 @@
 		overflow-x: auto;
 		background: var(--color-main-background);
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large, 12px);
+		border-radius: var(--border-radius-container);
 	}
 
 	.tbl {
@@ -185,8 +199,8 @@
 			border-bottom-color: var(--color-border-dark, var(--color-border));
 		}
 
-		thead th:first-child { border-start-start-radius: var(--border-radius-large, 12px); }
-		thead th:last-child { border-start-end-radius: var(--border-radius-large, 12px); }
+		thead th:first-child { border-start-start-radius: var(--border-radius-container); }
+		thead th:last-child { border-start-end-radius: var(--border-radius-container); }
 
 		/* The last rule would otherwise double up with the surface's own border. */
 		tbody tr:last-child td { border-bottom: none; }

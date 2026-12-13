@@ -19,7 +19,7 @@
 						<NcAvatar
 							:user="ev.actorUid"
 							:displayName="ev.actorName || ev.actorUid"
-							:size="20"
+							:size="24"
 							hideStatus />
 						{{ ev.actorName || ev.actorUid }}
 					</template>
@@ -159,7 +159,7 @@ function eventMeta(type: RequestEventType): EventMeta {
 		margin: 6px 0 0;
 		padding: 6px 10px;
 		background: var(--color-background-hover);
-		border-radius: var(--border-radius, 8px);
+		border-radius: var(--border-radius-small);
 		font-size: var(--font-size-small);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;

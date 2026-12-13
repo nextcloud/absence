@@ -142,7 +142,7 @@
 				</div>
 				<div class="preview__balance">
 					<span>{{ t('absence', 'Available') }}</span>
-					<strong>{{ formatDays(balanceRow.available) }} → {{ formatDays(projected) }}</strong>
+					<strong>{{ formatDays(balanceRow.available) }} <span class="absence-arrow absence-directional">→</span> {{ formatDays(projected) }}</strong>
 					<!-- The numbers above say it all, the bar is only a picture of them -->
 					<NcProgressBar
 						class="preview__bar"
@@ -196,7 +196,7 @@
 			<NcButton variant="primary" type="submit" :disabled="submitting">
 				<template #icon>
 					<NcLoadingIcon v-if="submitting" :size="20" />
-					<Send v-else :size="20" />
+					<SendOutline v-else class="absence-directional" :size="20" />
 				</template>
 				{{ submitLabel }}
 			</NcButton>
@@ -231,7 +231,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import Send from 'vue-material-design-icons/Send.vue'
+import SendOutline from 'vue-material-design-icons/SendOutline.vue'
 import ReplacementList from './ReplacementList.vue'
 import { pastReplacements } from '../composables/useReplacementPicker.ts'
 import { useTeamCoverage } from '../composables/useTeamCoverage.ts'
@@ -862,7 +862,7 @@ async function submit() {
 	justify-content: space-between;
 	gap: 12px;
 	padding: calc(var(--default-grid-baseline, 4px) * 3);
-	border-radius: var(--border-radius-large, 12px);
+	border-radius: var(--border-radius-container);
 	background: color-mix(in srgb, var(--type-color) 12%, var(--color-main-background));
 	border: 2px solid color-mix(in srgb, var(--type-color) 40%, transparent);
 

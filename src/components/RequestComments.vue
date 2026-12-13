@@ -74,7 +74,7 @@ defineEmits<{
 
 	&__item {
 		background: var(--color-background-hover);
-		border-radius: var(--border-radius-large, 12px);
+		border-radius: var(--border-radius-element);
 		padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
 
 		p {

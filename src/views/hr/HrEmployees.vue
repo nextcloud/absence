@@ -33,7 +33,7 @@
 				</NcButton>
 				<NcButton :href="exportUrl">
 					<template #icon>
-						<Download :size="20" />
+						<DownloadOutline :size="20" />
 					</template>
 					{{ t('absence', 'Export') }}
 				</NcButton>
@@ -60,7 +60,7 @@
 				class="page__search"
 				@update:modelValue="search = String($event)">
 				<template #icon>
-					<Magnify :size="18" />
+					<Magnify :size="20" />
 				</template>
 			</NcTextField>
 			<NcRadioGroup
@@ -116,7 +116,7 @@
 									<NcAvatar
 										:user="row.uid"
 										:displayName="row.displayName"
-										:size="28"
+										:size="24"
 										disableMenu
 										hideStatus />
 									{{ row.displayName }}
@@ -204,7 +204,7 @@
 								<NcActions :ariaLabel="t('absence', 'Actions for {name}', { name: row.displayName }, undefined, { escape: false, sanitize: false })">
 									<NcActionButton @click="editing = row">
 										<template #icon>
-											<Pencil :size="20" />
+											<PencilOutline :size="20" />
 										</template>
 										{{ t('absence', 'Edit') }}
 									</NcActionButton>
@@ -218,7 +218,7 @@
 					:name="t('absence', 'No matches')"
 					:description="t('absence', 'Nobody matches this search and filter.')">
 					<template #icon>
-						<AccountGroup :size="20" />
+						<AccountGroupOutline :size="20" />
 					</template>
 				</NcEmptyContent>
 			</div>
@@ -266,13 +266,13 @@ import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
+import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import BellRingOutline from 'vue-material-design-icons/BellRingOutline.vue'
 import CodeBraces from 'vue-material-design-icons/CodeBraces.vue'
-import Download from 'vue-material-design-icons/Download.vue'
+import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import Magnify from 'vue-material-design-icons/Magnify.vue'
 import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
-import Pencil from 'vue-material-design-icons/Pencil.vue'
+import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import EmployeeEditDialog from '../../components/EmployeeEditDialog.vue'
 import EmployeesJsonDialog from '../../components/EmployeesJsonDialog.vue'
 import RegionReminderDialog from '../../components/RegionReminderDialog.vue'

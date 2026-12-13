@@ -60,7 +60,7 @@ const emit = defineEmits<{
 		aspect-ratio: 1;
 		padding: 16px;
 		border: 2px solid var(--color-border-maxcontrast);
-		border-radius: var(--border-radius-container-large, var(--border-radius-large));
+		border-radius: var(--border-radius-container-large);
 		text-align: center;
 		cursor: pointer;
 

@@ -89,7 +89,7 @@ function signed(v: number): string {
 	gap: calc(var(--default-grid-baseline, 4px) * 4);
 	flex-wrap: wrap;
 	background: var(--color-background-hover);
-	border-radius: var(--border-radius-large, 12px);
+	border-radius: var(--border-radius-container);
 	padding: calc(var(--default-grid-baseline, 4px) * 2) calc(var(--default-grid-baseline, 4px) * 3);
 
 	// Compact variant of the ring inside the card.

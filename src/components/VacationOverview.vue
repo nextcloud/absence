@@ -275,7 +275,7 @@ const ringLabel = computed(() => n('absence', '{type}: %n day left of {total}', 
 		flex: none;
 		width: 12px;
 		height: 12px;
-		border-radius: 3px;
+		border-radius: var(--border-radius-small);
 
 		&--taken {
 			background: var(--vacation-taken);

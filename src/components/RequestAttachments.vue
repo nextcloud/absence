@@ -24,7 +24,7 @@
 					:ariaLabel="t('absence', 'Remove attachment')"
 					@click="removing = a">
 					<template #icon>
-						<Close :size="16" />
+						<Close :size="20" />
 					</template>
 				</NcButton>
 			</li>
@@ -37,7 +37,7 @@
 				@change="onAttachmentPicked">
 			<NcButton variant="tertiary" :disabled="uploading" @click="pickAttachment">
 				<template #icon>
-					<Paperclip :size="18" />
+					<Paperclip :size="20" />
 				</template>
 				{{ uploading ? t('absence', 'Uploading…') : t('absence', 'Attach a file') }}
 			</NcButton>

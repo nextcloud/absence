@@ -14,13 +14,13 @@
 					:disabled="!canGoBack(shown.year, shown.month, today)"
 					@click="move(-1)">
 					<template #icon>
-						<ChevronLeft :size="20" />
+						<ChevronLeft class="absence-directional" :size="20" />
 					</template>
 				</NcButton>
 				<span class="profile-calendar__month" aria-live="polite">{{ monthName }}</span>
 				<NcButton variant="tertiary" :aria-label="t('absence', 'Next month')" @click="move(1)">
 					<template #icon>
-						<ChevronRight :size="20" />
+						<ChevronRight class="absence-directional" :size="20" />
 					</template>
 				</NcButton>
 				<NcButton :disabled="isCurrentMonth" @click="shown = { year: today.getFullYear(), month: today.getMonth() }">
@@ -92,7 +92,7 @@
 				{{ t('absence', 'Older absences are in the full list.') }}
 			</span>
 			<RouterLink class="profile-calendar__link" :to="fullList">
-				{{ t('absence', 'See all their absences') }} →
+				{{ t('absence', 'See all their absences') }} <span class="absence-arrow absence-directional">→</span>
 			</RouterLink>
 		</p>
 	</div>
@@ -260,7 +260,7 @@ async function load(): Promise<void> {
 		border-collapse: separate;
 		border-spacing: 0;
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-container);
 		overflow: hidden;
 
 		th {
@@ -366,7 +366,7 @@ async function load(): Promise<void> {
 		display: inline-block;
 		width: 14px;
 		height: 10px;
-		border-radius: 3px;
+		border-radius: var(--border-radius-small);
 		background: repeating-linear-gradient(135deg, var(--color-border-dark) 0 3px, transparent 3px 6px);
 	}
 

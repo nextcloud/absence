@@ -62,7 +62,7 @@
 					</span>
 					<div class="log__body">
 						<span class="log__what">
-							{{ fieldLabel(ev.field) }} {{ fmt(ev.oldValue) }} → {{ fmt(ev.newValue) }}
+							{{ fieldLabel(ev.field) }} {{ fmt(ev.oldValue) }} <span class="absence-arrow absence-directional">→</span> {{ fmt(ev.newValue) }}
 						</span>
 						<span v-if="ev.note" class="log__note">{{ ev.note }}</span>
 						<span class="log__meta">{{ ev.actorUid === 'system' ? t('absence', 'Automatically') : (ev.actorName || ev.actorUid || t('absence', 'An administrator')) }} · {{ formatDateTime(ev.createdAt) }}</span>
@@ -258,7 +258,7 @@ async function save() {
 		justify-content: space-between;
 		gap: calc(var(--default-grid-baseline) * 3);
 		padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-element);
 		background: var(--color-background-hover);
 
 		p {

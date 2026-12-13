@@ -25,13 +25,13 @@
 			<div v-if="scope === 'hr'" class="page__tools">
 				<NcButton v-if="sessionStore.session.isHr" @click="importing = true">
 					<template #icon>
-						<Upload :size="20" />
+						<UploadOutline :size="20" />
 					</template>
 					{{ t('absence', 'Import leave') }}
 				</NcButton>
 				<NcButton :href="exportUrl ?? undefined" :disabled="!exportUrl" :title="exportUrl ? undefined : t('absence', 'Pick a year to export')">
 					<template #icon>
-						<Download :size="20" />
+						<DownloadOutline :size="20" />
 					</template>
 					{{ t('absence', 'Export current view') }}
 				</NcButton>
@@ -130,7 +130,7 @@
 					? t('absence', 'Recorded absences appear here, including the ones employees request themselves.')
 					: t('absence', 'The absences of the people who report to you appear here, also the ones HR records.')">
 			<template #icon>
-				<CalendarSearch :size="20" />
+				<CalendarSearchOutline :size="20" />
 			</template>
 			<template #action>
 				<NcButton v-if="filtersActive" variant="secondary" @click="clearFilters">
@@ -155,10 +155,10 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
-import CalendarSearch from 'vue-material-design-icons/CalendarSearch.vue'
+import CalendarSearchOutline from 'vue-material-design-icons/CalendarSearchOutline.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
-import Download from 'vue-material-design-icons/Download.vue'
-import Upload from 'vue-material-design-icons/Upload.vue'
+import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
+import UploadOutline from 'vue-material-design-icons/UploadOutline.vue'
 import LeaveImportDialog from '../components/LeaveImportDialog.vue'
 import RequestListItem from '../components/RequestListItem.vue'
 import SkeletonList from '../components/SkeletonList.vue'

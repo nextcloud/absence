@@ -372,7 +372,7 @@ function celebrateNewApprovals(): void {
 	align-items: center;
 	gap: 16px;
 	padding: calc(var(--default-grid-baseline, 4px) * 4);
-	border-radius: var(--border-radius-large, 12px);
+	border-radius: var(--border-radius-container);
 	background: linear-gradient(135deg,
 		color-mix(in srgb, var(--accent) 22%, var(--color-main-background)),
 		color-mix(in srgb, var(--accent) 8%, var(--color-main-background)));

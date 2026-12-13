@@ -10,13 +10,13 @@
 		<div class="gantt__toolbar">
 			<NcButton variant="tertiary" :ariaLabel="t('absence', 'Previous month')" @click="shift(-1)">
 				<template #icon>
-					<ChevronLeft :size="20" />
+					<ChevronLeft class="absence-directional" :size="20" />
 				</template>
 			</NcButton>
 			<strong class="gantt__month">{{ monthLabel }}</strong>
 			<NcButton variant="tertiary" :ariaLabel="t('absence', 'Next month')" @click="shift(1)">
 				<template #icon>
-					<ChevronRight :size="20" />
+					<ChevronRight class="absence-directional" :size="20" />
 				</template>
 			</NcButton>
 			<NcButton variant="tertiary" @click="goToday">
@@ -73,7 +73,7 @@
 						<NcAvatar
 							:user="row.uid"
 							:displayName="row.name"
-							:size="26"
+							:size="24"
 							hideStatus />
 						<EmployeeName
 							class="gantt__name-text"
@@ -119,7 +119,7 @@
 				:name="t('absence', 'No absences this month')"
 				:description="t('absence', 'A calm, well-staffed month. ☀️')">
 				<template #icon>
-					<CalendarBlank :size="20" />
+					<CalendarBlankOutline :size="20" />
 				</template>
 			</NcEmptyContent>
 		</div>
@@ -148,7 +148,7 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
-import CalendarBlank from 'vue-material-design-icons/CalendarBlank.vue'
+import CalendarBlankOutline from 'vue-material-design-icons/CalendarBlankOutline.vue'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
 import EmployeeName from './EmployeeName.vue'
@@ -341,7 +341,7 @@ $day-min-w: 24px;
 	&__scroll {
 		overflow-x: auto;
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large, 12px);
+		border-radius: var(--border-radius-container);
 
 		// Keep a strip clear below the last row. The horizontal scrollbar lives
 		// inside this box, and an overlay scrollbar (the macOS default) is painted
@@ -432,7 +432,7 @@ $day-min-w: 24px;
 		&--today {
 			color: var(--color-primary-element-text, #fff);
 			background: var(--color-primary-element);
-			border-radius: 8px;
+			border-radius: var(--border-radius-element);
 			padding: 1px 0;
 		}
 	}
@@ -470,7 +470,6 @@ $day-min-w: 24px;
 		background: var(--pill);
 		color: var(--pill-text, #fff);
 		font-size: var(--font-size-small);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 		overflow: hidden;
 		z-index: 1;
 		animation: pill-in 300ms ease both;
@@ -507,7 +506,7 @@ $day-min-w: 24px;
 
 			&:hover {
 				filter: brightness(1.08);
-				box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+				box-shadow: 0 2px 6px var(--color-box-shadow);
 			}
 
 			&:focus-visible {
@@ -544,7 +543,7 @@ $day-min-w: 24px;
 	&__swatch {
 		width: 14px;
 		height: 14px;
-		border-radius: 4px;
+		border-radius: var(--border-radius-small);
 
 		&--holiday { background: var(--color-primary-element-light); }
 

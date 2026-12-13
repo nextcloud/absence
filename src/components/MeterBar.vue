@@ -58,14 +58,14 @@ const pct = computed(() => {
 	&__track {
 		width: 100%;
 		height: 8px;
-		border-radius: 4px;
+		border-radius: var(--border-radius-small);
 		background: var(--color-background-dark);
 		overflow: hidden;
 	}
 
 	&__fill {
 		height: 100%;
-		border-radius: 4px;
+		border-radius: var(--border-radius-small);
 		transition: width 320ms ease;
 	}
 }

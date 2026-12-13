@@ -86,7 +86,7 @@
 					:disabled="loading"
 					@click="download">
 					<template #icon>
-						<Download :size="20" />
+						<DownloadOutline :size="20" />
 					</template>
 					{{ t('absence', 'Download') }}
 				</NcButton>
@@ -119,7 +119,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import Download from 'vue-material-design-icons/Download.vue'
+import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import SkeletonList from './SkeletonList.vue'
 import api from '../services/api.ts'
 import { describeCarryOverRule } from '../utils/carryOver.ts'
@@ -331,7 +331,7 @@ async function apply() {
 		height: 50vh;
 		min-height: 240px;
 		border: 2px solid var(--color-border-maxcontrast);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-element);
 		background: var(--color-background-hover);
 		font-family: var(--font-face-monospace, monospace);
 		font-size: var(--font-size-small);

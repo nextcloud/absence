@@ -29,7 +29,7 @@
 						<NcAvatar
 							:user="detail.employeeUid"
 							:displayName="employeeName"
-							:size="20"
+							:size="24"
 							hideStatus />
 						<EmployeeName :uid="detail.employeeUid" :name="employeeName" :link="canOpenProfile" />
 					</dd>
@@ -66,7 +66,7 @@
 						<dd class="facts__covering">
 							<span v-for="replacement in detail.replacements" :key="replacement.uid">
 								<span class="facts__decided">
-									<NcAvatar :user="replacement.uid" :size="20" hideStatus />
+									<NcAvatar :user="replacement.uid" :size="24" hideStatus />
 									{{ replacement.displayName }}
 								</span>
 								<span class="facts__muted">{{ formatRange(replacement.firstDay, replacement.lastDay) }}</span>
@@ -76,7 +76,7 @@
 					<template v-else-if="detail.replacementUid">
 						<dt>{{ t('absence', 'Replacement') }}</dt>
 						<dd class="facts__decided">
-							<NcAvatar :user="detail.replacementUid" :size="20" hideStatus />
+							<NcAvatar :user="detail.replacementUid" :size="24" hideStatus />
 							{{ detail.replacementName || detail.replacementUid }}
 						</dd>
 					</template>
@@ -95,7 +95,7 @@
 							<NcAvatar
 								:user="detail.decidedBy"
 								:displayName="detail.decidedByName || detail.decidedBy"
-								:size="20"
+								:size="24"
 								hideStatus />
 							{{ detail.decidedByName || detail.decidedBy }}<span v-if="decidedAtLabel" class="facts__muted"> · {{ decidedAtLabel }}</span>
 						</dd>
@@ -141,7 +141,7 @@
 							:disabled="busy"
 							@click="$emit('edit', detail)">
 							<template #icon>
-								<Pencil :size="20" />
+								<PencilOutline :size="20" />
 							</template>
 							{{ t('absence', 'Edit') }}
 						</NcButton>
@@ -191,7 +191,7 @@
 			:name="t('absence', 'Coverage')"
 			:order="2">
 			<template #icon>
-				<AccountGroup :size="20" />
+				<AccountGroupOutline :size="20" />
 			</template>
 			<CoveragePanel :coverage="detail.coverage" />
 		</NcAppSidebarTab>
@@ -240,14 +240,14 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
-import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
+import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import CancelIcon from 'vue-material-design-icons/Cancel.vue'
 import Check from 'vue-material-design-icons/Check.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import CommentOutline from 'vue-material-design-icons/CommentOutline.vue'
 import History from 'vue-material-design-icons/History.vue'
 import InformationOutline from 'vue-material-design-icons/InformationOutline.vue'
-import Pencil from 'vue-material-design-icons/Pencil.vue'
+import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import CoveragePanel from './CoveragePanel.vue'
 import EmployeeName from './EmployeeName.vue'
 import LeaveTypeChip from './LeaveTypeChip.vue'

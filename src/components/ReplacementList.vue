@@ -58,7 +58,7 @@
 			variant="secondary"
 			@click="add">
 			<template #icon>
-				<AccountPlus :size="20" />
+				<AccountPlusOutline :size="20" />
 			</template>
 			{{ t('absence', 'Add a replacement') }}
 		</NcButton>
@@ -73,7 +73,7 @@ import { t } from '@nextcloud/l10n'
 import { computed, toRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
-import AccountPlus from 'vue-material-design-icons/AccountPlus.vue'
+import AccountPlusOutline from 'vue-material-design-icons/AccountPlusOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import ReplacementPicker from './ReplacementPicker.vue'
 import { useReplacementSuggestions } from '../composables/useReplacementPicker.ts'

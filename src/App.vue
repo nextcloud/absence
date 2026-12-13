@@ -42,7 +42,7 @@
 						:name="t('absence', 'Approvals')"
 						:to="{ name: 'approvals' }">
 						<template #icon>
-							<ClipboardCheck :size="20" />
+							<ClipboardCheckOutline :size="20" />
 						</template>
 						<template v-if="approvalsCount > 0" #counter>
 							<NcCounterBubble :count="approvalsCount" type="highlighted" />
@@ -53,7 +53,7 @@
 						:name="t('absence', 'Team')"
 						:to="{ name: 'team' }">
 						<template #icon>
-							<AccountGroup :size="20" />
+							<AccountGroupOutline :size="20" />
 						</template>
 					</NcAppNavigationItem>
 
@@ -68,7 +68,7 @@
 						:href="handbookUrl"
 						:ariaDescription="t('absence', 'Opens in a new tab')">
 						<template #icon>
-							<BookOpenVariant :size="20" />
+							<BookOpenVariantOutline :size="20" />
 						</template>
 						<template #counter>
 							<OpenInNew :size="16" />
@@ -82,7 +82,7 @@
 					<NcAppNavigationList aria-labelledby="absence-navigation-manager">
 						<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'team-absences' }">
 							<template #icon>
-								<CalendarSearch :size="20" />
+								<CalendarSearchOutline :size="20" />
 							</template>
 						</NcAppNavigationItem>
 					</NcAppNavigationList>
@@ -98,7 +98,7 @@
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'hr-absences' }">
 							<template #icon>
-								<CalendarSearch :size="20" />
+								<CalendarSearchOutline :size="20" />
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Employees')" :to="{ name: 'hr-employees' }">
@@ -129,7 +129,7 @@
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Who\'s off')" :to="{ name: 'hr-whos-off' }">
 							<template #icon>
-								<CalendarMonth :size="20" />
+								<CalendarMonthOutline :size="20" />
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem
@@ -138,7 +138,7 @@
 							:href="hrHandbookUrl"
 							:ariaDescription="t('absence', 'Opens in a new tab')">
 							<template #icon>
-								<BookOpenPageVariant :size="20" />
+								<BookOpenPageVariantOutline :size="20" />
 							</template>
 							<template #counter>
 								<OpenInNew :size="16" />
@@ -146,7 +146,7 @@
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Exports')" :to="{ name: 'hr-exports' }">
 							<template #icon>
-								<Download :size="20" />
+								<DownloadOutline :size="20" />
 							</template>
 						</NcAppNavigationItem>
 					</NcAppNavigationList>
@@ -224,20 +224,20 @@ import NcContent from '@nextcloud/vue/components/NcContent'
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import AccountCircleOutline from 'vue-material-design-icons/AccountCircleOutline.vue'
-import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
+import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import AccountOffOutline from 'vue-material-design-icons/AccountOffOutline.vue'
 import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
-import BookOpenPageVariant from 'vue-material-design-icons/BookOpenPageVariant.vue'
-import BookOpenVariant from 'vue-material-design-icons/BookOpenVariant.vue'
+import BookOpenPageVariantOutline from 'vue-material-design-icons/BookOpenPageVariantOutline.vue'
+import BookOpenVariantOutline from 'vue-material-design-icons/BookOpenVariantOutline.vue'
 import CalendarAccountOutline from 'vue-material-design-icons/CalendarAccountOutline.vue'
-import CalendarMonth from 'vue-material-design-icons/CalendarMonth.vue'
-import CalendarSearch from 'vue-material-design-icons/CalendarSearch.vue'
+import CalendarMonthOutline from 'vue-material-design-icons/CalendarMonthOutline.vue'
+import CalendarSearchOutline from 'vue-material-design-icons/CalendarSearchOutline.vue'
 import CardAccountDetailsOutline from 'vue-material-design-icons/CardAccountDetailsOutline.vue'
 import ChartBar from 'vue-material-design-icons/ChartBar.vue'
-import ClipboardCheck from 'vue-material-design-icons/ClipboardCheck.vue'
+import ClipboardCheckOutline from 'vue-material-design-icons/ClipboardCheckOutline.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
 import CogOutline from 'vue-material-design-icons/CogOutline.vue'
-import Download from 'vue-material-design-icons/Download.vue'
+import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import LightbulbOnOutline from 'vue-material-design-icons/LightbulbOnOutline.vue'
 import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
 import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
