@@ -9,8 +9,8 @@ import { t } from '@nextcloud/l10n'
 /** How a request status shows */
 interface StatusMeta {
 	label: string
-	text: string
-	tint: string
+	/** NcChip variant carrying the status colour */
+	variant: 'secondary' | 'tertiary' | 'error' | 'warning' | 'success'
 	icon: string
 }
 
@@ -19,28 +19,28 @@ export const STATUSES: RequestStatus[] = ['PENDING', 'ESCALATED', 'WITHDRAWAL_PE
 
 /**
  * Visual metadata for a request status (spec §15.4).
- * `text` uses Nextcloud's contrast-optimised *-text variables so labels stay
- * readable; `tint` is the base semantic colour used for the chip background.
+ * `variant` picks the matching NcChip colour; NcChip has no info variant, so a
+ * recorded entry uses the primary-tinted secondary one.
  *
  * @param status the status, as the server names it
  */
 export function statusMeta(status: ChipStatus | string): StatusMeta {
 	switch (status) {
 		case 'PENDING':
-			return { label: t('absence', 'Pending'), text: 'var(--color-warning-text)', tint: 'var(--color-warning)', icon: '⏳' }
+			return { label: t('absence', 'Pending'), variant: 'warning', icon: '⏳' }
 		case 'ESCALATED':
-			return { label: t('absence', 'With HR'), text: 'var(--color-warning-text)', tint: 'var(--color-warning)', icon: '⏫' }
+			return { label: t('absence', 'With HR'), variant: 'warning', icon: '⏫' }
 		case 'APPROVED':
-			return { label: t('absence', 'Approved'), text: 'var(--color-success-text)', tint: 'var(--color-success)', icon: '✅' }
+			return { label: t('absence', 'Approved'), variant: 'success', icon: '✅' }
 		case 'REJECTED':
-			return { label: t('absence', 'Declined'), text: 'var(--color-error-text)', tint: 'var(--color-error)', icon: '✋' }
+			return { label: t('absence', 'Declined'), variant: 'error', icon: '✋' }
 		case 'CANCELLED':
-			return { label: t('absence', 'Cancelled'), text: 'var(--color-text-maxcontrast)', tint: 'var(--color-text-maxcontrast)', icon: '🚫' }
+			return { label: t('absence', 'Cancelled'), variant: 'tertiary', icon: '🚫' }
 		case 'RECORDED':
-			return { label: t('absence', 'Recorded'), text: 'var(--color-info-text, var(--color-main-text))', tint: 'var(--color-info, var(--color-primary-element))', icon: '🗂️' }
+			return { label: t('absence', 'Recorded'), variant: 'secondary', icon: '🗂️' }
 		case 'WITHDRAWAL_PENDING':
-			return { label: t('absence', 'Withdrawal pending'), text: 'var(--color-warning-text)', tint: 'var(--color-warning)', icon: '↩️' }
+			return { label: t('absence', 'Withdrawal pending'), variant: 'warning', icon: '↩️' }
 		default:
-			return { label: status, text: 'var(--color-main-text)', tint: 'var(--color-text-maxcontrast)', icon: '•' }
+			return { label: status, variant: 'tertiary', icon: '•' }
 	}
 }

@@ -92,7 +92,11 @@
 								{{ formatHours(m.medianHours) }}
 							</td>
 							<td class="num">
-								<span v-if="m.escalated > 0" class="pill pill--warn">{{ m.escalated }}</span>
+								<NcCounterBubble
+									v-if="m.escalated > 0"
+									class="escalated"
+									:count="m.escalated"
+									raw />
 								<span v-else class="muted">0</span>
 							</td>
 						</tr>
@@ -223,6 +227,7 @@ import type { Insights, NeglectedRow } from '../../types/index.ts'
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 import ArrowUpBoldCircleOutline from 'vue-material-design-icons/ArrowUpBoldCircleOutline.vue'
 import CashMultiple from 'vue-material-design-icons/CashMultiple.vue'
 import Leaf from 'vue-material-design-icons/Leaf.vue'
@@ -413,16 +418,9 @@ function rateColor(rate: number): string {
 	}
 }
 
-.pill {
-	display: inline-block;
-	padding: 1px 8px;
-	border-radius: var(--border-radius-pill, 999px);
-	font-size: var(--font-size-small);
-
-	&--warn {
-		background: color-mix(in srgb, var(--color-warning) 22%, transparent);
-		color: var(--color-warning-text, var(--color-warning));
-	}
+// The bubble is a fit-content block, so push it to the end of the number column
+.escalated {
+	margin-inline-start: auto;
 }
 
 .muted {
