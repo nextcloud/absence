@@ -7,6 +7,45 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-rc.1 – 2026-12-13
+
+> [!IMPORTANT]
+> Every employee now has a stored vacation row for the running year, written by
+> the daily job, and HR is warned in the navigation about employees missing a
+> contract, a region or vacation days. Changing the default vacation days asks
+> first whether only new employees get it or everyone, scaled to their contract,
+> from this year or the next. Exports say who entered, approved, declined or
+> cancelled a request.
+
+### Added
+* feat(employees): flag people without vacation days for the year by @skjnldsv in [#394](https://github.com/nextcloud/absence/pull/394)
+* feat(navigation): warn HR about employees with missing data by @skjnldsv in [#395](https://github.com/nextcloud/absence/pull/395)
+* feat(entitlements): store this year's vacation days for everyone who works it by @skjnldsv in [#404](https://github.com/nextcloud/absence/pull/404)
+* feat(links): open a linked request over the profile of its person by @skjnldsv in [#390](https://github.com/nextcloud/absence/pull/390)
+* feat(export): say who entered a request and who approved it by @skjnldsv in [#391](https://github.com/nextcloud/absence/pull/391)
+* feat(export): say who declined or cancelled a request by @skjnldsv in [#392](https://github.com/nextcloud/absence/pull/392)
+
+### Changed
+* feat(settings): ask who gets a new default before saving it by @skjnldsv in [#406](https://github.com/nextcloud/absence/pull/406)
+* chore: nc-vue 9.15, NcChip status chips and grid spacing by @skjnldsv in [#403](https://github.com/nextcloud/absence/pull/403)
+* fix(style): current radius tokens, no hard-coded shadows, RTL arrows, outlined icons by @skjnldsv in [#402](https://github.com/nextcloud/absence/pull/402)
+
+### Fixed
+* fix(sick): only alert on long sick leave while it goes on by @skjnldsv in [#386](https://github.com/nextcloud/absence/pull/386)
+* fix(sick): HR correcting past sick leave tells nobody by @skjnldsv in [#387](https://github.com/nextcloud/absence/pull/387)
+* fix(sick): a missed day no longer skips the "still sick?" question by @skjnldsv in [#388](https://github.com/nextcloud/absence/pull/388)
+* fix(history): show the current year on the default, hide years outside the contract by @skjnldsv in [#389](https://github.com/nextcloud/absence/pull/389)
+* fix(employees-json): store the years the list sets, export what is stored by @skjnldsv in [#393](https://github.com/nextcloud/absence/pull/393)
+* fix(navigation): label the navigation, group its lists under their headings by @skjnldsv in [#398](https://github.com/nextcloud/absence/pull/398)
+* fix(a11y): use NcSelectUsers for the user pickers and label every select by @skjnldsv in [#399](https://github.com/nextcloud/absence/pull/399)
+* fix(a11y): use the nc-vue form components the way they're meant by @skjnldsv in [#401](https://github.com/nextcloud/absence/pull/401)
+
+### Other
+* test(upgrade): drop the upgrade-from-older-versions check by @skjnldsv in [#385](https://github.com/nextcloud/absence/pull/385)
+* refactor(dialogs): use NcDialog for the form and info dialogs by @skjnldsv in [#400](https://github.com/nextcloud/absence/pull/400)
+* Bump @nextcloud/vite-config from 3.0.0-beta.1 to 3.0.0-beta.2
+* Bump @nextcloud/vue from 9.14.0 to 9.15.0
+
 ## 1.0.0-beta.13 – 2026-12-10
 
 > [!IMPORTANT]
