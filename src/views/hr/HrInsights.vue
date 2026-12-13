@@ -12,12 +12,13 @@
 			<h2 class="page__title">
 				{{ t('absence', 'Insights') }}
 			</h2>
-			<label class="year">
-				<span class="year__label">{{ t('absence', 'Year') }}</span>
-				<select v-model.number="year" class="year__select" @change="reload">
-					<option v-for="y in yearOptions" :key="y" :value="y">{{ y }}</option>
-				</select>
-			</label>
+			<div class="page__tools">
+				<NcSelect
+					v-model="year"
+					:options="yearOptions"
+					:clearable="false"
+					:inputLabel="t('absence', 'Year')" />
+			</div>
 		</header>
 
 		<SkeletonList v-if="loading" :rows="5" />
@@ -226,8 +227,9 @@ import type { Insights, NeglectedRow } from '../../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
 import ArrowUpBoldCircleOutline from 'vue-material-design-icons/ArrowUpBoldCircleOutline.vue'
 import CashMultiple from 'vue-material-design-icons/CashMultiple.vue'
 import Leaf from 'vue-material-design-icons/Leaf.vue'
@@ -260,6 +262,8 @@ const expiryCaption = computed<string>(() => {
 	}
 	return t('absence', 'carry-over expires {date}', { date: formatDate(d) })
 })
+
+watch(year, reload)
 
 onMounted(() => {
 	reload()
@@ -340,25 +344,6 @@ function rateColor(rate: number): string {
 </script>
 
 <style scoped lang="scss">
-.year {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-
-	&__label {
-		color: var(--color-text-maxcontrast);
-		font-size: var(--font-size-small);
-	}
-
-	&__select {
-		padding: 6px 10px;
-		border-radius: var(--border-radius, 8px);
-		border: 1px solid var(--color-border);
-		background: var(--color-main-background);
-		color: var(--color-main-text);
-	}
-}
-
 .tiles {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
