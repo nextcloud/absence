@@ -38,18 +38,6 @@
 					</NcAppNavigationItem>
 
 					<NcAppNavigationItem
-						v-if="session.isManager || session.isHr"
-						:name="t('absence', 'Approvals')"
-						:to="{ name: 'approvals' }">
-						<template #icon>
-							<ClipboardCheckOutline :size="20" />
-						</template>
-						<template v-if="approvalsCount > 0" #counter>
-							<NcCounterBubble :count="approvalsCount" type="highlighted" />
-						</template>
-					</NcAppNavigationItem>
-
-					<NcAppNavigationItem
 						:name="t('absence', 'Team')"
 						:to="{ name: 'team' }">
 						<template #icon>
@@ -80,6 +68,7 @@
 				<template v-if="session.isManager && !session.isHr">
 					<NcAppNavigationCaption headingId="absence-navigation-manager" isHeading :name="t('absence', 'Manager')" />
 					<NcAppNavigationList aria-labelledby="absence-navigation-manager">
+						<NavigationApprovals :count="approvalsCount" />
 						<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'team-absences' }">
 							<template #icon>
 								<CalendarSearchOutline :size="20" />
@@ -91,6 +80,7 @@
 				<template v-if="session.isHr">
 					<NcAppNavigationCaption headingId="absence-navigation-hr" isHeading :name="t('absence', 'HR')" />
 					<NcAppNavigationList aria-labelledby="absence-navigation-hr">
+						<NavigationApprovals :count="approvalsCount" />
 						<NcAppNavigationItem :name="t('absence', 'Record absence')" @click="openRecord()">
 							<template #icon>
 								<ClipboardPlusOutline :size="20" />
@@ -221,7 +211,6 @@ import NcAppNavigationList from '@nextcloud/vue/components/NcAppNavigationList'
 import NcAppNavigationNew from '@nextcloud/vue/components/NcAppNavigationNew'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
-import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import AccountCircleOutline from 'vue-material-design-icons/AccountCircleOutline.vue'
 import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
@@ -234,7 +223,6 @@ import CalendarMonthOutline from 'vue-material-design-icons/CalendarMonthOutline
 import CalendarSearchOutline from 'vue-material-design-icons/CalendarSearchOutline.vue'
 import CardAccountDetailsOutline from 'vue-material-design-icons/CardAccountDetailsOutline.vue'
 import ChartBar from 'vue-material-design-icons/ChartBar.vue'
-import ClipboardCheckOutline from 'vue-material-design-icons/ClipboardCheckOutline.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
 import CogOutline from 'vue-material-design-icons/CogOutline.vue'
 import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
@@ -244,6 +232,7 @@ import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Thermometer from 'vue-material-design-icons/Thermometer.vue'
 import ConfettiBurst from './components/ConfettiBurst.vue'
+import NavigationApprovals from './components/NavigationApprovals.vue'
 import RequestDialog from './components/RequestDialog.vue'
 import RequestSidebar from './components/RequestSidebar.vue'
 import SickReportDialog from './components/SickReportDialog.vue'
