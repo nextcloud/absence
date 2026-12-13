@@ -3,12 +3,11 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcModal
-		:name="t('absence', 'History')"
+	<NcDialog
+		:name="t('absence', 'Changes to the public holidays')"
 		size="normal"
-		@close="$emit('close')">
+		@update:open="(open) => !open && $emit('close')">
 		<div class="holidays__form">
-			<h3>{{ t('absence', 'Changes to the public holidays') }}</h3>
 			<p v-if="!history.length">
 				{{ t('absence', 'No changes yet.') }}
 			</p>
@@ -19,14 +18,14 @@
 				</li>
 			</ul>
 		</div>
-	</NcModal>
+	</NcDialog>
 </template>
 
 <script setup lang="ts">
 import type { HolidayChange, HolidayDescription } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
-import NcModal from '@nextcloud/vue/components/NcModal'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import { formatDate, formatDateTime } from '../utils/dates.ts'
 import { regionLabel } from '../utils/regions.ts'
 
@@ -74,7 +73,8 @@ function describeChange(change: HolidayChange): string {
 		display: flex;
 		flex-direction: column;
 		gap: calc(2 * var(--default-grid-baseline));
-		padding: calc(4 * var(--default-grid-baseline));
+		// No action buttons below to keep the list off the bottom edge
+		padding-block-end: calc(3 * var(--default-grid-baseline));
 	}
 
 	&__when {

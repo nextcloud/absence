@@ -3,9 +3,13 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcModal :name="form.id ? t('absence', 'Edit public holiday') : t('absence', 'Add public holiday')" @close="$emit('close')">
-		<form class="holidays__form" @submit.prevent="save">
-			<h3>{{ form.id ? t('absence', 'Edit public holiday') : t('absence', 'Add public holiday') }}</h3>
+	<NcDialog
+		:name="form.id ? t('absence', 'Edit public holiday') : t('absence', 'Add public holiday')"
+		size="normal"
+		isForm
+		@submit="save"
+		@update:open="(open) => !open && $emit('close')">
+		<div class="holidays__form">
 			<NcDateTimePickerNative
 				v-model="form.date"
 				type="date"
@@ -25,16 +29,17 @@
 			<NcCheckboxRadioSwitch v-model="form.recurring">
 				{{ t('absence', 'Every year on this day') }}
 			</NcCheckboxRadioSwitch>
-			<div class="holidays__buttons">
-				<NcButton variant="tertiary" @click="$emit('close')">
-					{{ t('absence', 'Cancel') }}
-				</NcButton>
-				<NcButton type="submit" variant="primary" :disabled="saving">
-					{{ t('absence', 'Save') }}
-				</NcButton>
-			</div>
-		</form>
-	</NcModal>
+		</div>
+
+		<template #actions>
+			<NcButton variant="tertiary" @click="$emit('close')">
+				{{ t('absence', 'Cancel') }}
+			</NcButton>
+			<NcButton type="submit" variant="primary" :disabled="saving">
+				{{ t('absence', 'Save') }}
+			</NcButton>
+		</template>
+	</NcDialog>
 </template>
 
 <script setup lang="ts">
@@ -46,7 +51,7 @@ import { ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
-import NcModal from '@nextcloud/vue/components/NcModal'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import api from '../services/api.ts'
 import { toIso } from '../utils/dates.ts'
@@ -102,18 +107,9 @@ async function save(): Promise<void> {
 </script>
 
 <style scoped lang="scss">
-.holidays {
-	&__form {
-		display: flex;
-		flex-direction: column;
-		gap: calc(2 * var(--default-grid-baseline));
-		padding: calc(4 * var(--default-grid-baseline));
-	}
-
-	&__buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--default-grid-baseline);
-	}
+.holidays__form {
+	display: flex;
+	flex-direction: column;
+	gap: calc(2 * var(--default-grid-baseline));
 }
 </style>

@@ -5,10 +5,14 @@
   - Add and edit leave types (§3.2), HR only.
 -->
 <template>
-	<NcModal :name="t('absence', 'Leave types')" size="large" @close="$emit('close')">
+	<NcDialog
+		:name="t('absence', 'Leave types')"
+		size="large"
+		isForm
+		@submit="save"
+		@update:open="(open) => !open && $emit('close')">
 		<div class="types">
 			<div class="types__list">
-				<h3>{{ t('absence', 'Leave types') }}</h3>
 				<ul>
 					<li v-for="type in types" :key="type.id">
 						<NcButton
@@ -32,7 +36,7 @@
 				</NcButton>
 			</div>
 
-			<form v-if="form" class="types__form" @submit.prevent="save">
+			<div v-if="form" class="types__form">
 				<h3>{{ form.id ? t('absence', 'Edit leave type') : t('absence', 'Add leave type') }}</h3>
 				<NcTextField
 					v-if="!form.id"
@@ -79,17 +83,19 @@
 				<NcCheckboxRadioSwitch v-if="form.id" v-model="form.enabled" type="switch">
 					{{ t('absence', 'Enabled') }}
 				</NcCheckboxRadioSwitch>
-				<div class="types__buttons">
-					<NcButton variant="tertiary" @click="form = null">
-						{{ t('absence', 'Cancel') }}
-					</NcButton>
-					<NcButton type="submit" variant="primary" :disabled="saving">
-						{{ t('absence', 'Save') }}
-					</NcButton>
-				</div>
-			</form>
+			</div>
 		</div>
-	</NcModal>
+
+		<!-- Cancel and Save belong to the type being edited, the close button closes the list -->
+		<template v-if="form" #actions>
+			<NcButton variant="tertiary" @click="form = null">
+				{{ t('absence', 'Cancel') }}
+			</NcButton>
+			<NcButton type="submit" variant="primary" :disabled="saving">
+				{{ t('absence', 'Save') }}
+			</NcButton>
+		</template>
+	</NcDialog>
 </template>
 
 <script setup lang="ts">
@@ -101,7 +107,7 @@ import { computed, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcColorPicker from '@nextcloud/vue/components/NcColorPicker'
-import NcModal from '@nextcloud/vue/components/NcModal'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Plus from 'vue-material-design-icons/Plus.vue'
@@ -180,7 +186,6 @@ async function save() {
 	display: grid;
 	grid-template-columns: minmax(200px, 1fr) 2fr;
 	gap: 24px;
-	padding: 20px;
 
 	@media (max-width: 700px) {
 		grid-template-columns: 1fr;
@@ -219,13 +224,6 @@ async function save() {
 
 	&__muted {
 		color: var(--color-text-maxcontrast);
-	}
-
-	&__buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 8px;
-		margin-top: 8px;
 	}
 }
 </style>

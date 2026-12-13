@@ -6,18 +6,12 @@
   - edit or paste, review what changes, apply all of it or nothing.
 -->
 <template>
-	<NcModal :name="t('absence', 'Edit employees as JSON')" size="large" @close="$emit('close')">
+	<NcDialog
+		:name="name"
+		size="large"
+		@update:open="(open) => !open && $emit('close')">
 		<div class="json">
 			<template v-if="!plan">
-				<header class="json__header">
-					<h3>{{ t('absence', 'Edit employees as JSON') }}</h3>
-					<NcButton variant="tertiary" :disabled="loading" @click="download">
-						<template #icon>
-							<Download :size="20" />
-						</template>
-						{{ t('absence', 'Download') }}
-					</NcButton>
-				</header>
 				<NcNoteCard v-if="errors.length" type="error">
 					<p>
 						<strong>{{ t('absence', 'Nothing was saved.') }}</strong>
@@ -46,22 +40,9 @@
 						:aria-label="t('absence', 'Employees as JSON')"
 						@scroll="syncGutter" />
 				</div>
-				<div class="json__buttons">
-					<NcButton @click="$emit('close')">
-						{{ t('absence', 'Cancel') }}
-					</NcButton>
-					<NcButton variant="primary" :disabled="loading || busy || !json.trim()" @click="review">
-						{{ t('absence', 'Review changes') }}
-					</NcButton>
-				</div>
 			</template>
 
 			<template v-else>
-				<h3>
-					{{ plan.changes.length
-						? n('absence', 'Review {count} change', 'Review {count} changes', plan.changes.length, { count: plan.changes.length })
-						: t('absence', 'Nothing changes') }}
-				</h3>
 				<p class="json__hint">
 					{{ n('absence', '{count} employee stays the same.', '{count} employees stay the same.', plan.unchanged, { count: plan.unchanged }) }}
 				</p>
@@ -93,17 +74,38 @@
 						</tbody>
 					</table>
 				</div>
-				<div class="json__buttons">
-					<NcButton @click="plan = null">
-						{{ t('absence', 'Back to editing') }}
-					</NcButton>
-					<NcButton variant="primary" :disabled="busy || !plan.changes.length" @click="apply">
-						{{ n('absence', 'Apply {count} change', 'Apply {count} changes', plan.changes.length, { count: plan.changes.length }) }}
-					</NcButton>
-				</div>
 			</template>
 		</div>
-	</NcModal>
+
+		<template #actions>
+			<template v-if="!plan">
+				<NcButton
+					class="json__download"
+					variant="tertiary"
+					:disabled="loading"
+					@click="download">
+					<template #icon>
+						<Download :size="20" />
+					</template>
+					{{ t('absence', 'Download') }}
+				</NcButton>
+				<NcButton @click="$emit('close')">
+					{{ t('absence', 'Cancel') }}
+				</NcButton>
+				<NcButton variant="primary" :disabled="loading || busy || !json.trim()" @click="review">
+					{{ t('absence', 'Review changes') }}
+				</NcButton>
+			</template>
+			<template v-else>
+				<NcButton @click="plan = null">
+					{{ t('absence', 'Back to editing') }}
+				</NcButton>
+				<NcButton variant="primary" :disabled="busy || !plan.changes.length" @click="apply">
+					{{ n('absence', 'Apply {count} change', 'Apply {count} changes', plan.changes.length, { count: plan.changes.length }) }}
+				</NcButton>
+			</template>
+		</template>
+	</NcDialog>
 </template>
 
 <script setup lang="ts">
@@ -114,7 +116,7 @@ import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcModal from '@nextcloud/vue/components/NcModal'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import Download from 'vue-material-design-icons/Download.vue'
 import SkeletonList from './SkeletonList.vue'
@@ -142,6 +144,17 @@ const gutter = useTemplateRef<HTMLOListElement>('gutter')
 const lineCount = computed(() => json.value.split('\n').length)
 
 const errorLines = computed(() => new Set(errors.value.map((error) => error.line).filter((line) => line !== null)))
+
+// The review gets its own heading, with the number of changes
+const name = computed(() => {
+	if (!plan.value) {
+		return t('absence', 'Edit employees as JSON')
+	}
+	const changes = plan.value.changes.length
+	return changes
+		? n('absence', 'Review {count} change', 'Review {count} changes', changes, { count: changes })
+		: t('absence', 'Nothing changes')
+})
 
 onMounted(async () => {
 	try {
@@ -288,18 +301,10 @@ async function apply() {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
-	padding: calc(var(--default-grid-baseline, 4px) * 5);
 
-	h3 {
-		margin: 0;
-	}
-
-	// Clear of the modal's close button
-	&__header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding-inline-end: 36px;
+	// Apart from Cancel and Review, at the start of the actions
+	&__download {
+		margin-inline-end: auto;
 	}
 
 	&__hint {
@@ -411,12 +416,6 @@ async function apply() {
 	&__after {
 		color: var(--color-success-text);
 		font-weight: 600;
-	}
-
-	&__buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: 8px;
 	}
 }
 </style>

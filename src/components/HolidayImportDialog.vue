@@ -3,12 +3,11 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcModal
+	<NcDialog
 		:name="t('absence', 'Import public holidays')"
 		size="large"
-		@close="$emit('close')">
+		@update:open="(open) => !open && $emit('close')">
 		<div class="holidays__form">
-			<h3>{{ t('absence', 'Import public holidays') }}</h3>
 			<p>{{ t('absence', 'Paste a JSON list. Days already in the list are skipped, and nothing is imported while an entry is invalid.') }}</p>
 			<NcTextArea
 				v-model="json"
@@ -35,27 +34,28 @@
 					</li>
 				</ul>
 			</template>
-			<div class="holidays__buttons">
-				<NcButton variant="tertiary" @click="$emit('close')">
-					{{ t('absence', 'Cancel') }}
-				</NcButton>
-				<NcButton
-					v-if="!plan"
-					variant="primary"
-					:disabled="saving || !json.trim()"
-					@click="check">
-					{{ t('absence', 'Check') }}
-				</NcButton>
-				<NcButton
-					v-else
-					variant="primary"
-					:disabled="saving || !plan.new.length"
-					@click="runImport">
-					{{ n('absence', 'Import {count} public holiday', 'Import {count} public holidays', plan.new.length, { count: plan.new.length }) }}
-				</NcButton>
-			</div>
 		</div>
-	</NcModal>
+
+		<template #actions>
+			<NcButton variant="tertiary" @click="$emit('close')">
+				{{ t('absence', 'Cancel') }}
+			</NcButton>
+			<NcButton
+				v-if="!plan"
+				variant="primary"
+				:disabled="saving || !json.trim()"
+				@click="check">
+				{{ t('absence', 'Check') }}
+			</NcButton>
+			<NcButton
+				v-else
+				variant="primary"
+				:disabled="saving || !plan.new.length"
+				@click="runImport">
+				{{ n('absence', 'Import {count} public holiday', 'Import {count} public holidays', plan.new.length, { count: plan.new.length }) }}
+			</NcButton>
+		</template>
+	</NcDialog>
 </template>
 
 <script setup lang="ts">
@@ -65,7 +65,7 @@ import { showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcModal from '@nextcloud/vue/components/NcModal'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import api from '../services/api.ts'
 import { formatDate } from '../utils/dates.ts'
@@ -127,7 +127,6 @@ async function runImport(): Promise<void> {
 		display: flex;
 		flex-direction: column;
 		gap: calc(2 * var(--default-grid-baseline));
-		padding: calc(4 * var(--default-grid-baseline));
 	}
 
 	&__json :deep(textarea) {
@@ -143,12 +142,6 @@ async function runImport(): Promise<void> {
 		margin: 0;
 		padding-inline-start: calc(4 * var(--default-grid-baseline));
 		list-style: disc;
-	}
-
-	&__buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--default-grid-baseline);
 	}
 }
 </style>
