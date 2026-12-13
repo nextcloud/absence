@@ -3,33 +3,35 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcListItem
-		class="rli"
-		:class="{ 'rli--active': active }"
-		:style="{ '--type-color': type.color }"
-		:name="title"
-		:active="active"
-		@click="select">
-		<template #icon>
-			<span class="rli__icon" :style="{ background: colorSoft }" aria-hidden="true">{{ type.icon }}</span>
-		</template>
-		<template #subname>
-			<template v-for="(part, i) in subtitle" :key="i">
-				<span v-if="i > 0">&nbsp;· </span>
-				<span class="rli__part">{{ part }}</span>
-			</template>
-		</template>
-		<template v-if="waiting" #details>
-			<span :title="waiting.title">{{ waiting.label }}</span>
-		</template>
-		<template v-if="showStatus || othersOff" #indicator>
-			<span v-if="othersOff" class="rli__clash" :title="othersOff.title">
-				<span aria-hidden="true">⚠️</span>
-				{{ othersOff.label }}
-			</span>
-			<StatusChip v-if="showStatus" :status="leaveTypesStore.displayStatus(request)" />
-		</template>
-	</NcListItem>
+	<!-- NcListItem renders its own <li>: it gets a list of its own so the row stays one element the list transitions can animate -->
+	<li class="rli" :class="{ 'rli--active': active }" :style="{ '--type-color': type.color }">
+		<ul class="rli__list" role="presentation">
+			<NcListItem
+				:name="title"
+				:active="active"
+				@click="select">
+				<template #icon>
+					<span class="rli__icon" :style="{ background: colorSoft }" aria-hidden="true">{{ type.icon }}</span>
+				</template>
+				<template #subname>
+					<template v-for="(part, i) in subtitle" :key="i">
+						<span v-if="i > 0">&nbsp;· </span>
+						<span class="rli__part">{{ part }}</span>
+					</template>
+				</template>
+				<template v-if="waiting" #details>
+					<span :title="waiting.title">{{ waiting.label }}</span>
+				</template>
+				<template v-if="showStatus || othersOff" #indicator>
+					<span v-if="othersOff" class="rli__clash" :title="othersOff.title">
+						<span aria-hidden="true">⚠️</span>
+						{{ othersOff.label }}
+					</span>
+					<StatusChip v-if="showStatus" :status="leaveTypesStore.displayStatus(request)" />
+				</template>
+			</NcListItem>
+		</ul>
+	</li>
 </template>
 
 <script setup lang="ts">
@@ -126,11 +128,15 @@ function select(event?: MouseEvent) {
 }
 </script>
 
-<style lang="scss">
-// Not scoped: the root is the <li> of NcListItem, which does not carry this
-// component's scope attribute. The li in the selectors beats the list item's
-// own scoped rules.
-li.rli {
+<style scoped lang="scss">
+.rli__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.rli {
+	list-style: none;
 	position: relative;
 	container-type: inline-size;
 	border-radius: var(--border-radius-large, 12px);
@@ -155,82 +161,77 @@ li.rli {
 		transform: translateY(-1px);
 	}
 
-	&.rli--active {
+	&--active {
 		background: var(--color-background-hover);
 	}
 
 	// The list item pins its details column to the bottom: the chips sat lower in
 	// a row without a waiting time than in one with it.
-	.list-item-content__details {
+	:deep(.list-item-content__details) {
 		justify-content: center;
 	}
 
 	// Round the list item so the stripe + hover background clip nicely.
-	.list-item {
+	:deep(.list-item),
+	:deep(.list-item__wrapper) {
 		border-radius: var(--border-radius-large, 12px);
 	}
-}
 
-.rli__clash {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	padding: 2px 10px;
-	border-radius: var(--border-radius-pill, 16px);
-	font-size: var(--font-size-small, 13px);
-	font-weight: 600;
-	color: var(--color-warning-text);
-	background: color-mix(in srgb, var(--color-warning) 18%, var(--color-main-background));
-	white-space: nowrap;
-}
+	&__clash {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 10px;
+		border-radius: var(--border-radius-pill, 16px);
+		font-size: var(--font-size-small, 13px);
+		font-weight: 600;
+		color: var(--color-warning-text);
+		background: color-mix(in srgb, var(--color-warning) 18%, var(--color-main-background));
+		white-space: nowrap;
+	}
 
-.rli__part {
-	white-space: nowrap;
-}
+	&__part {
+		white-space: nowrap;
+	}
 
-.rli__icon {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 40px;
-	height: 40px;
-	border-radius: 50%;
-	font-size: 1.2rem;
-}
-
-// Each row used to sit alone in a list, with the padding the list item gives
-// the first and the last item of a list: keep that spacing.
-li.rli.list-item__wrapper {
-	padding-block: 4px;
+	&__icon {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		font-size: 1.2rem;
+	}
 }
 
 // A narrow row stacks: the name and the date line wrap instead of being cut,
 // and the waiting time and the chips move under them.
 @container (max-width: 512px) {
-	li.rli {
-		.list-item {
+	.rli {
+		:deep(.list-item) {
 			--list-item-height: auto;
 		}
 
-		.list-item__anchor {
+		:deep(.list-item__anchor) {
 			flex-shrink: 1;
 		}
 
-		.list-item-content {
+		:deep(.list-item-content) {
 			flex-wrap: wrap;
 			gap: var(--default-grid-baseline);
 		}
 
-		.list-item-content__main {
+		:deep(.list-item-content__main) {
 			flex-basis: 100%;
 		}
 
-		.list-item-content__name,
-		.list-item-content__subname {
+		:deep(.list-item-content__name),
+		:deep(.list-item-content__subname) {
 			white-space: normal;
 		}
 
-		.list-item-content__details {
+		:deep(.list-item-content__details) {
 			flex-direction: row;
 			flex-wrap: wrap;
 			justify-content: flex-start;
@@ -241,7 +242,7 @@ li.rli.list-item__wrapper {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	li.rli {
+	.rli {
 		transition: none;
 		&:hover { transform: none; }
 	}
