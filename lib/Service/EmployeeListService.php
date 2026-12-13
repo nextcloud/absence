@@ -19,7 +19,8 @@ use OCP\IUserManager;
 /**
  * The HR employees list (§13): everyone with their region code, contract,
  * manager, annual days and sick days for a year, and what HR still has to
- * fill in: the region code, the working pattern and the start date. Loaded
+ * fill in: the region code, the working pattern, the start date and the
+ * vacation days of the year. Loaded
  * in a fixed number of queries, however many people there are.
  *
  * @psalm-import-type Contract from EmployeeService
@@ -31,6 +32,7 @@ class EmployeeListService {
 	public const MISSING_REGION = 'region';
 	public const MISSING_CONTRACT = 'contract';
 	public const MISSING_START = 'start';
+	public const MISSING_VACATION = 'vacation';
 
 	private const FULL_WEEK = 5;
 	private const FULL_TIME = 100;
@@ -106,6 +108,8 @@ class EmployeeListService {
 				self::MISSING_REGION => $this->holidays->needsRegion($region),
 				self::MISSING_CONTRACT => $contract['periods'] === [],
 				self::MISSING_START => $contract['start'] === null,
+				// No vacation days stored for a year they work in: the balance falls back on the default
+				self::MISSING_VACATION => ($annual === null || $annual['entitlementId'] === null) && $this->balances->isEmployedIn($uid, $year),
 			]));
 			$rows[] = [
 				'uid' => $uid,
