@@ -73,7 +73,7 @@
 						<NcAvatar
 							:user="row.uid"
 							:displayName="row.name"
-							:size="26"
+							:size="24"
 							hideStatus />
 						<EmployeeName
 							class="gantt__name-text"

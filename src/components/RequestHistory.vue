@@ -19,7 +19,7 @@
 						<NcAvatar
 							:user="ev.actorUid"
 							:displayName="ev.actorName || ev.actorUid"
-							:size="20"
+							:size="24"
 							hideStatus />
 						{{ ev.actorName || ev.actorUid }}
 					</template>

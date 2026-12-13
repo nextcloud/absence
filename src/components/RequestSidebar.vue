@@ -29,7 +29,7 @@
 						<NcAvatar
 							:user="detail.employeeUid"
 							:displayName="employeeName"
-							:size="20"
+							:size="24"
 							hideStatus />
 						<EmployeeName :uid="detail.employeeUid" :name="employeeName" :link="canOpenProfile" />
 					</dd>
@@ -66,7 +66,7 @@
 						<dd class="facts__covering">
 							<span v-for="replacement in detail.replacements" :key="replacement.uid">
 								<span class="facts__decided">
-									<NcAvatar :user="replacement.uid" :size="20" hideStatus />
+									<NcAvatar :user="replacement.uid" :size="24" hideStatus />
 									{{ replacement.displayName }}
 								</span>
 								<span class="facts__muted">{{ formatRange(replacement.firstDay, replacement.lastDay) }}</span>
@@ -76,7 +76,7 @@
 					<template v-else-if="detail.replacementUid">
 						<dt>{{ t('absence', 'Replacement') }}</dt>
 						<dd class="facts__decided">
-							<NcAvatar :user="detail.replacementUid" :size="20" hideStatus />
+							<NcAvatar :user="detail.replacementUid" :size="24" hideStatus />
 							{{ detail.replacementName || detail.replacementUid }}
 						</dd>
 					</template>
@@ -95,7 +95,7 @@
 							<NcAvatar
 								:user="detail.decidedBy"
 								:displayName="detail.decidedByName || detail.decidedBy"
-								:size="20"
+								:size="24"
 								hideStatus />
 							{{ detail.decidedByName || detail.decidedBy }}<span v-if="decidedAtLabel" class="facts__muted"> · {{ decidedAtLabel }}</span>
 						</dd>

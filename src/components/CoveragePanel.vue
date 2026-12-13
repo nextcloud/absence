@@ -19,7 +19,7 @@
 				<NcAvatar
 					:user="ev.employeeUid"
 					:displayName="ev.displayName"
-					:size="28"
+					:size="32"
 					hideStatus />
 				<span class="overlap__name">{{ ev.displayName }}</span>
 				<StatusChip :status="ev.status" />

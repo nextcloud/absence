@@ -116,7 +116,7 @@
 									<NcAvatar
 										:user="row.uid"
 										:displayName="row.displayName"
-										:size="28"
+										:size="24"
 										disableMenu
 										hideStatus />
 									{{ row.displayName }}
