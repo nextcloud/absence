@@ -139,7 +139,7 @@ function select(event?: MouseEvent) {
 	list-style: none;
 	position: relative;
 	container-type: inline-size;
-	border-radius: var(--border-radius-large, 12px);
+	border-radius: var(--border-radius-element);
 	transition: transform 150ms ease, background-color 150ms ease;
 
 	// Leave-type accent as a straight vertical bar on the left (not following the
@@ -151,7 +151,7 @@ function select(event?: MouseEvent) {
 		top: 8px;
 		bottom: 8px;
 		width: 3px;
-		border-radius: 3px;
+		border-radius: var(--border-radius-small);
 		background: var(--type-color);
 		z-index: 1;
 	}
@@ -174,7 +174,7 @@ function select(event?: MouseEvent) {
 	// Round the list item so the stripe + hover background clip nicely.
 	:deep(.list-item),
 	:deep(.list-item__wrapper) {
-		border-radius: var(--border-radius-large, 12px);
+		border-radius: var(--border-radius-element);
 	}
 
 	&__clash {

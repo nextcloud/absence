@@ -56,7 +56,7 @@ withDefaults(defineProps<{
 
 	&__line {
 		height: 12px;
-		border-radius: 6px;
+		border-radius: var(--border-radius-pill);
 
 		&--title { width: 45%; }
 		&--sub { width: 65%; height: 10px; }

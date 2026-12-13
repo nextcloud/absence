@@ -434,7 +434,7 @@ function withdraw() {
 		gap: calc(var(--default-grid-baseline) * 3);
 		margin-top: calc(var(--default-grid-baseline) * 2);
 		padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-element);
 		background: var(--color-background-hover);
 
 		p {
@@ -506,7 +506,7 @@ function withdraw() {
 		gap: calc(var(--default-grid-baseline) * 3);
 		padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
 		margin: 0 0 calc(var(--default-grid-baseline) * 4);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-element);
 		background: var(--color-background-hover);
 	}
 
@@ -522,7 +522,7 @@ function withdraw() {
 
 	&__column {
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-container);
 		padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
 	}
 

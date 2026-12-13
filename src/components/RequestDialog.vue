@@ -862,7 +862,7 @@ async function submit() {
 	justify-content: space-between;
 	gap: 12px;
 	padding: calc(var(--default-grid-baseline, 4px) * 3);
-	border-radius: var(--border-radius-large, 12px);
+	border-radius: var(--border-radius-container);
 	background: color-mix(in srgb, var(--type-color) 12%, var(--color-main-background));
 	border: 2px solid color-mix(in srgb, var(--type-color) 40%, transparent);
 

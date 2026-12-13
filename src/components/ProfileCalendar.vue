@@ -260,7 +260,7 @@ async function load(): Promise<void> {
 		border-collapse: separate;
 		border-spacing: 0;
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-container);
 		overflow: hidden;
 
 		th {
@@ -366,7 +366,7 @@ async function load(): Promise<void> {
 		display: inline-block;
 		width: 14px;
 		height: 10px;
-		border-radius: 3px;
+		border-radius: var(--border-radius-small);
 		background: repeating-linear-gradient(135deg, var(--color-border-dark) 0 3px, transparent 3px 6px);
 	}
 

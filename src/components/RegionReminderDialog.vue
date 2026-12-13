@@ -216,7 +216,7 @@ async function send() {
 		margin-bottom: 8px;
 		gap: 12px;
 		padding: 12px 14px;
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-container);
 		background: var(--color-background-hover);
 		box-shadow: 0 1px 3px var(--color-box-shadow);
 
@@ -234,7 +234,7 @@ async function send() {
 
 	&__group {
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-container);
 		padding: 10px 12px;
 
 		&--muted {

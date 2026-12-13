@@ -434,7 +434,7 @@ function onRegionSaved(code: string): void {
 
 	&__card {
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-container);
 		padding: 16px 18px;
 
 		h3 {

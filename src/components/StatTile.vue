@@ -34,7 +34,7 @@ withDefaults(defineProps<{
 	flex-direction: column;
 	gap: 2px;
 	padding: calc(var(--default-grid-baseline, 4px) * 4);
-	border-radius: var(--border-radius-large, 12px);
+	border-radius: var(--border-radius-container);
 	background: var(--color-main-background);
 	border: 1px solid var(--color-border);
 

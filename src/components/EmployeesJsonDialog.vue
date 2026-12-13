@@ -331,7 +331,7 @@ async function apply() {
 		height: 50vh;
 		min-height: 240px;
 		border: 2px solid var(--color-border-maxcontrast);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-element);
 		background: var(--color-background-hover);
 		font-family: var(--font-face-monospace, monospace);
 		font-size: var(--font-size-small);

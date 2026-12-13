@@ -173,7 +173,7 @@ function fmt(v: number): string {
 	&__swatch {
 		width: 12px;
 		height: 12px;
-		border-radius: 3px;
+		border-radius: var(--border-radius-small);
 		flex: 0 0 auto;
 	}
 

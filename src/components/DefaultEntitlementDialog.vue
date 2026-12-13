@@ -97,7 +97,7 @@ async function apply(): Promise<void> {
 		align-items: center;
 		gap: 8px;
 		padding: 12px 16px;
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-element);
 		background: var(--color-background-hover);
 	}
 

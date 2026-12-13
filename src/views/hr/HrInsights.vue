@@ -433,7 +433,7 @@ function rateColor(rate: number): string {
 			flex-direction: column;
 			gap: 2px;
 			padding: 8px 12px;
-			border-radius: var(--border-radius, 8px);
+			border-radius: var(--border-radius-small);
 			background: var(--color-background-hover);
 			font-size: var(--font-size-small);
 		}

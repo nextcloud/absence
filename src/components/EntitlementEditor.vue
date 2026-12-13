@@ -258,7 +258,7 @@ async function save() {
 		justify-content: space-between;
 		gap: calc(var(--default-grid-baseline) * 3);
 		padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
-		border-radius: var(--border-radius-large);
+		border-radius: var(--border-radius-element);
 		background: var(--color-background-hover);
 
 		p {

@@ -113,7 +113,7 @@ function format(v: number): string {
 <style scoped lang="scss">
 .yir {
 	padding: calc(var(--default-grid-baseline, 4px) * 4);
-	border-radius: var(--border-radius-large, 12px);
+	border-radius: var(--border-radius-container);
 	// A quiet, festive wash that reads in both themes.
 	background: linear-gradient(135deg,
 		color-mix(in srgb, var(--color-primary-element) 16%, var(--color-main-background)),

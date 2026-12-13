@@ -341,7 +341,7 @@ $day-min-w: 24px;
 	&__scroll {
 		overflow-x: auto;
 		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large, 12px);
+		border-radius: var(--border-radius-container);
 
 		// Keep a strip clear below the last row. The horizontal scrollbar lives
 		// inside this box, and an overlay scrollbar (the macOS default) is painted
@@ -432,7 +432,7 @@ $day-min-w: 24px;
 		&--today {
 			color: var(--color-primary-element-text, #fff);
 			background: var(--color-primary-element);
-			border-radius: 8px;
+			border-radius: var(--border-radius-element);
 			padding: 1px 0;
 		}
 	}
@@ -544,7 +544,7 @@ $day-min-w: 24px;
 	&__swatch {
 		width: 14px;
 		height: 14px;
-		border-radius: 4px;
+		border-radius: var(--border-radius-small);
 
 		&--holiday { background: var(--color-primary-element-light); }
 
