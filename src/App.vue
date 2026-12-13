@@ -101,10 +101,9 @@
 							<CardAccountDetailsOutline :size="20" />
 						</template>
 						<template v-if="sessionStore.missingData > 0" #counter>
-							<span class="missing-data" :title="missingDataLabel">
+							<span class="missing-data" :title="t('absence', 'Some employees lack data, like a contract or vacation days')">
 								<AlertOutline :size="16" />
-								{{ sessionStore.missingData }}
-								<span class="hidden-visually">{{ missingDataLabel }}</span>
+								<span class="hidden-visually">{{ t('absence', 'Some employees lack data, like a contract or vacation days') }}</span>
 							</span>
 						</template>
 					</NcAppNavigationItem>
@@ -205,7 +204,7 @@
 import type { Component } from 'vue'
 import type { LeaveRequest, UserRef } from './types/index.ts'
 
-import { n, t } from '@nextcloud/l10n'
+import { t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -314,8 +313,6 @@ const closed = computed<ClosedState | null>(() => {
 // escalated ones. The two counts never overlap, escalated requests are only in the second.
 const approvalsCount = computed(() => (sessionStore.session.pendingApprovals || 0) + (sessionStore.session.escalatedCount ?? 0))
 
-const missingDataLabel = computed(() => n('absence', '{count} employee lacks data, like a contract or vacation days', '{count} employees lack data, like a contract or vacation days', sessionStore.missingData, { count: sessionStore.missingData }))
-
 const handbookUrl = computed(() => newTabUrl(sessionStore.session.handbookUrl ?? '', window.location.origin))
 
 const hrHandbookUrl = computed(() => newTabUrl(sessionStore.session.hrHandbookUrl ?? '', window.location.origin))
@@ -399,9 +396,7 @@ function onChanged(): void {
 .missing-data {
 	display: inline-flex;
 	align-items: center;
-	gap: 2px;
 	color: var(--color-warning-text);
-	font-weight: bold;
 }
 
 .closed {
