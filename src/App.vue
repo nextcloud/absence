@@ -4,8 +4,8 @@
 -->
 <template>
 	<NcContent appName="absence">
-		<NcAppNavigation>
-			<template v-if="!closed" #list>
+		<NcAppNavigation :ariaLabel="t('absence', 'Absence')">
+			<template v-if="!closed">
 				<NcAppNavigationNew :text="t('absence', 'New request')" @click="openNewRequest">
 					<template #icon>
 						<Plus :size="20" />
@@ -22,128 +22,134 @@
 					</template>
 				</NcAppNavigationNew>
 
-				<NcAppNavigationItem :name="t('absence', 'Profile')" :to="{ name: 'profile' }">
-					<template #icon>
-						<AccountCircleOutline :size="20" />
-					</template>
-				</NcAppNavigationItem>
+				<NcAppNavigationList>
+					<NcAppNavigationItem :name="t('absence', 'Profile')" :to="{ name: 'profile' }">
+						<template #icon>
+							<AccountCircleOutline :size="20" />
+						</template>
+					</NcAppNavigationItem>
 
-				<NcAppNavigationItem
-					:name="t('absence', 'My leave')"
-					:to="{ name: 'my' }">
-					<template #icon>
-						<CalendarAccountOutline :size="20" />
-					</template>
-				</NcAppNavigationItem>
+					<NcAppNavigationItem
+						:name="t('absence', 'My leave')"
+						:to="{ name: 'my' }">
+						<template #icon>
+							<CalendarAccountOutline :size="20" />
+						</template>
+					</NcAppNavigationItem>
 
-				<NcAppNavigationItem
-					v-if="session.isManager || session.isHr"
-					:name="t('absence', 'Approvals')"
-					:to="{ name: 'approvals' }">
-					<template #icon>
-						<ClipboardCheck :size="20" />
-					</template>
-					<template v-if="approvalsCount > 0" #counter>
-						<NcCounterBubble :count="approvalsCount" type="highlighted" />
-					</template>
-				</NcAppNavigationItem>
+					<NcAppNavigationItem
+						v-if="session.isManager || session.isHr"
+						:name="t('absence', 'Approvals')"
+						:to="{ name: 'approvals' }">
+						<template #icon>
+							<ClipboardCheck :size="20" />
+						</template>
+						<template v-if="approvalsCount > 0" #counter>
+							<NcCounterBubble :count="approvalsCount" type="highlighted" />
+						</template>
+					</NcAppNavigationItem>
 
-				<NcAppNavigationItem
-					:name="t('absence', 'Team')"
-					:to="{ name: 'team' }">
-					<template #icon>
-						<AccountGroup :size="20" />
-					</template>
-				</NcAppNavigationItem>
+					<NcAppNavigationItem
+						:name="t('absence', 'Team')"
+						:to="{ name: 'team' }">
+						<template #icon>
+							<AccountGroup :size="20" />
+						</template>
+					</NcAppNavigationItem>
 
-				<NcAppNavigationItem :name="t('absence', 'Public holidays')" :to="{ name: 'holidays' }">
-					<template #icon>
-						<PartyPopper :size="20" />
-					</template>
-				</NcAppNavigationItem>
-				<NcAppNavigationItem
-					v-if="handbookUrl"
-					:name="t('absence', 'Handbook')"
-					:href="handbookUrl"
-					:ariaDescription="t('absence', 'Opens in a new tab')">
-					<template #icon>
-						<BookOpenVariant :size="20" />
-					</template>
-					<template #counter>
-						<OpenInNew :size="16" />
-					</template>
-				</NcAppNavigationItem>
-
-				<!-- HR has the same list of everyone below -->
-				<template v-if="session.isManager && !session.isHr">
-					<NcAppNavigationCaption :name="t('absence', 'Manager')" />
-					<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'team-absences' }">
+					<NcAppNavigationItem :name="t('absence', 'Public holidays')" :to="{ name: 'holidays' }">
 						<template #icon>
-							<CalendarSearch :size="20" />
-						</template>
-					</NcAppNavigationItem>
-				</template>
-
-				<template v-if="session.isHr">
-					<NcAppNavigationCaption :name="t('absence', 'HR')" />
-					<NcAppNavigationItem :name="t('absence', 'Record absence')" @click="openRecord()">
-						<template #icon>
-							<ClipboardPlusOutline :size="20" />
-						</template>
-					</NcAppNavigationItem>
-					<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'hr-absences' }">
-						<template #icon>
-							<CalendarSearch :size="20" />
-						</template>
-					</NcAppNavigationItem>
-					<NcAppNavigationItem :name="t('absence', 'Employees')" :to="{ name: 'hr-employees' }">
-						<template #icon>
-							<CardAccountDetailsOutline :size="20" />
-						</template>
-						<template v-if="sessionStore.missingData > 0" #counter>
-							<span class="missing-data" :title="missingDataLabel">
-								<AlertOutline :size="16" />
-								<span class="hidden-visually">{{ missingDataLabel }}</span>
-							</span>
-						</template>
-					</NcAppNavigationItem>
-					<NcAppNavigationItem :name="t('absence', 'Statistics')" :to="{ name: 'hr-statistics' }">
-						<template #icon>
-							<ChartBar :size="20" />
-						</template>
-					</NcAppNavigationItem>
-					<NcAppNavigationItem :name="t('absence', 'Insights')" :to="{ name: 'hr-insights' }">
-						<template #icon>
-							<LightbulbOnOutline :size="20" />
-						</template>
-					</NcAppNavigationItem>
-					<NcAppNavigationItem :name="t('absence', 'Sick leave')" :to="{ name: 'hr-sick-leave' }">
-						<template #icon>
-							<Thermometer :size="20" />
-						</template>
-					</NcAppNavigationItem>
-					<NcAppNavigationItem :name="t('absence', 'Who\'s off')" :to="{ name: 'hr-whos-off' }">
-						<template #icon>
-							<CalendarMonth :size="20" />
+							<PartyPopper :size="20" />
 						</template>
 					</NcAppNavigationItem>
 					<NcAppNavigationItem
-						v-if="hrHandbookUrl"
-						:name="t('absence', 'HR handbook')"
-						:href="hrHandbookUrl"
+						v-if="handbookUrl"
+						:name="t('absence', 'Handbook')"
+						:href="handbookUrl"
 						:ariaDescription="t('absence', 'Opens in a new tab')">
 						<template #icon>
-							<BookOpenPageVariant :size="20" />
+							<BookOpenVariant :size="20" />
 						</template>
 						<template #counter>
 							<OpenInNew :size="16" />
 						</template>
 					</NcAppNavigationItem>
-					<NcAppNavigationItem :name="t('absence', 'Exports')" :to="{ name: 'hr-exports' }">
-						<template #icon>
-							<Download :size="20" />
-						</template>
-					</NcAppNavigationItem>
+				</NcAppNavigationList>
+
+				<!-- HR has the same list of everyone below -->
+				<template v-if="session.isManager && !session.isHr">
+					<NcAppNavigationCaption headingId="absence-navigation-manager" isHeading :name="t('absence', 'Manager')" />
+					<NcAppNavigationList aria-labelledby="absence-navigation-manager">
+						<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'team-absences' }">
+							<template #icon>
+								<CalendarSearch :size="20" />
+							</template>
+						</NcAppNavigationItem>
+					</NcAppNavigationList>
+				</template>
+
+				<template v-if="session.isHr">
+					<NcAppNavigationCaption headingId="absence-navigation-hr" isHeading :name="t('absence', 'HR')" />
+					<NcAppNavigationList aria-labelledby="absence-navigation-hr">
+						<NcAppNavigationItem :name="t('absence', 'Record absence')" @click="openRecord()">
+							<template #icon>
+								<ClipboardPlusOutline :size="20" />
+							</template>
+						</NcAppNavigationItem>
+						<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'hr-absences' }">
+							<template #icon>
+								<CalendarSearch :size="20" />
+							</template>
+						</NcAppNavigationItem>
+						<NcAppNavigationItem :name="t('absence', 'Employees')" :to="{ name: 'hr-employees' }">
+							<template #icon>
+								<CardAccountDetailsOutline :size="20" />
+							</template>
+							<template v-if="sessionStore.missingData > 0" #counter>
+								<span class="missing-data" :title="missingDataLabel">
+									<AlertOutline :size="16" />
+									<span class="hidden-visually">{{ missingDataLabel }}</span>
+								</span>
+							</template>
+						</NcAppNavigationItem>
+						<NcAppNavigationItem :name="t('absence', 'Statistics')" :to="{ name: 'hr-statistics' }">
+							<template #icon>
+								<ChartBar :size="20" />
+							</template>
+						</NcAppNavigationItem>
+						<NcAppNavigationItem :name="t('absence', 'Insights')" :to="{ name: 'hr-insights' }">
+							<template #icon>
+								<LightbulbOnOutline :size="20" />
+							</template>
+						</NcAppNavigationItem>
+						<NcAppNavigationItem :name="t('absence', 'Sick leave')" :to="{ name: 'hr-sick-leave' }">
+							<template #icon>
+								<Thermometer :size="20" />
+							</template>
+						</NcAppNavigationItem>
+						<NcAppNavigationItem :name="t('absence', 'Who\'s off')" :to="{ name: 'hr-whos-off' }">
+							<template #icon>
+								<CalendarMonth :size="20" />
+							</template>
+						</NcAppNavigationItem>
+						<NcAppNavigationItem
+							v-if="hrHandbookUrl"
+							:name="t('absence', 'HR handbook')"
+							:href="hrHandbookUrl"
+							:ariaDescription="t('absence', 'Opens in a new tab')">
+							<template #icon>
+								<BookOpenPageVariant :size="20" />
+							</template>
+							<template #counter>
+								<OpenInNew :size="16" />
+							</template>
+						</NcAppNavigationItem>
+						<NcAppNavigationItem :name="t('absence', 'Exports')" :to="{ name: 'hr-exports' }">
+							<template #icon>
+								<Download :size="20" />
+							</template>
+						</NcAppNavigationItem>
+					</NcAppNavigationList>
 				</template>
 			</template>
 			<template v-if="session.isHr || session.isAdmin" #footer>
