@@ -23,13 +23,14 @@
 						class="card__group"
 						:options="monthOptions"
 						:placeholder="t('absence', 'Pick a month')"
-						:aria-label-combobox="t('absence', 'Month')" />
+						:inputLabel="t('absence', 'Month')" />
 				</div>
 				<div class="card__row">
 					<NcDateTimePickerNative v-model="from" type="date" :label="t('absence', 'From')" />
 					<NcDateTimePickerNative v-model="to" type="date" :label="t('absence', 'To')" />
 				</div>
 				<PeopleFilters v-model="people" />
+				<!-- Filters like the people ones above: the placeholders name them -->
 				<div class="card__row">
 					<NcSelect
 						v-model="type"
@@ -37,12 +38,14 @@
 						:options="leaveTypesStore.leaveTypes"
 						label="label"
 						:placeholder="t('absence', 'All types')"
+						labelOutside
 						:aria-label-combobox="t('absence', 'Type')" />
 					<NcSelect
 						v-model="status"
 						class="card__group"
 						:options="statusOptions"
 						:placeholder="t('absence', 'All statuses')"
+						labelOutside
 						:aria-label-combobox="t('absence', 'Status')" />
 				</div>
 				<NcButton
@@ -68,14 +71,14 @@
 						v-model="year"
 						:options="years"
 						:clearable="false"
-						:aria-label-combobox="t('absence', 'Year')" />
+						:inputLabel="t('absence', 'Year')" />
 					<NcSelect
 						v-model="balancesGroup"
 						class="card__group"
 						:options="groupOptions"
 						:clearable="false"
 						label="displayName"
-						:aria-label-combobox="t('absence', 'Group')" />
+						:inputLabel="t('absence', 'Group')" />
 				</div>
 				<NcButton class="dl" variant="primary" :href="balancesUrl">
 					<template #icon>

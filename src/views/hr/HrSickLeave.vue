@@ -38,7 +38,7 @@
 					v-model="year"
 					:options="years"
 					:clearable="false"
-					:aria-label-combobox="t('absence', 'Year')" />
+					:inputLabel="t('absence', 'Year')" />
 			</div>
 		</header>
 

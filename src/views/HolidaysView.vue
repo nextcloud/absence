@@ -14,12 +14,12 @@
 					:options="regionOptions"
 					:clearable="false"
 					label="label"
-					:aria-label-combobox="t('absence', 'Region')" />
+					:inputLabel="t('absence', 'Region')" />
 				<NcSelect
 					v-model="year"
 					:options="years"
 					:clearable="false"
-					:aria-label-combobox="t('absence', 'Year')" />
+					:inputLabel="t('absence', 'Year')" />
 				<NcButton :disabled="!shown.length" @click="download">
 					<template #icon>
 						<Download :size="20" />

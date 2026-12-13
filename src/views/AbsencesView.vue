@@ -45,6 +45,7 @@
 		</header>
 
 		<div class="page__tools filters">
+			<!-- A compact filter row: the placeholders and the values say what each one narrows -->
 			<NcSelectUsers
 				:modelValue="employee ? userOption(employee) : undefined"
 				class="filters__employee"
@@ -52,6 +53,7 @@
 				:loading="employeeLoading"
 				:filterable="scope === 'reports'"
 				:placeholder="t('absence', 'All employees')"
+				labelOutside
 				:aria-label-combobox="t('absence', 'Employee')"
 				@update:modelValue="employee = pickedUser($event)"
 				@search="onEmployeeSearch" />
@@ -62,6 +64,7 @@
 				:options="typeOptions"
 				label="label"
 				:placeholder="t('absence', 'All types')"
+				labelOutside
 				:aria-label-combobox="t('absence', 'Leave type')">
 				<template #option="{ icon, label }">
 					<span class="opt"><span class="opt__icon">{{ icon }}</span>{{ label }}</span>
@@ -77,6 +80,7 @@
 				:options="statusOptions"
 				label="label"
 				:placeholder="t('absence', 'All statuses')"
+				labelOutside
 				:aria-label-combobox="t('absence', 'Status')" />
 
 			<NcSelect
@@ -85,6 +89,7 @@
 				:options="yearOptions"
 				label="label"
 				:clearable="false"
+				labelOutside
 				:aria-label-combobox="t('absence', 'Year')" />
 		</div>
 

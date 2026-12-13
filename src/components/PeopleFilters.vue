@@ -9,12 +9,14 @@
 -->
 <template>
 	<div class="people-filters">
+		<!-- No visible labels: the "All …" placeholders say what each one narrows -->
 		<NcSelect
 			:modelValue="groups.find((group) => group.id === modelValue.group) ?? null"
 			class="people-filters__select"
 			:options="groups"
 			label="displayName"
 			:placeholder="t('absence', 'All groups')"
+			labelOutside
 			:aria-label-combobox="t('absence', 'Group')"
 			@update:modelValue="change({ group: $event?.id ?? null })" />
 		<NcSelectUsers
@@ -22,6 +24,7 @@
 			class="people-filters__select"
 			:options="managers"
 			:placeholder="t('absence', 'All managers')"
+			labelOutside
 			:aria-label-combobox="t('absence', 'Manager')"
 			@update:modelValue="change({ manager: pickedUser($event)?.uid ?? null })" />
 		<NcSelect
@@ -30,6 +33,7 @@
 			:options="regions"
 			:getOptionLabel="(code: string) => `${regionFlag(code)} ${code}`"
 			:placeholder="t('absence', 'All countries and regions')"
+			labelOutside
 			:aria-label-combobox="t('absence', 'Country or region')"
 			@update:modelValue="change({ region: $event ?? null })" />
 	</div>

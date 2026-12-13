@@ -6,6 +6,7 @@
 <template>
 	<div class="replacement-picker">
 		<div class="replacement-picker__fields">
+			<!-- ReplacementList shows the visible label, above all rows -->
 			<NcSelectUsers
 				:modelValue="selected ? userOption(selected) : undefined"
 				:options="offered"
@@ -13,6 +14,7 @@
 				:filterable="false"
 				:placeholder="placeholder"
 				:required="required"
+				labelOutside
 				:aria-label-combobox="ariaLabel"
 				@update:modelValue="selected = pickedUser($event)"
 				@search="onSearch" />

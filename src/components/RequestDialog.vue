@@ -17,28 +17,26 @@
 			</NcNoteCard>
 
 			<div v-if="hrMode" class="dialog__field">
-				<label class="dialog__label">{{ t('absence', 'Employee') }}</label>
 				<NcSelectUsers
 					:modelValue="selectedEmployee ? userOption(selectedEmployee) : undefined"
 					:options="employeeChoices"
 					:loading="employeeLoading"
 					:filterable="false"
+					:inputLabel="t('absence', 'Employee')"
 					:placeholder="t('absence', 'Search for an employee…')"
 					required
-					:aria-label-combobox="t('absence', 'Employee')"
 					@update:modelValue="selectedEmployee = pickedUser($event)"
 					@search="onEmployeeSearch" />
 			</div>
 
 			<div class="dialog__field">
-				<label class="dialog__label">{{ t('absence', 'Leave type') }}</label>
 				<NcSelect
 					v-model="selectedType"
 					:options="typeOptions"
 					label="label"
 					:clearable="false"
 					required
-					:aria-label-combobox="t('absence', 'Leave type')">
+					:inputLabel="t('absence', 'Leave type')">
 					<template #option="{ icon, label, enabled }">
 						<span class="opt">
 							<span class="opt__icon">{{ icon }}</span>{{ label }}
@@ -55,14 +53,13 @@
 			</div>
 
 			<div v-if="showCategories" class="dialog__field">
-				<label class="dialog__label">{{ t('absence', 'Category') }}</label>
 				<NcSelect
 					v-model="category"
 					:options="categoryOptions"
 					label="label"
 					:clearable="false"
 					:helperText="t('absence', 'Only HR ever sees this category. Everyone else, including the employee, sees a neutral absence.')"
-					:aria-label-combobox="t('absence', 'Category')">
+					:inputLabel="t('absence', 'Category')">
 					<template #option="{ icon, label, enabled }">
 						<span class="opt">
 							<span class="opt__icon">{{ icon }}</span>{{ label }}
