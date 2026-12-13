@@ -23,32 +23,29 @@
 					:min="dayAfterStart"
 					required />
 			</template>
-			<template v-else>
-				<NcCheckboxRadioSwitch
-					v-model="runsOn"
-					type="radio"
-					:value="false"
-					name="sick-until">
+			<NcRadioGroup
+				v-else
+				:modelValue="runsOn ? 'open' : 'date'"
+				:label="t('absence', 'Sick leave ends')"
+				@update:modelValue="(value) => runsOn = value === 'open'">
+				<NcCheckboxRadioSwitch value="date">
 					{{ t('absence', 'Until a date') }}
 				</NcCheckboxRadioSwitch>
-				<NcDateTimePickerNative
-					v-if="!runsOn"
-					v-model="date"
-					type="date"
-					:label="t('absence', 'Last sick day')"
-					:min="startDate"
-					required />
-				<NcCheckboxRadioSwitch
-					v-model="runsOn"
-					type="radio"
-					:value="true"
-					name="sick-until">
+				<div v-if="!runsOn" class="follow-up__date">
+					<NcDateTimePickerNative
+						v-model="date"
+						type="date"
+						:label="t('absence', 'Last sick day')"
+						:min="startDate"
+						required />
+				</div>
+				<NcCheckboxRadioSwitch value="open">
 					{{ t('absence', 'No end date yet') }}
 					<template #description>
 						{{ t('absence', 'It runs on until somebody says they are back. Their manager and HR are asked every few days.') }}
 					</template>
 				</NcCheckboxRadioSwitch>
-			</template>
+			</NcRadioGroup>
 		</div>
 
 		<template #actions>
@@ -72,6 +69,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { toIso } from '../utils/dates.ts'
@@ -130,6 +128,12 @@ async function submit(): Promise<void> {
 	&__lead {
 		margin: 0;
 		color: var(--color-text-maxcontrast);
+	}
+
+	// The radio group puts its radios right under each other: space the date
+	// out like the rest of the dialog
+	&__date {
+		margin-block: 12px;
 	}
 }
 </style>
