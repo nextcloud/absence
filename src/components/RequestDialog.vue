@@ -151,9 +151,13 @@
 				<div class="preview__balance">
 					<span>{{ t('absence', 'Available') }}</span>
 					<strong>{{ formatDays(balanceRow.available) }} → {{ formatDays(projected) }}</strong>
-					<span class="preview__bar" role="presentation">
-						<span class="preview__bar-fill" :style="{ width: availablePct + '%' }" />
-					</span>
+					<!-- The numbers above say it all, the bar is only a picture of them -->
+					<NcProgressBar
+						class="preview__bar"
+						:value="availablePct"
+						color="var(--type-color)"
+						size="medium"
+						aria-hidden="true" />
 				</div>
 			</div>
 
@@ -234,6 +238,7 @@ import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNa
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
@@ -903,20 +908,7 @@ async function submit() {
 	}
 
 	&__bar {
-		display: block;
 		width: 100%;
-		height: 6px;
-		border-radius: 3px;
-		background: var(--color-background-dark);
-		overflow: hidden;
-	}
-
-	&__bar-fill {
-		display: block;
-		height: 100%;
-		border-radius: 3px;
-		background: var(--type-color);
-		transition: width 300ms ease;
 	}
 }
 
