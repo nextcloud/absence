@@ -465,7 +465,7 @@ namespace OCA\Absence;
  *     annual: ?AbsenceBalanceRow,
  *     balances: list<AbsenceBalanceRow>,
  *     sickDays: float,
- *     missing: list<'region'|'contract'|'start'>,
+ *     missing: list<'region'|'contract'|'start'|'vacation'>,
  *     partTime: bool,
  *     startsOrLeaves: bool,
  * }

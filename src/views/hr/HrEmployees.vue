@@ -178,7 +178,15 @@
 								</span>
 							</td>
 							<td class="num">
-								{{ fmt(row.annual?.entitlement) }}
+								<NcChip
+									v-if="row.missing.includes('vacation')"
+									variant="warning"
+									noClose
+									:title="t('absence', 'Nothing stored for {year}: the balance counts with the default of {days}', { year, days: fmt(row.annual?.entitlement) })"
+									:text="t('absence', 'Not set')" />
+								<template v-else>
+									{{ fmt(row.annual?.entitlement) }}
+								</template>
 							</td>
 							<td class="num">
 								{{ fmt(row.annual?.used) }}
@@ -313,6 +321,7 @@ const filters = computed<FilterOption[]>(() => {
 		chip('all', t('absence', 'All')),
 		chip('missing', `⚠️ ${t('absence', 'Missing data')}`),
 		chip('missingContract', `⚠️ ${t('absence', 'Missing contract data')}`),
+		chip('missingVacation', `⚠️ ${t('absence', 'Missing vacation days')}`),
 		chip('partTime', t('absence', 'Part-time')),
 		chip('startsOrLeaves', t('absence', 'Starts or leaves in {year}', { year: year.value })),
 		...(disabled.count > 0 ? [disabled] : []),

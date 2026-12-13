@@ -196,7 +196,7 @@ export interface RegionSuggestion {
 }
 
 /** What HR still has to complete for an employee: a person without a manager lacks nothing, their requests go to HR. */
-export type EmployeeMissing = 'region' | 'contract' | 'start'
+export type EmployeeMissing = 'region' | 'contract' | 'start' | 'vacation'
 
 /** One row of HR's employees list, from EmployeeListService::rows(). */
 export interface EmployeeRow {

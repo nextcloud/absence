@@ -25,3 +25,14 @@ describe('employeeFilters.missingContract', () => {
 		expect(employeeFilters.missingContract({ ...row, disabled: true, missing: ['contract'] })).toBe(false)
 	})
 })
+
+describe('employeeFilters.missingVacation', () => {
+	it('keeps the people without vacation days stored', () => {
+		expect(employeeFilters.missingVacation({ ...row, missing: ['vacation'] })).toBe(true)
+		expect(employeeFilters.missingVacation({ ...row, missing: ['region', 'contract'] })).toBe(false)
+	})
+
+	it('leaves out disabled accounts', () => {
+		expect(employeeFilters.missingVacation({ ...row, disabled: true, missing: ['vacation'] })).toBe(false)
+	})
+})

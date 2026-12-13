@@ -743,7 +743,8 @@
                             "enum": [
                                 "region",
                                 "contract",
-                                "start"
+                                "start",
+                                "vacation"
                             ]
                         }
                     },

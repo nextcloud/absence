@@ -19,6 +19,7 @@ use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\HolidayService;
 use OCP\Config\IUserConfig;
 use OCP\IAppConfig;
@@ -96,22 +97,22 @@ class EmployeeListTest extends TestCase {
 		self::assertFalse($this->row(self::PART_TIME, self::YEAR + 1)['startsOrLeaves']);
 
 		$bare = $this->row(self::BARE);
-		self::assertSame([EmployeeListService::MISSING_REGION, EmployeeListService::MISSING_CONTRACT, EmployeeListService::MISSING_START], $bare['missing']);
+		self::assertSame([EmployeeListService::MISSING_REGION, EmployeeListService::MISSING_CONTRACT, EmployeeListService::MISSING_START, EmployeeListService::MISSING_VACATION], $bare['missing']);
 		self::assertFalse($bare['partTime']);
 		self::assertNull($bare['manager'], 'no manager is not missing data');
 
 		// A start date without working days still lacks the contract, and the other way round
 		$this->fresh(EmployeeService::class)->saveContract(self::BARE, '2020-01-01', null, [], self::HR);
-		self::assertSame([EmployeeListService::MISSING_REGION, EmployeeListService::MISSING_CONTRACT], $this->row(self::BARE)['missing']);
+		self::assertSame([EmployeeListService::MISSING_REGION, EmployeeListService::MISSING_CONTRACT, EmployeeListService::MISSING_VACATION], $this->row(self::BARE)['missing']);
 		$this->fresh(EmployeeService::class)->saveContract(self::BARE, null, null, [
 			['from' => '2020-01-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
 		], self::HR);
-		self::assertSame([EmployeeListService::MISSING_REGION, EmployeeListService::MISSING_START], $this->row(self::BARE)['missing']);
+		self::assertSame([EmployeeListService::MISSING_REGION, EmployeeListService::MISSING_START, EmployeeListService::MISSING_VACATION], $this->row(self::BARE)['missing']);
 
 		// Five days at full time from the start, ending next year
 		$this->contract(self::BARE, [1, 2, 3, 4, 5], 100);
 		$bare = $this->row(self::BARE);
-		self::assertSame([EmployeeListService::MISSING_REGION], $bare['missing']);
+		self::assertSame([EmployeeListService::MISSING_REGION, EmployeeListService::MISSING_VACATION], $bare['missing']);
 		self::assertFalse($bare['partTime']);
 		self::assertFalse($bare['startsOrLeaves']);
 		self::assertTrue($this->row(self::BARE, self::YEAR + 1)['startsOrLeaves']);
@@ -122,6 +123,16 @@ class EmployeeListTest extends TestCase {
 		self::assertTrue($this->row(self::BARE)['partTime'], 'five days at 50%');
 		$this->contract(self::BARE, [1, 2, 3, 4, 5], null);
 		self::assertFalse($this->row(self::BARE)['partTime'], 'five days, no percentage');
+	}
+
+	public function testVacationDaysAreMissingOnlyForAYearWorkedWithoutAStoredRow(): void {
+		$this->contract(self::BARE, [1, 2, 3, 4, 5], 100);
+		self::assertContains(EmployeeListService::MISSING_VACATION, $this->row(self::BARE)['missing']);
+		// The contract ends in 2027: nothing is missing for a year not worked
+		self::assertNotContains(EmployeeListService::MISSING_VACATION, $this->row(self::BARE, 2028)['missing']);
+
+		$this->fresh(EntitlementService::class)->setForEmployee(self::HR, self::BARE, self::YEAR, $this->typeId('annual'), ['baseDays' => 30.0]);
+		self::assertNotContains(EmployeeListService::MISSING_VACATION, $this->row(self::BARE)['missing']);
 	}
 
 	public function testTheListNamesTheEmployeesGroupByItsDisplayName(): void {
@@ -195,21 +206,25 @@ class EmployeeListTest extends TestCase {
 		$this->fresh(EmployeeService::class)->saveContract($uid, '2026-03-16', null, [
 			['from' => '2026-03-16', 'weekdays' => [1, 2, 3, 4], 'percent' => 80],
 		], self::HR);
+		$this->fresh(EntitlementService::class)->setForEmployee(self::HR, $uid, self::YEAR, $this->typeId('annual'), ['baseDays' => 24.0]);
 		$this->leave($uid, 'annual', '2026-06-01', '2026-06-03', 3.0);
 		$this->leave($uid, 'sick', '2026-05-04', '2026-05-05', 2.0);
 		$this->leave($uid, 'sick', '2025-05-04', '2025-05-05', 2.0);
 	}
 
-	private function leave(string $uid, string $typeKey, string $start, string $end, float $days): void {
-		$typeId = null;
+	private function typeId(string $typeKey): int {
 		foreach (Server::get(LeaveTypeMapper::class)->findAll() as $type) {
 			if ($type->getKey() === $typeKey) {
-				$typeId = $type->getId();
+				return (int)$type->getId();
 			}
 		}
+		self::fail('No leave type ' . $typeKey);
+	}
+
+	private function leave(string $uid, string $typeKey, string $start, string $end, float $days): void {
 		$request = new LeaveRequest();
 		$request->setEmployeeUid($uid);
-		$request->setTypeId((int)$typeId);
+		$request->setTypeId($this->typeId($typeKey));
 		$request->setStartDate($start);
 		$request->setEndDate($end);
 		$request->setWorkingDays($days);
