@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace OCA\Absence\Service;
 
+use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveType;
+use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\ResponseDefinitions;
 use OCP\App\IAppManager;
@@ -51,6 +53,8 @@ class EmployeeListService {
 		private HolidayService $holidays,
 		private EntitlementValidator $validator,
 		private RegionSuggestionService $suggestions,
+		private EntitlementMapper $entitlements,
+		private LeaveTypeMapper $leaveTypes,
 	) {
 	}
 
@@ -69,6 +73,59 @@ class EmployeeListService {
 			'contacts' => $this->appManager->isEnabledForUser('contacts'),
 			'rows' => $this->rows($this->directory->listAll(), $year),
 		];
+	}
+
+	/**
+	 * How many people lack data HR has to fill in for the current year, for the
+	 * warning in the navigation. Fewer queries than the list: no balances, sick
+	 * days or managers.
+	 */
+	public function countMissing(): int {
+		$year = $this->clock->userYear();
+		$uids = $this->directory->listAll();
+		$this->employees->preload($uids);
+		$regions = $this->config->getRegionCodes();
+		$annualTypeIds = [];
+		foreach ($this->leaveTypes->findAll() as $type) {
+			if ($type->getKey() === LeaveType::ANNUAL_KEY) {
+				$annualTypeIds[] = $type->getId();
+			}
+		}
+		$withVacation = [];
+		foreach ($this->entitlements->findForYear($year) as $entitlement) {
+			if (in_array($entitlement->getTypeId(), $annualTypeIds, true)) {
+				$withVacation[$entitlement->getEmployeeUid()] = true;
+			}
+		}
+		$count = 0;
+		foreach ($uids as $uid) {
+			$missing = $this->missing($uid, $this->directory->isDisabled($uid), $regions[$uid] ?? '', $this->employees->getContract($uid), isset($withVacation[$uid]), $year);
+			if ($missing !== []) {
+				$count++;
+			}
+		}
+		return $count;
+	}
+
+	/**
+	 * What HR still has to fill in for somebody.
+	 *
+	 * @param Contract $contract
+	 * @return list<self::MISSING_*>
+	 */
+	private function missing(string $uid, bool $disabled, string $region, array $contract, bool $hasVacation, int $year): array {
+		// Somebody who left keeps their records here, but nothing is missing
+		// any more: their row never counts towards the data HR has to fill in.
+		if ($disabled) {
+			return [];
+		}
+		return array_keys(array_filter([
+			self::MISSING_REGION => $this->holidays->needsRegion($region),
+			self::MISSING_CONTRACT => $contract['periods'] === [],
+			self::MISSING_START => $contract['start'] === null,
+			// No vacation days stored for a year they work in: the balance falls back on the default
+			self::MISSING_VACATION => !$hasVacation && $this->balances->isEmployedIn($uid, $year),
+		]));
 	}
 
 	/**
@@ -101,16 +158,8 @@ class EmployeeListService {
 				}
 			}
 			$current = self::currentPeriod($contract, $today);
-			// Somebody who left keeps their records here, but nothing is missing
-			// any more: their row never counts towards the data HR has to fill in.
 			$disabled = $this->directory->isDisabled($uid);
-			$missing = $disabled ? [] : array_keys(array_filter([
-				self::MISSING_REGION => $this->holidays->needsRegion($region),
-				self::MISSING_CONTRACT => $contract['periods'] === [],
-				self::MISSING_START => $contract['start'] === null,
-				// No vacation days stored for a year they work in: the balance falls back on the default
-				self::MISSING_VACATION => ($annual === null || $annual['entitlementId'] === null) && $this->balances->isEmployedIn($uid, $year),
-			]));
+			$missing = $this->missing($uid, $disabled, $region, $contract, $annual !== null && $annual['entitlementId'] !== null, $year);
 			$rows[] = [
 				'uid' => $uid,
 				'displayName' => $this->displayName($uid),

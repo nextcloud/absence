@@ -225,6 +225,8 @@ export default {
 
 	// HR's list of every employee with their contract, manager and days of a year
 	listEmployees: (year: number) => ocsGet<EmployeeList>('/employees', { year } satisfies EmployeeListParams),
+	// How many of them lack data HR has to fill in this year, for the navigation
+	countEmployeesMissingData: () => ocsGet<{ count: number }>('/employees/missing'),
 	// Everybody's region code, dates and contract as JSON, checked (dryRun) or written
 	exportEmployeesJson: () => ocsGet<EmployeesJsonExport>('/employees/json'),
 	// Applying sends the `fingerprint` of the review: the server answers 409 if the list or the data changed since
