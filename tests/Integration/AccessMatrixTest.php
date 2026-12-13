@@ -123,6 +123,7 @@ class AccessMatrixTest extends TestCase {
 			'attachment#destroy' => [[self::OWNER, self::HR], ['id' => '{attachment}'], 'not-found'],
 
 			'employee#index' => [$hr, []],
+			'employee#missing' => [$hr, []],
 			'employee#search' => [[self::COLLEAGUE, self::OWNER, self::MANAGER, self::HR], ['search' => 'itest'], 'empty'],
 			'employee#teammates' => [[self::OWNER, self::HR], ['uid' => '{owner}']],
 			'employee#away' => [[self::COLLEAGUE, self::OWNER, self::MANAGER, self::HR], ['uid' => '{owner}'] + $from],
