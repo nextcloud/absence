@@ -56,6 +56,7 @@
 			<NcTextField
 				:modelValue="search"
 				:label="t('absence', 'Search')"
+				type="search"
 				class="page__search"
 				@update:modelValue="search = String($event)">
 				<template #icon>
