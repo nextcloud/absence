@@ -25,5 +25,22 @@ export const useSessionStore = defineStore('session', () => {
 		}
 	}
 
-	return { session, refreshSession }
+	// How many employees lack data HR has to fill in this year: a warning in HR's navigation
+	const missingData = ref(0)
+
+	/**
+	 * Counts again the employees who lack data, for HR.
+	 */
+	async function refreshMissingData(): Promise<void> {
+		if (!session.value.isHr) {
+			return
+		}
+		try {
+			missingData.value = (await api.countEmployeesMissingData()).count
+		} catch (e) {
+			logger.error('Failed to count the employees missing data', { error: e })
+		}
+	}
+
+	return { session, refreshSession, missingData, refreshMissingData }
 })

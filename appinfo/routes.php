@@ -41,6 +41,7 @@ return [
 		// People: HR's employees list, and the autocomplete for the employee / replacement pickers
 		['name' => 'employee#remind', 'url' => '/api/v1/employees/remind', 'verb' => 'POST'],
 		['name' => 'employee#index', 'url' => '/api/v1/employees', 'verb' => 'GET'],
+		['name' => 'employee#missing', 'url' => '/api/v1/employees/missing', 'verb' => 'GET'],
 		['name' => 'employee#search', 'url' => '/api/v1/employees/search', 'verb' => 'GET'],
 		['name' => 'employee#teammates', 'url' => '/api/v1/employees/teammates', 'verb' => 'GET'],
 		['name' => 'employee#away', 'url' => '/api/v1/employees/{uid}/away', 'verb' => 'GET'],

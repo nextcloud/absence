@@ -272,6 +272,7 @@ import EmployeesJsonDialog from '../../components/EmployeesJsonDialog.vue'
 import RegionReminderDialog from '../../components/RegionReminderDialog.vue'
 import SkeletonList from '../../components/SkeletonList.vue'
 import api from '../../services/api.ts'
+import { useSessionStore } from '../../stores/session.ts'
 import { balanceTone } from '../../utils/balance.ts'
 import { formatDate } from '../../utils/dates.ts'
 import { employeeFilters } from '../../utils/employeeFilters.ts'
@@ -293,6 +294,7 @@ const FIRST_PAGE = 200
 /** Rows "Load more" adds */
 const PAGE = 50
 
+const sessionStore = useSessionStore()
 const currentYear = new Date().getFullYear()
 
 const loading = ref(true)
@@ -377,6 +379,10 @@ async function reload(): Promise<void> {
 			return
 		}
 		rows.value = list.rows
+		// The navigation warns about this year's missing data: keep it in step after an edit
+		if (year.value === currentYear) {
+			sessionStore.missingData = list.rows.filter(employeeFilters.missing).length
+		}
 		employeesGroupName.value = list.employeesGroupName
 		contacts.value = list.contacts
 	} catch (e) {

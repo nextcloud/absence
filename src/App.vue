@@ -100,6 +100,13 @@
 						<template #icon>
 							<CardAccountDetailsOutline :size="20" />
 						</template>
+						<template v-if="sessionStore.missingData > 0" #counter>
+							<span class="missing-data" :title="missingDataLabel">
+								<AlertOutline :size="16" />
+								{{ sessionStore.missingData }}
+								<span class="hidden-visually">{{ missingDataLabel }}</span>
+							</span>
+						</template>
 					</NcAppNavigationItem>
 					<NcAppNavigationItem :name="t('absence', 'Statistics')" :to="{ name: 'hr-statistics' }">
 						<template #icon>
@@ -198,7 +205,7 @@
 import type { Component } from 'vue'
 import type { LeaveRequest, UserRef } from './types/index.ts'
 
-import { t } from '@nextcloud/l10n'
+import { n, t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
@@ -214,6 +221,7 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import AccountCircleOutline from 'vue-material-design-icons/AccountCircleOutline.vue'
 import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
 import AccountOffOutline from 'vue-material-design-icons/AccountOffOutline.vue'
+import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
 import BookOpenPageVariant from 'vue-material-design-icons/BookOpenPageVariant.vue'
 import BookOpenVariant from 'vue-material-design-icons/BookOpenVariant.vue'
 import CalendarAccountOutline from 'vue-material-design-icons/CalendarAccountOutline.vue'
@@ -306,11 +314,14 @@ const closed = computed<ClosedState | null>(() => {
 // escalated ones. The two counts never overlap, escalated requests are only in the second.
 const approvalsCount = computed(() => (sessionStore.session.pendingApprovals || 0) + (sessionStore.session.escalatedCount ?? 0))
 
+const missingDataLabel = computed(() => n('absence', '{count} employee lacks data, like a contract or vacation days', '{count} employees lack data, like a contract or vacation days', sessionStore.missingData, { count: sessionStore.missingData }))
+
 const handbookUrl = computed(() => newTabUrl(sessionStore.session.handbookUrl ?? '', window.location.origin))
 
 const hrHandbookUrl = computed(() => newTabUrl(sessionStore.session.hrHandbookUrl ?? '', window.location.origin))
 
 onMounted(() => {
+	sessionStore.refreshMissingData()
 	window.addEventListener('absence:open-new', openNewRequest)
 	window.addEventListener('absence:open-record', onOpenRecord)
 })
@@ -385,6 +396,14 @@ function onChanged(): void {
 
 <style scoped lang="scss">
 // Everything else is themed by @nextcloud/vue
+.missing-data {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	color: var(--color-warning-text);
+	font-weight: bold;
+}
+
 .closed {
 	height: 100%;
 }

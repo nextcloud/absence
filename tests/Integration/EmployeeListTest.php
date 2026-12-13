@@ -16,7 +16,9 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\BalanceService;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
@@ -133,6 +135,15 @@ class EmployeeListTest extends TestCase {
 
 		$this->fresh(EntitlementService::class)->setForEmployee(self::HR, self::BARE, self::YEAR, $this->typeId('annual'), ['baseDays' => 30.0]);
 		self::assertNotContains(EmployeeListService::MISSING_VACATION, $this->row(self::BARE)['missing']);
+	}
+
+	public function testTheNavigationCountsThePeopleTheListFlags(): void {
+		$service = $this->fresh(EmployeeListService::class);
+		$rows = $service->rows($this->fresh(EmployeeDirectory::class)->listAll(), Server::get(ClockService::class)->userYear());
+		$flagged = array_values(array_filter($rows, static fn (array $row): bool => $row['missing'] !== []));
+
+		self::assertContains(self::BARE, array_column($flagged, 'uid'));
+		self::assertSame(count($flagged), $service->countMissing());
 	}
 
 	public function testTheListNamesTheEmployeesGroupByItsDisplayName(): void {

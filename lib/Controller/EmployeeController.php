@@ -87,6 +87,31 @@ class EmployeeController extends OCSController {
 	}
 
 	/**
+	 * How many employees lack data HR has to fill in
+	 *
+	 * The region code, the contract, the start date or the vacation days of the
+	 * current year, for the warning in the navigation (§13).
+	 *
+	 * @return DataResponse<Http::STATUS_OK, array{count: int}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The number of employees
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	public function missing(): DataResponse {
+		return $this->handle(function (): array {
+			$this->permission->assertHr((string)$this->userId);
+			return ['count' => $this->list->countMissing()];
+		});
+	}
+
+	/**
 	 * Everybody's region code, dates and contract as JSON (HR)
 	 *
 	 * The list HR edits and imports again (§6.5).
