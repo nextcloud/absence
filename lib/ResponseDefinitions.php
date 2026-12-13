@@ -339,7 +339,23 @@ namespace OCA\Absence;
  *
  * @psalm-type AbsenceEntitlementBulkResult = array{affected: int, ownSkipped: bool}
  *
- * @psalm-type AbsenceEntitlementsOnDefault = array{year: int, count: int}
+ * @psalm-type AbsenceDefaultPreviewRow = array{
+ *     uid: string,
+ *     displayName: string,
+ *     current: float,
+ *     proposed: float,
+ *     setByHand: bool,
+ *     daysPerWeek: float,
+ *     start: ?string,
+ *     end: ?string,
+ * }
+ *
+ * @psalm-type AbsenceDefaultPreview = array{
+ *     year: int,
+ *     rows: list<AbsenceDefaultPreviewRow>,
+ *     unchanged: int,
+ *     ownSkipped: bool,
+ * }
  *
  * @psalm-type AbsenceProRata = array{
  *     days: float,

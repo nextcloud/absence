@@ -116,12 +116,40 @@ export interface EmployeesPreview {
 	joining: EmployeesPreviewSide
 }
 
-/** A change of the default entitlement that some people could follow. */
+/** A change of the default vacation days typed in the settings, not saved yet. */
 export interface DefaultEntitlementChange {
 	from: number
 	to: number
-	/** The running year, the only one the change can be handed on for. */
-	year: number
-	/** How many employees have `from` as their days for that year. */
-	count: number
 }
+
+/** One person in GET /ocs/v2.php/apps/absence/api/v1/entitlements/default-preview: somebody the new default would change. */
+export interface DefaultPreviewRow {
+	uid: string
+	displayName: string
+	/** Their days for the year as they stand. */
+	current: number
+	/** The new default for their contract (§6.6). */
+	proposed: number
+	/** Their stored days match neither the old default nor its share for their contract. */
+	setByHand: boolean
+	/** The average days a week they work in the year. */
+	daysPerWeek: number
+	/** Contract start, 'YYYY-MM-DD', null for none. */
+	start: string | null
+	/** Contract end, 'YYYY-MM-DD', null for none. */
+	end: string | null
+}
+
+/** GET /ocs/v2.php/apps/absence/api/v1/entitlements/default-preview: whose days a new default would change from a year on. */
+export interface DefaultPreview {
+	year: number
+	/** By display name, without the caller. */
+	rows: DefaultPreviewRow[]
+	/** How many keep their days. */
+	unchanged: number
+	/** The caller's own days would change: somebody else from HR changes those. */
+	ownSkipped: boolean
+}
+
+/** Who gets a new default: the people to update from a year on, null for new employees only. */
+export type DefaultEntitlementChoice = { year: number, uids: string[] } | null

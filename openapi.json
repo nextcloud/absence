@@ -494,6 +494,78 @@
                     }
                 }
             },
+            "DefaultPreview": {
+                "type": "object",
+                "required": [
+                    "year",
+                    "rows",
+                    "unchanged",
+                    "ownSkipped"
+                ],
+                "properties": {
+                    "year": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DefaultPreviewRow"
+                        }
+                    },
+                    "unchanged": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "ownSkipped": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "DefaultPreviewRow": {
+                "type": "object",
+                "required": [
+                    "uid",
+                    "displayName",
+                    "current",
+                    "proposed",
+                    "setByHand",
+                    "daysPerWeek",
+                    "start",
+                    "end"
+                ],
+                "properties": {
+                    "uid": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "current": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "proposed": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "setByHand": {
+                        "type": "boolean"
+                    },
+                    "daysPerWeek": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "start": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "end": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                }
+            },
             "EmployeeBalance": {
                 "type": "object",
                 "required": [
@@ -1140,23 +1212,6 @@
                     "actorName": {
                         "type": "string",
                         "nullable": true
-                    }
-                }
-            },
-            "EntitlementsOnDefault": {
-                "type": "object",
-                "required": [
-                    "year",
-                    "count"
-                ],
-                "properties": {
-                    "year": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "count": {
-                        "type": "integer",
-                        "format": "int64"
                     }
                 }
             },
@@ -14433,11 +14488,11 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/absence/api/v1/entitlements/on-default": {
+        "/ocs/v2.php/apps/absence/api/v1/entitlements/default-preview": {
             "get": {
-                "operationId": "entitlement-on-default",
-                "summary": "How many employees have this many days as base this year",
-                "description": "The ones a changed default can be handed on to (§6.1).",
+                "operationId": "entitlement-default-preview",
+                "summary": "What a changed default would give each employee who works the year",
+                "description": "For HR to pick who gets it before the default changes (§6.1). Only the people whose days would change are listed, without the caller.",
                 "tags": [
                     "entitlement"
                 ],
@@ -14451,13 +14506,33 @@
                 ],
                 "parameters": [
                     {
-                        "name": "days",
+                        "name": "from",
                         "in": "query",
-                        "description": "The base days",
+                        "description": "The default as it is",
                         "required": true,
                         "schema": {
                             "type": "number",
                             "format": "double"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "The new default",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "format": "double"
+                        }
+                    },
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "description": "The year the new default counts from: this year or the next",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
                         }
                     },
                     {
@@ -14473,7 +14548,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The year and the count",
+                        "description": "Whose days would change, and how many keep theirs",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14493,7 +14568,7 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/EntitlementsOnDefault"
+                                                    "$ref": "#/components/schemas/DefaultPreview"
                                                 }
                                             }
                                         }
@@ -14716,8 +14791,8 @@
         "/ocs/v2.php/apps/absence/api/v1/entitlements/apply-default": {
             "post": {
                 "operationId": "entitlement-apply-default",
-                "summary": "Hand a changed default on to the employees who had the old one",
-                "description": "Somebody with a base of their own keeps it, and the caller's own entitlement is left to somebody else from HR.",
+                "summary": "Give a changed default to the chosen employees",
+                "description": "Worked out again as the preview does: somebody it would not change is left alone, and the caller's own entitlement is left to somebody else from HR.",
                 "tags": [
                     "entitlement"
                 ],
@@ -14737,7 +14812,8 @@
                                 "type": "object",
                                 "required": [
                                     "from",
-                                    "to"
+                                    "to",
+                                    "year"
                                 ],
                                 "properties": {
                                     "from": {
@@ -14749,6 +14825,19 @@
                                         "type": "number",
                                         "format": "double",
                                         "description": "The new default"
+                                    },
+                                    "year": {
+                                        "type": "integer",
+                                        "format": "int64",
+                                        "description": "The year the new default counts from: this year or the next"
+                                    },
+                                    "uids": {
+                                        "type": "array",
+                                        "default": [],
+                                        "description": "The employees who get it",
+                                        "items": {
+                                            "type": "string"
+                                        }
                                     }
                                 }
                             }

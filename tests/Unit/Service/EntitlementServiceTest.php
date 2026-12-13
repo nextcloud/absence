@@ -20,6 +20,7 @@ use OCA\Absence\Service\AuditLog;
 use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
+use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
@@ -86,6 +87,7 @@ class EntitlementServiceTest extends TestCase {
 			$this->l10nMock(),
 			$this->logger,
 			new AuditLog($this->createMock(IDBConnection::class), $this->dispatcher),
+			$this->createMock(EmployeeService::class),
 		);
 	}
 

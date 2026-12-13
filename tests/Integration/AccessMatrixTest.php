@@ -22,6 +22,7 @@ use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\AttachmentService;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\HolidayService;
 use OCP\AppFramework\Http\Attribute\Route;
@@ -95,6 +96,7 @@ class AccessMatrixTest extends TestCase {
 		$hr = [self::HR];
 		$viewers = self::VIEWERS;
 		$from = ['from' => '2027-03-01', 'to' => '2027-03-31'];
+		$year = Server::get(ClockService::class)->serverYear();
 		return [
 			'page#index' => [self::LOGGED_IN, []],
 			'config#session' => [self::LOGGED_IN, []],
@@ -141,9 +143,9 @@ class AccessMatrixTest extends TestCase {
 			'entitlement#create' => [$hr, ['employeeUid' => '{owner}', 'year' => 2028, 'typeId' => '{type}', 'baseDays' => 1.0]],
 			'entitlement#update' => [$hr, ['id' => '{entitlement}', 'adjustmentDelta' => 1.0, 'adjustmentNote' => 'itest']],
 			'entitlement#bulk' => [$hr, ['year' => 2028, 'typeId' => '{type}', 'baseDays' => 1.0, 'group' => self::STAFF_GROUP]],
-			// days nobody has: the calls change nothing
-			'entitlement#onDefault' => [[self::HR, self::ADMIN], ['days' => 987.0]],
-			'entitlement#applyDefault' => [[self::HR, self::ADMIN], ['from' => 987.0, 'to' => 986.0]],
+			// nobody ticked: the calls change nothing
+			'entitlement#defaultPreview' => [[self::HR, self::ADMIN], ['from' => 987.0, 'to' => 986.0, 'year' => $year]],
+			'entitlement#applyDefault' => [[self::HR, self::ADMIN], ['from' => 987.0, 'to' => 986.0, 'year' => $year, 'uids' => []]],
 			'entitlement#proRata' => [$hr, ['employeeUid' => '{owner}', 'year' => 2028]],
 			'entitlement#history' => [$hr, ['id' => '{entitlement}']],
 

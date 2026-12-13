@@ -443,7 +443,9 @@
 		<DefaultEntitlementDialog
 			v-if="changedDefault"
 			:change="changedDefault"
-			@close="changedDefault = null" />
+			:saving="saving"
+			@close="cancelDefault"
+			@confirm="changeDefault" />
 
 		<LeaveTypesDialog v-if="managingTypes" @close="managingTypes = false" />
 	</div>
@@ -452,6 +454,7 @@
 <script setup lang="ts">
 import type {
 	DefaultEntitlementChange,
+	DefaultEntitlementChoice,
 	Group,
 	LeaveType,
 	OtherApp,
@@ -462,7 +465,7 @@ import type {
 } from '../../types/index.ts'
 import type { ApprovalField, RetentionField, SavedSection, SettingsSection } from '../../utils/settingsSections.ts'
 
-import { showError } from '@nextcloud/dialogs'
+import { showError, showSuccess, showWarning } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -677,6 +680,11 @@ function saveField(key: TextKey): void {
 		copySetting(form.value, values.value, key)
 		return
 	}
+	if (key === 'default_entitlement') {
+		// Saved once the dialog says who gets it
+		changedDefault.value = { from: values.value.default_entitlement, to: Number(form.value.default_entitlement) }
+		return
+	}
 	const patch: SettingsPatch = {}
 	copySetting(patch, form.value, key)
 	save(patch)
@@ -701,14 +709,9 @@ function saveCarryOverPolicy(id: string): void {
  */
 async function save(patch: SettingsPatch): Promise<boolean> {
 	const keys = Object.keys(patch).filter(isSettingsKey)
-	const oldDefault = values.value?.default_entitlement
 	saving.value = true
 	try {
 		apply(await api.updateSettings(patch), keys)
-		const newDefault = values.value?.default_entitlement
-		if (oldDefault !== undefined && newDefault !== undefined && newDefault !== oldDefault) {
-			offerDefaultToOthers(oldDefault, newDefault)
-		}
 		for (const key of keys) {
 			savedAt.value[SECTION_OF[key]] = Date.now()
 		}
@@ -731,21 +734,48 @@ async function save(patch: SettingsPatch): Promise<boolean> {
 }
 
 /**
- * A changed default reaches nobody who already has days for this year. When
- * some of them had the old default, asks whether they follow.
- *
- * @param from the default before
- * @param to the default now
+ * Puts the default vacation days back when the dialog is closed without saving.
  */
-async function offerDefaultToOthers(from: number, to: number): Promise<void> {
-	try {
-		const { year, count } = await api.entitlementsOnDefault(from)
-		if (count > 0) {
-			changedDefault.value = { from, to, year, count }
-		}
-	} catch (e) {
-		showError(serverMessage(e) || t('absence', 'Could not check who had the old default'))
+function cancelDefault(): void {
+	if (saving.value) {
+		return
 	}
+	if (form.value && values.value) {
+		copySetting(form.value, values.value, 'default_entitlement')
+	}
+	changedDefault.value = null
+}
+
+/**
+ * Saves the new default vacation days, then gives them to the people picked.
+ *
+ * @param choice who gets them, null for new employees only
+ */
+async function changeDefault(choice: DefaultEntitlementChoice): Promise<void> {
+	const change = changedDefault.value
+	if (!change) {
+		return
+	}
+	// The setting first: saving it keeps the past on the old default (§6.1)
+	if (!await save({ default_entitlement: change.to })) {
+		changedDefault.value = null
+		return
+	}
+	if (choice && choice.uids.length > 0) {
+		saving.value = true
+		try {
+			const { affected, ownSkipped } = await api.applyDefaultEntitlement(change.from, change.to, choice.year, choice.uids)
+			showSuccess(n('absence', 'Default saved, {count} person updated', 'Default saved, {count} people updated', affected, { count: affected }))
+			if (ownSkipped) {
+				showWarning(t('absence', 'Your own days did not change: somebody else from HR has to change them.'))
+			}
+		} catch (e) {
+			showError(serverMessage(e) || t('absence', 'The default is saved, but the days could not be updated'))
+		} finally {
+			saving.value = false
+		}
+	}
+	changedDefault.value = null
 }
 
 /**

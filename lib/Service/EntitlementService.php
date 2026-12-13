@@ -19,6 +19,7 @@ use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\IDBConnection;
@@ -29,6 +30,7 @@ use Psr\Log\LoggerInterface;
  * Entitlement management for HR and the year-rollover / carry-over logic (§6).
  *
  * @psalm-import-type CarryOverRuleValues from ConfigService
+ * @psalm-import-type AbsenceDefaultPreview from ResponseDefinitions
  */
 class EntitlementService {
 	use TTransactional;
@@ -48,6 +50,7 @@ class EntitlementService {
 		private IL10N $l,
 		private LoggerInterface $logger,
 		private AuditLog $audit,
+		private EmployeeService $employeeService,
 	) {
 	}
 
@@ -227,56 +230,155 @@ class EntitlementService {
 	}
 
 	/**
-	 * The employees whose annual entitlement of the running year has $days as
-	 * base: the ones a new default could be handed on to (§6.1).
+	 * A new default can count from this year or the next: the past keeps the
+	 * default it had (§6.1).
 	 *
-	 * @return Entitlement[]
+	 * @throws ValidationException
 	 */
-	private function onDefault(float $days): array {
+	private function assertDefaultChange(float $to, int $year): void {
+		$this->validator->assertFigures(['baseDays' => $to]);
+		$thisYear = $this->clock->serverYear();
+		if ($year !== $thisYear && $year !== $thisYear + 1) {
+			throw new ValidationException($this->l->t('A new default counts from this year or the next.'));
+		}
+	}
+
+	/**
+	 * uid => the annual base stored for $year.
+	 *
+	 * @return array<string, float>
+	 */
+	private function annualBases(int $year, int $annualTypeId): array {
+		$bases = [];
+		foreach ($this->entitlementMapper->findForYear($year) as $ent) {
+			if ($ent->getTypeId() === $annualTypeId) {
+				$bases[$ent->getEmployeeUid()] = $ent->getBaseDays();
+			}
+		}
+		return $bases;
+	}
+
+	/**
+	 * Whose vacation days of $year a default changing from $from to $to would
+	 * move, the actor's included: their days as they stand, the new default for
+	 * their contract (§6.6) and whether their days look set by hand (§6.1).
+	 * Next to them, how many keep their days.
+	 *
+	 * @return array{list<array{uid: string, current: float, proposed: float, setByHand: bool, daysPerWeek: float, start: ?string, end: ?string}>, int}
+	 */
+	private function defaultChanges(int $annualTypeId, float $from, float $to, int $year): array {
+		$thisYear = $this->clock->serverYear();
+		$stored = $this->annualBases($year, $annualTypeId);
+		// Without a row for next year, the rollover continues this year's base
+		$continued = $year > $thisYear ? $this->annualBases($thisYear, $annualTypeId) : [];
+		$default = $this->config->getDefaultEntitlement();
+		$active = array_values($this->employees->listActive());
+		$this->employeeService->preload($active);
+
+		$changes = [];
+		$unchanged = 0;
+		foreach ($active as $uid) {
+			if (!$this->balanceService->isEmployedIn($uid, $year)) {
+				continue;
+			}
+			$contract = $this->employeeService->getContract($uid);
+			$proRata = ProRataService::compute($to, $year, $contract);
+			$value = $stored[$uid] ?? $continued[$uid] ?? null;
+			$current = $value ?? $default;
+			if (abs($current - $proRata['days']) < 0.001) {
+				$unchanged++;
+				continue;
+			}
+			// What the old default gave: in full, or for the contract. A base
+			// continued from this year was worked out for this year's months.
+			$fromDefault = [$from, ProRataService::compute($from, $year, $contract)['days']];
+			if (!isset($stored[$uid]) && isset($continued[$uid])) {
+				$fromDefault[] = ProRataService::compute($from, $thisYear, $contract)['days'];
+			}
+			$changes[] = [
+				'uid' => $uid,
+				'current' => $current,
+				'proposed' => $proRata['days'],
+				'setByHand' => $value !== null && array_filter($fromDefault, static fn (float $days): bool => abs($days - $value) < 0.001) === [],
+				'daysPerWeek' => $proRata['daysPerWeek'],
+				'start' => $contract['start'],
+				'end' => $contract['end'],
+			];
+		}
+		return [$changes, $unchanged];
+	}
+
+	/**
+	 * What a default changing from $from to $to from $year on would give each
+	 * employee who works that year (§6.1), for HR to pick who gets it before
+	 * the default changes. The actor's own days are left out: somebody else
+	 * changes them.
+	 *
+	 * @return AbsenceDefaultPreview
+	 * @throws ValidationException
+	 */
+	public function previewDefault(string $actorUid, float $from, float $to, int $year): array {
+		$this->assertDefaultChange($to, $year);
 		$annualTypeId = $this->annualTypeId();
 		if ($annualTypeId === null) {
-			return [];
+			return ['year' => $year, 'rows' => [], 'unchanged' => 0, 'ownSkipped' => false];
 		}
-		$employees = array_fill_keys($this->employees->listActive(), true);
-		return array_values(array_filter(
-			$this->entitlementMapper->findForYear($this->clock->serverYear()),
-			static fn (Entitlement $ent): bool => $ent->getTypeId() === $annualTypeId
-				&& isset($employees[$ent->getEmployeeUid()])
-				&& abs($ent->getBaseDays() - $days) < 0.001,
-		));
+		[$changes, $unchanged] = $this->defaultChanges($annualTypeId, $from, $to, $year);
+		$names = $this->employees->displayNames();
+		$rows = [];
+		$ownSkipped = false;
+		foreach ($changes as $change) {
+			if ($change['uid'] === $actorUid) {
+				$ownSkipped = true;
+				continue;
+			}
+			$rows[] = [
+				'uid' => $change['uid'],
+				'displayName' => $names[$change['uid']] ?? $change['uid'],
+			] + $change;
+		}
+		usort($rows, static fn (array $a, array $b): int => strcasecmp($a['displayName'], $b['displayName']) ?: strcmp($a['uid'], $b['uid']));
+		return ['year' => $year, 'rows' => $rows, 'unchanged' => $unchanged, 'ownSkipped' => $ownSkipped];
 	}
 
 	/**
-	 * @return array{year: int, count: int} how many employees have $days as base this year
-	 */
-	public function countOnDefault(float $days): array {
-		return ['year' => $this->clock->serverYear(), 'count' => count($this->onDefault($days))];
-	}
-
-	/**
-	 * Hands a changed default on to the employees who had the old one as their
-	 * base this year (§6.1). Somebody with a base of their own keeps it. All or
-	 * nothing, and recorded in each entitlement history.
+	 * Gives the employees in $uids the vacation days a default changing from
+	 * $from to $to from $year on gives them (§6.1), worked out again here as
+	 * previewDefault() does. Somebody it would not change is left alone, and so
+	 * is the actor. All or nothing, and recorded in each entitlement history.
 	 *
-	 * The actor's own entitlement is left out: somebody else changes it.
-	 *
+	 * @param list<string> $uids
 	 * @return array{affected: int, ownSkipped: bool} the entitlements changed, and
 	 *                                                whether the actor's own was left out
 	 * @throws ValidationException
 	 */
-	public function applyDefault(string $actorUid, float $from, float $to): array {
-		$this->validator->assertFigures(['baseDays' => $to]);
+	public function applyDefault(string $actorUid, float $from, float $to, int $year, array $uids): array {
+		$this->assertDefaultChange($to, $year);
+		$annualTypeId = $this->annualTypeId();
+		if ($annualTypeId === null) {
+			return ['affected' => 0, 'ownSkipped' => false];
+		}
+		$ticked = array_fill_keys(array_map('strval', $uids), true);
+		$apply = [];
+		$ownSkipped = false;
+		foreach ($this->defaultChanges($annualTypeId, $from, $to, $year)[0] as $change) {
+			if ($change['uid'] === $actorUid) {
+				$ownSkipped = true;
+			} elseif (isset($ticked[$change['uid']])) {
+				$apply[] = $change;
+			}
+		}
 		$note = $this->l->t('Default entitlement changed from %1$s to %2$s days', [$this->days($from), $this->days($to)]);
-		$onDefault = $this->onDefault($from);
-		$rows = array_values(array_filter($onDefault, static fn (Entitlement $ent): bool => $ent->getEmployeeUid() !== $actorUid));
-		$this->atomic(function () use ($actorUid, $rows, $to, $note): void {
-			foreach ($rows as $ent) {
+		$this->atomic(function () use ($actorUid, $apply, $annualTypeId, $year, $note): void {
+			foreach ($apply as $change) {
+				$ent = $this->balanceService->ensureEntitlement($change['uid'], $year, $annualTypeId);
+				// A row created just now reports the days the person had until now
 				$before = [
-					EntitlementEvent::FIELD_BASE_DAYS => $ent->getBaseDays(),
+					EntitlementEvent::FIELD_BASE_DAYS => $change['current'],
 					EntitlementEvent::FIELD_CARRY_OVER_DAYS => $ent->getCarryOverDays(),
 					EntitlementEvent::FIELD_MANUAL_ADJUSTMENT => $ent->getManualAdjustment(),
 				];
-				$ent->setBaseDays($to);
+				$ent->setBaseDays($change['proposed']);
 				$ent->setUpdatedAt($this->clock->now());
 				$this->recordChanges($actorUid, $this->entitlementMapper->update($ent), $before, $note);
 			}
@@ -287,12 +389,13 @@ class EntitlementService {
 			'actor' => $actorUid,
 			'from' => $from,
 			'to' => $to,
-			'affected' => count($rows),
+			'year' => $year,
+			'affected' => count($apply),
 		]);
 		$this->audit->record(
-			Operation::DefaultEntitlementApplied, 'Absence default entitlement change from %s to %s applied to %s people', ['from' => $this->days($from), 'to' => $this->days($to), 'count' => (string)count($rows)],
+			Operation::DefaultEntitlementApplied, 'Absence default entitlement change from %s to %s applied to %s people for %s', ['from' => $this->days($from), 'to' => $this->days($to), 'count' => (string)count($apply), 'year' => (string)$year],
 		);
-		return ['affected' => count($rows), 'ownSkipped' => count($rows) < count($onDefault)];
+		return ['affected' => count($apply), 'ownSkipped' => $ownSkipped];
 	}
 
 	/**

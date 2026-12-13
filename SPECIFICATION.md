@@ -936,10 +936,18 @@ statutory entitlement for employees with a recognised disability. Rules:
   - Before the new value is stored, every past year an employee has no annual
     entitlement for gets one with the old default (from the first year with an
     entitlement or a leave on record), so the past is not recalculated.
-  - The Settings page then asks whether the employees whose base for the running
-    year equals the old default get the new one too
-    (`GET /api/v1/entitlements/on-default`, `POST /api/v1/entitlements/apply-default`,
-    HR or admin). Somebody with another base keeps it. All or nothing, and
+  - The Settings page asks before the new value is stored: new employees only,
+    or everyone, with the new default scaled to their contract (§6.6) from the
+    running year or the next
+    (`GET /api/v1/entitlements/default-preview`, `POST /api/v1/entitlements/apply-default`,
+    HR or admin). The preview lists whose days would change: the stored days of
+    that year, for the next year without a row the running year's base the
+    rollover continues, else the default. Days that match neither the old
+    default nor its share for the contract count as set by hand and start
+    unticked. Cancelling saves nothing. The setting is saved first, then the
+    ticked people get their new days: the server works the list out again and
+    ignores anyone it does not list. A next year without a row gets one, and
+    the rollover (§6.2) only fills in its carry-over. All or nothing, and
     recorded in each entitlement history.
 - Without a stored entitlement, the annual type stands for the default only in a
   year the contract (§6.4) covers at least one day of. A year that ends before the
@@ -1826,7 +1834,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 |---------|---------|---------|-------|
 | Who is who | HR group id | none | **Required**: which NC group is HR (§2). Admins only. Installs that relied on the old default `hr` keep it: the upgrade stores it when that group exists. |
 | Who is who | Employees group | none | **Required**: only members count as employees (§2.2). Until one is chosen the app is closed (below). The select shows its member count. |
-| Vacation | Default annual entitlement (days) | 28 | The days of everyone HR hasn't set days for (§6.4). A change asks whether those on the old default follow (§6.1). |
+| Vacation | Default annual entitlement (days) | 28 | The days of everyone HR hasn't set days for (§6.4). A change first asks who gets it: new employees only, or everyone for their contract (§6.1). |
 | Vacation | Carry-over policy | `capped` | `none` / `unlimited` / `capped`. |
 | Vacation | Carry-over cap (days) | 5 | Used when `capped`. |
 | Vacation | Carry-over expiry | none / `MM-DD` (e.g. `03-31`) | §6.2. HR can give one employee a rule of their own instead of these three settings (§6.2). |
