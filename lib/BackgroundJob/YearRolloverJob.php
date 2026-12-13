@@ -39,9 +39,17 @@ class YearRolloverJob extends TimedJob {
 
 		// Carry-over from last year into this year, once per year. A run with failed
 		// rows is not recorded, so the next day tries again.
-		$lastRollover = $this->appConfig->getValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR);
-		if ($lastRollover < $currentYear && $this->entitlementService->rollover($currentYear - 1)['failed'] === 0) {
+		$rolledOver = $this->appConfig->getValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR) >= $currentYear;
+		if (!$rolledOver && $this->entitlementService->rollover($currentYear - 1)['failed'] === 0) {
 			$this->appConfig->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, $currentYear);
+			$rolledOver = true;
+		}
+
+		// Everybody who works this year gets their vacation days stored, new accounts
+		// included. Only after the rollover: a row stored before it would keep the
+		// default instead of the base the rollover continues from last year.
+		if ($rolledOver) {
+			$this->entitlementService->storeDefaultForYear($currentYear);
 		}
 
 		// Expire carry-over that has passed its configured expiry date (safe to run daily).
