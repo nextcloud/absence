@@ -432,9 +432,14 @@ async function onSaved(): Promise<void> {
 		gap: 12px;
 	}
 
-	// The row of filter buttons wraps instead of squeezing every button
+	// The row of filter buttons wraps instead of squeezing them
 	&__chips > :deep(div > div) {
 		flex-wrap: wrap;
+
+		// Each filter as wide as its label, not an equal share of the row
+		> * {
+			flex: 0 0 auto;
+		}
 	}
 
 	// Eleven columns: tighter than the shared table so they fit the page
