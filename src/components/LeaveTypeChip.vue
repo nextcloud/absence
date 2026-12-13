@@ -27,8 +27,9 @@ const type = computed(() => leaveTypesStore.leaveType(props.typeId))
 .type-chip {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 2px 10px;
+	gap: var(--default-grid-baseline);
+	// No block padding: the line height gives the text room, a grid step more would make the chip taller than an NcChip
+	padding: 0 calc(var(--default-grid-baseline) * 2);
 	border-radius: var(--border-radius-pill, 16px);
 	font-size: var(--font-size-small);
 	font-weight: 600;

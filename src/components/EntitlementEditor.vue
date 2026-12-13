@@ -243,21 +243,21 @@ async function save() {
 .edit {
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	gap: calc(var(--default-grid-baseline) * 2);
 
 	&__actions {
 		display: flex;
 		justify-content: flex-end;
-		gap: 8px;
-		margin-top: 8px;
+		gap: calc(var(--default-grid-baseline) * 2);
+		margin-top: calc(var(--default-grid-baseline) * 2);
 	}
 
 	&__prorata {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 8px 12px;
+		gap: calc(var(--default-grid-baseline) * 3);
+		padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
 		border-radius: var(--border-radius-large);
 		background: var(--color-background-hover);
 
@@ -274,19 +274,19 @@ async function save() {
 	}
 
 	&__hint {
-		margin: -4px 0 0;
+		margin: calc(var(--default-grid-baseline) * -1) 0 0;
 		font-size: var(--font-size-small);
 		color: var(--color-text-maxcontrast);
 	}
 }
 
 .log {
-	margin-top: 4px;
+	margin-top: var(--default-grid-baseline);
 	border-top: 1px solid var(--color-border);
-	padding-top: 12px;
+	padding-top: calc(var(--default-grid-baseline) * 3);
 
 	&__title {
-		margin: 0 0 8px;
+		margin: 0 0 calc(var(--default-grid-baseline) * 2);
 		font-size: var(--default-font-size);
 		color: var(--color-text-maxcontrast);
 	}
@@ -294,7 +294,7 @@ async function save() {
 	&__list {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: calc(var(--default-grid-baseline) * 2);
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -306,7 +306,7 @@ async function save() {
 	&__item {
 		display: flex;
 		align-items: flex-start;
-		gap: 10px;
+		gap: calc(var(--default-grid-baseline) * 2);
 	}
 
 	&__delta {

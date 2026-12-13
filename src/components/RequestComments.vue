@@ -70,22 +70,22 @@ defineEmits<{
 	margin: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: calc(var(--default-grid-baseline) * 3);
 
 	&__item {
 		background: var(--color-background-hover);
 		border-radius: var(--border-radius-large, 12px);
-		padding: 10px 12px;
+		padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
 
 		p {
-			margin: 6px 0 0;
+			margin: var(--default-grid-baseline) 0 0;
 		}
 	}
 
 	&__head {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: calc(var(--default-grid-baseline) * 2);
 		font-size: var(--font-size-small);
 	}
 
@@ -99,7 +99,7 @@ defineEmits<{
 .comment-add {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: calc(var(--default-grid-baseline) * 2);
 	align-items: flex-end;
 }
 </style>
