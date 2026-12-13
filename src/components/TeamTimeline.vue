@@ -470,7 +470,6 @@ $day-min-w: 24px;
 		background: var(--pill);
 		color: var(--pill-text, #fff);
 		font-size: var(--font-size-small);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 		overflow: hidden;
 		z-index: 1;
 		animation: pill-in 300ms ease both;
@@ -507,7 +506,7 @@ $day-min-w: 24px;
 
 			&:hover {
 				filter: brightness(1.08);
-				box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+				box-shadow: 0 2px 6px var(--color-box-shadow);
 			}
 
 			&:focus-visible {

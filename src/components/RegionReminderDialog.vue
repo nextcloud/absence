@@ -218,7 +218,7 @@ async function send() {
 		padding: 12px 14px;
 		border-radius: var(--border-radius-container);
 		background: var(--color-background-hover);
-		box-shadow: 0 1px 3px var(--color-box-shadow);
+		border: 1px solid var(--color-border);
 
 		p {
 			margin: 2px 0 0;
