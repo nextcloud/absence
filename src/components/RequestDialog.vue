@@ -196,7 +196,7 @@
 			<NcButton variant="primary" type="submit" :disabled="submitting">
 				<template #icon>
 					<NcLoadingIcon v-if="submitting" :size="20" />
-					<Send v-else class="absence-directional" :size="20" />
+					<SendOutline v-else class="absence-directional" :size="20" />
 				</template>
 				{{ submitLabel }}
 			</NcButton>
@@ -231,7 +231,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import Send from 'vue-material-design-icons/Send.vue'
+import SendOutline from 'vue-material-design-icons/SendOutline.vue'
 import ReplacementList from './ReplacementList.vue'
 import { pastReplacements } from '../composables/useReplacementPicker.ts'
 import { useTeamCoverage } from '../composables/useTeamCoverage.ts'

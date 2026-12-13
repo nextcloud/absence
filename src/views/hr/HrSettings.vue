@@ -60,7 +60,7 @@
 							:helperText="t('absence', 'Only admins can change this.')"
 							disabled>
 							<template #icon>
-								<Lock :size="18" />
+								<LockOutline :size="20" />
 							</template>
 						</NcTextField>
 						<div v-if="session.isAdmin && missing(form.hr_group)" class="settings__missing">
@@ -474,7 +474,7 @@ import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import CogOutline from 'vue-material-design-icons/CogOutline.vue'
-import Lock from 'vue-material-design-icons/Lock.vue'
+import LockOutline from 'vue-material-design-icons/LockOutline.vue'
 import DefaultEntitlementDialog from '../../components/DefaultEntitlementDialog.vue'
 import EmployeesGroupDialog from '../../components/EmployeesGroupDialog.vue'
 import LeaveTypeChip from '../../components/LeaveTypeChip.vue'

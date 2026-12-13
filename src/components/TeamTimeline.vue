@@ -119,7 +119,7 @@
 				:name="t('absence', 'No absences this month')"
 				:description="t('absence', 'A calm, well-staffed month. ☀️')">
 				<template #icon>
-					<CalendarBlank :size="20" />
+					<CalendarBlankOutline :size="20" />
 				</template>
 			</NcEmptyContent>
 		</div>
@@ -148,7 +148,7 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
-import CalendarBlank from 'vue-material-design-icons/CalendarBlank.vue'
+import CalendarBlankOutline from 'vue-material-design-icons/CalendarBlankOutline.vue'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
 import EmployeeName from './EmployeeName.vue'

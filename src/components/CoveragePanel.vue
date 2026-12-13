@@ -27,7 +27,7 @@
 		</ul>
 		<NcEmptyContent v-else :name="t('absence', 'Nobody else is off 🎉')">
 			<template #icon>
-				<AccountGroup :size="20" />
+				<AccountGroupOutline :size="20" />
 			</template>
 		</NcEmptyContent>
 	</div>
@@ -40,7 +40,7 @@ import { n, t } from '@nextcloud/l10n'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
-import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
+import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import StatusChip from './StatusChip.vue'
 
 defineProps<{

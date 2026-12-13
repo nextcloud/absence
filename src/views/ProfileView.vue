@@ -51,13 +51,13 @@
 			<div v-if="profile && (sessionStore.session.isHr || profile.canEditContract)" class="profile__actions">
 				<NcButton v-if="sessionStore.session.isHr" @click="openRecordForm?.({ uid: profileUid, displayName: profile.displayName })">
 					<template #icon>
-						<CalendarPlus :size="20" />
+						<CalendarPlusOutline :size="20" />
 					</template>
 					{{ t('absence', 'Record absence') }}
 				</NcButton>
 				<NcButton v-if="profile.canEditContract" @click="editing = true">
 					<template #icon>
-						<Pencil :size="20" />
+						<PencilOutline :size="20" />
 					</template>
 					{{ t('absence', 'Edit') }}
 				</NcButton>
@@ -218,8 +218,8 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
-import CalendarPlus from 'vue-material-design-icons/CalendarPlus.vue'
-import Pencil from 'vue-material-design-icons/Pencil.vue'
+import CalendarPlusOutline from 'vue-material-design-icons/CalendarPlusOutline.vue'
+import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import EmployeeEditDialog from '../components/EmployeeEditDialog.vue'
 import ProfileCalendar from '../components/ProfileCalendar.vue'

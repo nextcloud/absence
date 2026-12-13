@@ -40,7 +40,7 @@
 					:label="t('absence', 'days in the busiest month')"
 					:caption="busiestMonth.label">
 					<template #icon>
-						<CalendarMonth :size="20" />
+						<CalendarMonthOutline :size="20" />
 					</template>
 				</StatTile>
 				<StatTile
@@ -124,7 +124,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import Beach from 'vue-material-design-icons/Beach.vue'
-import CalendarMonth from 'vue-material-design-icons/CalendarMonth.vue'
+import CalendarMonthOutline from 'vue-material-design-icons/CalendarMonthOutline.vue'
 import ChartLine from 'vue-material-design-icons/ChartLine.vue'
 import ShapeOutline from 'vue-material-design-icons/ShapeOutline.vue'
 import Thermometer from 'vue-material-design-icons/Thermometer.vue'

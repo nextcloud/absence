@@ -54,7 +54,7 @@
 					:href="requestsUrl ?? undefined"
 					:disabled="!requestsUrl">
 					<template #icon>
-						<Download :size="20" />
+						<DownloadOutline :size="20" />
 					</template>
 					{{ t('absence', 'Download requests CSV') }}
 				</NcButton>
@@ -82,7 +82,7 @@
 				</div>
 				<NcButton class="dl" variant="primary" :href="balancesUrl">
 					<template #icon>
-						<Download :size="20" />
+						<DownloadOutline :size="20" />
 					</template>
 					{{ t('absence', 'Download balances CSV') }}
 				</NcButton>
@@ -100,7 +100,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import Download from 'vue-material-design-icons/Download.vue'
+import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import FileDelimitedOutline from 'vue-material-design-icons/FileDelimitedOutline.vue'
 import ScaleBalance from 'vue-material-design-icons/ScaleBalance.vue'
 import PeopleFilters from '../../components/PeopleFilters.vue'

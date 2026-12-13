@@ -22,7 +22,7 @@
 					:inputLabel="t('absence', 'Year')" />
 				<NcButton :disabled="!shown.length" @click="download">
 					<template #icon>
-						<Download :size="20" />
+						<DownloadOutline :size="20" />
 					</template>
 					{{ t('absence', 'Download') }}
 				</NcButton>
@@ -34,7 +34,7 @@
 				</NcButton>
 				<NcButton v-if="session.isHr" @click="openImport">
 					<template #icon>
-						<Upload :size="20" />
+						<UploadOutline :size="20" />
 					</template>
 					{{ t('absence', 'Import') }}
 				</NcButton>
@@ -99,12 +99,12 @@
 						<td v-if="canEdit" class="holidays__actions">
 							<NcButton variant="tertiary" :ariaLabel="t('absence', 'Edit {name}', { name: holiday.label }, undefined, { escape: false, sanitize: false })" @click="edit(holiday)">
 								<template #icon>
-									<Pencil :size="18" />
+									<PencilOutline :size="20" />
 								</template>
 							</NcButton>
 							<NcButton variant="tertiary" :ariaLabel="t('absence', 'Delete {name}', { name: holiday.label }, undefined, { escape: false, sanitize: false })" @click="deleting = holiday">
 								<template #icon>
-									<Delete :size="18" />
+									<Delete :size="20" />
 								</template>
 							</NcButton>
 						</td>
@@ -170,13 +170,13 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import Download from 'vue-material-design-icons/Download.vue'
+import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import History from 'vue-material-design-icons/History.vue'
 import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
-import Pencil from 'vue-material-design-icons/Pencil.vue'
+import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
-import Upload from 'vue-material-design-icons/Upload.vue'
+import UploadOutline from 'vue-material-design-icons/UploadOutline.vue'
 import HolidayEditDialog from '../components/HolidayEditDialog.vue'
 import HolidayHistoryDialog from '../components/HolidayHistoryDialog.vue'
 import HolidayImportDialog from '../components/HolidayImportDialog.vue'

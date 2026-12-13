@@ -15,7 +15,7 @@
 					type="search"
 					class="page__search">
 					<template #icon>
-						<Magnify :size="18" />
+						<Magnify :size="20" />
 					</template>
 				</NcTextField>
 				<NcCheckboxRadioSwitch v-model="onlyAffected" type="switch">
@@ -83,7 +83,7 @@
 					:label="t('absence', 'employees affected')"
 					:caption="t('absence', 'of {total}', { total: totals.employees })">
 					<template #icon>
-						<AccountGroup :size="20" />
+						<AccountGroupOutline :size="20" />
 					</template>
 				</StatTile>
 				<StatTile
@@ -198,7 +198,7 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
-import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
+import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
 import ChartLine from 'vue-material-design-icons/ChartLine.vue'
 import Magnify from 'vue-material-design-icons/Magnify.vue'
