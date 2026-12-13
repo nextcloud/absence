@@ -31,13 +31,13 @@ withDefaults(defineProps<{
 .skeleton {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: var(--default-grid-baseline);
 
 	&__row {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		padding: 10px 8px;
+		gap: calc(var(--default-grid-baseline) * 3);
+		padding: calc(var(--default-grid-baseline) * 2);
 	}
 
 	&__avatar {
@@ -51,7 +51,7 @@ withDefaults(defineProps<{
 		flex: 1;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: calc(var(--default-grid-baseline) * 2);
 	}
 
 	&__line {

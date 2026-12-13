@@ -13,8 +13,16 @@ describe('statusMeta', () => {
 			const meta = statusMeta(status)
 			expect(meta.label).toBeTruthy()
 			expect(meta.label).not.toBe(status)
-			expect(meta.tint).toMatch(/^var\(--/)
 		}
+	})
+
+	it('colours a status by its outcome', () => {
+		expect(statusMeta('PENDING').variant).toBe('warning')
+		expect(statusMeta('WITHDRAWAL_PENDING').variant).toBe('warning')
+		expect(statusMeta('APPROVED').variant).toBe('success')
+		expect(statusMeta('REJECTED').variant).toBe('error')
+		expect(statusMeta('CANCELLED').variant).toBe('tertiary')
+		expect(statusMeta('SOMETHING_NEW').variant).toBe('tertiary')
 	})
 
 	it('falls back to the raw status for an unknown one', () => {

@@ -43,12 +43,12 @@
 					</template>
 					{{ t('absence', 'Edit as JSON') }}
 				</NcButton>
-				<a
-					v-if="contacts"
-					class="employees__link"
-					:href="contactsUrl"
-					target="_blank"
-					rel="noopener noreferrer">{{ t('absence', 'Org chart in Contacts') }} ↗</a>
+				<NcButton v-if="contacts" :href="contactsUrl" target="_blank">
+					<template #icon>
+						<OpenInNew :size="20" />
+					</template>
+					{{ t('absence', 'Org chart in Contacts') }}
+				</NcButton>
 			</div>
 		</header>
 
@@ -271,6 +271,7 @@ import BellRingOutline from 'vue-material-design-icons/BellRingOutline.vue'
 import CodeBraces from 'vue-material-design-icons/CodeBraces.vue'
 import Download from 'vue-material-design-icons/Download.vue'
 import Magnify from 'vue-material-design-icons/Magnify.vue'
+import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
 import Pencil from 'vue-material-design-icons/Pencil.vue'
 import EmployeeEditDialog from '../../components/EmployeeEditDialog.vue'
 import EmployeesJsonDialog from '../../components/EmployeesJsonDialog.vue'
@@ -424,11 +425,6 @@ async function onSaved(): Promise<void> {
 	&__sub {
 		margin: 4px 0 0;
 		color: var(--color-text-maxcontrast);
-	}
-
-	&__link {
-		color: var(--color-primary-element);
-		font-weight: 600;
 	}
 
 	&__filters {

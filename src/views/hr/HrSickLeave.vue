@@ -136,14 +136,14 @@
 							<td class="num strong">
 								<!-- The whole row is clickable for the mouse; this button is
 								     what makes the drilldown keyboard-reachable. -->
-								<button
+								<NcButton
 									v-if="row.days > 0"
-									type="button"
-									class="emp__link"
+									variant="tertiary"
+									size="small"
 									:title="t('absence', 'Show these sick days')"
 									@click.stop="openRecords(row)">
 									{{ fmt(row.days) }}
-								</button>
+								</NcButton>
 								<template v-else>
 									{{ fmt(row.days) }}
 								</template>
@@ -380,20 +380,6 @@ async function reload(): Promise<void> {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
-
-	&__link {
-		background: none;
-		border: none;
-		padding: 0;
-		font: inherit;
-		color: inherit;
-		cursor: pointer;
-		text-align: start;
-
-		&:hover {
-			text-decoration: underline;
-		}
-	}
 }
 
 .row--drillable {
