@@ -25,6 +25,13 @@ class ExportService {
 
 	/** The history entries that start a request */
 	private const ENTERED_EVENTS = [ActivityPublisher::SUBJECT_CREATED, RequestEvent::TYPE_IMPORTED, 'request_edited_superseding'];
+	/** The history entries of a decision, by the column pair they fill; an approved withdrawal cancels the leave */
+	private const DECISION_EVENTS = [
+		ActivityPublisher::SUBJECT_APPROVED => 'approved',
+		ActivityPublisher::SUBJECT_REJECTED => 'declined',
+		ActivityPublisher::SUBJECT_CANCELLED => 'cancelled',
+		'withdrawal_approved' => 'cancelled',
+	];
 
 	public function __construct(
 		private LeaveRequestMapper $requestMapper,
@@ -57,7 +64,7 @@ class ExportService {
 		$group = $filter['group'] ?? null;
 		$types = $this->typeLabels();
 		$rows = [[
-			'ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Entered by', 'Entered at', 'Approved by', 'Approved at',
+			'ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Entered by', 'Entered at', 'Approved by', 'Approved at', 'Declined by', 'Declined at', 'Cancelled by', 'Cancelled at',
 		]];
 		$requests = array_values(array_filter(
 			$this->requestMapper->findAllInRange($from, $to),
@@ -65,11 +72,16 @@ class ExportService {
 				&& ($typeId === null || $r->getTypeId() === $typeId)
 				&& ($statuses === [] || in_array($r->getStatus(), $statuses, true)),
 		));
-		[$entered, $approved] = $this->enteredAndApproved($requests);
+		[$entered, $decisions] = $this->enteredAndDecided($requests);
 		foreach ($requests as $r) {
 			$id = (int)$r->getId();
 			$enteredBy = $entered[$id] ?? null;
-			$approval = $approved[$id] ?? null;
+			$decision = [];
+			foreach (['approved', 'declined', 'cancelled'] as $kind) {
+				$event = $decisions[$id][$kind] ?? null;
+				$decision[] = $event?->getActorUid() !== null ? $this->displayName($event->getActorUid()) : '';
+				$decision[] = $event?->getCreatedAt()->format('Y-m-d H:i') ?? '';
+			}
 			// One lookup serves the name and the address.
 			$employee = $this->userManager->get($r->getEmployeeUid());
 			$rows[] = [
@@ -85,8 +97,7 @@ class ExportService {
 				$r->getStatus(),
 				$enteredBy !== null ? $this->displayName($enteredBy) : '',
 				$r->getCreatedAt()->format('Y-m-d H:i'),
-				$approval?->getActorUid() !== null ? $this->displayName($approval->getActorUid()) : '',
-				$approval?->getCreatedAt()->format('Y-m-d H:i') ?? '',
+				...$decision,
 			];
 		}
 		return ['filename' => 'absence-requests-' . $from . '_' . $to . $this->groupSuffix($group) . '.csv', 'content' => $this->toCsv($rows)];
@@ -128,25 +139,27 @@ class ExportService {
 	/**
 	 * Who entered each request, from its history: the person who asked, HR who
 	 * recorded or imported it, or who edited it into a new one. And its last
-	 * approval: leave HR recorded straight away was entered, nobody approved it.
+	 * approval, decline and cancellation: leave HR recorded straight away was
+	 * entered, nobody approved it.
 	 *
 	 * @param list<LeaveRequest> $requests
-	 * @return array{0: array<int,?string>, 1: array<int,RequestEvent>} the actor who entered it, the approval event, by request id
+	 * @return array{0: array<int,?string>, 1: array<int,array<string,RequestEvent>>} the actor who entered it, and the events by decision, by request id
 	 */
-	private function enteredAndApproved(array $requests): array {
+	private function enteredAndDecided(array $requests): array {
 		$entered = [];
-		$approved = [];
+		$decisions = [];
 		$ids = array_map(static fn (LeaveRequest $r): int => (int)$r->getId(), $requests);
-		$events = $ids === [] ? [] : $this->eventMapper->findOfTypesForRequests($ids, [...self::ENTERED_EVENTS, ActivityPublisher::SUBJECT_APPROVED]);
+		$events = $ids === [] ? [] : $this->eventMapper->findOfTypesForRequests($ids, [...self::ENTERED_EVENTS, ...array_keys(self::DECISION_EVENTS)]);
 		foreach ($events as $event) {
 			$id = $event->getRequestId();
-			if ($event->getEventType() === ActivityPublisher::SUBJECT_APPROVED) {
-				$approved[$id] = $event;
+			$kind = self::DECISION_EVENTS[$event->getEventType()] ?? null;
+			if ($kind !== null) {
+				$decisions[$id][$kind] = $event;
 			} elseif (!array_key_exists($id, $entered)) {
 				$entered[$id] = $event->getActorUid();
 			}
 		}
-		return [$entered, $approved];
+		return [$entered, $decisions];
 	}
 
 	/** Group marker for a filename, reduced to filesystem-safe characters. */
