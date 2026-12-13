@@ -6,9 +6,11 @@
   - adds per person, then import it as approved leave.
 -->
 <template>
-	<NcModal :name="t('absence', 'Import leave')" size="large" @close="$emit('close')">
+	<NcDialog
+		:name="t('absence', 'Import leave')"
+		size="large"
+		@update:open="(open) => !open && $emit('close')">
 		<div class="leave-import">
-			<h3>{{ t('absence', 'Import leave') }}</h3>
 			<p>{{ t('absence', 'Paste a JSON list or pick a file. The leave is booked as approved, without notifying anyone. Leave already in the app is skipped, and nothing is imported while an entry is invalid.') }}</p>
 			<div>
 				<input
@@ -75,28 +77,28 @@
 					</table>
 				</template>
 			</template>
-
-			<div class="leave-import__buttons">
-				<NcButton variant="tertiary" @click="$emit('close')">
-					{{ t('absence', 'Cancel') }}
-				</NcButton>
-				<NcButton
-					v-if="!preview || preview.errors.length"
-					variant="primary"
-					:disabled="busy || !json.trim()"
-					@click="review">
-					{{ t('absence', 'Review') }}
-				</NcButton>
-				<NcButton
-					v-else
-					variant="primary"
-					:disabled="busy || !preview.entries"
-					@click="runImport">
-					{{ n('absence', 'Import {count} entry', 'Import {count} entries', preview.entries, { count: preview.entries }) }}
-				</NcButton>
-			</div>
 		</div>
-	</NcModal>
+
+		<template #actions>
+			<NcButton variant="tertiary" @click="$emit('close')">
+				{{ t('absence', 'Cancel') }}
+			</NcButton>
+			<NcButton
+				v-if="!preview || preview.errors.length"
+				variant="primary"
+				:disabled="busy || !json.trim()"
+				@click="review">
+				{{ t('absence', 'Review') }}
+			</NcButton>
+			<NcButton
+				v-else
+				variant="primary"
+				:disabled="busy || !preview.entries"
+				@click="runImport">
+				{{ n('absence', 'Import {count} entry', 'Import {count} entries', preview.entries, { count: preview.entries }) }}
+			</NcButton>
+		</template>
+	</NcDialog>
 </template>
 
 <script setup lang="ts">
@@ -106,7 +108,7 @@ import { showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { ref, useTemplateRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcModal from '@nextcloud/vue/components/NcModal'
+import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import FileUpload from 'vue-material-design-icons/FileUploadOutline.vue'
@@ -188,7 +190,6 @@ async function runImport() {
 	display: flex;
 	flex-direction: column;
 	gap: calc(2 * var(--default-grid-baseline));
-	padding: calc(4 * var(--default-grid-baseline));
 
 	&__file {
 		display: none;
@@ -225,12 +226,6 @@ async function runImport() {
 		td:nth-child(n + 3) {
 			text-align: end;
 		}
-	}
-
-	&__buttons {
-		display: flex;
-		justify-content: flex-end;
-		gap: var(--default-grid-baseline);
 	}
 }
 </style>
