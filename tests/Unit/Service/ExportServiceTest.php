@@ -250,10 +250,10 @@ class ExportServiceTest extends TestCase {
 		$rows = $this->cells($this->service->requestsCsv('2026-01-01', '2026-01-31')['content']);
 
 		self::assertSame(
-			['ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Entered by', 'Entered at', 'Approved by', 'Approved at'],
+			['ID', 'Employee', 'Account ID', 'Email', 'Manager', 'Type', 'Start', 'End', 'Working days', 'Status', 'Entered by', 'Entered at', 'Approved by', 'Approved at', 'Declined by', 'Declined at', 'Cancelled by', 'Cancelled at'],
 			$rows[0],
 		);
-		self::assertSame(['1', 'Jo Miller', 'jmiller', 'jo.miller@example.com', '', '1', '2026-01-05', '2026-01-06', '2', 'APPROVED', '', '2026-01-01 08:00', '', ''], $rows[1]);
+		self::assertSame(['1', 'Jo Miller', 'jmiller', 'jo.miller@example.com', '', '1', '2026-01-05', '2026-01-06', '2', 'APPROVED', '', '2026-01-01 08:00', '', '', '', '', '', ''], $rows[1]);
 		self::assertSame(['Jo Miller', 'jmiller2', 'jo.miller2@example.com'], array_slice($rows[2], 1, 3));
 	}
 
@@ -283,9 +283,42 @@ class ExportServiceTest extends TestCase {
 
 		$rows = $this->cells($this->service->requestsCsv('2026-01-01', '2026-01-31')['content']);
 
-		self::assertSame(['Alice Adams', '2026-01-02 09:00', 'Dave Doe', '2026-01-05 12:00'], array_slice($rows[1], 10));
+		self::assertSame(['Alice Adams', '2026-01-02 09:00', 'Dave Doe', '2026-01-05 12:00', '', '', '', ''], array_slice($rows[1], 10));
 		// recorded by HR: entered, never approved
-		self::assertSame(['Eve Evans', '2026-01-03 10:00', '', ''], array_slice($rows[2], 10));
+		self::assertSame(['Eve Evans', '2026-01-03 10:00', '', '', '', '', '', ''], array_slice($rows[2], 10));
+	}
+
+	public function testRequestsCsvSaysWhoDeclinedAndWhoCancelled(): void {
+		$this->leaveTypeMapper->method('findAll')->willReturn([]);
+		$declined = $this->approvedRequest(1, 'alice');
+		$declined->setStatus(LeaveRequest::STATUS_REJECTED);
+		$cancelled = $this->approvedRequest(2, 'alice');
+		$cancelled->setStatus(LeaveRequest::STATUS_CANCELLED);
+		$withdrawn = $this->approvedRequest(3, 'alice');
+		$withdrawn->setStatus(LeaveRequest::STATUS_CANCELLED);
+		$this->requestMapper->method('findAllInRange')->willReturn([$declined, $cancelled, $withdrawn]);
+		$this->userManager->method('getDisplayName')->willReturnCallback(static fn (string $uid): string => ['alice' => 'Alice Adams', 'dave' => 'Dave Doe'][$uid]);
+		$event = static function (int $requestId, string $type, string $actor, string $at): RequestEvent {
+			$e = new RequestEvent();
+			$e->setRequestId($requestId);
+			$e->setEventType($type);
+			$e->setActorUid($actor);
+			$e->setCreatedAt(new \DateTime($at));
+			return $e;
+		};
+		$this->eventMapper->method('findOfTypesForRequests')->willReturn([
+			$event(1, 'request_rejected', 'dave', '2026-01-02 09:00:00'),
+			$event(2, 'request_approved', 'dave', '2026-01-02 10:00:00'),
+			$event(2, 'request_cancelled', 'alice', '2026-01-03 11:00:00'),
+			// the manager agreed to take back approved leave
+			$event(3, 'withdrawal_approved', 'dave', '2026-01-04 12:00:00'),
+		]);
+
+		$rows = $this->cells($this->service->requestsCsv('2026-01-01', '2026-01-31')['content']);
+
+		self::assertSame(['', '', 'Dave Doe', '2026-01-02 09:00', '', ''], array_slice($rows[1], 12));
+		self::assertSame(['Dave Doe', '2026-01-02 10:00', '', '', 'Alice Adams', '2026-01-03 11:00'], array_slice($rows[2], 12));
+		self::assertSame(['', '', '', '', 'Dave Doe', '2026-01-04 12:00'], array_slice($rows[3], 12));
 	}
 
 	public function testRequestsCsvKeepsTheAccountIdOfADeletedAccount(): void {
