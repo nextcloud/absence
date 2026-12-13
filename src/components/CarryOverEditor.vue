@@ -8,13 +8,11 @@
 -->
 <template>
 	<form class="carry-over" @submit.prevent="save">
-		<NcSelect
-			:modelValue="option"
-			class="carry-over__policy"
-			:options="options"
-			:clearable="false"
-			:inputLabel="t('absence', 'Carry-over')"
-			@update:modelValue="choose" />
+		<NcRadioGroup :modelValue="choice" :label="t('absence', 'Carry-over')" @update:modelValue="choose">
+			<NcCheckboxRadioSwitch v-for="entry in options" :key="entry.id" :value="entry.id">
+				{{ entry.label }}
+			</NcCheckboxRadioSwitch>
+		</NcRadioGroup>
 		<div v-if="choice === 'capped' || choice === 'unlimited'" class="carry-over__fields">
 			<NcTextField
 				v-if="choice === 'capped'"
@@ -57,7 +55,8 @@ import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
-import NcSelect from '@nextcloud/vue/components/NcSelect'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import api from '../services/api.ts'
 import { describeCarryOverRule, formatMonthDay } from '../utils/carryOver.ts'
@@ -96,8 +95,6 @@ const cap = ref<number | string>(own?.cap ?? company.cap)
 const expiry = ref(own ? own.expiry : company.expiry)
 const saving = ref(false)
 
-const option = computed(() => options.find((entry) => entry.id === choice.value))
-
 const companyCap = computed(() => (company.policy === 'capped'
 	? n('absence', 'Company setting: {days} day', 'Company setting: {days} days', company.cap, { days: formatNumber(company.cap) })
 	: t('absence', 'Company setting: {rule}', { rule: describeCarryOverRule(company) })))
@@ -112,9 +109,10 @@ const companyExpiry = computed(() => {
 })
 
 /**
- * @param picked the option chosen in the select
+ * @param id the value of the radio button picked
  */
-function choose(picked: ChoiceOption | null) {
+function choose(id: string) {
+	const picked = options.find((entry) => entry.id === id)
 	if (picked) {
 		choice.value = picked.id
 	}
@@ -145,10 +143,6 @@ async function save() {
 
 <style scoped lang="scss">
 .carry-over {
-	&__policy {
-		max-width: 320px;
-	}
-
 	&__fields {
 		display: flex;
 		flex-wrap: wrap;

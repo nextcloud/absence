@@ -118,15 +118,19 @@
 						step="1"
 						:label="t('absence', 'Default vacation days per year')"
 						@change="saveField('default_entitlement')" />
-					<div class="settings__field">
-						<NcSelect
-							:modelValue="carryOverOption"
-							:options="carryOverOptions"
-							:clearable="false"
-							:disabled="saving"
-							:inputLabel="t('absence', 'Carry-over')"
-							@update:modelValue="(option) => save({ carryover_policy: option.id })" />
-					</div>
+					<NcRadioGroup
+						class="settings__field"
+						:modelValue="form.carryover_policy"
+						:label="t('absence', 'Carry-over')"
+						@update:modelValue="saveCarryOverPolicy">
+						<NcCheckboxRadioSwitch
+							v-for="option in carryOverOptions"
+							:key="option.id"
+							:value="option.id"
+							:disabled="saving">
+							{{ option.label }}
+						</NcCheckboxRadioSwitch>
+					</NcRadioGroup>
 					<NcTextField
 						v-model="form.carryover_cap"
 						class="settings__field"
@@ -456,7 +460,7 @@ import type {
 	SettingsKey,
 	SettingsValues,
 } from '../../types/index.ts'
-import type { ApprovalField, CarryOverOption, RetentionField, SavedSection, SettingsSection } from '../../utils/settingsSections.ts'
+import type { ApprovalField, RetentionField, SavedSection, SettingsSection } from '../../utils/settingsSections.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -466,6 +470,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import CogOutline from 'vue-material-design-icons/CogOutline.vue'
@@ -532,8 +537,6 @@ const workingTimeApps = computed<OtherApp[]>(() => (form.value?.working_time_app
 	.split(',')
 	.filter((id) => id !== '')
 	.map((id) => apps.value.find((app) => app.id === id) ?? { id, name: id }))
-
-const carryOverOption = computed<CarryOverOption | undefined>(() => carryOverOptions.find((option) => option.id === form.value?.carryover_policy))
 
 const enabledTypes = computed<LeaveType[]>(() => [...leaveTypesStore.enabledLeaveTypes].sort((a, b) => a.sortOrder - b.sortOrder))
 
@@ -677,6 +680,18 @@ function saveField(key: TextKey): void {
 	const patch: SettingsPatch = {}
 	copySetting(patch, form.value, key)
 	save(patch)
+}
+
+/**
+ * Saves the carry-over policy picked in the radio group.
+ *
+ * @param id the value of the radio button picked
+ */
+function saveCarryOverPolicy(id: string): void {
+	const option = carryOverOptions.find((entry) => entry.id === id)
+	if (option) {
+		save({ carryover_policy: option.id })
+	}
 }
 
 /**
