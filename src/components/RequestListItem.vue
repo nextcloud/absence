@@ -3,33 +3,35 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<div class="rli" :class="{ 'rli--active': active }" :style="{ '--type-color': type.color }">
-		<NcListItem
-			:name="title"
-			:active="active"
-			:forceDisplayActions="true"
-			@click="select">
-			<template #icon>
-				<span class="rli__icon" :style="{ background: colorSoft }" aria-hidden="true">{{ type.icon }}</span>
-			</template>
-			<template #subname>
-				<template v-for="(part, i) in subtitle" :key="i">
-					<span v-if="i > 0">&nbsp;· </span>
-					<span class="rli__part">{{ part }}</span>
+	<!-- NcListItem renders its own <li>: it gets a list of its own so the row stays one element the list transitions can animate -->
+	<li class="rli" :class="{ 'rli--active': active }" :style="{ '--type-color': type.color }">
+		<ul class="rli__list" role="presentation">
+			<NcListItem
+				:name="title"
+				:active="active"
+				@click="select">
+				<template #icon>
+					<span class="rli__icon" :style="{ background: colorSoft }" aria-hidden="true">{{ type.icon }}</span>
 				</template>
-			</template>
-			<template v-if="waiting" #details>
-				<span :title="waiting.title">{{ waiting.label }}</span>
-			</template>
-			<template v-if="showStatus || othersOff" #indicator>
-				<span v-if="othersOff" class="rli__clash" :title="othersOff.title">
-					<span aria-hidden="true">⚠️</span>
-					{{ othersOff.label }}
-				</span>
-				<StatusChip v-if="showStatus" :status="leaveTypesStore.displayStatus(request)" />
-			</template>
-		</NcListItem>
-	</div>
+				<template #subname>
+					<template v-for="(part, i) in subtitle" :key="i">
+						<span v-if="i > 0">&nbsp;· </span>
+						<span class="rli__part">{{ part }}</span>
+					</template>
+				</template>
+				<template v-if="waiting" #details>
+					<span :title="waiting.title">{{ waiting.label }}</span>
+				</template>
+				<template v-if="showStatus || othersOff" #indicator>
+					<span v-if="othersOff" class="rli__clash" :title="othersOff.title">
+						<span aria-hidden="true">⚠️</span>
+						{{ othersOff.label }}
+					</span>
+					<StatusChip v-if="showStatus" :status="leaveTypesStore.displayStatus(request)" />
+				</template>
+			</NcListItem>
+		</ul>
+	</li>
 </template>
 
 <script setup lang="ts">
@@ -127,7 +129,14 @@ function select(event?: MouseEvent) {
 </script>
 
 <style scoped lang="scss">
+.rli__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
 .rli {
+	list-style: none;
 	position: relative;
 	container-type: inline-size;
 	border-radius: var(--border-radius-large, 12px);

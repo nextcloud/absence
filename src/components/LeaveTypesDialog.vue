@@ -12,10 +12,10 @@
 				<ul>
 					<li v-for="type in types" :key="type.id">
 						<NcButton
-							variant="tertiary"
 							wide
 							alignment="start"
-							:pressed="form ? form.id === type.id : undefined"
+							:variant="form?.id === type.id ? 'primary' : 'tertiary'"
+							:aria-current="form?.id === type.id ? 'true' : undefined"
 							@click="edit(type)">
 							<span aria-hidden="true">{{ type.icon }}</span>
 							{{ type.label }}

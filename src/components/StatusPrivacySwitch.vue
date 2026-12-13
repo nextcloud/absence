@@ -12,7 +12,9 @@
 		:disabled="saving"
 		@update:modelValue="store">
 		{{ t('absence', 'Hide my sick leave from colleagues') }}
-		<span class="status-privacy__muted">{{ t('absence', '(they see "Absent" instead of "Sick" in my status, my out-of-office, the team timeline and the team calendar)') }}</span>
+		<template #description>
+			{{ t('absence', 'They see "Absent" instead of "Sick" in my status, my out-of-office, the team timeline and the team calendar.') }}
+		</template>
 	</NcCheckboxRadioSwitch>
 </template>
 
@@ -56,9 +58,3 @@ async function store(value: boolean) {
 	}
 }
 </script>
-
-<style scoped lang="scss">
-.status-privacy__muted {
-	color: var(--color-text-maxcontrast);
-}
-</style>

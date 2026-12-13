@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
   -
   - Who is off sick today (§5.6): everybody for HR, their reports for a
-  - manager. A row opens the sick leave.
+  - manager. The name opens the sick leave.
 -->
 <template>
 	<section v-if="rows.length" class="sick-today">
@@ -24,14 +24,16 @@
 					</tr>
 				</thead>
 				<tbody>
-					<tr
-						v-for="row in rows"
-						:key="row.requestId"
-						class="sick-today__row"
-						tabindex="0"
-						@click="requestsStore.select(row.requestId)"
-						@keydown.enter="requestsStore.select(row.requestId)">
-						<td>{{ row.employeeName }}</td>
+					<tr v-for="row in rows" :key="row.requestId">
+						<td>
+							<NcButton
+								variant="tertiary"
+								alignment="start"
+								:aria-label="t('absence', 'Open the sick leave of {name}', { name: row.employeeName }, { escape: false, sanitize: false })"
+								@click="requestsStore.select(row.requestId)">
+								{{ row.employeeName }}
+							</NcButton>
+						</td>
 						<td>{{ typeLabel(row.typeId) }}</td>
 						<td>{{ formatDate(row.startDate) }}</td>
 						<td>{{ row.openEnded ? t('absence', 'No end date yet') : formatDate(row.endDate) }}</td>
@@ -52,6 +54,7 @@ import type { SickToday } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { onMounted, shallowRef } from 'vue'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
@@ -89,10 +92,6 @@ onMounted(async () => {
 		font-size: var(--default-font-size);
 		font-weight: 600;
 		margin: 0 0 8px;
-	}
-
-	&__row {
-		cursor: pointer;
 	}
 
 	&__note {

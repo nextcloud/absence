@@ -64,6 +64,7 @@
 					:options="categoryOptions"
 					label="label"
 					:clearable="false"
+					:helperText="t('absence', 'Only HR ever sees this category. Everyone else, including the employee, sees a neutral absence.')"
 					:aria-label-combobox="t('absence', 'Category')">
 					<template #option="{ icon, label, enabled }">
 						<span class="opt">
@@ -78,18 +79,15 @@
 						</span>
 					</template>
 				</NcSelect>
-				<p class="dialog__hint">
-					{{ t('absence', 'Only HR ever sees this category. Everyone else, including the employee, sees a neutral absence.') }}
-				</p>
 			</div>
 
 			<div v-if="showDisability" class="dialog__field">
 				<NcCheckboxRadioSwitch v-model="disability">
 					{{ t('absence', 'Disability-related leave') }}
+					<template #description>
+						{{ t('absence', 'For the additional statutory entitlement. Only HR can set and see this flag.') }}
+					</template>
 				</NcCheckboxRadioSwitch>
-				<p class="dialog__hint">
-					{{ t('absence', 'For the additional statutory entitlement. Only HR can set and see this flag.') }}
-				</p>
 			</div>
 
 			<div class="dialog__row">
@@ -183,13 +181,9 @@
 				:endIso="endIso" />
 
 			<div class="dialog__field">
-				<label class="dialog__label">
-					{{ t('absence', 'Reason') }}
-					<span v-if="requiresNote" class="dialog__req">*</span>
-					<span v-else class="dialog__optional">{{ t('absence', '(optional)') }}</span>
-				</label>
 				<NcTextArea
 					v-model="reason"
+					:label="requiresNote ? t('absence', 'Reason') : t('absence', 'Reason (optional)')"
 					:placeholder="t('absence', 'Optional note for your manager')"
 					resize="vertical"
 					rows="2"
@@ -837,10 +831,6 @@ async function submit() {
 	&__label {
 		font-weight: 600;
 		font-size: var(--default-font-size);
-	}
-
-	&__req {
-		color: var(--color-error);
 	}
 
 	&__optional {

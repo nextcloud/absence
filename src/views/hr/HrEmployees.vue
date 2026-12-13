@@ -56,22 +56,25 @@
 			<NcTextField
 				:modelValue="search"
 				:label="t('absence', 'Search')"
+				type="search"
 				class="page__search"
 				@update:modelValue="search = String($event)">
 				<template #icon>
 					<Magnify :size="18" />
 				</template>
 			</NcTextField>
-			<div class="employees__chips" role="group" :aria-label="t('absence', 'Show')">
-				<NcButton
+			<NcRadioGroup
+				class="employees__chips"
+				:modelValue="filter"
+				:label="t('absence', 'Show')"
+				hideLabel
+				@update:modelValue="pickFilter">
+				<NcRadioGroupButton
 					v-for="option in filters"
 					:key="option.id"
-					size="small"
-					:pressed="filter === option.id"
-					@update:pressed="filter = option.id">
-					{{ option.label }} · {{ formatNumber(option.count) }}
-				</NcButton>
-			</div>
+					:value="option.id"
+					:label="`${option.label} · ${formatNumber(option.count)}`" />
+			</NcRadioGroup>
 		</div>
 
 		<SkeletonList v-if="loading" :rows="6" />
@@ -259,6 +262,8 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
+import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
@@ -368,6 +373,15 @@ function fmt(v: number | null | undefined): string {
 }
 
 /**
+ * Shows the rows of the filter picked in the radio group.
+ *
+ * @param id the value of the picked radio button
+ */
+function pickFilter(id: string): void {
+	filter.value = filters.value.find((option) => option.id === id)?.id ?? 'all'
+}
+
+/**
  * Loads the employees of the selected year.
  */
 async function reload(): Promise<void> {
@@ -424,10 +438,14 @@ async function onSaved(): Promise<void> {
 		gap: 12px;
 	}
 
-	&__chips {
-		display: flex;
+	// The row of filter buttons wraps instead of squeezing them
+	&__chips > :deep(div > div) {
 		flex-wrap: wrap;
-		gap: 6px;
+
+		// Each filter as wide as its label, not an equal share of the row
+		> * {
+			flex: 0 0 auto;
+		}
 	}
 
 	// Eleven columns: tighter than the shared table so they fit the page

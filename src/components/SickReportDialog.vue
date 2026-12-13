@@ -26,23 +26,21 @@
 				:clearable="false"
 				required />
 
-			<fieldset v-if="types.length > 1" class="sick__field">
-				<legend class="sick__label">
-					{{ t('absence', 'Type') }}
-				</legend>
+			<NcRadioGroup
+				v-if="types.length > 1"
+				:modelValue="typeId === null ? '' : String(typeId)"
+				:label="t('absence', 'Type')"
+				@update:modelValue="(value) => typeId = Number(value)">
 				<NcCheckboxRadioSwitch
 					v-for="type in types"
 					:key="type.id"
-					v-model="typeId"
-					type="radio"
-					:value="type.id"
-					name="sick-type">
+					:value="String(type.id)">
 					{{ type.icon }} {{ type.label }}
 					<template v-if="type.description" #description>
 						{{ type.description }}
 					</template>
 				</NcCheckboxRadioSwitch>
-			</fieldset>
+			</NcRadioGroup>
 			<p v-else-if="selectedType?.description" class="sick__description">
 				{{ selectedType.description }}
 			</p>
@@ -140,6 +138,7 @@ import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNa
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import Close from 'vue-material-design-icons/Close.vue'

@@ -12,6 +12,7 @@
 				<NcTextField
 					v-model="search"
 					:label="t('absence', 'Search employee')"
+					type="search"
 					class="page__search">
 					<template #icon>
 						<Magnify :size="18" />

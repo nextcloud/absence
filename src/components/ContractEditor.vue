@@ -44,7 +44,7 @@
 							<NcButton
 								v-for="day in weekdays"
 								:key="day.iso"
-								:variant="period.weekdays.includes(day.iso) ? 'primary' : 'tertiary'"
+								variant="tertiary"
 								:pressed="period.weekdays.includes(day.iso)"
 								:aria-label="day.label"
 								size="small"
