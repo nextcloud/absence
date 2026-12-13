@@ -34,6 +34,7 @@
 						</li>
 					</ol>
 					<textarea
+						ref="editor"
 						v-model="json"
 						class="json__text"
 						spellcheck="false"
@@ -114,7 +115,7 @@ import type { CarryOverRuleValues, ContractPeriod, EmployeeJsonFieldChange, Empl
 import { isAxiosError } from '@nextcloud/axios'
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
@@ -140,6 +141,7 @@ const plan = ref<EmployeesJsonPlan | null>(null)
 const errors = ref<EmployeeJsonProblem[]>([])
 
 const gutter = useTemplateRef<HTMLOListElement>('gutter')
+const editor = useTemplateRef<HTMLTextAreaElement>('editor')
 
 const lineCount = computed(() => json.value.split('\n').length)
 
@@ -166,6 +168,9 @@ onMounted(async () => {
 	} finally {
 		loading.value = false
 	}
+	// The dialog focuses the editor, and the browser scrolls to where the caret is: keep it on the first line
+	await nextTick()
+	editor.value?.setSelectionRange(0, 0)
 })
 
 /**
