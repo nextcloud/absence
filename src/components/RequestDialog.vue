@@ -142,7 +142,7 @@
 				</div>
 				<div class="preview__balance">
 					<span>{{ t('absence', 'Available') }}</span>
-					<strong>{{ formatDays(balanceRow.available) }} → {{ formatDays(projected) }}</strong>
+					<strong>{{ formatDays(balanceRow.available) }} <span class="absence-arrow absence-directional">→</span> {{ formatDays(projected) }}</strong>
 					<!-- The numbers above say it all, the bar is only a picture of them -->
 					<NcProgressBar
 						class="preview__bar"
@@ -196,7 +196,7 @@
 			<NcButton variant="primary" type="submit" :disabled="submitting">
 				<template #icon>
 					<NcLoadingIcon v-if="submitting" :size="20" />
-					<Send v-else :size="20" />
+					<Send v-else class="absence-directional" :size="20" />
 				</template>
 				{{ submitLabel }}
 			</NcButton>

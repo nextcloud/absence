@@ -14,7 +14,7 @@
 		<div class="handon">
 			<div class="handon__figures">
 				<span class="handon__days handon__days--old">{{ change.from }}</span>
-				<ArrowRight :size="20" />
+				<ArrowRight class="absence-directional" :size="20" />
 				<span class="handon__days">{{ change.to }}</span>
 				<span class="handon__unit">{{ t('absence', 'days per year') }}</span>
 			</div>

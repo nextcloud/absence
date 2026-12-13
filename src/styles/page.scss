@@ -30,6 +30,20 @@
 	--absence-font-size-figure: calc(var(--default-font-size) * 1.6);
 }
 
+/*
+ * Arrows and chevrons that point along the reading direction: neither the
+ * Material icons nor the → glyph mirror on their own in a right-to-left
+ * language. Outside the app container too, for the dialogs.
+ */
+.absence-directional:dir(rtl) {
+	transform: scaleX(-1);
+}
+
+/* The → glyph: a transform needs a box, which inline text does not have. */
+.absence-arrow {
+	display: inline-block;
+}
+
 .app-absence :is(h2, h3, h4, h5, h6) {
 	font-size: var(--default-font-size);
 	font-weight: 600;

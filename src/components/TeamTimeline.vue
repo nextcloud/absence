@@ -10,13 +10,13 @@
 		<div class="gantt__toolbar">
 			<NcButton variant="tertiary" :ariaLabel="t('absence', 'Previous month')" @click="shift(-1)">
 				<template #icon>
-					<ChevronLeft :size="20" />
+					<ChevronLeft class="absence-directional" :size="20" />
 				</template>
 			</NcButton>
 			<strong class="gantt__month">{{ monthLabel }}</strong>
 			<NcButton variant="tertiary" :ariaLabel="t('absence', 'Next month')" @click="shift(1)">
 				<template #icon>
-					<ChevronRight :size="20" />
+					<ChevronRight class="absence-directional" :size="20" />
 				</template>
 			</NcButton>
 			<NcButton variant="tertiary" @click="goToday">

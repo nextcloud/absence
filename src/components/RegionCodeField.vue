@@ -82,7 +82,7 @@
 			<template v-if="change">
 				<p class="change__switch">
 					<span class="change__code">{{ describeCode(change.before) }}</span>
-					<span aria-hidden="true">→</span>
+					<span class="absence-arrow absence-directional" aria-hidden="true">→</span>
 					<span class="hidden-visually">{{ t('absence', 'to') }}</span>
 					<span class="change__code">{{ describeCode(change.code) }}</span>
 				</p>

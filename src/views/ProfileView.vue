@@ -89,7 +89,7 @@
 						:row="row"
 						:requests="ownRequests">
 						<RouterLink class="profile__link" :to="{ name: 'my' }">
-							{{ t('absence', 'Details in My leave') }} →
+							{{ t('absence', 'Details in My leave') }} <span class="absence-arrow absence-directional">→</span>
 						</RouterLink>
 					</VacationOverview>
 				</template>
