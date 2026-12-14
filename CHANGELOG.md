@@ -7,6 +7,14 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-rc.2 – 2026-12-14
+
+### Fixed
+* fix(navigation): show Approvals in the manager and HR sections by @skjnldsv in [#409](https://github.com/nextcloud/absence/pull/409)
+
+### Other
+* docs: retake the screenshots for 1.0.0-rc.1, add the sick leave, approvals and HR views by @skjnldsv in [#408](https://github.com/nextcloud/absence/pull/408)
+
 ## 1.0.0-rc.1 – 2026-12-13
 
 > [!IMPORTANT]
