@@ -59,7 +59,7 @@
 
 			<NcEmptyContent
 				v-if="!teamQueue.length && !escalated.length"
-				:name="t('absence', 'All caught up!')"
+				:name="t('absence', 'All caught up')"
 				:description="t('absence', 'No requests waiting for a decision. ✨')">
 				<template #icon>
 					<CheckAll :size="20" />

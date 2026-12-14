@@ -205,7 +205,7 @@ const nextBreak = computed<NextBreak | null>(() => {
 		const sick = isSickLeaveType(type)
 		const headline = sick
 			? t('absence', 'Get well soon.')
-			: t('absence', 'Enjoy your time off!')
+			: t('absence', 'Enjoy your time off')
 		return {
 			icon: type.icon,
 			color: type.color,
@@ -361,7 +361,7 @@ function celebrateNewApprovals(): void {
 	}
 	window.dispatchEvent(new CustomEvent('absence:celebrate'))
 	const type = leaveTypesStore.leaveType(first.typeId)
-	showSuccess(t('absence', 'Approved: {type}. Enjoy! ✈️', { type: type.label }, { escape: false, sanitize: false }))
+	showSuccess(t('absence', 'Approved: {type}. Enjoy ✈️', { type: type.label }, { escape: false, sanitize: false }))
 }
 </script>
 
