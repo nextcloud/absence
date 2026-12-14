@@ -60,4 +60,50 @@ class ProRataServiceTest extends TestCase {
 		// 24 × 7 / 12 = 14
 		self::assertSame(14.0, ProRataService::compute(24.0, 2026, ['start' => '2026-06-01', 'end' => null, 'periods' => []])['days']);
 	}
+
+	/**
+	 * @return array<string, array{array{start: ?string, end: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>}, float}>
+	 */
+	public static function yearlyBases(): array {
+		$period = static fn (string $from, array $weekdays): array => ['from' => $from, 'weekdays' => $weekdays, 'percent' => null];
+		return [
+			'joins in December: a full year, the months go to an adjustment' => [['start' => '2026-12-01', 'end' => null, 'periods' => [$period('2026-12-01', self::MON_TO_FRI)]], 30.0],
+			'leaves in June: a full year as well' => [['start' => null, 'end' => '2026-06-30', 'periods' => []], 30.0],
+			// 30 × 4 / 5
+			'four days a week' => [['start' => null, 'end' => null, 'periods' => [$period('2020-01-01', self::MON_TO_THU)]], 24.0],
+			// The pattern the next year goes on with, not the average of this one
+			'back to five days in December' => [['start' => null, 'end' => null, 'periods' => [$period('2024-01-01', [1, 2, 5]), $period('2026-12-01', self::MON_TO_FRI)]], 30.0],
+			// 30 × 3 / 5
+			'down to three days after the 15th of December: next year' => [['start' => null, 'end' => null, 'periods' => [$period('2026-12-16', [1, 2, 5]), $period('2024-01-01', self::MON_TO_FRI)]], 30.0],
+			'down to three days from the 1st of December' => [['start' => null, 'end' => null, 'periods' => [$period('2026-12-01', [1, 2, 5]), $period('2024-01-01', self::MON_TO_FRI)]], 18.0],
+		];
+	}
+
+	/**
+	 * @param array{start: ?string, end: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>} $contract
+	 */
+	#[DataProvider('yearlyBases')]
+	public function testTheBaseIsAFullYearAtTheWorkingDaysOfTheYearEnd(array $contract, float $base): void {
+		self::assertSame($base, ProRataService::yearlyBase(30.0, 2026, $contract));
+	}
+
+	/**
+	 * @return array<string, array{float, float, float, float}>
+	 */
+	public static function cuts(): array {
+		return [
+			'a joiner without an adjustment' => [3.0, 30.0, 0.0, -27.0],
+			'the cut is in already' => [3.0, 30.0, -27.0, 0.0],
+			'more than the cut is in already' => [15.0, 30.0, -17.0, 0.0],
+			'a full year' => [30.0, 30.0, 0.0, 0.0],
+			'a community day is not part of the cut' => [3.0, 30.0, 2.0, -27.0],
+			'what is left of a cut made in part' => [3.0, 30.0, -10.0, -17.0],
+			'a base below what the contract gives' => [30.0, 24.0, -2.0, 6.0],
+		];
+	}
+
+	#[DataProvider('cuts')]
+	public function testTheCutLeftToAdjust(float $proRata, float $base, float $adjustment, float $left): void {
+		self::assertSame($left, ProRataService::remainingCut($proRata, $base, $adjustment));
+	}
 }

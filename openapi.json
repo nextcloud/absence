@@ -529,6 +529,7 @@
                     "displayName",
                     "current",
                     "proposed",
+                    "adjustment",
                     "setByHand",
                     "daysPerWeek",
                     "start",
@@ -546,6 +547,10 @@
                         "format": "double"
                     },
                     "proposed": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "adjustment": {
                         "type": "number",
                         "format": "double"
                     },

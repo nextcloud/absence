@@ -244,33 +244,34 @@ class EntitlementService {
 	}
 
 	/**
-	 * uid => the annual base stored for $year.
+	 * uid => the annual entitlement stored for $year.
 	 *
-	 * @return array<string, float>
+	 * @return array<string, Entitlement>
 	 */
-	private function annualBases(int $year, int $annualTypeId): array {
-		$bases = [];
+	private function annualRows(int $year, int $annualTypeId): array {
+		$rows = [];
 		foreach ($this->entitlementMapper->findForYear($year) as $ent) {
 			if ($ent->getTypeId() === $annualTypeId) {
-				$bases[$ent->getEmployeeUid()] = $ent->getBaseDays();
+				$rows[$ent->getEmployeeUid()] = $ent;
 			}
 		}
-		return $bases;
+		return $rows;
 	}
 
 	/**
 	 * Whose vacation days of $year a default changing from $from to $to would
-	 * move, the actor's included: their days as they stand, the new default for
-	 * their contract (§6.6) and whether their days look set by hand (§6.1).
-	 * Next to them, how many keep their days.
+	 * move, the actor's included: their base as it stands, the new default for
+	 * their working days as the base the following years start from (§6.6), the
+	 * adjustment of $year for the months outside their contract and whether
+	 * their days look set by hand (§6.1). Next to them, how many keep their days.
 	 *
-	 * @return array{list<array{uid: string, current: float, proposed: float, setByHand: bool, daysPerWeek: float, start: ?string, end: ?string}>, int}
+	 * @return array{list<array{uid: string, current: float, proposed: float, adjustment: float, months: int, setByHand: bool, daysPerWeek: float, start: ?string, end: ?string}>, int}
 	 */
 	private function defaultChanges(int $annualTypeId, float $from, float $to, int $year): array {
 		$thisYear = $this->clock->serverYear();
-		$stored = $this->annualBases($year, $annualTypeId);
+		$stored = $this->annualRows($year, $annualTypeId);
 		// Without a row for next year, the rollover continues this year's base
-		$continued = $year > $thisYear ? $this->annualBases($thisYear, $annualTypeId) : [];
+		$continued = $year > $thisYear ? $this->annualRows($thisYear, $annualTypeId) : [];
 		$default = $this->config->getDefaultEntitlement();
 		$active = array_values($this->employees->listActive());
 		$this->employeeService->preload($active);
@@ -283,22 +284,30 @@ class EntitlementService {
 			}
 			$contract = $this->employeeService->getContract($uid);
 			$proRata = ProRataService::compute($to, $year, $contract);
-			$value = $stored[$uid] ?? $continued[$uid] ?? null;
+			$proposed = ProRataService::yearlyBase($to, $year, $contract);
+			$value = ($stored[$uid] ?? $continued[$uid] ?? null)?->getBaseDays();
 			$current = $value ?? $default;
-			if (abs($current - $proRata['days']) < 0.001) {
+			// Only a row of the year holds an adjustment of it: the rollover starts the next one at 0
+			$adjustment = ProRataService::remainingCut($proRata['days'], $proposed, isset($stored[$uid]) ? $stored[$uid]->getManualAdjustment() : 0.0);
+			if (abs($current - $proposed) < 0.001 && $adjustment === 0.0) {
 				$unchanged++;
 				continue;
 			}
-			// What the old default gave: in full, or for the contract. A base
-			// continued from this year was worked out for this year's months.
-			$fromDefault = [$from, ProRataService::compute($from, $year, $contract)['days']];
-			if (!isset($stored[$uid]) && isset($continued[$uid])) {
-				$fromDefault[] = ProRataService::compute($from, $thisYear, $contract)['days'];
+			// What the old default gave: in full, for the working days, or for the
+			// months of the contract as bases used to be. A base continued from
+			// this year was worked out for this year.
+			$years = !isset($stored[$uid]) && isset($continued[$uid]) ? [$year, $thisYear] : [$year];
+			$fromDefault = [$from];
+			foreach ($years as $fromYear) {
+				$fromDefault[] = ProRataService::yearlyBase($from, $fromYear, $contract);
+				$fromDefault[] = ProRataService::compute($from, $fromYear, $contract)['days'];
 			}
 			$changes[] = [
 				'uid' => $uid,
 				'current' => $current,
-				'proposed' => $proRata['days'],
+				'proposed' => $proposed,
+				'adjustment' => $adjustment,
+				'months' => $proRata['months'],
 				'setByHand' => $value !== null && array_filter($fromDefault, static fn (float $days): bool => abs($days - $value) < 0.001) === [],
 				'daysPerWeek' => $proRata['daysPerWeek'],
 				'start' => $contract['start'],
@@ -332,6 +341,7 @@ class EntitlementService {
 				$ownSkipped = true;
 				continue;
 			}
+			unset($change['months']);
 			$rows[] = [
 				'uid' => $change['uid'],
 				'displayName' => $names[$change['uid']] ?? $change['uid'],
@@ -369,7 +379,7 @@ class EntitlementService {
 			}
 		}
 		$note = $this->l->t('Default entitlement changed from %1$s to %2$s days', [$this->days($from), $this->days($to)]);
-		$this->atomic(function () use ($actorUid, $apply, $annualTypeId, $year, $note): void {
+		$this->atomic(function () use ($actorUid, $apply, $annualTypeId, $year, $note, $from, $to): void {
 			foreach ($apply as $change) {
 				$ent = $this->balanceService->ensureEntitlement($change['uid'], $year, $annualTypeId);
 				// A row created just now reports the days the person had until now
@@ -379,8 +389,14 @@ class EntitlementService {
 					EntitlementEvent::FIELD_MANUAL_ADJUSTMENT => $ent->getManualAdjustment(),
 				];
 				$ent->setBaseDays($change['proposed']);
+				$why = $note;
+				// The months outside the contract stay in this year, the base goes on to the next
+				if ($change['adjustment'] !== 0.0) {
+					$ent->setManualAdjustment($ent->getManualAdjustment() + $change['adjustment']);
+					$why = $this->l->t('Default entitlement changed from %1$s to %2$s days, pro rata for %3$d: employed %4$d of 12 months', [$this->days($from), $this->days($to), $year, $change['months']]);
+				}
 				$ent->setUpdatedAt($this->clock->now());
-				$this->recordChanges($actorUid, $this->entitlementMapper->update($ent), $before, $note);
+				$this->recordChanges($actorUid, $this->entitlementMapper->update($ent), $before, $why);
 			}
 		}, $this->db);
 		$this->logger->info('Absence action: entitlement_default_applied', [

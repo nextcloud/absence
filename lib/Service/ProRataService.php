@@ -34,6 +34,42 @@ class ProRataService {
 	}
 
 	/**
+	 * The base the years after $year start from (§6.6): a full year at the
+	 * days a week worked on 15 December of $year, 5 at most and without a
+	 * working pattern. The months outside the contract are left to an
+	 * adjustment of $year, see remainingCut(). Rounded up to a whole day.
+	 *
+	 * @param Contract $contract
+	 */
+	public static function yearlyBase(float $fullDays, int $year, array $contract): float {
+		$day = sprintf('%04d-12-%02d', $year, self::KEY_DAY);
+		$inForce = self::FULL_WEEK;
+		$periods = $contract['periods'];
+		usort($periods, static fn (array $a, array $b): int => $a['from'] <=> $b['from']);
+		foreach ($periods as $period) {
+			if ($period['from'] <= $day) {
+				$inForce = min(self::FULL_WEEK, count($period['weekdays']));
+			}
+		}
+		return ceil(round($fullDays * (float)$inForce / (float)self::FULL_WEEK, 6));
+	}
+
+	/**
+	 * The adjustment that brings a year from its base to what the contract
+	 * gives for it. An adjustment already going the same way counts towards it,
+	 * so a cut is made once, and one for another reason stays out of it.
+	 *
+	 * @param float $proRataDays what the contract gives for the year
+	 * @param float $adjustment the adjustment stored so far
+	 * @return float the days to adjust by, 0 when nothing is left
+	 */
+	public static function remainingCut(float $proRataDays, float $baseDays, float $adjustment): float {
+		$cut = $proRataDays - $baseDays;
+		$sameWay = $cut < 0 ? min($adjustment, 0.0) : max($adjustment, 0.0);
+		return abs($sameWay) >= abs($cut) - 0.001 ? 0.0 : $cut - $sameWay;
+	}
+
+	/**
 	 * A month counts when the person is employed on its 15th, by the days a
 	 * week they work on that day (5 without a working pattern, and never more
 	 * than 5). The result is rounded up to the next whole day.

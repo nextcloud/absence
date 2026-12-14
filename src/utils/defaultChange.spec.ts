@@ -21,6 +21,7 @@ function row(uid: string, values: Partial<DefaultPreviewRow> = {}): DefaultPrevi
 		displayName: uid,
 		current: 28,
 		proposed: 30,
+		adjustment: 0,
 		setByHand: false,
 		daysPerWeek: 5,
 		start: null,
