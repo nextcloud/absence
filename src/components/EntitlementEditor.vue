@@ -4,6 +4,10 @@
 -->
 <template>
 	<div class="edit">
+		<!-- The rollover copies the base, so a one-off change made there would come back every year -->
+		<NcNoteCard type="info">
+			{{ t('absence', 'Base days are the yearly default: every year from {next} starts with them. To change {year} only, like a pro rata or a one-off correction, use an adjustment instead.', { next: String(year + 1), year: String(year) }) }}
+		</NcNoteCard>
 		<NcTextField
 			v-model="form.baseDays"
 			type="number"
@@ -15,8 +19,8 @@
 				<strong>{{ t('absence', 'Pro rata: {days} days', { days: fmt(proRata.days) }) }}</strong>
 				<span class="edit__prorata-why">{{ proRataReason }}</span>
 			</p>
-			<NcButton @click="form.baseDays = proRata.days">
-				{{ t('absence', 'Use {days}', { days: fmt(proRata.days) }) }}
+			<NcButton @click="useProRata">
+				{{ t('absence', 'Adjust by {days}', { days: signed(proRataDelta) }) }}
 			</NcButton>
 		</div>
 		<NcTextField
@@ -84,10 +88,11 @@ import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import api from '../services/api.ts'
 import { formatDateTime } from '../utils/dates.ts'
-import { entitlementPayload } from '../utils/entitlement.ts'
+import { entitlementPayload, proRataAdjustment } from '../utils/entitlement.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { formatNumber } from '../utils/locale.ts'
 
@@ -121,8 +126,14 @@ const history = ref<EntitlementEvent[]>([])
 const historyLoading = ref(false)
 const suggestion = ref<ProRataSuggestion | null>(null)
 
-// Shown only when it would change the field: for most people it is the default they already have.
-const proRata = computed(() => suggestion.value !== null && suggestion.value.days !== Number(form.baseDays) ? suggestion.value : null)
+// Taken as an adjustment, so the base stays what the following years start from
+const proRataDelta = computed(() => {
+	const baseDays = Number(form.baseDays)
+	return suggestion.value === null || !Number.isFinite(baseDays) ? 0 : proRataAdjustment(suggestion.value.days, baseDays, currentAdjustment.value)
+})
+
+// Shown only when there is something left to adjust: for most people the contract gives a full year
+const proRata = computed(() => proRataDelta.value !== 0 && Number(form.adjustmentDelta) !== proRataDelta.value ? suggestion.value : null)
 
 const proRataReason = computed(() => {
 	if (!proRata.value) {
@@ -135,6 +146,24 @@ const proRataReason = computed(() => {
 		n('absence', '{days} day a week', '{days} days a week', daysPerWeek, { days: fmt(daysPerWeek) }),
 	].join(' · ')
 })
+
+/**
+ * Fills in the pro rata as the adjustment, with a note saying where it comes
+ * from unless HR wrote one already.
+ */
+function useProRata() {
+	if (suggestion.value === null) {
+		return
+	}
+	const { months, daysPerWeek } = suggestion.value
+	if (form.adjustmentNote.trim() === '') {
+		form.adjustmentNote = [
+			n('absence', 'Pro rata for {year}: employed {months} month of 12', 'Pro rata for {year}: employed {months} months of 12', months, { year: String(props.year), months }),
+			n('absence', '{days} day a week', '{days} days a week', daysPerWeek, { days: fmt(daysPerWeek) }),
+		].join(', ')
+	}
+	form.adjustmentDelta = proRataDelta.value
+}
 
 onMounted(async () => {
 	// Ensure an entitlement row exists to edit; fetch current values.
