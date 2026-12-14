@@ -128,8 +128,10 @@ export interface DefaultPreviewRow {
 	displayName: string
 	/** Their days for the year as they stand. */
 	current: number
-	/** The new default for their contract (§6.6). */
+	/** The new default for their working days: the base the following years start from (§6.6). */
 	proposed: number
+	/** Added to their adjustment of the year for the months outside their contract, 0 for none. */
+	adjustment: number
 	/** Their stored days match neither the old default nor its share for their contract. */
 	setByHand: boolean
 	/** The average days a week they work in the year. */

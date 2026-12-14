@@ -87,6 +87,10 @@
 									<span class="person__old">{{ formatNumber(row.current) }}</span>
 									<ArrowRight class="absence-directional" :size="16" />
 									<span class="person__new">{{ formatNumber(row.proposed) }}</span>
+									<!-- The months outside the contract stay in this year, the base goes on -->
+									<span v-if="row.adjustment" class="person__adjustment">
+										{{ t('absence', '{days} pro rata', { days: signedDays(row.adjustment) }) }}
+									</span>
 								</span>
 							</li>
 						</ul>
@@ -172,7 +176,7 @@ const choices = computed(() => [
 		value: 'everyone' as const,
 		emoji: '👥',
 		label: t('absence', 'Everyone, adjusted to their contract'),
-		hint: t('absence', 'Days follow the new default, scaled to each person\'s working days and contract dates.'),
+		hint: t('absence', 'Days follow the new default for each person\'s working days. Months outside their contract this year go in as an adjustment.'),
 	},
 ])
 
@@ -218,6 +222,15 @@ async function load(): Promise<void> {
 			choice.value = 'new'
 		}
 	}
+}
+
+/**
+ * A day count with its sign, like "−15".
+ *
+ * @param days the days
+ */
+function signedDays(days: number): string {
+	return (days > 0 ? '+' : '−') + formatNumber(Math.abs(days))
 }
 
 /**
@@ -386,6 +399,11 @@ function confirm(): void {
 	&__new {
 		color: var(--color-success-text);
 		font-weight: 600;
+	}
+
+	&__adjustment {
+		margin-inline-start: 4px;
+		color: var(--color-text-maxcontrast);
 	}
 }
 </style>

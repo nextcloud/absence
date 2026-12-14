@@ -245,12 +245,12 @@ class EntitlementHistoryTest extends TestCase {
 	}
 
 	/**
-	 * @param array{rows: list<array{uid: string, current: float, proposed: float, setByHand: bool, daysPerWeek: float, start: ?string}>} $preview
-	 * @return list<array{string, float, float, bool, float, ?string}> uid, current, proposed, set by hand, days a week, start
+	 * @param array{rows: list<array{uid: string, current: float, proposed: float, adjustment: float, setByHand: bool, daysPerWeek: float, start: ?string}>} $preview
+	 * @return list<array{string, float, float, float, bool, float, ?string}> uid, current, proposed, adjustment, set by hand, days a week, start
 	 */
 	private function previewRows(array $preview): array {
 		return array_map(
-			static fn (array $row): array => [$row['uid'], $row['current'], $row['proposed'], $row['setByHand'], $row['daysPerWeek'], $row['start']],
+			static fn (array $row): array => [$row['uid'], $row['current'], $row['proposed'], $row['adjustment'], $row['setByHand'], $row['daysPerWeek'], $row['start']],
 			$preview['rows'],
 		);
 	}
@@ -268,15 +268,49 @@ class EntitlementHistoryTest extends TestCase {
 
 		self::assertSame([$year, 0, false], [$preview['year'], $preview['unchanged'], $preview['ownSkipped']]);
 		self::assertSame([
-			[self::ANA, 23.0, 24.0, false, 4.0, '2020-01-01'],
-			[self::BEN, 25.0, 30.0, true, 5.0, null],
+			[self::ANA, 23.0, 24.0, 0.0, false, 4.0, '2020-01-01'],
+			[self::BEN, 25.0, 30.0, 0.0, true, 5.0, null],
 		], $this->previewRows($preview));
 		// Nothing is saved by looking
 		self::assertSame(23.0, $this->stored(self::ANA, $year)->getBaseDays());
 
 		// Ben already has what the new default gives him
 		$preview = $service->previewDefault(self::HR, 28.0, 25.0, $year);
-		self::assertSame([1, [self::ANA, 23.0, 20.0, false, 4.0, '2020-01-01']], [$preview['unchanged'], ...$this->previewRows($preview)]);
+		self::assertSame([1, [self::ANA, 23.0, 20.0, 0.0, false, 4.0, '2020-01-01']], [$preview['unchanged'], ...$this->previewRows($preview)]);
+	}
+
+	public function testAJoinerAndALeaverKeepAFullBaseAndGetTheirMonthsAsAnAdjustment(): void {
+		$this->onlyTheTeamIsEmployed();
+		$year = Server::get(ClockService::class)->serverYear();
+		$employees = Server::get(EmployeeService::class);
+		// July to December, and January to March
+		$employees->saveContract(self::ANA, "$year-07-01", null, [['from' => "$year-07-01", 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]], self::HR);
+		$employees->saveContract(self::BEN, '2020-01-01', "$year-03-31", [['from' => '2020-01-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]], self::HR);
+		$service = $this->service();
+		// Bases as the pro rata used to set them
+		$service->setForEmployee(self::HR, self::ANA, $year, $this->annual, ['baseDays' => 14.0]);
+		$service->setForEmployee(self::HR, self::BEN, $year, $this->annual, ['baseDays' => 7.0]);
+
+		$preview = $service->previewDefault(self::HR, 28.0, 30.0, $year);
+		self::assertSame([
+			[self::ANA, 14.0, 30.0, -15.0, false, 5.0, "$year-07-01"],
+			[self::BEN, 7.0, 30.0, -22.0, false, 5.0, '2020-01-01'],
+		], $this->previewRows($preview));
+
+		$service->applyDefault(self::HR, 28.0, 30.0, $year, [self::ANA, self::BEN]);
+
+		$ana = $this->stored(self::ANA, $year);
+		self::assertSame([30.0, -15.0], [$ana->getBaseDays(), $ana->getManualAdjustment()]);
+		self::assertSame([30.0, -22.0], [$this->stored(self::BEN, $year)->getBaseDays(), $this->stored(self::BEN, $year)->getManualAdjustment()]);
+		self::assertSame(
+			[
+				[EntitlementEvent::FIELD_BASE_DAYS, 14.0, 30.0, "Default entitlement changed from 28 to 30 days, pro rata for $year: employed 6 of 12 months"],
+				[EntitlementEvent::FIELD_MANUAL_ADJUSTMENT, 0.0, -15.0, "Default entitlement changed from 28 to 30 days, pro rata for $year: employed 6 of 12 months"],
+			],
+			array_map(static fn (EntitlementEvent $e): array => [$e->getField(), $e->getOldValue(), $e->getNewValue(), $e->getNote()], array_slice($service->historyFor((int)$ana->getId()), -2)),
+		);
+		// Once in, nothing is left to change
+		self::assertSame([[], 2], [$service->previewDefault(self::HR, 28.0, 30.0, $year)['rows'], $service->previewDefault(self::HR, 28.0, 30.0, $year)['unchanged']]);
 	}
 
 	public function testAChangedDefaultIsNotPreviewedForTheOneWhoChangesIt(): void {
@@ -289,7 +323,7 @@ class EntitlementHistoryTest extends TestCase {
 		$preview = $service->previewDefault(self::ANA, 28.0, 30.0, $year);
 
 		self::assertTrue($preview['ownSkipped']);
-		self::assertSame([[self::BEN, 28.0, 30.0, false, 5.0, null]], $this->previewRows($preview));
+		self::assertSame([[self::BEN, 28.0, 30.0, 0.0, false, 5.0, null]], $this->previewRows($preview));
 	}
 
 	public function testOnlyTheTickedPeopleGetTheNewDefault(): void {
@@ -337,8 +371,8 @@ class EntitlementHistoryTest extends TestCase {
 
 		$preview = $service->previewDefault(self::HR, $default, $default + 2.0, $year + 1);
 		self::assertSame([
-			[self::ANA, $default - 3.0, $default + 2.0, true, 5.0, null],
-			[self::BEN, $default, $default + 2.0, false, 5.0, null],
+			[self::ANA, $default - 3.0, $default + 2.0, 0.0, true, 5.0, null],
+			[self::BEN, $default, $default + 2.0, 0.0, false, 5.0, null],
 		], $this->previewRows($preview));
 
 		self::assertSame(['affected' => 1, 'ownSkipped' => false], $service->applyDefault(self::HR, $default, $default + 2.0, $year + 1, [self::ANA]));

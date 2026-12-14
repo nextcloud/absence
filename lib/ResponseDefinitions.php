@@ -344,6 +344,7 @@ namespace OCA\Absence;
  *     displayName: string,
  *     current: float,
  *     proposed: float,
+ *     adjustment: float,
  *     setByHand: bool,
  *     daysPerWeek: float,
  *     start: ?string,
