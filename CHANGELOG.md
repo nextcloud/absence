@@ -9,7 +9,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## 1.0.0-rc.2 – 2026-12-14
 
+> [!IMPORTANT]
+> Base days are the yearly default every following year starts with. In the
+> employee editor, the pro rata of a joiner now goes in as an adjustment with a
+> note, so the next year starts from the full base again.
+
+### Changed
+* fix(wording): drop "my" from the region field, exclamation marks and "Confirm" buttons by @skjnldsv in [#410](https://github.com/nextcloud/absence/pull/410)
+
 ### Fixed
+* fix(entitlements): keep the base as the yearly default, take pro rata as an adjustment by @skjnldsv in [#412](https://github.com/nextcloud/absence/pull/412)
 * fix(navigation): show Approvals in the manager and HR sections by @skjnldsv in [#409](https://github.com/nextcloud/absence/pull/409)
 
 ### Other
