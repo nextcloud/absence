@@ -14,7 +14,7 @@
 		<div class="follow-up">
 			<template v-if="mode === 'back'">
 				<p class="follow-up__lead">
-					{{ own ? t('absence', 'Welcome back! Your sick leave ends the day before.') : t('absence', 'Their sick leave ends the day before. Their manager and HR are told.') }}
+					{{ own ? t('absence', 'Welcome back. Your sick leave ends the day before.') : t('absence', 'Their sick leave ends the day before. Their manager and HR are told.') }}
 				</p>
 				<NcDateTimePickerNative
 					v-model="date"
@@ -103,7 +103,7 @@ async function submit(): Promise<void> {
 	try {
 		if (props.mode === 'back') {
 			await api.sickBack(props.request.id, toIso(date.value as Date))
-			showSuccess(own.value ? t('absence', 'Welcome back!') : t('absence', 'Marked as back'))
+			showSuccess(own.value ? t('absence', 'Welcome back') : t('absence', 'Marked as back'))
 		} else {
 			await api.sickExtend(props.request.id, runsOn.value ? null : toIso(date.value as Date))
 			showSuccess(t('absence', 'Sick leave updated'))

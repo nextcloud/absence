@@ -59,7 +59,7 @@
 
 			<NcEmptyContent
 				v-if="!teamQueue.length && !escalated.length"
-				:name="t('absence', 'All caught up!')"
+				:name="t('absence', 'All caught up')"
 				:description="t('absence', 'No requests waiting for a decision. ✨')">
 				<template #icon>
 					<CheckAll :size="20" />
@@ -129,7 +129,7 @@ async function reload(): Promise<void> {
 		escalated.value = soonestFirst(hr)
 	} catch {
 		// Without this a failed load leaves both lists empty and the
-		// "All caught up!" state renders — a manager with pending requests
+		// "All caught up" state renders — a manager with pending requests
 		// would think there was nothing to do. Show the failure instead.
 		loadError.value = true
 		teamQueue.value = []

@@ -15,7 +15,7 @@
 			:options="items"
 			:filter="filterRegionPickerItems"
 			:selectable="(item: RegionPickerItem) => !item.heading"
-			:inputLabel="uid ? t('absence', 'Country or region') : t('absence', 'My country or region')"
+			:inputLabel="t('absence', 'Country or region')"
 			:placeholder="uid ? t('absence', 'Choose their country or region') : t('absence', 'Choose your country or region')"
 			:helperText="uid ? undefined : t('absence', 'Not listed? Ask HR to add your country.')"
 			:loading="saving"
