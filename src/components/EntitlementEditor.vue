@@ -4,15 +4,15 @@
 -->
 <template>
 	<div class="edit">
+		<!-- The rollover copies the base, so a one-off change made there would come back every year -->
+		<NcNoteCard type="info">
+			{{ t('absence', 'Base days are the yearly default: every year from {next} starts with them. To change {year} only, like a pro rata or a one-off correction, use an adjustment instead.', { next: String(year + 1), year: String(year) }) }}
+		</NcNoteCard>
 		<NcTextField
 			v-model="form.baseDays"
 			type="number"
 			step="1"
 			:label="t('absence', 'Base days')" />
-		<!-- The rollover copies the base, so a one-off change made here would come back every year -->
-		<p class="edit__hint">
-			{{ t('absence', 'Also the default for {next} and every year after. To change {year} only, like a pro rata or a one-off correction, adjust below instead.', { next: String(year + 1), year: String(year) }) }}
-		</p>
 		<!-- What the contract would give. Never applied by itself: HR takes it over or not. -->
 		<div v-if="proRata" class="edit__prorata">
 			<p>
@@ -88,6 +88,7 @@ import { showError, showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import api from '../services/api.ts'
 import { formatDateTime } from '../utils/dates.ts'
