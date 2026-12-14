@@ -129,7 +129,7 @@ async function reload(): Promise<void> {
 		escalated.value = soonestFirst(hr)
 	} catch {
 		// Without this a failed load leaves both lists empty and the
-		// "All caught up!" state renders — a manager with pending requests
+		// "All caught up" state renders — a manager with pending requests
 		// would think there was nothing to do. Show the failure instead.
 		loadError.value = true
 		teamQueue.value = []

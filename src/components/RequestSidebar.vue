@@ -163,7 +163,7 @@
 							{{ t('absence', 'Back') }}
 						</NcButton>
 						<NcButton variant="error" :disabled="busy" @click="cancel">
-							{{ t('absence', 'Confirm cancellation') }}
+							{{ t('absence', 'Cancel absence') }}
 						</NcButton>
 					</div>
 				</NcNoteCard>
@@ -178,7 +178,7 @@
 							{{ t('absence', 'Back') }}
 						</NcButton>
 						<NcButton variant="error" :disabled="rejectComment.trim() === '' || busy" @click="reject">
-							{{ t('absence', 'Confirm decline') }}
+							{{ t('absence', 'Decline request') }}
 						</NcButton>
 					</div>
 				</div>
