@@ -47,3 +47,21 @@ export function entitlementPayload(form: EntitlementForm, storedBaseDays: number
 	}
 	return data
 }
+
+/**
+ * The adjustment that brings a year to what the contract gives (§6.6), so the
+ * base stays the yearly default the following years start from. An
+ * adjustment already going the same way counts towards it: a joiner's cut is
+ * offered once, and one for another reason, like a community day, stays out
+ * of it.
+ *
+ * @param proRataDays what the contract gives for the year
+ * @param baseDays the base days
+ * @param adjustment the adjustment stored so far
+ * @return the days to adjust by, 0 when nothing is left to adjust
+ */
+export function proRataAdjustment(proRataDays: number, baseDays: number, adjustment: number): number {
+	const cut = proRataDays - baseDays
+	const sameWay = cut < 0 ? Math.min(adjustment, 0) : Math.max(adjustment, 0)
+	return Math.abs(sameWay) >= Math.abs(cut) ? 0 : cut - sameWay
+}

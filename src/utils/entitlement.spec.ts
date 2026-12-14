@@ -5,7 +5,7 @@ import type { EntitlementForm } from './entitlement.ts'
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it } from 'vitest'
-import { entitlementPayload } from './entitlement.ts'
+import { entitlementPayload, proRataAdjustment } from './entitlement.ts'
 
 const form = (values: Partial<EntitlementForm>): EntitlementForm => ({ baseDays: '30', adjustmentDelta: '', adjustmentNote: '', ...values })
 
@@ -38,5 +38,31 @@ describe('entitlementPayload', () => {
 	it('sends an adjustment on its own, without the base days', () => {
 		expect(entitlementPayload(form({ adjustmentDelta: '-2', adjustmentNote: 'Unpaid days' }), 30))
 			.toEqual({ adjustmentNote: 'Unpaid days', adjustmentDelta: -2 })
+	})
+})
+
+describe('proRataAdjustment', () => {
+	it('takes a joiner\'s missing months off as an adjustment, leaving the base alone', () => {
+		expect(proRataAdjustment(3, 30, 0)).toBe(-27)
+	})
+
+	it('offers nothing once the cut is in, or for a full year', () => {
+		expect(proRataAdjustment(3, 30, -27)).toBe(0)
+		expect(proRataAdjustment(15, 30, -17)).toBe(0)
+		expect(proRataAdjustment(30, 30, 0)).toBe(0)
+	})
+
+	it('keeps an adjustment for another reason out of the cut', () => {
+		expect(proRataAdjustment(3, 30, 2)).toBe(-27)
+		expect(proRataAdjustment(30, 30, 2)).toBe(0)
+	})
+
+	it('offers what is left of a cut made in part', () => {
+		expect(proRataAdjustment(3, 30, -10)).toBe(-17)
+	})
+
+	it('adds days when the base is below what the contract gives', () => {
+		expect(proRataAdjustment(30, 24, 0)).toBe(6)
+		expect(proRataAdjustment(30, 24, -2)).toBe(6)
 	})
 })
