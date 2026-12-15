@@ -7,6 +7,42 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-rc.3 – 2026-12-15
+
+> [!IMPORTANT]
+> Notifications no longer approve or decline: they open the request, and the
+> decision is made with the balance, coverage and comments in view. While a
+> manager is on leave, a request only goes to HR when they are not back in time
+> to decide it. Approved leave is locked for the employee once it is over.
+
+### Added
+* feat: show how leave over New Year shares its days between the two years by @skjnldsv in [#441](https://github.com/nextcloud/absence/pull/441)
+* feat: send a request to HR only when the manager on leave can't decide it in time by @skjnldsv in [#445](https://github.com/nextcloud/absence/pull/445)
+
+### Fixed
+* fix(settings): keep a full base when the default changes, take pro rata as an adjustment by @skjnldsv in [#413](https://github.com/nextcloud/absence/pull/413)
+* fix(approvals): move on to the next request after a decision by @karlitschek in [#418](https://github.com/nextcloud/absence/pull/418)
+* fix(notifications): name the dates and days a decision is about by @karlitschek in [#420](https://github.com/nextcloud/absence/pull/420)
+* fix(attachments): take only PDF and common pictures, typed by content by @karlitschek in [#421](https://github.com/nextcloud/absence/pull/421)
+* fix(requests): route an edit of approved leave to HR while the manager is away by @karlitschek in [#425](https://github.com/nextcloud/absence/pull/425)
+* fix(requests): cancel a pending edit along with the leave HR cancels by @karlitschek in [#426](https://github.com/nextcloud/absence/pull/426)
+* fix(timeline): open absence details from a pill on touch and keyboard by @karlitschek in [#427](https://github.com/nextcloud/absence/pull/427)
+* fix(requests): ask before cancelling or withdrawing one's own leave by @karlitschek in [#430](https://github.com/nextcloud/absence/pull/430)
+* fix(calendar): start weeks on the user's first day of the week by @karlitschek in [#431](https://github.com/nextcloud/absence/pull/431)
+* fix(settings): pick the carry-over expiry from a month and a day by @karlitschek in [#432](https://github.com/nextcloud/absence/pull/432)
+* fix(coverage): count the team a lead leads, not the other leads by @skjnldsv in [#433](https://github.com/nextcloud/absence/pull/433)
+* fix(my-leave): count the leave charts like the balance, in whole working days by @skjnldsv in [#435](https://github.com/nextcloud/absence/pull/435)
+* fix(carry-over): follow changes to last year in what it carried in by @skjnldsv in [#436](https://github.com/nextcloud/absence/pull/436)
+* fix: lock approved leave for the employee once it is over by @skjnldsv in [#439](https://github.com/nextcloud/absence/pull/439)
+* fix: a year without vacation days keeps its leave over New Year by @skjnldsv in [#440](https://github.com/nextcloud/absence/pull/440)
+* fix: say "Requested today" like the rest of the app by @skjnldsv in [#442](https://github.com/nextcloud/absence/pull/442)
+* fix: use one set of words for the vacation balance by @skjnldsv in [#444](https://github.com/nextcloud/absence/pull/444)
+* fix(ui): say decline, approval, requested and with HR everywhere by @skjnldsv in [#446](https://github.com/nextcloud/absence/pull/446)
+* fix(notifications): open the request instead of deciding it from the notification by @skjnldsv in [#447](https://github.com/nextcloud/absence/pull/447)
+
+### Other
+* test: accept the status going away entirely once a leave ends by @skjnldsv in [#443](https://github.com/nextcloud/absence/pull/443)
+
 ## 1.0.0-rc.2 – 2026-12-14
 
 > [!IMPORTANT]
