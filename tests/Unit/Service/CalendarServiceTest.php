@@ -62,6 +62,7 @@ class CalendarServiceTest extends TestCase {
 		parent::setUp();
 		$this->config = $this->createMock(ConfigService::class);
 		$this->config->method('isCalDavSharedEnabled')->willReturn(true);
+		$this->config->method('isCalDavPersonalEnabled')->willReturn(true);
 		$this->config->method('isConfigured')->willReturn(true);
 		$this->config->method('colleaguesSeeSickLeave')->willReturnCallback(fn (): bool => $this->colleaguesSeeSick);
 		$this->requestMapper = $this->createMock(LeaveRequestMapper::class);
@@ -120,7 +121,6 @@ class CalendarServiceTest extends TestCase {
 			$this->config,
 			new LeaveVisibility($types, $this->config, $userConfig),
 			$this->requestMapper,
-			$types,
 			$users,
 			$this->l10nFactory,
 			$this->permission,
@@ -141,6 +141,16 @@ class CalendarServiceTest extends TestCase {
 		$request->setStatus(LeaveRequest::STATUS_APPROVED);
 		$request->setUpdatedAt(new \DateTime('2026-06-01 09:00:00'));
 		return $request;
+	}
+
+	/**
+	 * @return array<string, \Sabre\VObject\Component\VEvent>
+	 */
+	private function personalEvents(string $uid = 'alice'): array {
+		return array_map(
+			static fn (array $event) => Reader::read($event['ics'])->VEVENT,
+			$this->service()->personalEvents($uid),
+		);
 	}
 
 	/**
@@ -307,5 +317,61 @@ class CalendarServiceTest extends TestCase {
 
 		self::assertSame('Meine Abwesenheiten', $this->service()->personalCalendarName(self::VIEWER));
 		self::assertSame('My absences', $this->service()->personalCalendarName('alice'));
+	}
+
+	public static function personalTitles(): array {
+		return [
+			'vacation' => [self::ANNUAL, 'Vacation'],
+			'sick leave' => [self::SICK, 'Sick'],
+			'a category of sick leave' => [self::DOCTORS_NOTE, 'Absent'],
+			'unpaid' => [self::UNPAID, 'Absent'],
+			'family leave' => [self::FAMILY, 'Absent'],
+			'confidential' => [self::MATERNITY, 'Absent'],
+			'added by HR' => [self::TRAINING, 'Absent'],
+			'unknown' => [99, 'Absent'],
+			'sick leave the person hides' => [self::SICK, 'Absent', ['alice' => true]],
+			'sick leave somebody else hides' => [self::SICK, 'Sick', ['bob' => true]],
+			'sick leave the admin keeps from colleagues' => [self::SICK, 'Absent', [], false],
+		];
+	}
+
+	/**
+	 * The owner's calendar delegates read the personal calendar, so its titles
+	 * say no more than colleagues may see.
+	 *
+	 * @param array<string, bool> $hidingSick
+	 */
+	#[DataProvider('personalTitles')]
+	public function testThePersonalCalendarSaysVacationSickOrAbsent(int $typeId, string $title, array $hidingSick = [], bool $colleaguesSeeSick = true): void {
+		$this->hidingSick = $hidingSick;
+		$this->colleaguesSeeSick = $colleaguesSeeSick;
+		$this->requestMapper->method('findInForceForEmployee')->with('alice')->willReturn([$this->leave(1, 'alice', $typeId)]);
+
+		self::assertSame($title, (string)$this->personalEvents()['absence-1.ics']->SUMMARY);
+	}
+
+	public function testNothingElseInAPersonalEventNamesTheType(): void {
+		$this->requestMapper->method('findInForceForEmployee')->willReturn([$this->leave(1, 'alice', self::DOCTORS_NOTE), $this->leave(2, 'alice', self::UNPAID)]);
+		$this->covering = [1 => [Replacement::covering('kim', '2026-07-06', '2026-07-10')]];
+
+		$events = $this->service()->personalEvents('alice');
+
+		foreach ($events as $event) {
+			self::assertStringNotContainsStringIgnoringCase("Doctor's note", $event['ics']);
+			self::assertStringNotContainsStringIgnoringCase('Unpaid', $event['ics']);
+		}
+		$event = Reader::read($events['absence-1.ics']['ics'])->VEVENT;
+		self::assertSame('Replacement: Kim Example', (string)$event->DESCRIPTION);
+		self::assertSame('OPAQUE', (string)$event->TRANSP);
+	}
+
+	public function testThePersonalCalendarSpeaksTheOwnersLanguage(): void {
+		$this->translations = ['Absent' => 'Abwesend', 'Vacation' => 'Urlaub'];
+		$this->requestMapper->method('findInForceForEmployee')->willReturn([$this->leave(1, self::VIEWER), $this->leave(2, self::VIEWER, self::UNPAID)]);
+
+		$events = $this->personalEvents(self::VIEWER);
+
+		self::assertSame('Urlaub', (string)$events['absence-1.ics']->SUMMARY);
+		self::assertSame('Abwesend', (string)$events['absence-2.ics']->SUMMARY);
 	}
 }
