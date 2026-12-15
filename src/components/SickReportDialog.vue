@@ -91,7 +91,7 @@
 						ref="fileInput"
 						class="hidden-visually"
 						type="file"
-						accept="image/*,application/pdf"
+						:accept="ATTACHMENT_ACCEPT"
 						tabindex="-1"
 						@change="onFile">
 				</div>
@@ -149,6 +149,7 @@ import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
+import { ATTACHMENT_ACCEPT } from '../utils/attachments.ts'
 import { toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { earliestSickDay, noteChoiceDone, reportableSickTypes } from '../utils/sickReport.ts'

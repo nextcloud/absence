@@ -33,14 +33,18 @@
 			<input
 				ref="attachmentInput"
 				type="file"
+				:accept="ATTACHMENT_ACCEPT"
 				class="attachments__input"
 				@change="onAttachmentPicked">
-			<NcButton variant="tertiary" :disabled="uploading" @click="pickAttachment">
-				<template #icon>
-					<Paperclip :size="20" />
-				</template>
-				{{ uploading ? t('absence', 'Uploading…') : t('absence', 'Attach a file') }}
-			</NcButton>
+			<div class="attachments__add">
+				<NcButton variant="tertiary" :disabled="uploading" @click="pickAttachment">
+					<template #icon>
+						<Paperclip :size="20" />
+					</template>
+					{{ uploading ? t('absence', 'Uploading…') : t('absence', 'Attach a file') }}
+				</NcButton>
+				<span class="attachments__meta">{{ acceptedHint }}</span>
+			</div>
 		</template>
 
 		<NcDialog
@@ -67,13 +71,14 @@ import type { Attachment } from '../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
-import { ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import Close from 'vue-material-design-icons/Close.vue'
 import Paperclip from 'vue-material-design-icons/Paperclip.vue'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
+import { ATTACHMENT_ACCEPT } from '../utils/attachments.ts'
 import { serverMessage } from '../utils/errors.ts'
 
 const props = defineProps<{
@@ -93,6 +98,14 @@ const uploading = ref(false)
 // The attachment whose removal is being confirmed
 const removing = ref<Attachment | null>(null)
 const removingBusy = ref(false)
+
+// The types and size the server takes, next to the attach button
+const acceptedHint = computed(() => {
+	const limit = sessionStore.session.maxAttachmentBytes
+	return limit
+		? t('absence', 'PDF, JPEG, PNG, HEIC or WebP, up to {size} MB', { size: limit / 1024 / 1024 })
+		: t('absence', 'PDF, JPEG, PNG, HEIC or WebP')
+})
 
 /**
  * Whether the viewer may remove an attachment: HR, or whoever uploaded it.
@@ -214,6 +227,13 @@ async function removeAttachment() {
 		&:hover {
 			text-decoration: underline;
 		}
+	}
+
+	&__add {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 8px;
 	}
 
 	&__meta {
