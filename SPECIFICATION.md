@@ -643,7 +643,9 @@ HR can change it via the HR edit path.
   dismissing the notification of the version it replaces.
 - **Approved request — edit:** employee submits an edit; this creates a **new**
   request (`supersedes_id` → original) in `PENDING`, and the original stays
-  `APPROVED` until the new one is approved. On approval of the superseding request,
+  `APPROVED` until the new one is approved. Like a new request, the edit starts
+  `ESCALATED` when there is no manager (§2.1) or the manager is away today
+  (§5.4a). On approval of the superseding request,
   the original transitions to `CANCELLED` and balance is recomputed. On rejection,
   the superseding request becomes `REJECTED` and the original remains `APPROVED`.
   **Only one edit may be in flight per approved request:** while a superseding
@@ -696,7 +698,8 @@ HR can change it via the HR edit path.
 The app knows when the decider is away — it manages their leave too:
 
 - **At submission:** if the assigned manager has an *approved* absence covering
-  today (server calendar), the request is created `ESCALATED` straight away,
+  today (server calendar), the request, or the edit of approved leave (§5.3), is
+  created `ESCALATED` straight away,
   with the history saying so ("Manager is away — routed to HR"). Waiting the
   full window to tell HR what the app already knows would only delay the answer.
 - **Hourly:** the escalation job additionally escalates pending requests whose

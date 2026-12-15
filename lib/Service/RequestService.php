@@ -1098,8 +1098,11 @@ class RequestService {
 			$new->setWorkingDays($workingDays);
 			$new->setReason($reason);
 			$new->setSupersedesId($original->getId());
-			$new->setStatus($managerUid === null ? LeaveRequest::STATUS_ESCALATED : LeaveRequest::STATUS_PENDING);
-			$new->setEscalated($managerUid === null);
+			// Routed like a new request (§5.4a): to HR only when the manager on
+			// leave is not back in time to decide it
+			$escalated = $this->availability->needsHrNow($managerUid, $new, $this->clock->serverToday());
+			$new->setStatus($escalated ? LeaveRequest::STATUS_ESCALATED : LeaveRequest::STATUS_PENDING);
+			$new->setEscalated($escalated);
 			$new->setCreatedAt($now);
 			$new->setUpdatedAt($now);
 			$new = $this->requestMapper->insert($new);
@@ -1107,13 +1110,17 @@ class RequestService {
 			return $new;
 		}, $this->db));
 
+		$detail = 'Edit of approved leave, pending re-approval';
 		if ($new->getStatus() === LeaveRequest::STATUS_ESCALATED) {
-			$this->notifications->notifyEscalation($new, $this->permission->getHrUids());
+			$audience = $this->permission->getHrUids();
+			$this->notifications->notifyEscalation($new, $audience);
+			$detail .= $managerUid === null ? ' · No line manager, routed to HR' : ' · Manager is away, routed to HR';
 		} else {
 			$this->notifications->notifyNewRequest($new, (string)$managerUid);
+			$audience = [(string)$managerUid];
 		}
-		$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($new), [$actorUid, (string)$managerUid], $new);
-		$this->audit('request_edited_superseding', $new, ['actor' => $actorUid, 'supersedes' => $original->getId(), 'detail' => 'Edit of approved leave, pending re-approval']);
+		$this->activity->publish(ActivityPublisher::SUBJECT_CREATED, $this->activityParams($new), [$actorUid, ...$audience], $new);
+		$this->audit('request_edited_superseding', $new, ['actor' => $actorUid, 'supersedes' => $original->getId(), 'detail' => $detail]);
 		return $new;
 	}
 
