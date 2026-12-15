@@ -640,6 +640,50 @@ class RequestServiceTest extends TestCase {
 		$this->service->cancel('emp', 5);
 	}
 
+	public function testHrCancellingApprovedLeaveCancelsTheEditWaitingOnIt(): void {
+		$original = $this->pendingOwnRequest();
+		$original->setStatus(LeaveRequest::STATUS_APPROVED);
+		$this->decidable($original);
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
+
+		$pendingEdit = new LeaveRequest();
+		$pendingEdit->setId(6);
+		$pendingEdit->setEmployeeUid('emp');
+		$pendingEdit->setSupersedesId(5);
+		$pendingEdit->setStatus(LeaveRequest::STATUS_PENDING);
+		$rejectedEdit = new LeaveRequest();
+		$rejectedEdit->setId(7);
+		$rejectedEdit->setEmployeeUid('emp');
+		$rejectedEdit->setSupersedesId(5);
+		$rejectedEdit->setStatus(LeaveRequest::STATUS_REJECTED);
+		$this->requestMapper->method('findBySupersedesId')->with(5)->willReturn([$rejectedEdit, $pendingEdit]);
+		$updated = [];
+		$this->requestMapper->method('update')->willReturnCallback(function (LeaveRequest $request) use (&$updated): LeaveRequest {
+			$updated[] = $request->getId();
+			return $request;
+		});
+		$recorded = [];
+		$this->eventMapper->method('insert')->willReturnCallback(function (RequestEvent $event) use (&$recorded): RequestEvent {
+			$recorded[] = [$event->getRequestId(), $event->getEventType(), $event->getDetail()];
+			return $event;
+		});
+		// The manager's "needs a decision" on the edit goes, with the one on the leave
+		$dismissed = [];
+		$this->notifications->method('dismiss')->willReturnCallback(function (LeaveRequest $request) use (&$dismissed): void {
+			$dismissed[] = $request->getId();
+		});
+
+		$this->service->cancel('hr', 5);
+
+		// Approving the edit later would have brought the cancelled leave back
+		self::assertSame(LeaveRequest::STATUS_CANCELLED, $pendingEdit->getStatus());
+		self::assertSame('hr', $pendingEdit->getDecidedBy());
+		self::assertSame(LeaveRequest::STATUS_REJECTED, $rejectedEdit->getStatus());
+		self::assertSame([5, 6], $updated);
+		self::assertSame([5, 6], $dismissed);
+		self::assertContains([6, 'request_cancelled', 'Cancelled along with the leave it changes'], $recorded);
+	}
+
 	public function testApprovingAnEditRetiresAnOriginalAwaitingWithdrawal(): void {
 		// The pair the guard above now prevents can still exist in rows written before
 		// it, so approving the edit has to close the original rather than walk past it.

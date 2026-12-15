@@ -702,6 +702,10 @@ The app knows when the decider is away — it manages their leave too:
 
 - HR can approve/reject/cancel **any** request regardless of state, edit dates,
   adjust `working_days`, and edit any balance/entitlement (with an audit note).
+- Cancelling approved leave also cancels an edit of it still awaiting a decision
+  (§5.3), in the same transaction, with its own history entry, and takes back the
+  decider's notification. Approving that edit later would otherwise bring the
+  cancelled leave back. The same holds when a withdrawal is approved.
 - HR edits a request in place while it is open (`PENDING`, `ESCALATED`, `APPROVED`,
   `WITHDRAWAL_PENDING`). A `REJECTED` or `CANCELLED` request is closed: editing it
   is a 409. The edit is applied to the row as it is under the employee lock, so one

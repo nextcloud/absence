@@ -1256,13 +1256,24 @@ class RequestService {
 	 * @param ?\DateTimeInterface $seen see {@see freshForTransition()}
 	 */
 	private function transitionToCancelled(string $actorUid, LeaveRequest $request, array $from, string $action = 'request_cancelled', ?\DateTimeInterface $seen = null): LeaveRequest {
-		[$request, $wasApproved] = $this->withEmployeeLock($request->getEmployeeUid(), fn (): array => $this->atomic(function () use ($actorUid, $request, $from, $seen): array {
+		[$request, $wasApproved, $edits] = $this->withEmployeeLock($request->getEmployeeUid(), fn (): array => $this->atomic(function () use ($actorUid, $request, $from, $seen): array {
 			$request = $this->freshForTransition((int)$request->getId(), $from, $seen);
 			// If an already-approved leave is being cancelled, the replacement no longer
 			// covers. WITHDRAWAL_PENDING counts too: it is approved leave awaiting a
 			// withdrawal decision, so the replacement was told they cover (§5.1).
 			$wasApproved = in_array($request->getStatus(), LeaveRequest::USED_STATUSES, true);
-			return [$this->decided($request, LeaveRequest::STATUS_CANCELLED, $actorUid), $wasApproved];
+			$request = $this->decided($request, LeaveRequest::STATUS_CANCELLED, $actorUid);
+			// An edit still waiting for a decision would bring the leave back once
+			// approved, so it goes with it (§5.3)
+			$edits = [];
+			if ($wasApproved) {
+				foreach ($this->requestMapper->findBySupersedesId((int)$request->getId()) as $edit) {
+					if (in_array($edit->getStatus(), LeaveRequest::PENDING_STATUSES, true)) {
+						$edits[] = $this->decided($edit, LeaveRequest::STATUS_CANCELLED, $actorUid);
+					}
+				}
+			}
+			return [$request, $wasApproved, $edits];
 		}, $this->db));
 		$this->notifications->dismiss($request);
 		if ($wasApproved) {
@@ -1271,6 +1282,10 @@ class RequestService {
 		// The current line manager: manager_uid keeps who was asked at the time
 		$this->activity->publish(ActivityPublisher::SUBJECT_CANCELLED, $this->activityParams($request), [$request->getEmployeeUid(), (string)$this->managerResolver->getManagerUid($request->getEmployeeUid())], $request);
 		$this->audit($action, $request, ['actor' => $actorUid]);
+		foreach ($edits as $edit) {
+			$this->notifications->dismiss($edit);
+			$this->audit('request_cancelled', $edit, ['actor' => $actorUid, 'detail' => 'Cancelled along with the leave it changes']);
+		}
 		if ($this->isSickLeaveRequest($request) && !$this->endedBeforeToday($request->getEndDate())) {
 			$this->notifications->notifySickChanged($request, NotificationService::SUBJECT_SICK_CANCELLED, $this->permission->sickLeaveWatchers($request, $actorUid));
 		}
