@@ -1732,6 +1732,12 @@ activity entry from it, as all of them lead to a page they cannot open.
 - **Email:** via `OCP\Mail\IMailer` with templated messages
   (`OCP\Mail\IEMailTemplate`) for each of the above events. Respect the user's
   configured email + language.
+  - **Written for the recipient.** A mail is phrased in the recipient's language,
+    with dates and day counts in their Nextcloud locale: "28 Dec 2026 –
+    31 Dec 2026" or "28.12.2026 – 31.12.2026", a single day as one date, "2,5
+    carried-over days" in German. Open-ended sick leave reads as running since its
+    first day. Like the rest of the app's wording, mails and notifications use no
+    exclamation marks: an approval ends "Enjoy your time off."
   - **Escalations are mailed once a day.** An escalation notifies HR at once in the
     app, but sends no email of its own: `EscalationDigestJob` mails every HR member,
     on the first run of a weekday from 07:00 server time, one list of the requests

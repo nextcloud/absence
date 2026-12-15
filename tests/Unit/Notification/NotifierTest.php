@@ -312,6 +312,11 @@ class NotifierTest extends TestCase {
 		self::assertSame([], $this->actions);
 	}
 
+	public function testAnApprovalReadsCalmly(): void {
+		$this->prepare(NotificationService::SUBJECT_APPROVED, ['employee' => 'emp', 'requestId' => '7']);
+		self::assertSame('Enjoy your time off.', $this->parsedMessage);
+	}
+
 	public function testADeletedAccountIsNamedAsSuchNotByItsUid(): void {
 		$this->prepare(NotificationService::SUBJECT_COMMENT, ['employee' => 'emp', 'requestId' => '7', 'noteAuthor' => 'gone']);
 		self::assertSame('Deleted account commented on a leave request', $this->parsedSubject);

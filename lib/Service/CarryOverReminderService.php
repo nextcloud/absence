@@ -130,8 +130,8 @@ class CarryOverReminderService {
 			'%1$s carried-over days expire on %2$s.',
 			(int)ceil($days),
 			[
-				rtrim(rtrim(number_format($days, 1, '.', ''), '0'), '.'),
-				(string)$l->l('date', new \DateTime($expiryDate), ['width' => 'long']),
+				LocaleFormat::days($l, $days),
+				LocaleFormat::date($l, $expiryDate, 'long'),
 			],
 		);
 	}
