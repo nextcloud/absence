@@ -462,12 +462,12 @@ class LeaveRequestMapper extends QBMapper {
 	}
 
 	/**
-	 * Approved leave of these types that ended on $date ('Y-m-d').
+	 * Approved leave of these types that ended from $from to $to ('Y-m-d', both included).
 	 *
 	 * @param list<int> $typeIds
 	 * @return LeaveRequest[]
 	 */
-	public function findApprovedEndingOn(string $date, array $typeIds): array {
+	public function findApprovedEndingBetween(string $from, string $to, array $typeIds): array {
 		if ($typeIds === []) {
 			return [];
 		}
@@ -475,7 +475,8 @@ class LeaveRequestMapper extends QBMapper {
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('status', $qb->createNamedParameter(LeaveRequest::STATUS_APPROVED)))
-			->andWhere($qb->expr()->eq('end_date', $qb->createNamedParameter($date)))
+			->andWhere($qb->expr()->gte('end_date', $qb->createNamedParameter($from)))
+			->andWhere($qb->expr()->lte('end_date', $qb->createNamedParameter($to)))
 			->andWhere($qb->expr()->in('type_id', $qb->createNamedParameter($typeIds, IQueryBuilder::PARAM_INT_ARRAY)))
 			->orderBy('id', 'ASC');
 		return $this->findEntities($qb);

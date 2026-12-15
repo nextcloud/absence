@@ -27,23 +27,34 @@ class WorkingDayCounter {
 	 * @param string $end last day, Y-m-d, counted
 	 */
 	public function count(string $uid, string $start, string $end): int {
+		return count($this->days($uid, $start, $end));
+	}
+
+	/**
+	 * The person's working days from $start to $end, in order.
+	 *
+	 * @param string $start first day, Y-m-d
+	 * @param string $end last day, Y-m-d, included
+	 * @return list<string> Y-m-d
+	 */
+	public function days(string $uid, string $start, string $end): array {
 		if ($end < $start) {
-			return 0;
+			return [];
 		}
 		// The weekdays of the contract on the first day, as the form takes them
 		$weekdays = $this->employees->weekdaysOn($uid, $start)
 			?? array_map('intval', explode(',', $this->personalDefaults->resolve($uid)['workWeekdays']));
 		$holidays = array_column($this->holidays->forPeople([$uid], $start, $end)[$uid] ?? [], 'date');
 
-		$count = 0;
+		$days = [];
 		$day = new \DateTimeImmutable($start);
 		$last = new \DateTimeImmutable($end);
 		while ($day <= $last) {
 			if (in_array((int)$day->format('N'), $weekdays, true) && !in_array($day->format('Y-m-d'), $holidays, true)) {
-				$count++;
+				$days[] = $day->format('Y-m-d');
 			}
 			$day = $day->modify('+1 day');
 		}
-		return $count;
+		return $days;
 	}
 }

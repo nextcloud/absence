@@ -48,6 +48,8 @@ class SickLeaveServiceTest extends TestCase {
 	private AttachmentMapper&MockObject $attachments;
 	private SickLeaveService $service;
 	private LeaveType $sick;
+	/** @var list<string> public holidays of `emp`, Y-m-d */
+	private array $holidays = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -75,6 +77,16 @@ class SickLeaveServiceTest extends TestCase {
 		$managers->method('getManagerUid')->willReturnCallback(static fn (string $uid): ?string => $uid === 'emp' ? 'boss' : null);
 		$counter = $this->createMock(WorkingDayCounter::class);
 		$counter->method('count')->willReturn(3);
+		// Monday to Friday, without the holidays
+		$counter->method('days')->willReturnCallback(function (string $uid, string $start, string $end): array {
+			$days = [];
+			for ($day = new \DateTimeImmutable($start); $day->format('Y-m-d') <= $end; $day = $day->modify('+1 day')) {
+				if ((int)$day->format('N') <= 5 && !in_array($day->format('Y-m-d'), $this->holidays, true)) {
+					$days[] = $day->format('Y-m-d');
+				}
+			}
+			return $days;
+		});
 		$this->notifications = $this->createMock(NotificationService::class);
 		$this->clock = $this->createMock(ClockService::class);
 		$this->clock->method('todayFor')->willReturn(self::TODAY);
@@ -208,22 +220,72 @@ class SickLeaveServiceTest extends TestCase {
 		self::assertSame(1, $this->service->rollForward());
 	}
 
-	public function testTheManagerHearsWhoIsExpectedBackToday(): void {
-		$ended = $this->sickLeave(end: '2026-12-08', open: false);
-		$this->requests->method('findApprovedEndingOn')->with('2026-12-08', [2])->willReturn([$ended]);
-		$this->requests->method('findOverlapping')->willReturn([]);
+	private function leave(string $start, string $end, int $typeId = 1): LeaveRequest {
+		$leave = new LeaveRequest();
+		$leave->setEmployeeUid('emp');
+		$leave->setTypeId($typeId);
+		$leave->setStartDate($start);
+		$leave->setEndDate($end);
+		$leave->setStatus(LeaveRequest::STATUS_APPROVED);
+		return $leave;
+	}
+
+	/**
+	 * Other leave of `emp` from the given days on, as findOverlapping finds it.
+	 *
+	 * @param list<LeaveRequest> $leave
+	 */
+	private function otherLeave(array $leave): void {
+		$this->requests->method('findOverlapping')->willReturnCallback(
+			static fn (string $uid, string $start, string $end): array => array_values(array_filter(
+				$leave,
+				static fn (LeaveRequest $r): bool => $r->getStartDate() <= $end && $r->getEndDate() >= $start,
+			)),
+		);
+	}
+
+	/**
+	 * Today is Wednesday 9 December 2026.
+	 *
+	 * @return array<string, array{string, list<array{string, string}>, list<string>, bool}>
+	 */
+	public static function expectedBack(): array {
+		return [
+			'ended yesterday' => ['2026-12-08', [], [], true],
+			'over the weekend, back on Monday' => ['2026-12-04', [], [], false],
+			'more sick leave from today' => ['2026-12-08', [['2026-12-09', '2026-12-11']], [], false],
+			'vacation from today' => ['2026-12-08', [['2026-12-09', '2026-12-09']], [], false],
+			'a public holiday today' => ['2026-12-08', [], ['2026-12-09'], false],
+			'a weekend and vacation in between' => ['2026-12-04', [['2026-12-07', '2026-12-08']], [], true],
+			'a public holiday in between' => ['2026-12-07', [], ['2026-12-08'], true],
+			'vacation in between, at work before it' => ['2026-12-03', [['2026-12-07', '2026-12-08']], [], false],
+		];
+	}
+
+	/**
+	 * @param list<array{string, string}> $leave
+	 * @param list<string> $holidays
+	 */
+	#[DataProvider('expectedBack')]
+	public function testTheManagerHearsOnTheFirstDayThePersonIsBack(string $end, array $leave, array $holidays, bool $told): void {
+		$ended = $this->sickLeave(start: '2026-11-30', end: $end, open: false);
+		$this->holidays = $holidays;
+		$this->requests->method('findApprovedEndingBetween')->with('2026-10-10', '2026-12-08', [2])->willReturn([$ended]);
+		$this->otherLeave(array_map(fn (array $l): LeaveRequest => $this->leave(...$l), $leave));
 		$this->requests->method('findOpenEnded')->willReturn([]);
-		$this->notifications->expects(self::once())->method('notifySickExpectedBack')->with($ended, 'boss');
+		$this->notifications->expects($told ? self::once() : self::never())->method('notifySickExpectedBack')->with($ended, 'boss');
 
 		$this->service->followUps();
 	}
 
-	public function testNobodyIsExpectedWhileMoreLeaveFollows(): void {
-		$ended = $this->sickLeave(end: '2026-12-08', open: false);
-		$this->requests->method('findApprovedEndingOn')->willReturn([$ended]);
-		$this->requests->method('findOverlapping')->willReturn([new LeaveRequest()]);
+	public function testBackToBackSickLeaveTellsOnceForTheLastOne(): void {
+		$first = $this->sickLeave(start: '2026-11-30', end: '2026-12-04', open: false);
+		$second = $this->leave('2026-12-07', '2026-12-08', 2);
+		$second->setId(10);
+		$this->requests->method('findApprovedEndingBetween')->willReturn([$second, $first]);
+		$this->otherLeave([$second]);
 		$this->requests->method('findOpenEnded')->willReturn([]);
-		$this->notifications->expects(self::never())->method('notifySickExpectedBack');
+		$this->notifications->expects(self::once())->method('notifySickExpectedBack')->with($second, 'boss');
 
 		$this->service->followUps();
 	}
@@ -247,7 +309,7 @@ class SickLeaveServiceTest extends TestCase {
 		$june->setEndDate($end);
 		$this->config->method('getSickAlertWeeks')->willReturn(6);
 		$this->requests->method('findInForceBetween')->with('2025-12-10', self::TODAY)->willReturn([$june, $spring]);
-		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findApprovedEndingBetween')->willReturn([]);
 		$this->requests->method('findOpenEnded')->willReturn([]);
 		$this->userConfig->method('getValueString')->willReturn($alertedOn);
 		$this->notifications->expects($told ? self::once() : self::never())->method('notifyLongSickLeave')->with($spring, ['boss', 'hr']);
@@ -275,7 +337,7 @@ class SickLeaveServiceTest extends TestCase {
 		$second->setEndDate($secondSpellEnd);
 		$this->config->method('getSickAlertWeeks')->willReturn(6);
 		$this->requests->method('findInForceBetween')->willReturn([$june, $second]);
-		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findApprovedEndingBetween')->willReturn([]);
 		$this->requests->method('findOpenEnded')->willReturn([]);
 		$this->userConfig->method('getValueString')->willReturn('');
 		$this->notifications->expects($told ? self::once() : self::never())->method('notifyLongSickLeave')->with($second, ['boss', 'hr']);
@@ -288,7 +350,7 @@ class SickLeaveServiceTest extends TestCase {
 		$childSick->setTypeId(7);
 		$this->config->method('getSickAlertWeeks')->willReturn(6);
 		$this->requests->method('findInForceBetween')->willReturn([$childSick]);
-		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findApprovedEndingBetween')->willReturn([]);
 		$this->requests->method('findOpenEnded')->willReturn([]);
 		$this->notifications->expects(self::never())->method('notifyLongSickLeave');
 
@@ -359,7 +421,7 @@ class SickLeaveServiceTest extends TestCase {
 		$open = $this->sickLeave(start: '2026-11-01');
 		$open->setConfirmedAt(new \DateTime($confirmedAt));
 		$this->config->method('getSickConfirmDays')->willReturn(7);
-		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findApprovedEndingBetween')->willReturn([]);
 		$this->requests->method('findOpenEnded')->willReturn([$open]);
 		$this->notifications->expects($asked ? self::once() : self::never())->method('notifySickStillOpen')->with($open, ['boss', 'hr']);
 
@@ -381,7 +443,7 @@ class SickLeaveServiceTest extends TestCase {
 		$open = $this->sickLeave(start: '2026-11-01');
 		$open->setConfirmedAt(new \DateTime($confirmedAt));
 		$this->config->method('getSickConfirmDays')->willReturn(7);
-		$this->requests->method('findApprovedEndingOn')->willReturn([]);
+		$this->requests->method('findApprovedEndingBetween')->willReturn([]);
 		$this->requests->method('findOpenEnded')->willReturn([$open]);
 		$this->notifications->expects($asked ? self::once() : self::never())->method('notifySickStillOpen');
 
