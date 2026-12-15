@@ -25,14 +25,10 @@
 				required
 				:label="t('absence', 'Carry-over limit (days)')"
 				:helperText="companyCap" />
-			<NcTextField
-				:modelValue="expiry"
+			<CarryOverExpiryField
+				v-model="expiry"
 				class="carry-over__field"
-				placeholder="03-31"
-				pattern="(0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9])"
-				:label="t('absence', 'Carried days expire on')"
-				:helperText="companyExpiry"
-				@update:modelValue="(value) => expiry = String(value)" />
+				:helperText="companyExpiry" />
 		</div>
 		<p class="carry-over__note">
 			{{ t('absence', 'Company setting: {rule}', { rule: describeCarryOverRule(carryOver.company) }) }}
@@ -58,6 +54,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import CarryOverExpiryField from './CarryOverExpiryField.vue'
 import api from '../services/api.ts'
 import { describeCarryOverRule, formatMonthDay } from '../utils/carryOver.ts'
 import { serverMessage } from '../utils/errors.ts'
@@ -101,11 +98,11 @@ const companyCap = computed(() => (company.policy === 'capped'
 
 const companyExpiry = computed(() => {
 	if (company.policy === 'none') {
-		return t('absence', 'Empty keeps them all year. Company setting: no carry-over')
+		return t('absence', 'Company setting: no carry-over')
 	}
 	return company.expiry
-		? t('absence', 'Empty keeps them all year. Company setting: {date}', { date: formatMonthDay(company.expiry) })
-		: t('absence', 'Empty keeps them all year. Company setting: kept all year')
+		? t('absence', 'Company setting: {date}', { date: formatMonthDay(company.expiry) })
+		: t('absence', 'Company setting: kept all year')
 })
 
 /**

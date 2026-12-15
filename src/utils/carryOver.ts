@@ -40,6 +40,45 @@ export function formatMonthDay(expiry: string): string {
 }
 
 /**
+ * The days an expiry day can take in a month: 29 in February, which the
+ * server moves to the 28th outside leap years (§6.2).
+ *
+ * @param month 1 for January
+ */
+export function expiryDaysIn(month: number): number {
+	// a leap year
+	return new Date(2000, month, 0).getDate()
+}
+
+/**
+ * The month and day of an expiry day, or null for none.
+ *
+ * @param expiry 'MM-DD', or '' for never
+ */
+export function parseMonthDay(expiry: string): { month: number, day: number } | null {
+	const match = /^(\d{2})-(\d{2})$/.exec(expiry)
+	const month = Number(match?.[1])
+	const day = Number(match?.[2])
+	return month >= 1 && month <= 12 && day >= 1 && day <= expiryDaysIn(month) ? { month, day } : null
+}
+
+/**
+ * An expiry day as the API takes it. A day the month does not have, or none,
+ * becomes the month's last.
+ *
+ * @param month 1 for January, null for never
+ * @param day the day of the month
+ * @return 'MM-DD', or '' for never
+ */
+export function toMonthDay(month: number | null, day: number | null): string {
+	if (month === null) {
+		return ''
+	}
+	const last = expiryDaysIn(month)
+	return `${String(month).padStart(2, '0')}-${String(Math.min(day ?? last, last)).padStart(2, '0')}`
+}
+
+/**
  * A carry-over rule (§6.2) in words, like "Up to 5 days, expiring on 31 March".
  *
  * @param rule the company setting or a person's own rule

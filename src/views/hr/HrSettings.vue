@@ -141,15 +141,11 @@
 						:disabled="form.carryover_policy !== 'capped'"
 						:label="t('absence', 'Carry-over limit (days)')"
 						@change="saveField('carryover_cap')" />
-					<NcTextField
-						v-model="form.carryover_expiry"
-						class="settings__field"
-						placeholder="03-31"
-						pattern="(0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9])"
-						:disabled="form.carryover_policy === 'none'"
-						:label="t('absence', 'Carried days expire on')"
-						:helperText="t('absence', 'MM-DD. Empty keeps them all year.')"
-						@change="saveField('carryover_expiry')" />
+					<CarryOverExpiryField
+						class="settings__field settings__field--wide"
+						:modelValue="form.carryover_expiry"
+						:disabled="saving || form.carryover_policy === 'none'"
+						@update:modelValue="(value) => save({ carryover_expiry: value })" />
 				</div>
 			</section>
 
@@ -478,6 +474,7 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import CogOutline from 'vue-material-design-icons/CogOutline.vue'
 import LockOutline from 'vue-material-design-icons/LockOutline.vue'
+import CarryOverExpiryField from '../../components/CarryOverExpiryField.vue'
 import DefaultEntitlementDialog from '../../components/DefaultEntitlementDialog.vue'
 import EmployeesGroupDialog from '../../components/EmployeesGroupDialog.vue'
 import LeaveTypeChip from '../../components/LeaveTypeChip.vue'
@@ -498,7 +495,7 @@ const route = useRoute()
 const router = useRouter()
 
 /** The settings a text field edits */
-type TextKey = 'default_entitlement' | 'carryover_cap' | 'carryover_expiry' | 'handbook_url' | 'hr_handbook_url' | 'sick_report_days_back' | 'sick_confirm_days' | 'sick_alert_weeks' | ApprovalField['key'] | RetentionField['key']
+type TextKey = 'default_entitlement' | 'carryover_cap' | 'handbook_url' | 'hr_handbook_url' | 'sick_report_days_back' | 'sick_confirm_days' | 'sick_alert_weeks' | ApprovalField['key'] | RetentionField['key']
 
 /** The settings as the fields hold them: a text field hands back a string or a number, whatever the setting is */
 type SettingsForm = {
