@@ -248,7 +248,6 @@ import { isAxiosError } from '@nextcloud/axios'
 import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
@@ -291,9 +290,6 @@ const emit = defineEmits<{
 const leaveTypesStore = useLeaveTypesStore()
 const sessionStore = useSessionStore()
 const requestsStore = useRequestsStore()
-
-const route = useRoute()
-const router = useRouter()
 
 const detail = ref<LeaveRequestDetail | null>(null)
 const busy = ref(false)
@@ -420,7 +416,6 @@ async function load() {
 	}
 	rejecting.value = false
 	rejectComment.value = ''
-	applyDecideIntent()
 	if (requestsStore.focusSidebar) {
 		// Opened as the next request of a queue: its heading takes the focus the
 		// decided one had, so the keyboard stays in the sidebar
@@ -459,23 +454,6 @@ async function approve() {
 		await reloadIfChanged(e)
 	} finally {
 		busy.value = false
-	}
-}
-
-/**
- * "Decline" in a notification links here with `?decide=decline`, so the
- * reason box is already open when the sidebar arrives — the click that meant
- * "no" should not land on a screen that looks like a read-only summary. The
- * verdict itself is still the manager's to confirm, and the intent is
- * consumed from the URL so re-selecting another request does not inherit it.
- */
-function applyDecideIntent() {
-	if (route.query.decide !== 'decline') {
-		return
-	}
-	router.replace({ path: route.path })
-	if (detail.value?.canDecide && decidable.value) {
-		rejecting.value = true
 	}
 }
 

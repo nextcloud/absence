@@ -356,16 +356,6 @@ class NotificationServiceTest extends TestCase {
 		self::assertSame('boss', $this->pushed[0]['noteAuthor']);
 	}
 
-	public function testADecisionNotificationRemembersTheVersionItAsksAbout(): void {
-		$this->withUsers('emp', 'boss');
-		$request = $this->request();
-		$request->setUpdatedAt(new \DateTime('2026-02-01T09:00:00+00:00'));
-
-		$this->service->notifyNewRequest($request, 'boss');
-
-		self::assertSame('2026-02-01T09:00:00+00:00', $this->pushed[0]['updatedAt']);
-	}
-
 	public function testADecisionNotificationCarriesTheWorkingDaysItAsksAbout(): void {
 		$this->withUsers('emp', 'boss');
 		$request = $this->request();

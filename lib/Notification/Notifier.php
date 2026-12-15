@@ -195,58 +195,26 @@ class Notifier implements INotifier {
 		$link = $this->appLink('#/requests/' . $requestId);
 		$notification->setLink($link);
 
-		$this->addDecisionActions($notification, $l, $requestId, $link, (string)($params['updatedAt'] ?? ''));
+		$this->addDecisionActions($notification, $l, $link);
 		$this->addSickActions($notification, $l, $requestId, $link);
 
 		return $notification;
 	}
 
 	/**
-	 * Buttons for the people who still owe this request a decision.
-	 *
-	 * Approving is the common answer and the one that needs nothing typed, so it
-	 * happens in place: the button POSTs to the same endpoint the app uses, and the
-	 * notification disappears. Declining is deliberately *not* a one-click verdict —
-	 * §5.2 requires a reason, and a manager who could reject someone's holiday from
-	 * a toast without saying why would be a worse app, not a faster one. Its button
-	 * therefore opens the request with the reason box already unfolded, which is
-	 * still a step better than "Review" for someone who has decided to say no.
+	 * One button for the people who still owe this request an approval: it opens
+	 * the request. Approving or declining always happens there, with the dates,
+	 * the balance, the coverage and the comments in view, never from a toast.
 	 */
-	private function addDecisionActions(INotification $notification, IL10N $l, string $requestId, string $link, string $updatedAt): void {
-		$subject = $notification->getSubject();
-		if (!in_array($subject, self::DECIDING, true)) {
+	private function addDecisionActions(INotification $notification, IL10N $l, string $link): void {
+		if (!in_array($notification->getSubject(), self::DECIDING, true)) {
 			return;
 		}
-
-		// A withdrawal asks the opposite question, so the buttons have to read the
-		// opposite way — the same wording the sidebar uses (RequestSidebar.vue).
-		$isWithdrawal = $subject === NotificationService::SUBJECT_WITHDRAWAL;
-
-		// The request as it was when this notification was sent: once it has been
-		// edited, the click is refused rather than taken as a yes to the new dates.
-		// A notification stored without it has no version to approve (§5.2).
-		if ($updatedAt !== '') {
-			$approve = $notification->createAction();
-			$approve->setLabel('approve')
-				->setParsedLabel($isWithdrawal ? $l->t('Approve withdrawal') : $l->t('Approve'))
-				->setLink($this->urlGenerator->linkToOCSRouteAbsolute('absence.request.approve', ['id' => $requestId, 'updatedAt' => $updatedAt]), 'POST')
-				->setPrimary(true);
-			$notification->addParsedAction($approve);
-		}
-
-		$decline = $notification->createAction();
-		$decline->setLabel('decline')
-			->setParsedLabel($isWithdrawal ? $l->t('Keep leave') : $l->t('Decline'))
-			// The query rides inside the hash, where the SPA router reads it.
-			->setLink($link . '?decide=decline', 'WEB')
-			->setPrimary(false);
-		$notification->addParsedAction($decline);
-
 		$open = $notification->createAction();
 		$open->setLabel('open')
 			->setParsedLabel($l->t('Review'))
 			->setLink($link, 'WEB')
-			->setPrimary(false);
+			->setPrimary(true);
 		$notification->addParsedAction($open);
 	}
 
@@ -343,14 +311,13 @@ class Notifier implements INotifier {
 		}
 		$notification->setParsedSubject($l->t('%1$s requested to change their public holiday region to %2$s', [$name, $after]))
 			->setParsedMessage($l->t('It is %s now. It changes once you approve.', [$before]));
-		foreach (['approve' => $l->t('Approve'), 'reject' => $l->t('Decline')] as $action => $label) {
-			$button = $notification->createAction();
-			$button->setLabel($action)
-				->setParsedLabel($label)
-				->setLink($this->urlGenerator->linkToOCSRouteAbsolute('absence.profile.' . $action . 'Region', ['uid' => $uid]), 'POST')
-				->setPrimary($action === 'approve');
-			$notification->addParsedAction($button);
-		}
+		// HR approves it on the profile, with the holidays of both regions in view
+		$review = $notification->createAction();
+		$review->setLabel('open')
+			->setParsedLabel($l->t('Review'))
+			->setLink($this->appLink('#/profile/' . rawurlencode($uid)), 'WEB')
+			->setPrimary(true);
+		$notification->addParsedAction($review);
 		return $notification;
 	}
 
