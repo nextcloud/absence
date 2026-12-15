@@ -14,7 +14,7 @@ describe('waitingFor', () => {
 	})
 
 	it('says when the request came in today', () => {
-		expect(waitingFor(new Date(2026, 10, 17, 8, 0).toISOString(), now)).toBe('Asked today')
+		expect(waitingFor(new Date(2026, 10, 17, 8, 0).toISOString(), now)).toBe('Requested today')
 	})
 })
 
