@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
  * Leave across New Year: it takes what is left of the year it starts in, and
- * the rest from the next year (§3.4).
+ * the rest from the next year (§3.4). A year without days keeps it all.
  */
 
 /** How the days of leave across New Year are shared between both years */
@@ -31,8 +31,12 @@ export function crossesNewYear(startIso: string | null, endIso: string | null): 
  *
  * @param available days left in the year the leave starts in
  * @param days working days of the leave
+ * @param entitlement days of the year the leave starts in: none keeps it all there
  */
-export function shareAcrossNewYear(available: number, days: number): YearShare {
+export function shareAcrossNewYear(available: number, days: number, entitlement: number): YearShare {
+	if (entitlement <= 0) {
+		return { kept: days, moved: 0 }
+	}
 	const kept = Math.max(0, Math.min(days, available))
 	return { kept, moved: days - kept }
 }

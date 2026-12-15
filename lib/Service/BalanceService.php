@@ -122,7 +122,9 @@ class BalanceService {
 	 * number, so this is the share the balance can make without knowing which
 	 * day falls where. Requests are taken in date order, so what a leave
 	 * carries into a year is counted there before that year's own leave over
-	 * the next New Year.
+	 * the next New Year. A year without days to take from, one from before the
+	 * app was used, keeps its leave: pushing it on would charge the first year
+	 * that has days with leave from before it.
 	 *
 	 * @param array<int,array<int,array{used:float,pending:float}>> $usage [typeId][year] => buckets, each request in the year it starts
 	 * @param LeaveRequest[] $requests the requests behind $usage
@@ -144,6 +146,9 @@ class BalanceService {
 			$bucket = in_array($request->getStatus(), LeaveRequest::USED_STATUSES, true) ? 'used' : 'pending';
 			$ent = $entitlements[$year][$typeId] ?? null;
 			$entitlement = $ent !== null ? $ent->getEntitlement() : $this->defaultBaseDays($employeeUid, $year, $types[$typeId]);
+			if ($entitlement <= 0.0) {
+				continue;
+			}
 			$taken = ($usage[$typeId][$year]['used'] ?? 0.0) + ($usage[$typeId][$year]['pending'] ?? 0.0) - $days;
 			$next = round($days - max(0.0, min($days, $entitlement - $taken)), 1);
 			if ($next <= 0.0) {

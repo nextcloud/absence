@@ -519,7 +519,7 @@ const balanceRow = computed<BalanceRow | null>(() => {
  * a saved absence, whose own days are already out of the available figure.
  */
 const yearShare = computed(() => acrossNewYear.value && balanceRow.value && balanceRow.value.available !== null && !props.request
-	? shareAcrossNewYear(balanceRow.value.available, workingDaysNum.value)
+	? shareAcrossNewYear(balanceRow.value.available, workingDaysNum.value, balanceRow.value.entitlement ?? 0)
 	: null)
 
 /** The next year's row, for the days a new absence over New Year takes from it */
