@@ -182,7 +182,7 @@
 				<NcTextArea
 					v-model="reason"
 					:label="requiresNote ? t('absence', 'Reason') : t('absence', 'Reason (optional)')"
-					:placeholder="t('absence', 'Optional note for your manager')"
+					:placeholder="reasonPlaceholder(!hrMode && isOwnLeave, requiresNote)"
 					resize="vertical"
 					rows="2"
 					:required="requiresNote" />
@@ -249,7 +249,7 @@ import { categoriesOf, parentType, topLevelTypes } from '../utils/leaveTypeGroup
 import { formatNumber } from '../utils/locale.ts'
 import { namesAndMore, pickedUser, userOption } from '../utils/people.ts'
 import { defaultLeaveType, estimateMismatch, isStoredRange, prefilledWorkingDays } from '../utils/prefill.ts'
-import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, wouldGoNegative } from '../utils/requestForm.ts'
+import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, reasonPlaceholder, wouldGoNegative } from '../utils/requestForm.ts'
 import { offeredLeaveTypes, requestChanges, requestCreation } from '../utils/requestPayload.ts'
 import { crossesNewYear, shareAcrossNewYear } from '../utils/yearSplit.ts'
 

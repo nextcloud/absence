@@ -5,6 +5,7 @@
 import type { BalanceRow, Coverage } from '../types/index.ts'
 import type { ReplacementDraft } from './replacements.ts'
 
+import { t } from '@nextcloud/l10n'
 import { replacementsFit } from './replacements.ts'
 
 /**
@@ -122,4 +123,18 @@ export function coverageTight(coverage: Pick<Coverage, 'maxConcurrent' | 'thresh
 		return false
 	}
 	return coverage.maxConcurrent + 1 >= coverage.threshold
+}
+
+/**
+ * The hint in the reason field. Somebody asking for their own leave writes to
+ * their manager; HR recording or correcting somebody's leave writes for the record.
+ *
+ * @param ownRequest whether the person is asking for their own leave
+ * @param required whether the leave type requires a reason
+ */
+export function reasonPlaceholder(ownRequest: boolean, required: boolean): string {
+	if (ownRequest) {
+		return required ? t('absence', 'A short note for your manager') : t('absence', 'Optional note for your manager')
+	}
+	return required ? t('absence', 'A short note for the record') : t('absence', 'Optional note for the record')
 }

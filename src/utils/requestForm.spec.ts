@@ -4,8 +4,10 @@
  */
 import type { BalanceRow, CoverageEvent } from '../types/index.ts'
 
-import { describe, expect, it } from 'vitest'
-import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, wouldGoNegative } from './requestForm.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, reasonPlaceholder, wouldGoNegative } from './requestForm.ts'
+
+vi.mock('@nextcloud/l10n', () => ({ t: (app: string, text: string) => text }))
 
 const row = (typeId: number, year: number, entitlement: number | null, available: number | null) => ({ typeId, year, entitlement, available }) as BalanceRow
 
@@ -118,5 +120,14 @@ describe('coverageTight', () => {
 	it('is never tight without a limit or before the coverage loaded', () => {
 		expect(coverageTight({ maxConcurrent: 5, threshold: 0 })).toBe(false)
 		expect(coverageTight(null)).toBe(false)
+	})
+})
+
+describe('reasonPlaceholder', () => {
+	it('writes to the manager only for one\'s own request, and drops "optional" when a reason is required', () => {
+		expect(reasonPlaceholder(true, false)).toBe('Optional note for your manager')
+		expect(reasonPlaceholder(true, true)).toBe('A short note for your manager')
+		expect(reasonPlaceholder(false, false)).toBe('Optional note for the record')
+		expect(reasonPlaceholder(false, true)).toBe('A short note for the record')
 	})
 })
