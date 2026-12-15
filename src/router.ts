@@ -40,7 +40,7 @@ async function openRequest(to: RouteLocationNormalized): Promise<RouteLocationRa
 		// The sidebar loads the request again and shows the error
 	}
 	useRequestsStore().select(id)
-	// The query carries what the link asks of the sidebar, like ?decide=decline
+	// The query carries what the link asks of the page, like ?sick=back
 	return { ...page, query: to.query, replace: true }
 }
 

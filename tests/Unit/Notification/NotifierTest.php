@@ -254,8 +254,8 @@ class NotifierTest extends TestCase {
 	}
 
 	/**
-	 * Approve sits right next to the text, so the text has to say what it approves:
-	 * two weeks in August are not two weeks in January.
+	 * The text says what waits for approval: two weeks in August are not two
+	 * weeks in January.
 	 */
 	#[DataProvider('decidingSubjects')]
 	public function testADecisionNamesTheDatesAndDaysItAnswers(string $subject): void {
@@ -265,7 +265,6 @@ class NotifierTest extends TestCase {
 			'start' => '2027-01-11',
 			'end' => '2027-01-22',
 			'workingDays' => 10.0,
-			'updatedAt' => '2026-12-01T09:00:00+00:00',
 		]);
 
 		self::assertSame('2027-01-11 – 2027-01-22 · 10 days', $this->parsedMessage);
@@ -324,66 +323,17 @@ class NotifierTest extends TestCase {
 		self::assertSame('Enjoy your time off!', $this->parsedMessage);
 	}
 
-	public function testTheApproveButtonAnswersTheVersionTheNotificationWasSentFor(): void {
-		// An edit after this notification makes the click a 409 instead of a yes to
-		// dates the manager never saw.
-		$this->prepare(NotificationService::SUBJECT_NEW_REQUEST, ['employee' => 'emp', 'requestId' => '7', 'updatedAt' => '2026-02-01T09:00:00+00:00']);
+	#[DataProvider('decidingSubjects')]
+	public function testARequestWaitingForApprovalOnlyOpensTheRequest(string $subject): void {
+		// Approving or declining happens in the app, with the full request in view
+		$this->prepare($subject, ['employee' => 'emp', 'requestId' => '7']);
 
-		self::assertSame(
-			'https://cloud.example/ocs/v2.php/apps/absence/api/v1/requests/7/approve?updatedAt=2026-02-01T09%3A00%3A00%2B00%3A00',
-			$this->actions[0]['link'],
-		);
-	}
-
-	public function testApprovingIsOneClickAndDoesNotOpenTheApp(): void {
-		// The whole point: the common answer costs a click, not a page load. If this
-		// ever became a WEB link the feature would still look right and do nothing.
-		$this->prepare(NotificationService::SUBJECT_NEW_REQUEST, ['employee' => 'emp', 'requestId' => '7', 'updatedAt' => '2026-02-01T09:00:00+00:00']);
-
-		self::assertSame(
-			['Approve', 'Decline', 'Review'],
-			array_column($this->actions, 'label'),
-		);
-		self::assertSame([
-			'label' => 'Approve',
-			'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/requests/7/approve?updatedAt=2026-02-01T09%3A00%3A00%2B00%3A00',
-			'verb' => 'POST',
+		self::assertSame([[
+			'label' => 'Review',
+			'link' => 'https://cloud.example/apps/absence/#/requests/7',
+			'verb' => 'WEB',
 			'primary' => true,
-		], $this->actions[0]);
-	}
-
-	public function testANotificationWithoutTheVersionOffersNoApproveButton(): void {
-		// Approving needs the version the decider saw, and older notifications
-		// were stored without it: they open the request instead.
-		$this->prepare(NotificationService::SUBJECT_NEW_REQUEST, ['employee' => 'emp', 'requestId' => '7']);
-
-		self::assertSame(['Decline', 'Review'], array_column($this->actions, 'label'));
-	}
-
-	public function testDecliningOpensTheReasonFormRatherThanDecidingOutright(): void {
-		// A reason is mandatory (§5.2), so "Decline" may not be a verdict — it is a
-		// deep link that lands in the form with the box open.
-		$this->prepare(NotificationService::SUBJECT_NEW_REQUEST, ['employee' => 'emp', 'requestId' => '7', 'updatedAt' => '2026-02-01T09:00:00+00:00']);
-
-		self::assertSame('WEB', $this->actions[1]['verb']);
-		self::assertSame('https://cloud.example/apps/absence/#/requests/7?decide=decline', $this->actions[1]['link']);
-		self::assertFalse($this->actions[1]['primary']);
-	}
-
-	public function testTheOverdueReminderCarriesTheSameButtons(): void {
-		// The reminder fires precisely because nobody has decided yet, so it is the
-		// notification where a one-click answer is worth the most.
-		$this->prepare(NotificationService::SUBJECT_REMINDER, ['employee' => 'emp', 'requestId' => '7', 'updatedAt' => '2026-02-01T09:00:00+00:00']);
-
-		self::assertSame(['Approve', 'Decline', 'Review'], array_column($this->actions, 'label'));
-	}
-
-	public function testAWithdrawalAsksTheOppositeQuestion(): void {
-		// Here "approve" cancels the leave and "decline" keeps it — labelling both
-		// the usual way round would have managers clicking the opposite of what they mean.
-		$this->prepare(NotificationService::SUBJECT_WITHDRAWAL, ['employee' => 'emp', 'requestId' => '7', 'updatedAt' => '2026-02-01T09:00:00+00:00']);
-
-		self::assertSame(['Approve withdrawal', 'Keep leave', 'Review'], array_column($this->actions, 'label'));
+		]], $this->actions);
 	}
 
 	public function testAnEmployeeGetsNoDecisionButtonsOnTheirOwnOutcome(): void {
@@ -484,13 +434,12 @@ class NotifierTest extends TestCase {
 		self::assertSame('https://cloud.example/apps/absence/#/team', $this->link);
 	}
 
-	public function testHrApproveOrRejectARegionChangeFromTheNotification(): void {
+	public function testARegionChangeOpensTheProfileForHrToApprove(): void {
 		$this->prepare(NotificationService::SUBJECT_REGION_PROPOSED, ['employee' => 'emp', 'before' => 'DE-BY', 'after' => 'DE-BE'], 'hr');
 
 		self::assertSame('Emp requested to change their public holiday region to DE-BE', $this->parsedSubject);
 		self::assertSame([
-			['label' => 'Approve', 'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/emp/region/approve', 'verb' => 'POST', 'primary' => true],
-			['label' => 'Decline', 'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/emp/region/reject', 'verb' => 'POST', 'primary' => false],
+			['label' => 'Review', 'link' => 'https://cloud.example/apps/absence/#/profile/emp', 'verb' => 'WEB', 'primary' => true],
 		], $this->actions);
 	}
 

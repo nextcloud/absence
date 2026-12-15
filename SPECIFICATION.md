@@ -1745,11 +1745,14 @@ activity entry from it, as all of them lead to a page they cannot open.
   one, and "{actor} changed it from {before} to {after}." It stores uids only, and
   the names are read when it is shown. It links to the employee's profile, where the
   change is in the history, and a former manager to their team.
-- **Actionable where the recipient owes an answer.** The four notifications that ask
-  for a decision — new request, escalation, reminder, withdrawal — carry three
-  buttons: **Approve**, **Decline** and **Review**.
-  - *What is being decided* opens their message: the dates in the reader's
-    locale and the working days, e.g. "Jan 11, 2027 – Jan 22, 2027 · 10 days"
+- **Approval happens in the app, never in the notification.** The four
+  notifications that wait for approval — new request, escalation, reminder,
+  withdrawal — carry one button, **Review**, a `WEB` link to `#/requests/{id}`.
+  Approving or declining a leave from a toast would hide what the decision needs:
+  the balance, the coverage, the team calendar and the comments. A region change
+  waiting for HR likewise opens the employee's profile.
+  - *What waits for approval* opens their message: the dates in the reader's
+    locale and the working days, for example "Jan 11, 2027 – Jan 22, 2027 · 10 days"
     (one date for a single day; a half day stored before §3.3 reads "1.5 days",
     with the reader's decimal separator). The short-notice warning and the
     applicant's note follow it. No leave type: it would have to be held back on
@@ -1757,20 +1760,6 @@ activity entry from it, as all of them lead to a page they cannot open.
     whoever may see it. A notification stored without the working days names
     the dates only; one stored without dates keeps the plain text it had then
     ("Review it in Absence.").
-  - *Approve* is a `POST` straight to `request#approve`, the same endpoint the app
-    uses, so the common answer costs one click and no page load. The notification
-    dismisses itself on success; a request whose state moved on in the meantime
-    fails the same way it would in the app. The link carries the request's
-    `updatedAt` from when the notification was sent, so a request edited since
-    is not approved (409). A notification stored without it has no *Approve*.
-  - *Decline* is deliberately **not** a one-click verdict. A decline requires a
-    reason (§5.2), and a manager able to reject somebody's leave from a toast
-    without saying why would be a worse app, not a faster one. It is a `WEB` link
-    to `#/requests/{id}?decide=decline`, which opens the request with the reason
-    box already unfolded — a step better than *Review* for someone who has decided
-    to say no, and still a decision they have to confirm.
-  - A withdrawal asks the opposite question, so its buttons read **Approve
-    withdrawal** / **Keep leave**, matching the sidebar's wording (§15.2).
   - Notifications that merely report an outcome (approved, declined, comment,
     replacement, absence recorded by HR) carry no decision buttons: nothing is owed on them.
 - **Email:** via `OCP\Mail\IMailer` with templated messages
@@ -2296,7 +2285,7 @@ NcContent(app-name="absence")
   Activity and the dashboard) opens it in the sidebar over the page it belongs to for
   the viewer: *My leave* for their own, *Approvals* when it waits there for them,
   otherwise *Absences* for HR and *Team* for everyone else. The link's query
-  (`?decide=decline`) is kept.
+  (`?sick=back`) is kept.
 
 ### 15.2 Views
 
