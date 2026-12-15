@@ -215,7 +215,12 @@ class PresenceStatusTest extends TestCase {
 		$this->setStatus($request, LeaveRequest::STATUS_CANCELLED);
 		$this->presence()->reconcile(self::ROBIN);
 
-		self::assertSame(['away', null, null], $this->shown(true));
+		// Without a backup, older servers keep the status the user picked, minus
+		// the leave; since server#63151 the status goes altogether.
+		$status = Server::get(IManager::class)->getUserStatuses([self::ROBIN])[self::ROBIN] ?? null;
+		if ($status !== null) {
+			self::assertSame(['away', null, null], [$status->getStatus(), $status->getIcon(), $status->getMessage()]);
+		}
 	}
 
 	public function testALeaveStatusAnotherAutomationRevertedIsSetAgain(): void {
