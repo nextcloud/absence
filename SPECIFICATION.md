@@ -2325,10 +2325,15 @@ NcContent(app-name="absence")
   once, after the types on show. Every day of the month fits the width; when a day column would get
   narrower than 24 px the day area scrolls sideways and the name rail stays in place.
   `scope="team"` for managers and employees (an employee's team includes their own
-  manager, §8), `scope="company"` for HR. With
-  `selectable` the pills become buttons that open the request in the sidebar; only
-  *Who's off* sets it, because HR may read every request the org-wide calendar shows
-  while a team timeline can include leave the viewer is not allowed to open.
+  manager, §8), `scope="company"` for HR. Every pill is a button that opens a small
+  popover (`AbsenceDetailsPopover`, `NcPopover`) with the person's name, the type as
+  this viewer may see it (the pill's own label: "Vacation", "Sick" or "Absent" for a
+  colleague, §8), the dates and, until approved, the status ("Pending", "With HR"),
+  so touch and keyboard users get what the mouse sees in the tooltip. Escape closes
+  it and focus goes back to the pill. With `selectable` the popover also has a
+  tertiary **Open** button that opens the request in the sidebar; only *Who's off*
+  sets it, because HR may read every request the org-wide calendar shows while a
+  team timeline can include leave the viewer is not allowed to open.
 - **Absences** (`#/hr/absences`, HR only) — the counterpart to *Record absence*: the
   full list of recorded absences with filters for employee (user autocomplete), leave
   type, status and year, paged with a "Load more" button. Rows are the same
@@ -2368,8 +2373,11 @@ NcContent(app-name="absence")
   days, with their non-working days hatched and the public holidays of their region code;
   each leave shows its type's emoji, and its name where the card is wide enough, "Absent"
   for a confidential type unless the viewer is HR (§5.7); its tooltip names who covers,
-  with their days when there are several (§5.1). The days the person covers for a
-  colleague on leave in force show as a dashed 🤝 entry, "Covering for <name>", from
+  with their days when there are several (§5.1). The labelled entry (the first day of
+  a leave and of each week it runs into) is a button that opens the same details in a
+  popover, with the dates, as on the team timeline. The days the person covers for a
+  colleague on leave in force show as a dashed 🤝 entry, "Covering for <name>", whose
+  labelled entry opens a popover with the days they cover, from
   `GET /api/v1/employees/{uid}/covering` (the person and HR always, their manager while
   the team calendar is shared, §10; a failed read leaves them out). It goes back at most 12 months
   from the current one and forward without limit, and links to the full list (*My leave*
@@ -2417,15 +2425,15 @@ Build exclusively from these (extend only for a genuine gap):
 `NcDateTimePickerNative`, `NcTextField`, `NcTextArea`, `NcCheckboxRadioSwitch`,
 `NcNoteCard`, `NcEmptyContent`, `NcLoadingIcon`, `NcAvatar`, `NcUserBubble`,
 `NcCounterBubble` (nav badges), `NcActions`/`NcActionButton` (row menus),
-`NcChip`/status pills, `NcListItem`, `NcSettingsSection`,
+`NcChip`/status pills, `NcListItem`, `NcSettingsSection`, `NcPopover` (absence details),
 `NcDateTimePickerNative` (From/To in the dialog + HR filters), `NcTextField` (manual
 working days). Icons from `vue-material-design-icons`. (The Dashboard widget is an API widget, §15.6, not
 `NcDashboardWidget`.)
 
 App-specific components built on top of the above (see §15.7): `BalanceRing`,
 `BalanceCard`, `StatusChip`, `LeaveTypeChip`, `RequestListItem`, `RequestDialog`,
-`RequestSidebar`, `RequestStepper`, `CoveragePanel`, `TeamTimeline`, `SkeletonList`,
-`PalmIllustration`, `DonutChart`, `LineChart`, `BarChart`.
+`RequestSidebar`, `RequestStepper`, `CoveragePanel`, `TeamTimeline`,
+`AbsenceDetailsPopover`, `SkeletonList`, `PalmIllustration`, `DonutChart`, `LineChart`, `BarChart`.
 
 ### 15.4 Visual language
 
@@ -2487,8 +2495,9 @@ Signature components built on top of `@nextcloud/vue`:
   breakdown ledger (base + carry-over ± adjustment = entitlement, − used − pending
   → available, right-aligned beside the ring).
 - **`TeamTimeline`** — Gantt-style month view: sticky avatar rail, continuous rounded
-  leave pills (hatched while pending), weekend and public holiday shading, "today"
-  line, month nav.
+  leave pills (hatched while pending, each a button opening its details in an
+  `AbsenceDetailsPopover`), weekend and public holiday shading, "today" line, month
+  nav.
 - **`RequestStepper`** — horizontal progress stepper (Requested → Review/With HR →
   Approved/Declined/Cancelled/Withdrawing) shown atop the sidebar Details tab.
 - **`RequestSidebar`** — master-detail sidebar with Details (stepper + facts + actions),
@@ -2975,3 +2984,9 @@ Recorded during the build so the spec matches the code:
   sick leave (`Version1029…`), and the person's switch hides their sick leave
   everywhere colleagues look. The seeded `annual` type is called "Vacation"
   (`Version1030…`).
+- **Timeline pills open their details** (§15.2): a pill showed only its emoji, with
+  the type, dates and status in a hover tooltip, and was a button only on HR's *Who's
+  off*, where a click opened the request. Touch and keyboard users could not read a
+  colleague's absence. Every pill is now a button with a details popover, and on
+  *Who's off* the request opens from the popover's **Open** button. The profile
+  calendar's labelled entries work the same way.
