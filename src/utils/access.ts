@@ -43,8 +43,9 @@ export function canOpenRoute(meta: RouteMeta, session: AccessRoles): boolean {
 }
 
 /**
- * Whether this session may change someone's entitlement: HR may, except their
- * own, which somebody else from HR changes (§5.5).
+ * Whether this session may change someone's entitlement, and the contract and
+ * carry-over rule it follows from: HR may, except their own, which somebody
+ * else from HR changes (§5.5).
  *
  * @param session the current session
  * @param uid whose entitlement it is

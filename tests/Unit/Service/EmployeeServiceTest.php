@@ -13,6 +13,7 @@ use OCA\Absence\Db\ContractPeriodMapper;
 use OCA\Absence\Db\EmployeeChange;
 use OCA\Absence\Db\EmployeeChangeMapper;
 use OCA\Absence\Db\EmploymentMapper;
+use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Service\AuditLog;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
@@ -20,9 +21,9 @@ use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
+use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
-use OCP\IL10N;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +35,7 @@ use PHPUnit\Framework\TestCase;
  */
 class EmployeeServiceTest extends TestCase {
 	use ClockMockTrait;
+	use L10nMockTrait;
 
 	private EmployeeDirectory&MockObject $directory;
 	private NotificationService&MockObject $notifications;
@@ -58,6 +60,7 @@ class EmployeeServiceTest extends TestCase {
 		});
 		$this->directory = $this->createMock(EmployeeDirectory::class);
 		$this->directory->method('isEmployee')->willReturnCallback(static fn (string $uid): bool => $uid !== 'guest');
+		$this->directory->method('canonicalUid')->willReturnArgument(0);
 		$this->notifications = $this->createMock(NotificationService::class);
 
 		$this->service = new EmployeeService(
@@ -72,7 +75,7 @@ class EmployeeServiceTest extends TestCase {
 			new AuditLog($this->createMock(IDBConnection::class), $dispatcher),
 			$this->notifications,
 			$this->createMock(HolidayService::class),
-			$this->createMock(IL10N::class),
+			$this->l10nMock(),
 		);
 	}
 
@@ -123,5 +126,28 @@ class EmployeeServiceTest extends TestCase {
 
 		self::assertSame([], $this->recorded);
 		self::assertSame([], $this->audited);
+	}
+
+	public function testNobodyChangesTheirOwnContract(): void {
+		// An earlier start gives them years of entitlement (§5.5)
+		$this->expectException(ForbiddenException::class);
+		$this->expectExceptionMessage('Somebody else from HR has to change your own contract.');
+		try {
+			$this->service->saveContract('hr', '2010-01-01', null, [['from' => '2010-01-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100]], 'hr');
+		} finally {
+			self::assertSame([], $this->recorded);
+			self::assertSame([], $this->audited);
+		}
+	}
+
+	public function testNobodyChangesTheirOwnCarryOverRule(): void {
+		$this->expectException(ForbiddenException::class);
+		$this->expectExceptionMessage('Somebody else from HR has to change your own carry-over rule.');
+		try {
+			$this->service->saveCarryOver('hr', ['policy' => 'unlimited', 'cap' => null, 'expiry' => ''], 'hr');
+		} finally {
+			self::assertSame([], $this->recorded);
+			self::assertSame([], $this->audited);
+		}
 	}
 }

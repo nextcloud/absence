@@ -544,15 +544,23 @@ class EmployeeJsonService {
 				}
 			}
 			$compared[] = [$uid, $region, $before, $carryOver, $stored, $storedAdjustments, $after];
-			// Nobody changes their own entitlement (§5.5)
-			if (($days !== [] || $adjustments !== []) && $uid === $actor) {
-				$errors[] = $this->problem($line, null, $this->l->t('%1$s: %2$s', [$this->displayName($uid), $this->l->t('somebody else from HR has to change your own vacation days')]));
+			$contractChanges = $before !== $after['contract'];
+			// Nobody changes their own entitlement (§5.5), nor the contract and the
+			// carry-over rule it follows from
+			if ($uid === $actor) {
+				$own = array_filter([
+					$days !== [] || $adjustments !== [] ? $this->l->t('somebody else from HR has to change your own vacation days') : null,
+					$contractChanges ? $this->l->t('somebody else from HR has to change your own contract') : null,
+					$carryOverChanges ? $this->l->t('somebody else from HR has to change your own carry-over rule') : null,
+				]);
+				foreach ($own as $message) {
+					$errors[] = $this->problem($line, null, $this->l->t('%1$s: %2$s', [$this->displayName($uid), $message]));
+				}
 			}
 			if ($fields === []) {
 				$unchanged++;
 				continue;
 			}
-			$contractChanges = $before !== $after['contract'];
 			$changes[] = ['user' => $uid, 'name' => $this->displayName($uid), 'line' => $line, 'fields' => $fields];
 			$writes[$uid] = [
 				'contract' => $contractChanges ? $after['contract'] : null,
