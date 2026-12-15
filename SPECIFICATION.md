@@ -664,6 +664,16 @@ HR can change it via the HR edit path.
   it sends `typeId` unchanged or leaves it out. Moving the request to a disabled
   type is refused (422).
 - **Cancellation of any non-terminal request** restores pending/used balance.
+- **Asked once, in place.** Neither a cancel nor a withdrawal can be taken back: a
+  cancelled request has to be sent again and wait for approval, and a withdrawal waits
+  for a decision. So the sidebar's cancel button first asks in a confirmation
+  dialog (`showConfirmation` from `@nextcloud/dialogs`): "Cancel this request? Your manager is told." for a
+  pending one, "Withdraw this leave? Your manager is asked to agree, and it stays booked
+  until then." for approved leave. HR's outright cancel (§5.6) is confirmed the same way,
+  naming the employee. Once it went through, the sidebar stays on the request: the
+  status chip and stepper show the new status, a muted line says what happened
+  ("Cancelled. Your manager is told.", "Withdrawal requested. …"), and the lists behind
+  it reload. No toast, like decisions (§15.5).
 
 ### 5.4 Escalation (manager non-response)
 
@@ -2481,7 +2491,8 @@ Warm, concise, human, translatable. Examples (final strings via l10n):
 empty my-leave → "Nothing booked yet — your next adventure starts here 🌴";
 request sent → "On its way ✈️";
 escalation → "Your manager's been quiet, so HR will take a look." Decisions are
-deliberately quiet — approval shows no toast. Clarity always wins:
+deliberately quiet — approval shows no toast, and neither does cancelling or
+withdrawing (the sidebar shows the new status, §5.3). Clarity always wins:
 error and validation copy stays plain and helpful.
 
 A balance has one headline word and number: **Available** (entitlement − used −
@@ -2525,7 +2536,8 @@ Signature components built on top of `@nextcloud/vue`:
 - **`RequestStepper`** — horizontal progress stepper (Requested → Review/With HR →
   Approved/Declined/Cancelled/Withdrawing) shown atop the sidebar Details tab.
 - **`RequestSidebar`** — master-detail sidebar with Details (stepper + facts + actions),
-  Coverage, Comments, and History (§3.7) tabs.
+  Coverage, Comments, and History (§3.7) tabs; a loading state while the request is
+  fetched, and a confirmation dialog before a cancel or withdrawal (§5.3).
 - **`SkeletonList`** — shimmer placeholder shown while lists load (instead of a spinner).
 - **`PalmIllustration`** — animated empty-state SVG (swaying palm, bobbing sun) that
   **follows the calendar**: blossom and a passing bird in spring, full sun in summer,
@@ -3025,3 +3037,7 @@ Recorded during the build so the spec matches the code:
   colleague's absence. Every pill is now a button with a details popover, and on
   *Who's off* a click still opens the request. The profile
   calendar's labelled entries work the same way.
+- **Cancelling asks first** (§5.3): an employee's cancel of their own request, and the
+  withdrawal of approved leave, went through on one click, closed the sidebar and
+  showed a toast; only HR's outright cancel was confirmed. All of them now ask in a
+  confirmation dialog first, and the sidebar stays on the request with its new status instead of a toast.

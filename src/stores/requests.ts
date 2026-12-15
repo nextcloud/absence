@@ -78,7 +78,6 @@ export const useRequestsStore = defineStore('requests', () => {
 	 */
 	async function cancelRequest(id: number): Promise<LeaveRequest> {
 		const res = await api.cancelRequest(id)
-		showSuccess(t('absence', 'Request cancelled'))
 		await sessionStore.refreshSession()
 		return res
 	}

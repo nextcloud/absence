@@ -176,7 +176,8 @@
 			:key="requestsStore.selectedId"
 			@close="requestsStore.select(null)"
 			@edit="openEditRequest"
-			@changed="onChanged" />
+			@changed="onChanged"
+			@updated="refreshViews" />
 
 		<RequestDialog
 			v-if="showDialog"
@@ -384,6 +385,13 @@ function onChanged(): void {
 	closeDialog()
 	// Close the detail sidebar so it can't show a stale (pre-decision) state.
 	requestsStore.select(null)
+	refreshViews()
+}
+
+/**
+ * Every open list and calendar reloads
+ */
+function refreshViews(): void {
 	window.dispatchEvent(new CustomEvent('absence:refresh'))
 }
 </script>
