@@ -16,6 +16,7 @@ use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Db\ReplacementMapper;
 use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\ValidationException;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
@@ -222,7 +223,7 @@ class ReplacementPickerTest extends TestCase {
 			Server::get(LeaveRequestMapper::class),
 			Server::get(LeaveTypeMapper::class),
 			$resolver,
-			new PermissionService(Server::get(IGroupManager::class), $resolver, Server::get(ConfigService::class), Server::get(LeaveTypeMapper::class), $l, Server::get(LoggerInterface::class), $directory),
+			new PermissionService(Server::get(IGroupManager::class), $resolver, Server::get(ConfigService::class), Server::get(LeaveTypeMapper::class), $l, Server::get(LoggerInterface::class), $directory, Server::get(ClockService::class)),
 			Server::get(ConfigService::class),
 			Server::get(LeaveVisibility::class),
 			$directory,

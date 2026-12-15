@@ -28,6 +28,7 @@ class PermissionService {
 		private IL10N $l,
 		private LoggerInterface $logger,
 		private EmployeeDirectory $employees,
+		private ClockService $clock,
 	) {
 	}
 
@@ -138,13 +139,18 @@ class PermissionService {
 	/**
 	 * May the actor edit/cancel this request. HR always can. The owner can too —
 	 * *unless* it is an HR-recorded leave type (e.g. sick leave), which only HR may
-	 * change (§5.6).
+	 * change (§5.6), or approved leave that is already over: taken leave is HR's
+	 * to correct.
 	 */
 	public function canModify(string $actorUid, LeaveRequest $request): bool {
 		if ($this->isHr($actorUid)) {
 			return true;
 		}
 		if ($actorUid !== $request->getEmployeeUid()) {
+			return false;
+		}
+		if ($request->getStatus() === LeaveRequest::STATUS_APPROVED
+			&& $request->getEndDate() < $this->clock->todayFor($actorUid)) {
 			return false;
 		}
 		try {

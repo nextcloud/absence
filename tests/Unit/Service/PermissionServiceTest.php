@@ -12,6 +12,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ForbiddenException;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\ManagerResolver;
@@ -39,6 +40,7 @@ class PermissionServiceTest extends TestCase {
 	private LeaveTypeMapper&MockObject $leaveTypeMapper;
 	private LoggerInterface&MockObject $logger;
 	private EmployeeDirectory&MockObject $employees;
+	private ClockService&MockObject $clock;
 	private PermissionService $service;
 
 	/** @var list<string> accounts disabled in a test */
@@ -52,6 +54,8 @@ class PermissionServiceTest extends TestCase {
 		$this->leaveTypeMapper = $this->createMock(LeaveTypeMapper::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->employees = $this->createMock(EmployeeDirectory::class);
+		$this->clock = $this->createMock(ClockService::class);
+		$this->clock->method('todayFor')->willReturn('2026-12-15');
 		// Everyone is still working here unless a test says otherwise
 		$this->employees->method('isActive')->willReturnCallback(fn (string $uid): bool => !in_array($uid, $this->disabled, true));
 		$this->config->method('getHrGroup')->willReturn('hr');
@@ -63,6 +67,7 @@ class PermissionServiceTest extends TestCase {
 			$this->l10nMock(),
 			$this->logger,
 			$this->employees,
+			$this->clock,
 		);
 	}
 
@@ -71,6 +76,13 @@ class PermissionServiceTest extends TestCase {
 		$request->setEmployeeUid($employeeUid);
 		$request->setManagerUid($managerUid);
 		$request->setTypeId($typeId);
+		return $request;
+	}
+
+	private function dated(string $employeeUid, string $status, string $endDate): LeaveRequest {
+		$request = $this->request($employeeUid);
+		$request->setStatus($status);
+		$request->setEndDate($endDate);
 		return $request;
 	}
 
@@ -184,6 +196,31 @@ class PermissionServiceTest extends TestCase {
 		$this->managerResolver->method('isManagerOf')->willReturn(true);
 		$this->leaveTypeIs(true);
 		$this->assertFalse($this->service->canModify('bob', $this->request('alice', 'bob')));
+	}
+
+	public function testEmployeeCannotModifyApprovedLeaveThatIsOver(): void {
+		$this->hrGroupIs([]);
+		$this->leaveTypeIs(true);
+		$this->assertFalse($this->service->canModify('alice', $this->dated('alice', LeaveRequest::STATUS_APPROVED, '2026-12-14')));
+	}
+
+	public function testEmployeeCanModifyApprovedLeaveEndingToday(): void {
+		// Leave still running can be shortened, e.g. when coming back early.
+		$this->hrGroupIs([]);
+		$this->leaveTypeIs(true);
+		$this->assertTrue($this->service->canModify('alice', $this->dated('alice', LeaveRequest::STATUS_APPROVED, '2026-12-15')));
+	}
+
+	public function testEmployeeCanStillCancelAnUnansweredRequestWithPastDates(): void {
+		// Nobody decided it: the employee must be able to take it back.
+		$this->hrGroupIs([]);
+		$this->leaveTypeIs(true);
+		$this->assertTrue($this->service->canModify('alice', $this->dated('alice', LeaveRequest::STATUS_PENDING, '2026-12-01')));
+	}
+
+	public function testHrCanModifyApprovedLeaveThatIsOver(): void {
+		$this->hrGroupIs(['hilda']);
+		$this->assertTrue($this->service->canModify('hilda', $this->dated('alice', LeaveRequest::STATUS_APPROVED, '2026-12-01')));
 	}
 
 	public function testMissingLeaveTypeFallsBackToAllowingTheOwner(): void {

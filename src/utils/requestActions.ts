@@ -64,3 +64,18 @@ export function cancelLabel(status: RequestStatus, hrOverride: boolean): string 
 	}
 	return hrOverride ? t('absence', 'Cancel absence') : t('absence', 'Cancel request')
 }
+
+/**
+ * Approved leave of one's own that is already over: taken leave is locked for
+ * the employee, only HR changes it. Mirrors `PermissionService::canModify`.
+ *
+ * @param request the request
+ * @param request.status its status
+ * @param request.endDate its last day, 'YYYY-MM-DD'
+ * @param request.employeeUid whose it is
+ * @param uid who is looking
+ * @param today today, 'YYYY-MM-DD'
+ */
+export function isTakenLeaveOfOwn(request: { status: RequestStatus, endDate: string, employeeUid: string }, uid: string | null, today: string): boolean {
+	return request.status === 'APPROVED' && request.employeeUid === uid && request.endDate < today
+}
