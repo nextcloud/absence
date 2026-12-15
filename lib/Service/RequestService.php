@@ -665,13 +665,14 @@ class RequestService {
 		$start = $this->normaliseDate((string)($data['startDate'] ?? ''));
 		$end = $this->normaliseDate((string)($data['endDate'] ?? ''));
 		$this->validateRange($actorUid, $start, $end, $type, (string)($data['reason'] ?? ''), byManager: $managerRecordsSick);
-		// HR adding leave that is already over corrects the record (§5.6): only HR
-		// may enter it at all (validateRange()), it is booked straight through, and
-		// nobody is asked or pinged about days that are gone, HR's own included.
-		$correction = $isHr && $end < $this->clock->userToday();
-		// Not demanded when HR is recording for somebody else, nor for a correction —
+		// HR adding somebody else's leave that is already over corrects the record
+		// (§5.6): only HR may enter it at all (validateRange()), it is booked
+		// straight through, and nobody is asked or pinged about days that are gone.
+		// HR's own past leave is a request like any other: nobody decides their own.
+		$correction = $isHr && $onBehalf && $end < $this->clock->userToday();
+		// Not demanded when HR is recording for somebody else, the past included —
 		// see ReplacementService::plan().
-		$replacements = $this->replacements->plan($employeeUid, $type, $start, $end, $this->replacements->wanted([], $data), required: !$onBehalf && !$correction);
+		$replacements = $this->replacements->plan($employeeUid, $type, $start, $end, $this->replacements->wanted([], $data), required: !$onBehalf);
 
 		// The employee enters the number of working days; the manager verifies it (§7).
 		// Sick leave can leave the count to the server: a manager recording it does not know their report's week
@@ -696,7 +697,7 @@ class RequestService {
 		// The overlap check only means anything if nothing else can insert for this
 		// employee between it and the insert below.
 		$request = $this->withEmployeeLock($employeeUid, fn (): LeaveRequest => $this->atomic(function () use (
-			$actorUid, $employeeUid, $onBehalf, $correction, $type, $start, $end, $workingDays, $replacements, $managerUid, $now, $data, $disability, $openEnded,
+			$actorUid, $employeeUid, $onBehalf, $type, $start, $end, $workingDays, $replacements, $managerUid, $now, $data, $disability, $openEnded,
 		): LeaveRequest {
 			// Falling sick on vacation gives the vacation days back (§5.6)
 			$taken = self::isSickLeave($type) ? $this->makeRoomForSickLeave($actorUid, $employeeUid, $start, $end) : [];
@@ -716,10 +717,10 @@ class RequestService {
 			$request->setOpenEnded($openEnded);
 			$request->setConfirmedAt($openEnded ? $now : null);
 
-			// Non-requestable types, auto-approve types, any HR-recorded leave and HR's
-			// corrections of the past are booked straight to APPROVED with no approval
-			// workflow (§4.1, §5.6).
-			$recordedDirectly = !$type->getEmployeeRequestable() || !$type->getRequiresApproval() || $onBehalf || $correction;
+			// Non-requestable types, auto-approve types and any HR-recorded leave,
+			// corrections of the past included, are booked straight to APPROVED with
+			// no approval workflow (§4.1, §5.6).
+			$recordedDirectly = !$type->getEmployeeRequestable() || !$type->getRequiresApproval() || $onBehalf;
 			if ($recordedDirectly) {
 				$request->setStatus(LeaveRequest::STATUS_APPROVED);
 				$request->setDecidedBy($actorUid);
