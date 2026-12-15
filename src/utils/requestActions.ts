@@ -92,7 +92,7 @@ export function isTakenLeaveOfOwn(request: { status: RequestStatus, endDate: str
 }
 
 /**
- * What the inline confirmation asks before a cancel. Nothing is undone by a
+ * What the confirmation dialog asks before a cancel. Nothing is undone by a
  * second click: a cancelled request has to be asked for again, and a withdrawal
  * waits for a decision.
  *

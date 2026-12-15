@@ -172,20 +172,6 @@
 					{{ t('absence', 'This leave is over. Ask HR if it needs a change.') }}
 				</p>
 
-				<!-- A cancel cannot be taken back: a cancelled request has to be sent
-				     again, a withdrawal waits for a decision, and HR's cancel is final. -->
-				<NcNoteCard v-if="confirmingCancel" :type="hrOverride ? 'warning' : 'info'">
-					<p>{{ cancelQuestion(detail.status, hrOverride, employeeName) }}</p>
-					<div class="confirm__actions">
-						<NcButton variant="tertiary" :disabled="busy" @click="confirmingCancel = false">
-							{{ t('absence', 'Back') }}
-						</NcButton>
-						<NcButton :variant="hrOverride ? 'error' : 'secondary'" :disabled="busy" @click="cancel">
-							{{ cancelText }}
-						</NcButton>
-					</div>
-				</NcNoteCard>
-
 				<p v-if="cancelDone" class="outcome" role="status">
 					{{ cancelDone }}
 				</p>
@@ -252,7 +238,7 @@
 import type { LeaveRequestDetail } from '../types/index.ts'
 
 import { isAxiosError } from '@nextcloud/axios'
-import { showError } from '@nextcloud/dialogs'
+import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -304,7 +290,6 @@ const router = useRouter()
 const detail = ref<LeaveRequestDetail | null>(null)
 const busy = ref(false)
 const rejecting = ref(false)
-const confirmingCancel = ref(false)
 /** What the last cancel did, shown until the sidebar closes */
 const cancelDone = ref('')
 const rejectComment = ref('')
@@ -414,7 +399,6 @@ async function load() {
 	}
 	rejecting.value = false
 	rejectComment.value = ''
-	confirmingCancel.value = false
 	applyDecideIntent()
 }
 
@@ -489,7 +473,6 @@ function fmtDays(value: number): string {
  * Opens the box for the reason of a decline.
  */
 function startReject() {
-	confirmingCancel.value = false
 	rejecting.value = true
 }
 
@@ -513,11 +496,25 @@ async function reject() {
 }
 
 /**
- * Asks before cancelling, inline below the buttons.
+ * Asks before cancelling: it cannot be taken back. A cancelled request has to
+ * be sent again, a withdrawal waits for approval, and HR's cancel is final.
  */
-function startCancel() {
+async function startCancel() {
+	if (!detail.value) {
+		return
+	}
 	rejecting.value = false
-	confirmingCancel.value = true
+	// Closing the dialog without an answer is a no as well
+	const confirmed = await showConfirmation({
+		name: cancelText.value,
+		text: cancelQuestion(detail.value.status, hrOverride.value, employeeName.value),
+		labelConfirm: cancelText.value,
+		labelReject: t('absence', 'Back'),
+		severity: hrOverride.value ? 'warning' : 'info',
+	}).catch(() => false)
+	if (confirmed) {
+		await cancel()
+	}
 }
 
 /**
@@ -632,13 +629,6 @@ async function postComment() {
 .outcome {
 	margin: 0;
 	color: var(--color-text-maxcontrast);
-}
-
-.confirm__actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 8px;
-	margin-top: 8px;
 }
 
 .reject {

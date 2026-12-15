@@ -666,8 +666,8 @@ HR can change it via the HR edit path.
 - **Cancellation of any non-terminal request** restores pending/used balance.
 - **Asked once, in place.** Neither a cancel nor a withdrawal can be taken back: a
   cancelled request has to be sent again and wait for approval, and a withdrawal waits
-  for a decision. So the sidebar's cancel button first opens an inline confirmation
-  (`NcNoteCard`) below the buttons: "Cancel this request? Your manager is told." for a
+  for a decision. So the sidebar's cancel button first asks in a confirmation
+  dialog (`showConfirmation` from `@nextcloud/dialogs`): "Cancel this request? Your manager is told." for a
   pending one, "Withdraw this leave? Your manager is asked to agree, and it stays booked
   until then." for approved leave. HR's outright cancel (§5.6) is confirmed the same way,
   naming the employee. Once it went through, the sidebar stays on the request: the
@@ -2537,7 +2537,7 @@ Signature components built on top of `@nextcloud/vue`:
   Approved/Declined/Cancelled/Withdrawing) shown atop the sidebar Details tab.
 - **`RequestSidebar`** — master-detail sidebar with Details (stepper + facts + actions),
   Coverage, Comments, and History (§3.7) tabs; a loading state while the request is
-  fetched, and an inline confirmation before a cancel or withdrawal (§5.3).
+  fetched, and a confirmation dialog before a cancel or withdrawal (§5.3).
 - **`SkeletonList`** — shimmer placeholder shown while lists load (instead of a spinner).
 - **`PalmIllustration`** — animated empty-state SVG (swaying palm, bobbing sun) that
   **follows the calendar**: blossom and a passing bird in spring, full sun in summer,
@@ -3039,5 +3039,5 @@ Recorded during the build so the spec matches the code:
   calendar's labelled entries work the same way.
 - **Cancelling asks first** (§5.3): an employee's cancel of their own request, and the
   withdrawal of approved leave, went through on one click, closed the sidebar and
-  showed a toast; only HR's outright cancel was confirmed. All of them now ask inline
-  first, and the sidebar stays on the request with its new status instead of a toast.
+  showed a toast; only HR's outright cancel was confirmed. All of them now ask in a
+  confirmation dialog first, and the sidebar stays on the request with its new status instead of a toast.
