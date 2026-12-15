@@ -161,6 +161,7 @@ import { formatDate, toIso } from '../utils/dates.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { locale } from '../utils/locale.ts'
 import { timelineLegend, timelineRows } from '../utils/timeline.ts'
+import { localeWeekend } from '../utils/weekdays.ts'
 
 const props = withDefaults(defineProps<{
 	scope?: CoverageScope
@@ -186,6 +187,7 @@ const sessionStore = useSessionStore()
 interface TimelineDay {
 	day: number
 	index: number
+	/** A weekend day in the viewer's locale */
 	weekend: boolean
 	iso: string
 }
@@ -210,10 +212,10 @@ const monthLabel = computed(() => firstDay.value.toLocaleDateString(locale(), { 
 
 const days = computed(() => {
 	const arr: TimelineDay[] = []
+	const weekend = localeWeekend()
 	for (let i = 1; i <= lastDay.value.getDate(); i++) {
 		const dt = new Date(year.value, month.value, i)
-		const dow = dt.getDay()
-		arr.push({ day: i, index: i - 1, weekend: dow === 0 || dow === 6, iso: toIso(dt) })
+		arr.push({ day: i, index: i - 1, weekend: weekend.has(dt.getDay() || 7), iso: toIso(dt) })
 	}
 	return arr
 })
@@ -443,7 +445,7 @@ $day-min-w: 24px;
 		bottom: 0;
 
 		&--weekend { background: var(--color-background-dark); }
-		// After the weekend so a holiday on a Saturday still shows as one
+		// After the weekend so a holiday on a weekend day still shows as one
 		&--holiday { background: var(--color-primary-element-light); }
 	}
 

@@ -239,7 +239,7 @@ import { openRecordKey } from '../utils/injectionKeys.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { namesOrNobody } from '../utils/people.ts'
 import { regionFlag } from '../utils/regions.ts'
-import { dayNames } from '../utils/weekdays.ts'
+import { dayNames, inWeekOrder } from '../utils/weekdays.ts'
 
 const props = defineProps<{
 	/** Someone else's profile; the viewer's own without it */
@@ -353,7 +353,7 @@ async function load(quiet = false): Promise<void> {
  */
 function weekdayNames(weekdays: number[]): string {
 	const names = dayNames()
-	return weekdays.map((day) => names[day - 1]).join(', ')
+	return inWeekOrder(weekdays).map((day) => names[day - 1]).join(', ')
 }
 
 /**
