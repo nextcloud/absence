@@ -22,6 +22,9 @@
 				<NcNoteCard v-if="shortNoticeLabel" type="warning">
 					{{ shortNoticeLabel }}
 				</NcNoteCard>
+				<NcNoteCard v-if="detail.managerAway" type="info">
+					{{ t('absence', '{name} is away until {date} and will look at this request when back.', { name: detail.managerAway.name, date: formatDate(detail.managerAway.until) }, undefined, { escape: false, sanitize: false }) }}
+				</NcNoteCard>
 				<RequestStepper v-if="!recorded" :status="detail.status" class="section__stepper" />
 				<dl class="facts">
 					<dt>{{ t('absence', 'Employee') }}</dt>
@@ -265,7 +268,7 @@ import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { canOpenProfileOf } from '../utils/access.ts'
-import { formatDateTime, formatRange, toIso } from '../utils/dates.ts'
+import { formatDate, formatDateTime, formatRange, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { cancelLabel, canEditStatus, isDecidable, isHrOverride, isModifiable, isTakenLeaveOfOwn } from '../utils/requestActions.ts'
 

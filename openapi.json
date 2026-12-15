@@ -2781,7 +2781,8 @@
                     "canAttach",
                     "noteProvided",
                     "balance",
-                    "shortNotice"
+                    "shortNotice",
+                    "managerAway"
                 ],
                 "properties": {
                     "id": {
@@ -2920,6 +2921,22 @@
                                 "$ref": "#/components/schemas/ShortNotice"
                             }
                         ]
+                    },
+                    "managerAway": {
+                        "type": "object",
+                        "nullable": true,
+                        "required": [
+                            "name",
+                            "until"
+                        ],
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "until": {
+                                "type": "string"
+                            }
+                        }
                     }
                 }
             },

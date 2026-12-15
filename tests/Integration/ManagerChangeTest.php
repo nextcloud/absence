@@ -28,6 +28,7 @@ use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
+use OCA\Absence\Service\ManagerAvailability;
 use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Service\NoticeService;
 use OCA\Absence\Service\NotificationService;
@@ -207,7 +208,7 @@ class ManagerChangeTest extends TestCase {
 		$resolver = $this->resolver();
 
 		$job = new EscalationJob(Server::get(ITimeFactory::class), Server::get(ClockService::class), $this->mapper,
-			$this->requestService($resolver), Server::get(ConfigService::class), Server::get(LoggerInterface::class), $resolver);
+			$this->requestService($resolver), Server::get(ConfigService::class), Server::get(LoggerInterface::class), $resolver, Server::get(ManagerAvailability::class));
 		(new \ReflectionMethod($job, 'run'))->invoke($job, null);
 
 		self::assertSame(LeaveRequest::STATUS_ESCALATED, $this->mapper->find($request->getId())->getStatus());
@@ -274,7 +275,7 @@ class ManagerChangeTest extends TestCase {
 			$this->directory(), Server::get(AttachmentService::class), Server::get(IUserManager::class),
 			Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), Server::get(IDBConnection::class),
 			Server::get(ILockingProvider::class), Server::get(AbsenceProvider::class), Server::get(IEventDispatcher::class),
-			Server::get(ReplacementService::class), Server::get(ConfigService::class), Server::get(WorkingDayCounter::class));
+			Server::get(ReplacementService::class), Server::get(ConfigService::class), Server::get(WorkingDayCounter::class), Server::get(ManagerAvailability::class));
 	}
 
 	/**

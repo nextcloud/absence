@@ -221,6 +221,7 @@ namespace OCA\Absence;
  *     balance: ?AbsenceRequestBalance,
  *     coverage?: AbsenceRequestCoverage,
  *     shortNotice: ?AbsenceShortNotice,
+ *     managerAway: ?array{name: string, until: string},
  * }
  *
  * @psalm-type AbsenceSickToday = array{

@@ -182,6 +182,8 @@ export interface LeaveRequestDetail extends Omit<LeaveRequest, 'decision'> {
 	coverage?: RequestCoverage
 	/** Null when the viewer may not decide, or when there is nothing to warn about. */
 	shortNotice: ShortNotice | null
+	/** Who decides it and the last day of their leave, while a pending request waits for them. */
+	managerAway: { name: string, until: string } | null
 }
 
 /** Query of GET /ocs/v2.php/apps/absence/api/v1/requests. */
