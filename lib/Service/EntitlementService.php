@@ -154,6 +154,7 @@ class EntitlementService {
 		$this->audit->record(
 			Operation::EntitlementUpdated, 'Absence entitlement %s updated by %s', ['entitlementId' => (string)$ent->getId(), 'actor' => $actorUid ?? 'system'],
 		);
+		$this->refreshCarryOver($ent->getEmployeeUid(), $ent->getYear());
 		return $ent;
 	}
 
@@ -191,8 +192,8 @@ class EntitlementService {
 		$this->validator->assertYear($year);
 		$this->validator->assertFigures(['baseDays' => $baseDays]);
 		$this->assertCountingType($typeId);
-		[$count, $ownSkipped] = $this->atomic(function () use ($actorUid, $year, $typeId, $baseDays, $group): array {
-			$count = 0;
+		[$changed, $ownSkipped] = $this->atomic(function () use ($actorUid, $year, $typeId, $baseDays, $group): array {
+			$changed = [];
 			$ownSkipped = false;
 			foreach ($this->targetUids($group) as $uid) {
 				if ($uid === $actorUid) {
@@ -209,10 +210,14 @@ class EntitlementService {
 				$ent->setUpdatedAt($this->clock->now());
 				$ent = $this->entitlementMapper->update($ent);
 				$this->recordChanges($actorUid, $ent, $before, '');
-				$count++;
+				$changed[] = $uid;
 			}
-			return [$count, $ownSkipped];
+			return [$changed, $ownSkipped];
 		}, $this->db);
+		foreach ($changed as $uid) {
+			$this->refreshCarryOver($uid, $year);
+		}
+		$count = count($changed);
 		$this->logger->info('Absence action: entitlement_bulk_set', [
 			'app' => 'absence',
 			'action' => 'entitlement_bulk_set',
@@ -602,6 +607,59 @@ class EntitlementService {
 			Operation::CarryOverApplied, 'Absence carry-over from %s to %s applied to %s entitlements', ['fromYear' => (string)$fromYear, 'toYear' => (string)$toYear, 'count' => (string)$result['affected']],
 		);
 		return $result;
+	}
+
+	/**
+	 * Recompute what someone carried into the running year after something in the
+	 * year before changed: its days, an adjustment or its leave (§6.2). Only once
+	 * the rollover job carried into the running year, and like it: with the rule
+	 * the days were carried with, leaving a carry-over set by hand alone, and
+	 * without what already expired. Changes to older years are not followed.
+	 *
+	 * @param int $changedYear the year that changed
+	 * @return int rows changed
+	 */
+	public function refreshCarryOver(string $employeeUid, int $changedYear): int {
+		$toYear = $this->clock->serverYear();
+		if ($changedYear !== $toYear - 1 || $this->config->getLastRolloverYear() < $toYear) {
+			return 0;
+		}
+		$rows = $this->entitlementMapper->findForEmployee($employeeUid, $toYear);
+		if ($rows === [] || !$this->balanceService->isEmployedIn($employeeUid, $toYear) || $this->employees->isDisabled($employeeUid)) {
+			return 0;
+		}
+		$setByHand = $this->eventMapper->findIdsWithCarryOverNotSetBy($toYear, EntitlementEvent::ACTOR_SYSTEM, $employeeUid);
+		$carriesOver = $this->balanceService->isEmployedIn($employeeUid, $changedYear);
+		$balances = $carriesOver ? $this->balanceService->getBalancesForEmployees([$employeeUid], $changedYear)[$employeeUid] ?? [] : [];
+		$rule = $this->balanceService->carryOverRule($employeeUid, $toYear);
+		$expiryDate = $this->balanceService->carryOverExpiryDate($toYear, $employeeUid);
+		$usedByExpiry = $expiryDate !== null && $this->clock->serverToday() >= $expiryDate
+			? $this->balanceService->usedDaysByCarryOverExpiry($toYear, $expiryDate, $employeeUid)[$employeeUid] ?? []
+			: null;
+		$changed = 0;
+		foreach ($rows as $ent) {
+			if (isset($setByHand[(int)$ent->getId()])) {
+				continue;
+			}
+			$carry = $this->carryOverFrom($balances, $ent->getTypeId(), $rule);
+			if ($usedByExpiry !== null) {
+				$carry = $this->balanceService->carryOverKept($carry, $usedByExpiry[$ent->getTypeId()] ?? 0.0);
+			}
+			$before = $ent->getCarryOverDays();
+			if (abs($carry - $before) < 0.001) {
+				continue;
+			}
+			$ent->setCarryOverDays($carry);
+			$ent->setUpdatedAt($this->clock->now());
+			$ent = $this->entitlementMapper->update($ent);
+			$this->recordChanges(EntitlementEvent::ACTOR_SYSTEM, $ent, [
+				EntitlementEvent::FIELD_BASE_DAYS => $ent->getBaseDays(),
+				EntitlementEvent::FIELD_CARRY_OVER_DAYS => $before,
+				EntitlementEvent::FIELD_MANUAL_ADJUSTMENT => $ent->getManualAdjustment(),
+			], 'Carry-over recalculated');
+			$changed++;
+		}
+		return $changed;
 	}
 
 	/**

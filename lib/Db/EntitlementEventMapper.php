@@ -65,7 +65,7 @@ class EntitlementEventMapper extends QBMapper {
 	 *
 	 * @return array<int,true> keyed by entitlement id
 	 */
-	public function findIdsWithCarryOverNotSetBy(int $year, string $actorUid): array {
+	public function findIdsWithCarryOverNotSetBy(int $year, string $actorUid, ?string $employeeUid = null): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->selectDistinct('e.entitlement_id')
 			->from($this->getTableName(), 'e')
@@ -76,6 +76,9 @@ class EntitlementEventMapper extends QBMapper {
 				$qb->expr()->isNull('e.actor_uid'),
 				$qb->expr()->neq('e.actor_uid', $qb->createNamedParameter($actorUid)),
 			));
+		if ($employeeUid !== null) {
+			$qb->andWhere($qb->expr()->eq('t.employee_uid', $qb->createNamedParameter($employeeUid)));
+		}
 		$result = $qb->executeQuery();
 		$ids = [];
 		while ($row = $result->fetch()) {
