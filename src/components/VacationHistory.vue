@@ -17,19 +17,19 @@
 				<tr>
 					<th>{{ t('absence', 'Year') }}</th>
 					<th class="num">
-						{{ t('absence', 'Allowance') }}
+						{{ t('absence', 'Base days') }}
 					</th>
 					<th class="num">
-						{{ t('absence', 'Carried in') }}
+						{{ t('absence', 'Carried over') }}
 					</th>
 					<th class="num">
-						{{ t('absence', 'Adjusted') }}
+						{{ t('absence', 'Adjustment') }}
 					</th>
 					<th class="num">
 						{{ t('absence', 'Taken') }}
 					</th>
 					<th class="num">
-						{{ t('absence', 'Left') }}
+						{{ t('absence', 'Available') }}
 					</th>
 				</tr>
 			</thead>

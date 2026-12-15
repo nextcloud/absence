@@ -75,7 +75,7 @@
 					<strong>{{ formatShortRange(split.next.startDate, split.next.endDate, new Date().getFullYear()) }}</strong>
 					·
 					{{ split.next.pending
-						? n('absence', '%n working day, waiting for approval', '%n working days, waiting for approval', split.next.workingDays)
+						? n('absence', '%n working day, pending', '%n working days, pending', split.next.workingDays)
 						: n('absence', '%n working day', '%n working days', split.next.workingDays) }}
 				</p>
 				<slot />
@@ -134,8 +134,8 @@ const segments = computed(() => {
 const legend = computed(() => [
 	{ key: 'taken', label: t('absence', 'Taken'), value: split.value.taken },
 	{ key: 'planned', label: t('absence', 'Planned'), value: split.value.planned },
-	{ key: 'pending', label: t('absence', 'Waiting for approval'), value: split.value.pending },
-	{ key: 'left', label: t('absence', 'Left to plan'), value: left.value },
+	{ key: 'pending', label: t('absence', 'Pending'), value: split.value.pending },
+	{ key: 'left', label: t('absence', 'Available'), value: left.value },
 ].filter((entry) => entry.key === 'left' || entry.value > 0))
 
 /** "25 for 2026 + 3 carried over", with HR's adjustment when there is one */

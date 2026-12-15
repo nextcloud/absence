@@ -35,7 +35,7 @@
 								{{ t('absence', 'Entitlement') }}
 							</th>
 							<th class="num">
-								{{ t('absence', 'Used') }}
+								{{ t('absence', 'Taken') }}
 							</th>
 							<th class="num">
 								{{ t('absence', 'Pending') }}

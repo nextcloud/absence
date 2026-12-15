@@ -191,8 +191,8 @@ class AbsenceWidget implements IAPIWidget, IAPIWidgetV2, IIconWidget {
 				$available = $this->formatDays((float)$row['available']);
 				$pending = (float)$row['pending'];
 				$subtitle = $pending > 0
-					? $this->l->t('%1$s used · %2$s pending', [$this->formatDays((float)$row['used']), $this->formatDays($pending)])
-					: $this->l->t('%s used', [$this->formatDays((float)$row['used'])]);
+					? $this->l->t('%1$s taken · %2$s pending', [$this->formatDays((float)$row['used']), $this->formatDays($pending)])
+					: $this->l->t('%s taken', [$this->formatDays((float)$row['used'])]);
 				return [
 					'title' => $this->l->n('%s day of annual leave available', '%s days of annual leave available', (int)ceil((float)$row['available']), [$available]),
 					'subtitle' => $subtitle,

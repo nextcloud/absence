@@ -65,7 +65,7 @@
 					<ScaleBalance :size="20" />
 					{{ t('absence', 'Balances') }}
 				</h3>
-				<p>{{ t('absence', 'Per-employee entitlement, used, remaining and carry-over for a year.') }}</p>
+				<p>{{ t('absence', 'Per-employee entitlement, taken and available days and carry-over for a year.') }}</p>
 				<div class="card__row">
 					<NcSelect
 						v-model="year"

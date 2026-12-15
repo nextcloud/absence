@@ -57,7 +57,8 @@ export const useRequestsStore = defineStore('requests', () => {
 	 */
 	async function createRequest(data: RequestCreateData): Promise<LeaveRequest> {
 		const created = await api.createRequest(data)
-		showSuccess(t('absence', 'On its way ✈️'))
+		// Leave HR records, and types without an approval step, are booked at once
+		showSuccess(created.status === 'APPROVED' ? t('absence', 'Recorded') : t('absence', 'On its way ✈️'))
 		await sessionStore.refreshSession()
 		return created
 	}
