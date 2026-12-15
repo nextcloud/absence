@@ -592,7 +592,7 @@ HR** on an employee's behalf (§5.6) — employees don't self-record it.
    one.
 4. On submit, backend:
    - Validates dates (`start ≤ end`, not entirely in the past — in the *employee's*
-     timezone, §3.9 — unless HR, not
+     timezone, §3.9 — unless HR (§5.6), not
      overlapping an existing non-terminal request for the same user — reject overlap
      with a clear error). Dates are real `YYYY-MM-DD` dates between 2000 and 2100,
      at most 366 days from start to end, 3660 when HR records the leave.
@@ -695,8 +695,8 @@ The app knows when the decider is away — it manages their leave too:
 - **Not their own leave.** An HR member's own leave needs a second person, like
   everybody's. They cannot approve or reject their own request
   (`PermissionService::canDecide`), change an absence they recorded for
-  themselves into a type that employees request (§5.6), or import their own
-  leave (§6.5).
+  themselves into a type that employees request (§5.6), book their own past
+  leave straight through (§5.6), or import their own leave (§6.5).
 - **Not their own entitlement.** Nobody changes their own base days, carry-over
   or adjustments through the API (403, "Somebody else from HR has to change your
   own entitlement."), nor their own vacation days in the employees JSON (§6.5).
@@ -797,11 +797,16 @@ employees — sick leave is the canonical example (`employee_requestable = false
   `APPROVED`, and nobody decides their own leave (§5.5). The API answers 403,
   and somebody else from HR can make that change.
 - **Leave that is already over.** Only HR may enter leave that ended before today
-  (an employee is told they cannot request leave entirely in the past). It is a
-  correction of the record, not a request: it is booked `APPROVED` at once, of any
-  type and for anybody, HR's own included, needs no replacement, and sends no
-  notification or email to anyone (no HR team, no manager, no replacement). It
-  shows in the activity stream and the request history like any record.
+  (an employee is told they cannot request leave entirely in the past). For somebody
+  else it is a correction of the record, not a request: it is booked `APPROVED` at
+  once, of any type, needs no replacement, and sends no notification or email to
+  anyone (no HR team, no manager, no replacement). It shows in the activity stream
+  and the request history like any record.
+  **Not their own.** HR's own past leave of a type employees request is a request
+  like any of theirs (§5.5): it needs a replacement where the type does, and waits
+  for their line manager, or for the rest of HR when there is no manager or the
+  manager is away (§5.4a). Types HR records and auto-approved types are booked
+  straight through, as they are for anybody.
 - **Correcting a record.** HR reaches individual records through the **Absences**
   view (§15.2) — or by selecting one in *Who's off* / the *Sick leave* drilldown — and
   edits or cancels it from the standard detail sidebar. There is **no delete**: a wrong
@@ -2975,3 +2980,8 @@ Recorded during the build so the spec matches the code:
   sick leave (`Version1029…`), and the person's switch hides their sick leave
   everywhere colleagues look. The seeded `annual` type is called "Vacation"
   (`Version1030…`).
+- **HR's own past leave** (§5.6): leave HR entered that was already over was booked
+  `APPROVED` at once as a correction of the record, HR's own included, so an HR member
+  could approve their own leave by dating it in the past. Only somebody else's past
+  leave is a correction now; HR's own goes to their manager or the rest of HR like
+  any of their requests.
