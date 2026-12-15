@@ -11,12 +11,14 @@ const api = {
 	getMyBalance: vi.fn(),
 	createRequest: vi.fn(),
 	approveRequest: vi.fn(),
+	cancelRequest: vi.fn(),
 }
 const showError = vi.fn()
+const showSuccess = vi.fn()
 
 vi.mock('../services/api.ts', () => ({ default: api }))
 vi.mock('../services/logger.ts', () => ({ logger: { error: vi.fn() } }))
-vi.mock('@nextcloud/dialogs', () => ({ showError, showSuccess: vi.fn() }))
+vi.mock('@nextcloud/dialogs', () => ({ showError, showSuccess }))
 vi.mock('@nextcloud/initial-state', () => ({ loadState: vi.fn((app: string, key: string, fallback: unknown) => fallback) }))
 vi.mock('@nextcloud/l10n', () => ({ t: (app: string, text: string) => text }))
 
@@ -56,6 +58,15 @@ describe('requests store', () => {
 		api.getSession.mockResolvedValueOnce({ uid: 'manager', pendingApprovals: 0 })
 		await store.approveRequest(3, null, '2026-01-01T00:00:00+00:00')
 		expect(useSessionStore().session).toEqual({ uid: 'manager', pendingApprovals: 0 })
+	})
+
+	it('cancels quietly, leaving the feedback to the sidebar', async () => {
+		const store = useRequestsStore()
+		api.cancelRequest.mockResolvedValueOnce({ id: 4, status: 'CANCELLED' })
+		api.getSession.mockResolvedValueOnce({ uid: 'alice', pendingApprovals: 0 })
+		await expect(store.cancelRequest(4)).resolves.toEqual({ id: 4, status: 'CANCELLED' })
+		expect(showSuccess).not.toHaveBeenCalled()
+		expect(useSessionStore().session).toEqual({ uid: 'alice', pendingApprovals: 0 })
 	})
 
 	it('keeps the session when refreshing it fails', async () => {

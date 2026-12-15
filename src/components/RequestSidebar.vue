@@ -156,7 +156,11 @@
 							</template>
 							{{ t('absence', 'Edit') }}
 						</NcButton>
-						<NcButton variant="tertiary" :disabled="busy" @click="startCancel">
+						<NcButton
+							v-if="canCancel(detail.status, hrOverride)"
+							variant="tertiary"
+							:disabled="busy"
+							@click="startCancel">
 							<template #icon>
 								<CancelIcon :size="20" />
 							</template>
@@ -168,19 +172,23 @@
 					{{ t('absence', 'This leave is over. Ask HR if it needs a change.') }}
 				</p>
 
-				<!-- HR's cancel is immediate and notifies the employee, and it is reached
-				     from a browse list where a misclick is easy — so it is confirmed. -->
-				<NcNoteCard v-if="confirmingCancel" type="warning">
-					<p>{{ t('absence', 'Cancel this absence for {employee}? They are notified, and it is removed from the calendars. The record itself is kept, marked cancelled.', { employee: employeeName }, undefined, { escape: false, sanitize: false }) }}</p>
+				<!-- A cancel cannot be taken back: a cancelled request has to be sent
+				     again, a withdrawal waits for a decision, and HR's cancel is final. -->
+				<NcNoteCard v-if="confirmingCancel" :type="hrOverride ? 'warning' : 'info'">
+					<p>{{ cancelQuestion(detail.status, hrOverride, employeeName) }}</p>
 					<div class="confirm__actions">
 						<NcButton variant="tertiary" :disabled="busy" @click="confirmingCancel = false">
 							{{ t('absence', 'Back') }}
 						</NcButton>
-						<NcButton variant="error" :disabled="busy" @click="cancel">
-							{{ t('absence', 'Cancel absence') }}
+						<NcButton :variant="hrOverride ? 'error' : 'secondary'" :disabled="busy" @click="cancel">
+							{{ cancelText }}
 						</NcButton>
 					</div>
 				</NcNoteCard>
+
+				<p v-if="cancelDone" class="outcome" role="status">
+					{{ cancelDone }}
+				</p>
 
 				<div v-if="rejecting" class="reject">
 					<NcTextArea
@@ -278,12 +286,13 @@ import { useSessionStore } from '../stores/session.ts'
 import { canOpenProfileOf } from '../utils/access.ts'
 import { formatDate, formatDateTime, formatRange, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
-import { cancelLabel, canEditStatus, isDecidable, isHrOverride, isModifiable, isTakenLeaveOfOwn } from '../utils/requestActions.ts'
+import { canCancel, cancelLabel, cancelOutcome, cancelQuestion, canEditStatus, isDecidable, isHrOverride, isModifiable, isTakenLeaveOfOwn } from '../utils/requestActions.ts'
 
 const emit = defineEmits<{
 	close: []
 	edit: [request: LeaveRequestDetail]
 	changed: []
+	updated: []
 }>()
 const leaveTypesStore = useLeaveTypesStore()
 const sessionStore = useSessionStore()
@@ -296,6 +305,8 @@ const detail = ref<LeaveRequestDetail | null>(null)
 const busy = ref(false)
 const rejecting = ref(false)
 const confirmingCancel = ref(false)
+/** What the last cancel did, shown until the sidebar closes */
+const cancelDone = ref('')
 const rejectComment = ref('')
 const newComment = ref('')
 
@@ -478,6 +489,7 @@ function fmtDays(value: number): string {
  * Opens the box for the reason of a decline.
  */
 function startReject() {
+	confirmingCancel.value = false
 	rejecting.value = true
 }
 
@@ -501,20 +513,17 @@ async function reject() {
 }
 
 /**
- * Employees cancel straight away: their own request either has not been
- * approved yet or goes through a withdrawal approval anyway. HR's cancel is
- * final, so it asks first.
+ * Asks before cancelling, inline below the buttons.
  */
 function startCancel() {
-	if (hrOverride.value) {
-		confirmingCancel.value = true
-		return
-	}
-	cancel()
+	rejecting.value = false
+	confirmingCancel.value = true
 }
 
 /**
- * Cancels the request, or asks for its withdrawal once it is approved.
+ * Cancels the request, or asks for its withdrawal once it is approved. The
+ * sidebar stays on the request: its new status and a line saying what happened
+ * are the feedback, and the lists behind it reload.
  */
 async function cancel() {
 	if (!detail.value) {
@@ -522,8 +531,11 @@ async function cancel() {
 	}
 	busy.value = true
 	try {
-		await requestsStore.cancelRequest(detail.value.id)
-		emit('changed')
+		const result = await requestsStore.cancelRequest(detail.value.id)
+		const outcome = cancelOutcome(result.status, hrOverride.value, employeeName.value)
+		await load()
+		cancelDone.value = outcome
+		emit('updated')
 	} catch (e) {
 		showError(serverMessage(e) || t('absence', 'Could not cancel'))
 	} finally {
@@ -614,6 +626,11 @@ async function postComment() {
 
 .taken-note {
 	margin-block: 0 calc(var(--default-grid-baseline) * 3);
+	color: var(--color-text-maxcontrast);
+}
+
+.outcome {
+	margin: 0;
 	color: var(--color-text-maxcontrast);
 }
 

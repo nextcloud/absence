@@ -37,6 +37,17 @@ export function canEditStatus(status: RequestStatus): boolean {
 }
 
 /**
+ * Whether the cancel button applies: a withdrawal waiting for a decision is
+ * not cancelled by the person again, only HR cancels it outright.
+ *
+ * @param status the request's status
+ * @param hrOverride whether HR cancels outright (§5.6)
+ */
+export function canCancel(status: RequestStatus, hrOverride: boolean): boolean {
+	return isModifiable(status) && (status !== 'WITHDRAWAL_PENDING' || hrOverride)
+}
+
+/**
  * HR cancelling somebody else's leave, or their own HR-recorded leave, takes
  * effect immediately, with no withdrawal-approval step (§5.6). Mirrors the
  * same condition in `RequestService::cancel`.
@@ -78,4 +89,43 @@ export function cancelLabel(status: RequestStatus, hrOverride: boolean): string 
  */
 export function isTakenLeaveOfOwn(request: { status: RequestStatus, endDate: string, employeeUid: string }, uid: string | null, today: string): boolean {
 	return request.status === 'APPROVED' && request.employeeUid === uid && request.endDate < today
+}
+
+/**
+ * What the inline confirmation asks before a cancel. Nothing is undone by a
+ * second click: a cancelled request has to be asked for again, and a withdrawal
+ * waits for a decision.
+ *
+ * @param status the request's status
+ * @param hrOverride whether HR cancels it outright
+ * @param employee whose leave it is, by name
+ */
+export function cancelQuestion(status: RequestStatus, hrOverride: boolean, employee: string): string {
+	if (hrOverride) {
+		return t('absence', 'Cancel this absence for {employee}? They are notified, and it is removed from the calendars. The record itself is kept, marked cancelled.', { employee }, undefined, { escape: false, sanitize: false })
+	}
+	if (status === 'APPROVED') {
+		return t('absence', 'Withdraw this leave? Your manager is asked to agree, and it stays booked until then.')
+	}
+	return t('absence', 'Cancel this request? Your manager is told.')
+}
+
+/**
+ * The quiet line the sidebar shows once a cancel went through, read from the
+ * status the request is in now. Empty for any other status.
+ *
+ * @param status the request's status after the cancel
+ * @param hrOverride whether HR cancelled it outright
+ * @param employee whose leave it is, by name
+ */
+export function cancelOutcome(status: RequestStatus, hrOverride: boolean, employee: string): string {
+	if (status === 'WITHDRAWAL_PENDING') {
+		return t('absence', 'Withdrawal requested. The leave stays booked until it is approved.')
+	}
+	if (status !== 'CANCELLED') {
+		return ''
+	}
+	return hrOverride
+		? t('absence', 'Cancelled. {employee} is notified.', { employee }, undefined, { escape: false, sanitize: false })
+		: t('absence', 'Cancelled. Your manager is told.')
 }
