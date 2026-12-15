@@ -12,14 +12,14 @@ export const WAITING: RequestStatus[] = ['PENDING', 'ESCALATED', 'WITHDRAWAL_PEN
 /**
  * How long a request has waited for a decision, in calendar days of the viewer.
  *
- * @param since when it was asked for, ISO 8601
+ * @param since when it was requested, ISO 8601
  * @param now the current time
  */
 export function waitingFor(since: string, now: Date): string {
 	const asked = new Date(since)
 	const days = Math.round((startOfDay(now) - startOfDay(asked)) / 86400000)
 	if (days < 1) {
-		return t('absence', 'Asked today')
+		return t('absence', 'Requested today')
 	}
 	return n('absence', 'Waiting %n day', 'Waiting %n days', days)
 }
