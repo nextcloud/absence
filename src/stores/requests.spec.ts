@@ -89,4 +89,19 @@ describe('requests store', () => {
 		await session.refreshSession()
 		expect(session.session).toEqual({ uid: null })
 	})
+
+	it('asks the sidebar for the focus only when the selection says so', () => {
+		const store = useRequestsStore()
+		store.select(4, true)
+		expect(store.selectedId).toBe(4)
+		expect(store.focusSidebar).toBe(true)
+
+		store.select(5)
+		expect(store.focusSidebar).toBe(false)
+
+		// Nothing selected, nothing to focus
+		store.select(null, true)
+		expect(store.selectedId).toBeNull()
+		expect(store.focusSidebar).toBe(false)
+	})
 })

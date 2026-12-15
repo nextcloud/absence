@@ -10,6 +10,11 @@ declare global {
 	interface WindowEventMap {
 		/** Something changed: every open list reloads */
 		'absence:refresh': CustomEvent<undefined>
+		/**
+		 * A request was approved or declined from the sidebar. Cancelable: the view
+		 * that lists it calls preventDefault() when it takes the sidebar on itself.
+		 */
+		'absence:decided': CustomEvent<number>
 		/** A request was sent: throw the confetti */
 		'absence:celebrate': CustomEvent<undefined>
 		/** Open the form for a new request */

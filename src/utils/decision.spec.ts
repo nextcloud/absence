@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it } from 'vitest'
-import { requestRoute, waitingFor } from './decision.ts'
+import { nextInQueue, requestRoute, waitingFor } from './decision.ts'
 
 describe('waitingFor', () => {
 	const now = new Date(2026, 10, 17, 9, 0)
@@ -38,5 +38,30 @@ describe('requestRoute', () => {
 
 	it('opens a request over the Team view for a viewer who may not see the profile', () => {
 		expect(requestRoute(request('bob'), { uid: 'alice', isHr: false })).toEqual({ name: 'team' })
+	})
+})
+
+describe('nextInQueue', () => {
+	it('moves on to the request after the decided one', () => {
+		expect(nextInQueue([4, 7, 2], 4)).toBe(7)
+		expect(nextInQueue([4, 7, 2], 7)).toBe(2)
+	})
+
+	it('goes back to the one before when the last was decided', () => {
+		expect(nextInQueue([4, 7, 2], 2)).toBe(7)
+	})
+
+	it('has nothing left once the only request is decided', () => {
+		expect(nextInQueue([4], 4)).toBeNull()
+	})
+
+	it('has nothing for a request the queue does not list', () => {
+		expect(nextInQueue([4, 7], 9)).toBeNull()
+		expect(nextInQueue([], 9)).toBeNull()
+	})
+
+	it('skips the decided request where it is listed twice', () => {
+		expect(nextInQueue([4, 7, 7], 7)).toBe(4)
+		expect(nextInQueue([7, 4, 7], 7)).toBe(4)
 	})
 })

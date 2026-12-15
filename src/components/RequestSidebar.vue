@@ -5,6 +5,7 @@
 <template>
 	<NcAppSidebar
 		v-if="detail"
+		ref="sidebar"
 		:name="type.label"
 		:subname="subLabel"
 		@close="$emit('close')">
@@ -132,13 +133,18 @@
 
 				<div class="actions">
 					<template v-if="detail.canDecide && decidable">
-						<NcButton variant="success" :disabled="busy" @click="approve">
+						<NcButton variant="primary" :disabled="busy" @click="approve">
 							<template #icon>
 								<Check :size="20" />
 							</template>
 							{{ decideLabelApprove }}
 						</NcButton>
-						<NcButton variant="error" :disabled="busy" @click="startReject">
+						<NcButton
+							ref="declineButton"
+							variant="secondary"
+							:disabled="busy"
+							:aria-expanded="rejecting ? 'true' : 'false'"
+							@click="startReject">
 							<template #icon>
 								<Close :size="20" />
 							</template>
@@ -178,11 +184,12 @@
 
 				<div v-if="rejecting" class="reject">
 					<NcTextArea
+						ref="rejectField"
 						v-model="rejectComment"
 						:label="t('absence', 'Reason for declining')"
 						rows="2" />
 					<div class="reject__actions">
-						<NcButton variant="tertiary" @click="rejecting = false">
+						<NcButton variant="tertiary" @click="stopReject">
 							{{ t('absence', 'Back') }}
 						</NcButton>
 						<NcButton variant="error" :disabled="rejectComment.trim() === '' || busy" @click="reject">
@@ -240,7 +247,7 @@ import type { LeaveRequestDetail } from '../types/index.ts'
 import { isAxiosError } from '@nextcloud/axios'
 import { showConfirmation, showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
@@ -279,6 +286,7 @@ const emit = defineEmits<{
 	edit: [request: LeaveRequestDetail]
 	changed: []
 	updated: []
+	decided: [id: number]
 }>()
 const leaveTypesStore = useLeaveTypesStore()
 const sessionStore = useSessionStore()
@@ -294,6 +302,19 @@ const rejecting = ref(false)
 const cancelDone = ref('')
 const rejectComment = ref('')
 const newComment = ref('')
+
+const sidebar = useTemplateRef<InstanceType<typeof NcAppSidebar>>('sidebar')
+const declineButton = useTemplateRef<InstanceType<typeof NcButton>>('declineButton')
+const rejectField = useTemplateRef<InstanceType<typeof NcTextArea>>('rejectField')
+
+// The reason box opens below the buttons, out of the way of the eye: the focus
+// goes into it, whether Decline was pressed here or in a notification.
+watch(rejecting, async (open) => {
+	if (open) {
+		await nextTick()
+		rejectField.value?.focus()
+	}
+})
 
 const type = computed(() => leaveTypesStore.leaveType(detail.value?.typeId))
 
@@ -400,6 +421,13 @@ async function load() {
 	rejecting.value = false
 	rejectComment.value = ''
 	applyDecideIntent()
+	if (requestsStore.focusSidebar) {
+		// Opened as the next request of a queue: its heading takes the focus the
+		// decided one had, so the keyboard stays in the sidebar
+		requestsStore.focusSidebar = false
+		await nextTick()
+		sidebar.value?.focus()
+	}
 }
 
 /**
@@ -421,10 +449,11 @@ async function approve() {
 	if (!detail.value) {
 		return
 	}
+	const id = detail.value.id
 	busy.value = true
 	try {
-		await requestsStore.approveRequest(detail.value.id, undefined, detail.value.updatedAt)
-		emit('changed')
+		await requestsStore.approveRequest(id, undefined, detail.value.updatedAt)
+		emit('decided', id)
 	} catch (e) {
 		showError(serverMessage(e) || t('absence', 'Could not approve'))
 		await reloadIfChanged(e)
@@ -477,16 +506,26 @@ function startReject() {
 }
 
 /**
+ * Closes the box for the reason again, back to the button that opened it.
+ */
+async function stopReject() {
+	rejecting.value = false
+	await nextTick()
+	declineButton.value?.$el.focus()
+}
+
+/**
  * Declines the request, or its withdrawal, with the reason typed.
  */
 async function reject() {
 	if (!detail.value) {
 		return
 	}
+	const id = detail.value.id
 	busy.value = true
 	try {
-		await requestsStore.rejectRequest(detail.value.id, rejectComment.value, detail.value.updatedAt)
-		emit('changed')
+		await requestsStore.rejectRequest(id, rejectComment.value, detail.value.updatedAt)
+		emit('decided', id)
 	} catch (e) {
 		showError(serverMessage(e) || t('absence', 'Could not decline'))
 		await reloadIfChanged(e)
