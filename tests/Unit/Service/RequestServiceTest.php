@@ -2777,6 +2777,105 @@ class RequestServiceTest extends TestCase {
 		$this->sickOver($vacation, true, '2027-03-10', '2027-03-10');
 	}
 
+	public function testOpenEndedSickLeaveGrowingIntoAVacationTakesItsFirstDay(): void {
+		$vacation = $this->vacation('2027-03-11', '2027-03-19');
+		$inserted = [];
+		$this->requestMapper->method('insert')->willReturnCallback(static function (LeaveRequest $r) use (&$inserted): LeaveRequest {
+			$r->setId(41 + count($inserted));
+			return $inserted[] = $r;
+		});
+		$history = $this->writtenHistory();
+
+		$sick = $this->sickLeaveGrowsOver($vacation, '2027-03-11');
+
+		self::assertSame('2027-03-11', $sick->getEndDate());
+		self::assertSame(['2027-03-12', '2027-03-19', 8.0, LeaveRequest::STATUS_APPROVED], [$vacation->getStartDate(), $vacation->getEndDate(), $vacation->getWorkingDays(), $vacation->getStatus()]);
+		self::assertCount(1, $inserted);
+		self::assertSame(
+			[1, '2027-03-11', '2027-03-11', 1.0, LeaveRequest::STATUS_CANCELLED, 50],
+			[$inserted[0]->getTypeId(), $inserted[0]->getStartDate(), $inserted[0]->getEndDate(), $inserted[0]->getWorkingDays(), $inserted[0]->getStatus(), $inserted[0]->getTakenById()],
+		);
+		$shortened = array_values(array_filter($history->getArrayCopy(), static fn (RequestEvent $e): bool => $e->getRequestId() === 40));
+		self::assertCount(1, $shortened);
+		self::assertSame(['request_sick_rescheduled', RequestEvent::ACTOR_SYSTEM], [$shortened[0]->getEventType(), $shortened[0]->getActorUid()]);
+		self::assertStringContainsString('Shortened by sick leave', (string)$shortened[0]->getDetail());
+	}
+
+	public function testOpenEndedSickLeavePastAVacationTakesAllOfIt(): void {
+		$vacation = $this->vacation('2027-03-11', '2027-03-19');
+		$this->requestMapper->expects(self::never())->method('insert');
+
+		$sick = $this->sickLeaveGrowsOver($vacation, '2027-03-22');
+
+		self::assertSame('2027-03-22', $sick->getEndDate());
+		self::assertSame([LeaveRequest::STATUS_CANCELLED, 50], [$vacation->getStatus(), $vacation->getTakenById()]);
+	}
+
+	public function testLongerSickLeaveMakesRoomOverTheAddedDaysOnly(): void {
+		$vacation = $this->vacation('2027-03-11', '2027-03-19');
+		$asked = [];
+		$this->requestMapper->method('findOverlapping')->willReturnCallback(static function (string $uid, string $from, string $to, array $excludeIds = []) use (&$asked, $vacation): array {
+			$asked[] = [$from, $to];
+			return count($asked) === 1 ? [$vacation] : [];
+		});
+
+		$this->sickLeaveGrowsOver($vacation, '2027-03-12');
+
+		self::assertSame([['2027-03-11', '2027-03-12'], ['2027-03-08', '2027-03-12']], $asked);
+	}
+
+	public function testShorterSickLeaveLeavesTheVacationAlone(): void {
+		$vacation = $this->vacation('2027-03-11', '2027-03-19');
+		$this->requestMapper->expects(self::once())->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->expects(self::never())->method('insert');
+
+		$sick = $this->sickLeaveGrowsOver($vacation, '2027-03-09', 2.0);
+
+		self::assertSame('2027-03-09', $sick->getEndDate());
+		self::assertSame(['2027-03-11', LeaveRequest::STATUS_APPROVED], [$vacation->getStartDate(), $vacation->getStatus()]);
+	}
+
+	public function testLongerSickLeaveStillMeetsAVacationWithAChangeWaiting(): void {
+		$vacation = $this->vacation('2027-03-11', '2027-03-19', LeaveRequest::STATUS_WITHDRAWAL_PENDING);
+		$this->requestMapper->expects(self::never())->method('update');
+		$this->expectException(ConflictException::class);
+		$this->expectExceptionMessage('Your leave on these days has a change waiting for approval.');
+
+		$this->sickLeaveGrowsOver($vacation, '2027-03-11');
+	}
+
+	/**
+	 * Open-ended sick leave of `emp` from 2027-03-08 to 2027-03-10 (id 50) is
+	 * moved by the app to end on $end, with $vacation booked after it; the
+	 * overlap check sees the vacation first, then nothing.
+	 */
+	private function sickLeaveGrowsOver(LeaveRequest $vacation, string $end, float $workingDays = 4.0): LeaveRequest {
+		$sickType = $this->type(3, false);
+		$sickType->setKey(LeaveType::SICK_KEY);
+		$sickType->setRequiresApproval(false);
+		$vacationType = $this->type(1, true);
+		$vacationType->setKey('annual');
+		$vacationType->setCountsAgainstBalance(true);
+		$this->leaveTypeMapper->method('find')->willReturnCallback(static fn (int $id): LeaveType => $id === 3 ? $sickType : $vacationType);
+		$sick = $this->vacation('2027-03-08', '2027-03-10');
+		$sick->setId(50);
+		$sick->setTypeId(3);
+		$sick->setWorkingDays(3.0);
+		$sick->setOpenEnded(true);
+		$this->requestMapper->method('find')->with(50)->willReturn($sick);
+		$this->requestMapper->method('findOverlapping')->willReturnOnConsecutiveCalls([$vacation], []);
+		$this->requestMapper->method('findBySupersedesId')->willReturn([]);
+		$this->requestMapper->method('insert')->willReturnArgument(0);
+		$this->requestMapper->method('update')->willReturnArgument(0);
+		// One working day per day in these ranges
+		$this->workingDayCounter->method('count')->willReturnCallback(
+			static fn (string $uid, string $from, string $to): int => (int)((strtotime($to) - strtotime($from)) / 86400) + 1,
+		);
+		$this->rebuildService();
+
+		return $this->service->rescheduleSickLeave(null, $sick, $end, true, $workingDays);
+	}
+
 	public function testHrIsToldAloneWhenTheReporterHasNoManager(): void {
 		$this->notifications->expects(self::once())->method('notifySickReported')
 			->with(self::isInstanceOf(LeaveRequest::class), ['hr']);

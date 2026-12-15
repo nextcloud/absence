@@ -789,9 +789,12 @@ employees — sick leave is the canonical example (`employee_requestable = false
   request in the same status), or cancelled when the sick days cover all of it,
   and its working days are counted again, which gives the days back to the
   balance. Each change is in the history ("Shortened by sick leave", "Replaced
-  by sick leave", "Rest of a leave split by sick leave"). Other leave on those
-  days still refuses the sick leave, and so does leave with an edit or a
-  withdrawal waiting for approval. Leave that is itself still waiting for
+  by sick leave", "Rest of a leave split by sick leave"). The same goes for the
+  days sick leave grows by: when it is extended, or its open end moves on to
+  today and runs into a vacation, the vacation gives up those days. Other
+  leave on those days still refuses the sick leave, and so does leave with an
+  edit or a withdrawal waiting for approval; open-ended sick leave then stays
+  where it is until that is settled. Leave that is itself still waiting for
   approval gives its days the same way. The days it took are kept as cancelled
   leave tied to the sick leave (`taken_by_id`), with the status they had
   (`taken_status`) and, when they were cut out of a longer leave, that request
