@@ -263,7 +263,7 @@ class ManagerChangeTest extends TestCase {
 
 	private function permission(ManagerResolver $resolver): PermissionService {
 		return new PermissionService(Server::get(IGroupManager::class), $resolver, Server::get(ConfigService::class),
-			Server::get(LeaveTypeMapper::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), $this->directory());
+			Server::get(LeaveTypeMapper::class), Server::get(IFactory::class)->get('absence'), Server::get(LoggerInterface::class), $this->directory(), Server::get(ClockService::class));
 	}
 
 	private function requestService(ManagerResolver $resolver): RequestService {

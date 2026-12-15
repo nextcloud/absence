@@ -153,6 +153,9 @@
 						</NcButton>
 					</template>
 				</div>
+				<p v-if="takenLeave" class="taken-note">
+					{{ t('absence', 'This leave is over. Ask HR if it needs a change.') }}
+				</p>
 
 				<!-- HR's cancel is immediate and notifies the employee, and it is reached
 				     from a browse list where a misclick is easy — so it is confirmed. -->
@@ -262,9 +265,9 @@ import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { canOpenProfileOf } from '../utils/access.ts'
-import { formatDateTime, formatRange } from '../utils/dates.ts'
+import { formatDateTime, formatRange, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
-import { cancelLabel, canEditStatus, isDecidable, isHrOverride, isModifiable } from '../utils/requestActions.ts'
+import { cancelLabel, canEditStatus, isDecidable, isHrOverride, isModifiable, isTakenLeaveOfOwn } from '../utils/requestActions.ts'
 
 const emit = defineEmits<{
 	close: []
@@ -338,6 +341,10 @@ const decidable = computed(() => detail.value !== null && isDecidable(detail.val
 const modifiable = computed(() => detail.value !== null && isModifiable(detail.value.status))
 
 const canEdit = computed(() => detail.value !== null && canEditStatus(detail.value.status))
+
+/** Own leave that is over: the edit and cancel buttons are gone, so say why */
+const takenLeave = computed(() => detail.value !== null && !detail.value.canModify
+	&& isTakenLeaveOfOwn(detail.value, sessionStore.session.uid, toIso(new Date())))
 
 const isWithdrawal = computed(() => detail.value?.status === 'WITHDRAWAL_PENDING')
 
@@ -583,6 +590,11 @@ async function postComment() {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
+}
+
+.taken-note {
+	margin-block: 0 calc(var(--default-grid-baseline) * 3);
+	color: var(--color-text-maxcontrast);
 }
 
 .confirm__actions {

@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@nextcloud/l10n', () => ({ t: (_app: string, text: string) => text }))
 
-const { canEditStatus, cancelLabel, isDecidable, isHrOverride, isModifiable } = await import('./requestActions.ts')
+const { canEditStatus, cancelLabel, isDecidable, isHrOverride, isModifiable, isTakenLeaveOfOwn } = await import('./requestActions.ts')
 
 describe('request actions by status', () => {
 	it.each<[RequestStatus, boolean, boolean, boolean]>([
@@ -46,5 +46,19 @@ describe('cancelLabel', () => {
 		expect(cancelLabel('APPROVED', true)).toBe('Cancel absence')
 		expect(cancelLabel('PENDING', true)).toBe('Cancel absence')
 		expect(cancelLabel('PENDING', false)).toBe('Cancel request')
+	})
+})
+
+describe('isTakenLeaveOfOwn', () => {
+	const leave = { status: 'APPROVED' as RequestStatus, endDate: '2026-12-14', employeeUid: 'kim' }
+
+	it('locks approved leave of one\'s own once its last day has passed', () => {
+		expect(isTakenLeaveOfOwn(leave, 'kim', '2026-12-15')).toBe(true)
+	})
+
+	it('keeps leave open on its last day, before it is approved and for somebody else', () => {
+		expect(isTakenLeaveOfOwn(leave, 'kim', '2026-12-14')).toBe(false)
+		expect(isTakenLeaveOfOwn({ ...leave, status: 'PENDING' }, 'kim', '2026-12-15')).toBe(false)
+		expect(isTakenLeaveOfOwn(leave, 'hana', '2026-12-15')).toBe(false)
 	})
 })

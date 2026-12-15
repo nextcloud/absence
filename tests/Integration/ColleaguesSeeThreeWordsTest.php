@@ -275,7 +275,7 @@ class ColleaguesSeeThreeWordsTest extends TestCase {
 		$directory = new EmployeeDirectory(Server::get(IUserManager::class), Server::get(IGroupManager::class), Server::get(ConfigService::class), Server::get(LoggerInterface::class));
 		$resolver = new ManagerResolver(Server::get(IUserManager::class), Server::get(IUserConfig::class), $directory, Server::get(LoggerInterface::class));
 		$permission = new PermissionService(Server::get(IGroupManager::class), $resolver, Server::get(ConfigService::class),
-			Server::get(LeaveTypeMapper::class), Server::get(IFactory::class)->get(ConfigService::APP_ID, 'en'), Server::get(LoggerInterface::class), $directory);
+			Server::get(LeaveTypeMapper::class), Server::get(IFactory::class)->get(ConfigService::APP_ID, 'en'), Server::get(LoggerInterface::class), $directory, Server::get(ClockService::class));
 		return [$directory, $resolver, $permission];
 	}
 }
