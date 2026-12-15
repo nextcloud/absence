@@ -199,6 +199,13 @@
                     "carryOverExpiryDate": {
                         "type": "string",
                         "nullable": true
+                    },
+                    "usedByMonth": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "format": "double"
+                        }
                     }
                 }
             },

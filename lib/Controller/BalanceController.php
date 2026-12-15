@@ -72,7 +72,7 @@ class BalanceController extends OCSController {
 			if ($year !== null) {
 				$this->validator->assertYear($year);
 			}
-			return $this->withheldForViewer($this->balanceService->getBalance((string)$this->userId, $year));
+			return $this->withheldForViewer($this->balanceService->getBalance((string)$this->userId, $year, true));
 		});
 	}
 

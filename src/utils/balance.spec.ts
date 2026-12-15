@@ -5,7 +5,7 @@
 import type { BalanceRow } from '../types/index.ts'
 
 import { describe, expect, it } from 'vitest'
-import { balanceTone, ringFigures } from './balance.ts'
+import { balanceTone, ringFigures, usedByMonth } from './balance.ts'
 
 type Figures = Pick<BalanceRow, 'entitlement' | 'used' | 'pending' | 'remaining' | 'available'>
 
@@ -59,5 +59,25 @@ describe('balanceTone', () => {
 		expect(balanceTone(null)).toBe('')
 		expect(balanceTone({ entitlement: null, available: null })).toBe('')
 		expect(balanceTone({ entitlement: 0, available: -2 })).toBe('')
+	})
+})
+
+describe('usedByMonth', () => {
+	const months = (entries: Record<number, number>): number[] => Array.from({ length: 12 }, (_, month) => entries[month] ?? 0)
+	const row = (year: number, typeKey: string, used: number[] | undefined): BalanceRow => ({ year, typeKey, usedByMonth: used } as BalanceRow)
+
+	it('adds up the months of the matching rows of the year', () => {
+		const rows = [
+			row(2026, 'annual', months({ 0: 2, 7: 4, 8: 1 })),
+			row(2026, 'special', months({ 7: 1 })),
+			row(2026, 'sick', months({ 2: 3 })),
+			row(2025, 'annual', months({ 11: 10 })),
+		]
+
+		expect(usedByMonth(rows, 2026, (r) => r.typeKey !== 'sick')).toEqual(months({ 0: 2, 7: 5, 8: 1 }))
+	})
+
+	it('counts nothing for rows without months', () => {
+		expect(usedByMonth([row(2026, 'annual', undefined)], 2026, () => true)).toEqual(months({}))
 	})
 })

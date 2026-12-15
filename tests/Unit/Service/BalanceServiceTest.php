@@ -17,6 +17,7 @@ use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -32,6 +33,7 @@ class BalanceServiceTest extends TestCase {
 	private EntitlementMapper&MockObject $entitlementMapper;
 	private LeaveTypeMapper&MockObject $leaveTypeMapper;
 	private ConfigService&MockObject $config;
+	private HolidayService&MockObject $holidays;
 	/** @var array{start: ?string, end: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>} */
 	private array $contract = ['start' => null, 'end' => null, 'periods' => []];
 	private BalanceService $service;
@@ -44,6 +46,7 @@ class BalanceServiceTest extends TestCase {
 		$this->config = $this->createMock(ConfigService::class);
 		$employees = $this->createMock(EmployeeService::class);
 		$employees->method('getContract')->willReturnCallback(fn (): array => $this->contract);
+		$this->holidays = $this->createMock(HolidayService::class);
 		$this->service = new BalanceService(
 			$this->requestMapper,
 			$this->entitlementMapper,
@@ -51,6 +54,7 @@ class BalanceServiceTest extends TestCase {
 			$this->config,
 			$this->clockAtRealTime(),
 			$employees,
+			$this->holidays,
 			$this->l10nMock(),
 		);
 	}
@@ -272,5 +276,77 @@ class BalanceServiceTest extends TestCase {
 		$rows = $this->service->getBalancesForEmployees(['alice'], 2026);
 
 		self::assertSame(7.0, $rows['alice'][0]['pending']);
+	}
+
+	/**
+	 * @return array<string, array{float, list<int>, array<int, float>}>
+	 */
+	public static function shares(): array {
+		return [
+			'by working days' => [5.0, [4, 1], [4.0, 1.0]],
+			'whole days stay whole when the dates cover more working days' => [5.0, [3, 3], [3.0, 2.0]],
+			'the largest remainders get the days left' => [4.0, [1, 1, 3], [1.0, 1.0, 2.0]],
+			'a half day saved before full days stays a half day' => [2.5, [3, 2], [1.5, 1.0]],
+			'no whole number of half days is split as it is' => [0.3, [1, 2], [0.1, 0.2]],
+		];
+	}
+
+	/**
+	 * @param list<int> $weights
+	 * @param array<int, float> $expected
+	 */
+	#[DataProvider('shares')]
+	public function testDaysAreSharedOverMonthsInWholeDays(float $days, array $weights, array $expected): void {
+		$shares = BalanceService::share($days, $weights);
+
+		self::assertEqualsWithDelta($expected, $shares, 0.0001);
+		self::assertEqualsWithDelta($days, array_sum($shares), 0.0001);
+	}
+
+	public function testNothingIsSharedWithoutWeights(): void {
+		self::assertSame([], BalanceService::share(2.0, [0, 0]));
+	}
+
+	private function leave(int $id, string $start, string $end, float $days): LeaveRequest {
+		$request = $this->request($id, LeaveRequest::STATUS_APPROVED, $days, null, $start);
+		$request->setEndDate($end);
+		return $request;
+	}
+
+	public function testUsedDaysByMonthFollowTheBalanceAndTheWorkingDays(): void {
+		$requests = [
+			$this->leave(1, '2025-06-02', '2025-06-27', 18.0),
+			// 6 working days in December and 6 in January (1 January is a holiday), 10 of them fit in 2025
+			$this->leave(2, '2025-12-22', '2026-01-09', 12.0),
+			// Wednesday to Tuesday over a month end: 4 working days in August and 1 in September
+			$this->leave(3, '2026-08-26', '2026-09-01', 5.0),
+		];
+		$this->requestMapper->method('findAcrossNewYear')->willReturn([$requests[1]]);
+		$this->requestMapper->method('findAllForEmployee')->willReturn($requests);
+		$this->leaveTypeMapper->method('findAll')->willReturn([$this->annualType()]);
+		$entitlements = [];
+		foreach ([2025 => 28.0, 2026 => 30.0] as $year => $base) {
+			$entitlement = new Entitlement();
+			$entitlement->setId($year);
+			$entitlement->setEmployeeUid('alice');
+			$entitlement->setYear($year);
+			$entitlement->setTypeId(1);
+			$entitlement->setBaseDays($base);
+			$entitlements[] = $entitlement;
+		}
+		$this->entitlementMapper->method('findForEmployee')->willReturn($entitlements);
+		$this->holidays->method('forPeople')->willReturn(['alice' => [['date' => '2025-12-25', 'label' => 'Christmas'], ['date' => '2026-01-01', 'label' => 'New Year']]]);
+
+		$rows = [];
+		foreach ($this->service->getBalance('alice', null, true)['balances'] as $row) {
+			$rows[$row['year']] = [$row['used'], $row['usedByMonth'] ?? null];
+		}
+
+		self::assertSame([7.0, [2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 1.0, 0.0, 0.0, 0.0]], $rows[2026]);
+		self::assertSame([28.0, [0.0, 0.0, 0.0, 0.0, 0.0, 18.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0]], $rows[2025]);
+	}
+
+	public function testUsedDaysByMonthAreOnlyAddedWhenAsked(): void {
+		self::assertArrayNotHasKey('usedByMonth', $this->annualRow([$this->request(1, LeaveRequest::STATUS_APPROVED, 2.0)]));
 	}
 }

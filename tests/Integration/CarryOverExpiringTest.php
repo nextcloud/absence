@@ -17,6 +17,7 @@ use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\HolidayService;
 use OCP\IDBConnection;
 use OCP\L10N\IFactory;
 use OCP\Server;
@@ -68,6 +69,7 @@ class CarryOverExpiringTest extends TestCase {
 			$config,
 			$clock,
 			Server::get(EmployeeService::class),
+			Server::get(HolidayService::class),
 			Server::get(IFactory::class)->get(ConfigService::APP_ID),
 		);
 	}

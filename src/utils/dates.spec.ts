@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@nextcloud/l10n', () => ({ getCanonicalLocale: () => 'en-US' }))
 
 const {
-	addWorkingDaysByMonth,
 	countWorkingDays,
 	dayBefore,
 	formatCountdown,
@@ -161,37 +160,5 @@ describe('seasonOf', () => {
 	it('falls back to northern seasons when no country is set', () => {
 		expect(seasonOf(new Date(2026, 0, 15), null)).toBe('winter')
 		expect(seasonOf(new Date(2026, 0, 15), undefined)).toBe('winter')
-	})
-})
-
-describe('addWorkingDaysByMonth', () => {
-	const empty = () => new Array(12).fill(0)
-
-	it('splits a request across months by the calendar days in each', () => {
-		// 30–31 Mar and 1–3 Apr: 5 days total, so 2/5 to March and 3/5 to April.
-		const buckets = empty()
-		addWorkingDaysByMonth(buckets, '2026-03-30', '2026-04-03', 5, 2026)
-		expect(buckets[2]).toBeCloseTo(2)
-		expect(buckets[3]).toBeCloseTo(3)
-		expect(buckets.reduce((a, b) => a + b, 0)).toBeCloseTo(5)
-	})
-
-	it('keeps a single-month request whole', () => {
-		const buckets = empty()
-		addWorkingDaysByMonth(buckets, '2026-03-02', '2026-03-06', 5, 2026)
-		expect(buckets[2]).toBeCloseTo(5)
-	})
-
-	it('counts only the days of a request in the reported year', () => {
-		// 30-31 Dec 2026 and 1-2 Jan 2027: half of it in 2026
-		const buckets = empty()
-		addWorkingDaysByMonth(buckets, '2026-12-30', '2027-01-02', 4, 2026)
-		expect(buckets).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2])
-	})
-
-	it('ignores requests outside the reported year', () => {
-		const buckets = empty()
-		addWorkingDaysByMonth(buckets, '2025-03-02', '2025-03-06', 5, 2026)
-		expect(buckets.reduce((a, b) => a + b, 0)).toBe(0)
 	})
 })

@@ -17,6 +17,7 @@ use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\HolidayService;
 use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -67,6 +68,7 @@ class BalanceCarryOverExpiryTest extends TestCase {
 			$config,
 			$clock,
 			$employees,
+			$this->createMock(HolidayService::class),
 			$this->createMock(IL10N::class),
 		);
 	}

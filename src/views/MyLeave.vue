@@ -101,8 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import type { LeaveTypeLook } from '../stores/leaveTypes.ts'
-import type { LeaveRequest } from '../types/index.ts'
+import type { BalanceRow, LeaveRequest } from '../types/index.ts'
 
 import { showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
@@ -120,8 +119,9 @@ import YearInReview from '../components/YearInReview.vue'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
+import { usedByMonth } from '../utils/balance.ts'
 import { celebratedIds } from '../utils/celebrations.ts'
-import { addWorkingDaysByMonth, formatCountdown, formatDate, formatRange, toIso } from '../utils/dates.ts'
+import { formatCountdown, formatDate, formatRange, toIso } from '../utils/dates.ts'
 import { openNewKey } from '../utils/injectionKeys.ts'
 import { locale } from '../utils/locale.ts'
 import { isSickLeaveType } from '../utils/sickFollowUp.ts'
@@ -173,8 +173,8 @@ const year = computed(() => new Date(now.value).getFullYear())
 
 const rings = computed(() => requestsStore.balance.balances.filter((b) => b.year === year.value && b.countsAgainstBalance))
 
-/** Approved counting leave (annual etc.) per month of the current year. */
-const leaveByMonth = computed(() => monthChart((type) => type.countsAgainstBalance !== false && type.key !== 'sick', null))
+/** Approved counting leave (annual etc.) per month of the current year, as the balance counts it. */
+const leaveByMonth = computed(() => monthChart((row) => row.countsAgainstBalance && row.typeKey !== 'sick', null))
 
 /** Sick days per month of the current year, or null when the type is not configured. */
 const sickByMonth = computed(() => {
@@ -182,7 +182,7 @@ const sickByMonth = computed(() => {
 	if (!sickType) {
 		return null
 	}
-	return monthChart((type) => type.key === 'sick', sickType.color)
+	return monthChart((row) => row.typeKey === 'sick', sickType.color)
 })
 
 /** The soonest upcoming (or ongoing) approved leave, as a motivating hero. */
@@ -266,24 +266,17 @@ function tick(): void {
 }
 
 /**
- * BarChart data (12 months of the current year) from my approved requests
- * whose type matches. Months without leave stay at zero so the chart is
- * always visible.
+ * BarChart data (12 months of the current year) from the used days of my
+ * balance rows that match, so the bars add up to what the balance says.
+ * Months without leave stay at zero so the chart is always visible.
  *
- * @param typeMatches which leave types to count
+ * @param matches which balance rows to count
  * @param color the colour of the bars
  */
-function monthChart(typeMatches: (type: LeaveTypeLook) => boolean, color: string | null): MonthBar[] {
-	const buckets = new Array<number>(12).fill(0)
-	for (const r of requestsStore.requests) {
-		if (r.status !== 'APPROVED' || !typeMatches(leaveTypesStore.leaveType(r.typeId))) {
-			continue
-		}
-		addWorkingDaysByMonth(buckets, r.startDate, r.endDate, r.workingDays, year.value)
-	}
-	return buckets.map((value, month) => ({
+function monthChart(matches: (row: BalanceRow) => boolean, color: string | null): MonthBar[] {
+	return usedByMonth(requestsStore.balance.balances, year.value, matches).map((value, month) => ({
 		label: new Date(year.value, month, 1).toLocaleDateString(locale(), { month: 'short' }),
-		value: Math.round(value * 10) / 10,
+		value,
 		...(color ? { color } : {}),
 	}))
 }

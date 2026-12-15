@@ -36,6 +36,7 @@ class BalanceService {
 		private ConfigService $config,
 		private ClockService $clock,
 		private EmployeeService $employees,
+		private HolidayService $holidays,
 		private IL10N $l,
 	) {
 	}
@@ -163,12 +164,13 @@ class BalanceService {
 	 * history is read; that is rare, and one person's history is short.
 	 *
 	 * @param array<int,float> $moved filled with the days each request moves to the next year, by id
+	 * @param LeaveRequest[] $requests filled with the requests the usage is made of
+	 * @param array<int,float> $counted filled with the days each request counts, by id
 	 * @return array{0: array<int,array<int,array{used:float,pending:float}>>, 1: array<int,array<int,Entitlement>>} usage [typeId][year], entitlements [year][typeId]
 	 */
-	private function usageAndEntitlements(string $employeeUid, ?int $year, array &$moved = []): array {
+	private function usageAndEntitlements(string $employeeUid, ?int $year, array &$moved = [], array &$requests = [], array &$counted = []): array {
 		$whole = $year === null || $this->requestMapper->findAcrossNewYear([$employeeUid], $year) !== [];
 		$requests = $this->requestMapper->findAllForEmployee($employeeUid, $whole ? null : $year);
-		$counted = [];
 		$usage = $this->usageFromRequests($requests, $counted);
 		$entitlements = [];
 		foreach ($this->entitlementMapper->findForEmployee($employeeUid, $whole ? null : $year) as $ent) {
@@ -180,28 +182,142 @@ class BalanceService {
 
 	/**
 	 * Balance rows for an employee. When $year is null, returns the current year
-	 * plus any other year that has entitlements or activity.
+	 * plus any other year that has entitlements or activity. With $byMonth, each
+	 * row also says in which months its used days fall ({@see usedByMonth()}).
 	 *
 	 * @return AbsenceEmployeeBalance
 	 */
-	public function getBalance(string $employeeUid, ?int $year = null): array {
+	public function getBalance(string $employeeUid, ?int $year = null, bool $byMonth = false): array {
 		// The netting rule for superseding edits (§5.3) only ever relates rows of
 		// the same year, so a year-filtered load still nets correctly. Without a
 		// year, every entitlement is loaded, since they also decide which years
 		// to show.
-		[$usage, $entitlements] = $this->usageAndEntitlements($employeeUid, $year);
+		$moved = [];
+		$requests = [];
+		$counted = [];
+		[$usage, $entitlements] = $this->usageAndEntitlements($employeeUid, $year, $moved, $requests, $counted);
 		$types = $this->typesById();
 
 		$usedByExpiry = [];
+		$rows = $this->withExpiringCarryOver(
+			$employeeUid,
+			$this->assembleRows($employeeUid, $year, $usage, $types, $entitlements),
+			$usedByExpiry,
+			$employeeUid,
+		);
+		if ($byMonth) {
+			$months = $this->usedByMonth($employeeUid, $requests, $counted, $moved);
+			foreach ($rows as $i => $row) {
+				$rows[$i]['usedByMonth'] = $months[$row['typeId']][$row['year']] ?? array_fill(0, 12, 0.0);
+			}
+		}
 		return [
 			'employeeUid' => $employeeUid,
-			'balances' => $this->withExpiringCarryOver(
-				$employeeUid,
-				$this->assembleRows($employeeUid, $year, $usage, $types, $entitlements),
-				$usedByExpiry,
-				$employeeUid,
-			),
+			'balances' => $rows,
 		];
+	}
+
+	/**
+	 * The used days of each type and year by month, as the balance counts them:
+	 * the days a request counts, with what it moves over a New Year in the next
+	 * year (§3.4). The days of a year go to its months by the working days the
+	 * leave covers in each, in whole days ({@see share()}).
+	 *
+	 * @param LeaveRequest[] $requests
+	 * @param array<int,float> $counted the days each request counts, by id
+	 * @param array<int,float> $moved the days each request moves to the next year, by id
+	 * @return array<int,array<int,list<float>>> [typeId][year] => 12 months, January first
+	 */
+	private function usedByMonth(string $employeeUid, array $requests, array $counted, array $moved): array {
+		$used = array_values(array_filter($requests, static fn (LeaveRequest $request): bool => isset($counted[(int)$request->getId()])
+			&& in_array($request->getStatus(), LeaveRequest::USED_STATUSES, true)));
+		if ($used === []) {
+			return [];
+		}
+		$from = min(array_map(static fn (LeaveRequest $request): string => $request->getStartDate(), $used));
+		$to = max(array_map(static fn (LeaveRequest $request): string => $request->getEndDate(), $used));
+		$holidays = array_flip(array_column($this->holidays->forPeople([$employeeUid], $from, $to)[$employeeUid] ?? [], 'date'));
+		$months = [];
+		foreach ($used as $request) {
+			$id = (int)$request->getId();
+			$startYear = (int)substr($request->getStartDate(), 0, 4);
+			$next = $moved[$id] ?? 0.0;
+			foreach ([$startYear => $counted[$id] - $next, $startYear + 1 => $next] as $year => $days) {
+				if ($days <= 0.0) {
+					continue;
+				}
+				$weights = $this->workingDaysByMonth($employeeUid, $request, $year, $holidays);
+				$months[$request->getTypeId()][$year] ??= array_fill(0, 12, 0.0);
+				foreach (self::share($days, $weights) as $month => $share) {
+					$months[$request->getTypeId()][$year][$month] += $share;
+				}
+			}
+		}
+		return $months;
+	}
+
+	/**
+	 * The working days a leave covers in each month of $year: the weekdays of
+	 * the contract in force on each day (Monday to Friday without one), public
+	 * holidays left out. Calendar days when it covers no working day at all.
+	 *
+	 * @param array<string, int> $holidays the person's public holidays, by date
+	 * @return list<int> 12 months, January first
+	 */
+	private function workingDaysByMonth(string $employeeUid, LeaveRequest $request, int $year, array $holidays): array {
+		$working = array_fill(0, 12, 0);
+		$calendar = array_fill(0, 12, 0);
+		$day = new \DateTimeImmutable(max($request->getStartDate(), sprintf('%04d-01-01', $year)));
+		$last = min($request->getEndDate(), sprintf('%04d-12-31', $year));
+		for (; $day->format('Y-m-d') <= $last; $day = $day->modify('+1 day')) {
+			$iso = $day->format('Y-m-d');
+			$month = (int)$day->format('n') - 1;
+			$calendar[$month]++;
+			$weekdays = $this->employees->weekdaysOn($employeeUid, $iso) ?? [1, 2, 3, 4, 5];
+			if (in_array((int)$day->format('N'), $weekdays, true) && !isset($holidays[$iso])) {
+				$working[$month]++;
+			}
+		}
+		return array_sum($working) > 0 ? $working : $calendar;
+	}
+
+	/**
+	 * Splits days over weights in whole days, the largest remainders first, so
+	 * the parts add up to the days again. Leave is taken in full days (§3.3):
+	 * a half day saved before that is split in half days, anything else as it is.
+	 *
+	 * @param list<int> $weights
+	 * @return array<int, float> the share of each weight, by its index
+	 */
+	public static function share(float $days, array $weights): array {
+		$total = array_sum($weights);
+		if ($total <= 0) {
+			return [];
+		}
+		$total = (float)$total;
+		$perDay = null;
+		foreach ([1, 2] as $parts) {
+			if (abs($days * (float)$parts - round($days * (float)$parts)) < 0.001) {
+				$perDay = $parts;
+				break;
+			}
+		}
+		if ($perDay === null) {
+			return array_map(static fn (int $weight): float => $days * (float)$weight / $total, $weights);
+		}
+		$units = (int)round($days * (float)$perDay);
+		$shares = [];
+		$remainders = [];
+		foreach ($weights as $i => $weight) {
+			$exact = (float)($units * $weight) / $total;
+			$shares[$i] = (int)floor($exact);
+			$remainders[$i] = $exact - (float)$shares[$i];
+		}
+		arsort($remainders);
+		foreach (array_slice(array_keys($remainders), 0, $units - array_sum($shares)) as $i) {
+			$shares[$i]++;
+		}
+		return array_map(static fn (int $share): float => (float)$share / (float)$perDay, $shares);
 	}
 
 	/**
