@@ -2268,14 +2268,22 @@ NcContent(app-name="absence")
   **balance card** per counting leave type: an animated **balance ring** (the available
   number **counts up** on load) beside a **breakdown ledger** (base allowance
   + carry-over ± adjustment = entitlement, minus used and pending → **available**).
-  Below, two **monthly `BarChart`s** for the current year — approved leave taken per
-  month and sick days per month (empty months at zero; a year without sick days shows
-  the line "No sick days in {year}" in place of an empty sick chart), then the
-  list of my requests. Each row carries a
+  The cards sit under a heading naming their year ("Balance {year}"). Next year's
+  cards follow under their own heading once leave in next year is pending or approved,
+  and from 1 December on in any case: the balance without a year answers with every
+  year that has entitlements or leave, and in December the page asks for next year
+  on its own when that answer has none. Directly under the balances come my requests,
+  in two parts: **Upcoming and pending** (whatever waits for a decision, whatever its
+  dates, and approved leave not over yet, the soonest first), then a tertiary
+  "Show past requests (n)" button that expands the rest (ended, declined, cancelled;
+  newest first), collapsed on every visit. Each row carries a
   leave-type **accent stripe** and a status chip, hover-lifts, and animates in/out via
   `<TransitionGroup>`. While loading, a **skeleton** placeholder shows instead of a
   spinner. The empty state uses an **animated palm illustration** + warm copy + CTA.
-  Selecting a request opens the right `NcAppSidebar`.
+  Selecting a request opens the right `NcAppSidebar`. Below the requests, "Your year
+  so far" and two **monthly `BarChart`s** for the current year — approved leave taken
+  per month and sick days per month (empty months at zero; a year without sick days
+  shows the line "No sick days in {year}" in place of an empty sick chart).
 - **New/Edit request**: an `NcDialog` form: the title is its heading and accessible
   name, only the fields scroll and the **Cancel / Send request** buttons stay in view.
   Fields in order: leave-type picker (`NcSelect` showing
@@ -2861,6 +2869,12 @@ Recorded during the build so the spec matches the code:
 - **Region changes in the audit log** (§6.5, §11): the admin audit log entry for a
   region code change named the codes before and after. It names the person and who
   changed it, like every other entry; the codes stay in the person's history.
+- **My leave puts the requests first** (§15.2): the page showed only the running
+  year's balance, without its year, so leave asked for next year showed in no
+  balance, and the one list of every request ever made came last, under the charts.
+  The balance now names its year, next year's follows when leave is booked in it or
+  from December on, and the requests come right after it, split into upcoming and
+  pending and a collapsed list of past ones.
 - **Approvals remembered in the browser** (§15.2): *My leave* keeps in localStorage
   which of the person's approvals it has celebrated. It kept every approved request;
   it keeps those not over yet now, so the browser holds no list of past approvals.
