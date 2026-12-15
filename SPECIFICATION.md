@@ -2339,7 +2339,8 @@ NcContent(app-name="absence")
   leave). The primary button reads **"Record absence"** (not "Send request": there is no
   request/approval flow). Submitting posts `employeeUid` and books the leave directly
   as approved (§5.6).
-- **Approvals** (managers) — skeleton-then-list queues (team + escalated), rows with the
+- **Approvals** (managers) — queues (team + escalated) with a skeleton on the first
+  load only (a refresh keeps the list in place, and the decided row leaves it), rows with the
   same accent-stripe/transition treatment, soonest start date first. Instead of a status
   chip (every row waits) a row says what the decision needs: how long it has waited
   (since it was asked for, a withdrawal since the withdrawal), the days of the type
@@ -2348,8 +2349,16 @@ NcContent(app-name="absence")
   "and N more"; the team and statuses of §8, names only, never a type). Withdrawals
   keep their chip. The list asks for this with `decision` (§14). Opening one reveals the request **progress
   stepper** and **coverage panel** (§8) in the sidebar with a conflict warning when the
-  threshold is met. Approve / Reject as `NcButton` (primary / error); reject requires a
-  comment; a successful approve updates the list quietly (no toast or confetti).
+  threshold is met. **Approve** is the primary `NcButton` and **Decline** a secondary
+  one; Decline unfolds the reason box below them and moves the focus into it (a reason
+  is required), and only its final **Decline request** button is red (`error`). A
+  successful approve updates the list quietly (no toast or confetti). After a decision
+  made on this page the sidebar moves on to the next request waiting: the one after it
+  in the list, else the one before it, with the keyboard focus on its heading, so a
+  queue is decided without going back to the list. With none left the sidebar closes,
+  the list shows its empty state and the focus goes to the page title. A decision made
+  anywhere else (a profile opened from a notification, *Absences*) closes the sidebar
+  and refreshes the open lists, as before.
 - **Team / Who's off** — a **Gantt-style month timeline** (`TeamTimeline`, §15.7):
   a sticky avatar rail with continuous rounded leave **pills** (colored by type, hatched
   while pending), shading of the weekend of the viewer's locale, each person's public holidays, a "today" line, month navigation + a "Today" jump,
@@ -3041,3 +3050,10 @@ Recorded during the build so the spec matches the code:
   withdrawal of approved leave, went through on one click, closed the sidebar and
   showed a toast; only HR's outright cancel was confirmed. All of them now ask in a
   confirmation dialog first, and the sidebar stays on the request with its new status instead of a toast.
+- **Deciding a queue** (§15.2): Approve and Decline were filled green and red
+  (the original design had primary / error), the loudest controls in the app, and
+  every decision closed the sidebar and reloaded the Approvals list behind a
+  skeleton, dropping the keyboard focus. Approve is now primary and Decline
+  secondary, red only on the final *Decline request*; a decision on the Approvals
+  page opens the next request waiting with the focus on its heading, and the list
+  refreshes in place.

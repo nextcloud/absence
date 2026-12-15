@@ -177,7 +177,8 @@
 			@close="requestsStore.select(null)"
 			@edit="openEditRequest"
 			@changed="onChanged"
-			@updated="refreshViews" />
+			@updated="refreshViews"
+			@decided="onDecided" />
 
 		<RequestDialog
 			v-if="showDialog"
@@ -376,6 +377,22 @@ function closeDialog(): void {
 	editRequest.value = null
 	recordMode.value = false
 	recordFor.value = null
+}
+
+/**
+ * A request was approved or declined in the sidebar. The view listing it may
+ * take the sidebar on to its next request; anywhere else it closes as for any
+ * other change.
+ *
+ * @param id the request decided
+ */
+function onDecided(id: number): void {
+	const takenOn = !window.dispatchEvent(new CustomEvent('absence:decided', { detail: id, cancelable: true }))
+	if (!takenOn) {
+		onChanged()
+		return
+	}
+	refreshViews()
 }
 
 /**

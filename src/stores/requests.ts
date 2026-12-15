@@ -24,6 +24,8 @@ export const useRequestsStore = defineStore('requests', () => {
 	const balance = ref<{ balances: BalanceRow[] }>({ balances: [] })
 	const loading = ref(false)
 	const selectedId = ref<number | null>(null)
+	// Whether the sidebar takes the keyboard focus once the selected request shows
+	const focusSidebar = ref(false)
 
 	/**
 	 * @param params which requests to list
@@ -107,9 +109,11 @@ export const useRequestsStore = defineStore('requests', () => {
 
 	/**
 	 * @param id the request the sidebar shows, null to close it
+	 * @param focus whether the sidebar takes the focus once it shows the request
 	 */
-	function select(id: number | null): void {
+	function select(id: number | null, focus = false): void {
 		selectedId.value = id
+		focusSidebar.value = id !== null && focus
 	}
 
 	return {
@@ -117,6 +121,7 @@ export const useRequestsStore = defineStore('requests', () => {
 		balance,
 		loading,
 		selectedId,
+		focusSidebar,
 		loadRequests,
 		loadMyBalance,
 		createRequest,

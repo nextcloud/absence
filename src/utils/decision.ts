@@ -10,6 +10,28 @@ import { n, t } from '@nextcloud/l10n'
 export const WAITING: RequestStatus[] = ['PENDING', 'ESCALATED', 'WITHDRAWAL_PENDING']
 
 /**
+ * The request the sidebar moves on to once one of the queue is decided: the one
+ * after it in the order listed, else the one before it, else none and the
+ * queue is done. Null too for a request the queue does not list.
+ *
+ * @param queue the ids of the requests listed, in the order shown
+ * @param decided the request just decided
+ */
+export function nextInQueue(queue: number[], decided: number): number | null {
+	const at = queue.indexOf(decided)
+	if (at === -1) {
+		return null
+	}
+	// A request can be listed twice, in the team queue and among the escalated ones
+	const after = queue.slice(at + 1).find((id) => id !== decided)
+	if (after !== undefined) {
+		return after
+	}
+	const before = queue.slice(0, at).reverse().find((id) => id !== decided)
+	return before ?? null
+}
+
+/**
  * How long a request has waited for a decision, in calendar days of the viewer.
  *
  * @param since when it was requested, ISO 8601
