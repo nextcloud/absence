@@ -3,18 +3,47 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { canGoBack, monthGrid, periodsOn } from './monthGrid.ts'
 
 const mondayToThursday = [{ from: '2024-03-01', weekdays: [1, 2, 3, 4] }]
 
 describe('monthGrid', () => {
+	beforeEach(() => {
+		// The first day of the week Nextcloud hands the page, 0 for Sunday
+		vi.stubGlobal('firstDay', 1)
+	})
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
 	it('lays out whole weeks from Monday, the days around the month included', () => {
 		const weeks = monthGrid(2026, 11, [], new Map(), [])
 
 		expect(weeks).toHaveLength(5)
 		expect(weeks[0]?.[0]).toMatchObject({ iso: '2026-11-30', inMonth: false })
 		expect(weeks[4]?.[6]).toMatchObject({ iso: '2027-01-03', inMonth: false })
+	})
+
+	it('starts the weeks on Sunday where the user\'s week does', () => {
+		vi.stubGlobal('firstDay', 0)
+		const weeks = monthGrid(2026, 11, [], new Map(), [])
+
+		expect(weeks).toHaveLength(5)
+		expect(weeks[0]?.[0]).toMatchObject({ iso: '2026-11-29', inMonth: false })
+		expect(weeks[0]?.[2]).toMatchObject({ iso: '2026-12-01', inMonth: true })
+		expect(weeks[4]?.[6]).toMatchObject({ iso: '2027-01-02', inMonth: false })
+		// Saturday and Sunday stay the weekend wherever they fall in the row
+		expect(weeks[1]?.filter((day) => day.weekend).map((day) => day.iso)).toEqual(['2026-12-06', '2026-12-12'])
+	})
+
+	it('starts a month on a Sunday with a row of its own first day', () => {
+		vi.stubGlobal('firstDay', 0)
+		const weeks = monthGrid(2026, 1, [], new Map(), [])
+
+		expect(weeks[0]?.[0]).toMatchObject({ iso: '2026-02-01', inMonth: true })
+		expect(weeks).toHaveLength(4)
 	})
 
 	it('marks the weekdays the contract leaves out, and none before a contract', () => {

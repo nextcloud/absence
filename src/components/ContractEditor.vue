@@ -101,6 +101,7 @@ import Plus from 'vue-material-design-icons/Plus.vue'
 import api from '../services/api.ts'
 import { toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
+import { weekOrder } from '../utils/weekdays.ts'
 
 /** A working pattern while it is edited: its date can be cleared, and the percentage is what the field holds */
 interface EditedPeriod {
@@ -128,6 +129,8 @@ const periods = ref<EditedPeriod[]>(props.contract.periods
 	.map((period) => ({ ...period, weekdays: [...period.weekdays], percent: period.percent ?? '', key: nextKey++ }))
 	.reverse())
 
+const order = weekOrder()
+// In the order of the user's week
 const weekdays = [
 	{ iso: 1, short: t('absence', 'Mon'), label: t('absence', 'Monday') },
 	{ iso: 2, short: t('absence', 'Tue'), label: t('absence', 'Tuesday') },
@@ -136,7 +139,7 @@ const weekdays = [
 	{ iso: 5, short: t('absence', 'Fri'), label: t('absence', 'Friday') },
 	{ iso: 6, short: t('absence', 'Sat'), label: t('absence', 'Saturday') },
 	{ iso: 7, short: t('absence', 'Sun'), label: t('absence', 'Sunday') },
-]
+].sort((a, b) => order.indexOf(a.iso) - order.indexOf(b.iso))
 
 const saving = ref(false)
 

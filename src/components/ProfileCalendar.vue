@@ -32,8 +32,12 @@
 		<table class="profile-calendar__grid" :aria-busy="loading">
 			<thead>
 				<tr>
-					<th v-for="name in weekdayNames" :key="name" scope="col">
-						{{ name }}
+					<th
+						v-for="weekday in weekdayNames"
+						:key="weekday.iso"
+						scope="col"
+						:title="weekday.long">
+						{{ weekday.short }}
 					</th>
 				</tr>
 			</thead>
@@ -103,7 +107,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { ContractPeriod, Covering, LeaveRequest } from '../types/index.ts'
 
 import { showError } from '@nextcloud/dialogs'
-import { getCanonicalLocale, t } from '@nextcloud/l10n'
+import { getCanonicalLocale, getDayNames, getDayNamesMin, t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
@@ -114,6 +118,7 @@ import { formatRange, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { latestOnly } from '../utils/latest.ts'
 import { canGoBack, monthGrid, periodsOn } from '../utils/monthGrid.ts'
+import { weekOrder } from '../utils/weekdays.ts'
 
 const props = defineProps<{
 	uid: string
@@ -139,7 +144,8 @@ const holidays = ref(new Map<string, string>())
 const loading = ref(false)
 const startLoad = latestOnly()
 
-const weekdayNames = computed(() => [1, 2, 3, 4, 5, 6, 7].map((day) => new Date(2024, 0, day).toLocaleDateString(getCanonicalLocale(), { weekday: 'short' })))
+// The day name lists start on Sunday, ISO weekday 7
+const weekdayNames = computed(() => weekOrder().map((day) => ({ iso: day, short: getDayNamesMin()[day % 7], long: getDayNames()[day % 7] })))
 const monthName = computed(() => new Date(shown.value.year, shown.value.month, 1).toLocaleDateString(getCanonicalLocale(), { month: 'long', year: 'numeric' }))
 const isCurrentMonth = computed(() => shown.value.year === today.getFullYear() && shown.value.month === today.getMonth())
 const weeks = computed(() => monthGrid(shown.value.year, shown.value.month, leave.value, holidays.value, props.periods))

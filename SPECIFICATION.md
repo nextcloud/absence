@@ -2342,7 +2342,7 @@ NcContent(app-name="absence")
   comment; a successful approve updates the list quietly (no toast or confetti).
 - **Team / Who's off** — a **Gantt-style month timeline** (`TeamTimeline`, §15.7):
   a sticky avatar rail with continuous rounded leave **pills** (colored by type, hatched
-  while pending), weekend shading, each person's public holidays, a "today" line, month navigation + a "Today" jump,
+  while pending), shading of the weekend of the viewer's locale, each person's public holidays, a "today" line, month navigation + a "Today" jump,
   and a legend. A colleague's leave reads "Vacation", "Sick" or "Absent" (§8), in the
   colours of the `annual` and `sick` types and neutral grey; the legend lists each
   once, after the types on show. Every day of the month fits the width; when a day column would get
@@ -2387,7 +2387,8 @@ NcContent(app-name="absence")
   vacation balance and next leave (HR edits the vacation days there with the entitlement
   editor of the Employees list, §13): on one's own profile the ring and a link to *My
   leave* for the details, on someone else's the ring with its ledger. Next to it, a
-  month calendar of their absences: approved leave in force only (§3.1), on working
+  month calendar of their absences, its weeks starting on the viewer's first day of the
+  week (§16): approved leave in force only (§3.1), on working
   days, with their non-working days hatched and the public holidays of their region code;
   each leave shows its type's emoji, and its name where the card is wide enough, "Absent"
   for a confidential type unless the viewer is HR (§5.7); its tooltip names who covers,
@@ -2547,6 +2548,12 @@ under `prefers-reduced-motion: reduce`.
   (`$l->t(...)` / `t('absence', ...)`). Provide `l10n/` structure and `.pot`
   extraction via the standard Nextcloud transifex/`translationtool` setup.
 - Dates/numbers localized via Nextcloud locale APIs; week-start respects locale.
+  The first day of the week is the one of the personal settings, else of the locale
+  (`getFirstDay()`): the profile calendar starts its rows there, and the working days
+  of a contract are listed and picked in that order. Weekdays are stored and sent
+  as ISO numbers, 1 (Monday) to 7. Saturday and Sunday stay the weekend of the profile
+  calendar, on which no leave shows; the team timeline only shades the days
+  and uses the weekend of the viewer's locale.
 - Seeded leave-type labels use translatable defaults.
 - A translation with a placeholder that carries user text (a name, a label, a search)
   and that Vue renders as text (mustache, attribute, toast) passes

@@ -5,6 +5,7 @@
 
 import type { PeriodPattern } from './contract.ts'
 
+import { getFirstDay } from '@nextcloud/l10n'
 import { weekdaysOn } from './contract.ts'
 import { toIso } from './dates.ts'
 
@@ -15,7 +16,7 @@ interface CalendarLeave {
 	endDate: string
 }
 
-/** One day of the month grid, Monday first. */
+/** One day of the month grid. */
 interface CalendarDay<T extends CalendarLeave> {
 	iso: string
 	day: number
@@ -32,8 +33,8 @@ interface CalendarDay<T extends CalendarLeave> {
 }
 
 /**
- * The weeks of a month (0-based), Monday to Sunday, with the leave on each
- * working day. Days outside the month fill the first and last week.
+ * The weeks of a month (0-based), from the first day of the user's week, with
+ * the leave on each working day. Days outside the month fill the first and last week.
  *
  * @param year the year
  * @param month the month, 0 for January
@@ -43,7 +44,7 @@ interface CalendarDay<T extends CalendarLeave> {
  */
 export function monthGrid<T extends CalendarLeave>(year: number, month: number, leave: T[], holidays: Map<string, string>, periods: Pick<PeriodPattern, 'from' | 'weekdays'>[]): CalendarDay<T>[][] {
 	const first = new Date(year, month, 1)
-	const start = new Date(year, month, 1 - ((first.getDay() + 6) % 7))
+	const start = new Date(year, month, 1 - ((first.getDay() - getFirstDay() + 7) % 7))
 	const last = new Date(year, month + 1, 0)
 	const weeks: CalendarDay<T>[][] = []
 	for (let date = start; date <= last || weeks.at(-1)?.length !== 7; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
