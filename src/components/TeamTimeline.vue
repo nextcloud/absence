@@ -92,32 +92,47 @@
 							<span v-if="row.holidays.has(d.iso)" class="hidden-visually">{{ holidayLabel(row, d.iso) }}</span>
 						</span>
 						<span v-if="todayIndex >= 0" class="gantt__today" :style="{ '--day': todayIndex }" />
-						<AbsenceDetailsPopover
-							v-for="(seg, i) in row.segments"
-							:key="i"
-							class="gantt__pill-anchor"
-							:style="{ '--day': seg.first, '--length': seg.length }"
-							:heading="row.name"
-							:lines="seg.details"
-							:action="selectable ? t('absence', 'Open') : ''"
-							@action="$emit('select', seg.requestId)">
-							<template #trigger="{ attrs }">
+						<template v-for="(seg, i) in row.segments" :key="i">
+							<!-- HR opens the request straight away: the sidebar has every detail -->
+							<span v-if="selectable" class="gantt__pill-anchor" :style="{ '--day': seg.first, '--length': seg.length }">
 								<button
-									v-bind="attrs"
 									type="button"
 									class="gantt__pill"
 									:class="{
 										'gantt__pill--pending': seg.pending,
 										'gantt__pill--single': seg.length === 1,
-										'gantt__pill--active': selectable && requestsStore.selectedId === seg.requestId,
+										'gantt__pill--active': requestsStore.selectedId === seg.requestId,
 									}"
 									:style="{ '--pill': seg.color, '--pill-text': seg.textColor }"
-									:title="seg.title">
+									:title="seg.title"
+									@click="$emit('select', seg.requestId)">
 									<span class="gantt__pill-icon" aria-hidden="true">{{ seg.icon }}</span>
 									<span class="hidden-visually">{{ seg.label }}</span>
 								</button>
-							</template>
-						</AbsenceDetailsPopover>
+							</span>
+							<AbsenceDetailsPopover
+								v-else
+								class="gantt__pill-anchor"
+								:style="{ '--day': seg.first, '--length': seg.length }"
+								:heading="row.name"
+								:lines="seg.details">
+								<template #trigger="{ attrs }">
+									<button
+										v-bind="attrs"
+										type="button"
+										class="gantt__pill"
+										:class="{
+											'gantt__pill--pending': seg.pending,
+											'gantt__pill--single': seg.length === 1,
+										}"
+										:style="{ '--pill': seg.color, '--pill-text': seg.textColor }"
+										:title="seg.title">
+										<span class="gantt__pill-icon" aria-hidden="true">{{ seg.icon }}</span>
+										<span class="hidden-visually">{{ seg.label }}</span>
+									</button>
+								</template>
+							</AbsenceDetailsPopover>
+						</template>
 					</div>
 				</div>
 			</div>
@@ -173,7 +188,7 @@ import { timelineLegend, timelineRows } from '../utils/timeline.ts'
 
 const props = withDefaults(defineProps<{
 	scope?: CoverageScope
-	// Offer to open the request from each pill's popover. Only set it where the
+	// Pills open the request instead of a popover. Only set it where the
 	// viewer may actually read every request in the timeline (HR's "Who's off") —
 	// elsewhere the calendar can include leave whose detail the API would refuse.
 	selectable?: boolean
@@ -498,7 +513,6 @@ $day-min-w: 24px;
 
 		&:hover {
 			filter: brightness(1.08);
-			box-shadow: 0 2px 6px var(--color-box-shadow);
 		}
 
 		&:focus-visible {

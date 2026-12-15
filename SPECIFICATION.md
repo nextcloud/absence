@@ -2330,9 +2330,9 @@ NcContent(app-name="absence")
   this viewer may see it (the pill's own label: "Vacation", "Sick" or "Absent" for a
   colleague, §8), the dates and, until approved, the status ("Pending", "With HR"),
   so touch and keyboard users get what the mouse sees in the tooltip. Escape closes
-  it and focus goes back to the pill. With `selectable` the popover also has a
-  tertiary **Open** button that opens the request in the sidebar; only *Who's off*
-  sets it, because HR may read every request the org-wide calendar shows while a
+  it and focus goes back to the pill. With `selectable` a pill opens the request
+  in the sidebar instead, in one click, since the sidebar has every detail; only
+  *Who's off* sets it, because HR may read every request the org-wide calendar shows while a
   team timeline can include leave the viewer is not allowed to open.
 - **Absences** (`#/hr/absences`, HR only) — the counterpart to *Record absence*: the
   full list of recorded absences with filters for employee (user autocomplete), leave
@@ -2988,5 +2988,5 @@ Recorded during the build so the spec matches the code:
   the type, dates and status in a hover tooltip, and was a button only on HR's *Who's
   off*, where a click opened the request. Touch and keyboard users could not read a
   colleague's absence. Every pill is now a button with a details popover, and on
-  *Who's off* the request opens from the popover's **Open** button. The profile
+  *Who's off* a click still opens the request. The profile
   calendar's labelled entries work the same way.
