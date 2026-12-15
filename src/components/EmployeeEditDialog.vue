@@ -24,8 +24,11 @@
 		</NcAppSettingsSection>
 
 		<NcAppSettingsSection id="absence-edit-contract" :name="t('absence', 'Contract')">
+			<p v-if="!canEditEntitlement" class="employee-edit__note">
+				{{ t('absence', 'Somebody else from HR changes your own contract.') }}
+			</p>
 			<ContractEditor
-				v-if="profile"
+				v-else-if="profile"
 				:key="contractKey"
 				:uid="uid"
 				:contract="profile.contract"
@@ -33,7 +36,7 @@
 		</NcAppSettingsSection>
 
 		<NcAppSettingsSection id="absence-edit-days" :name="t('absence', 'Leave days {year}', { year })">
-			<p v-if="!canEditDays" class="employee-edit__note">
+			<p v-if="!canEditEntitlement" class="employee-edit__note">
 				{{ t('absence', 'Somebody else from HR changes your own days.') }}
 			</p>
 			<template v-else>
@@ -54,8 +57,11 @@
 		</NcAppSettingsSection>
 
 		<NcAppSettingsSection id="absence-edit-carry-over" :name="t('absence', 'Carry-over')">
+			<p v-if="!canEditEntitlement" class="employee-edit__note">
+				{{ t('absence', 'Somebody else from HR changes your own carry-over rule.') }}
+			</p>
 			<CarryOverEditor
-				v-if="profile"
+				v-else-if="profile"
 				:key="carryOverKey"
 				:uid="uid"
 				:carryOver="profile.carryOver"
@@ -100,8 +106,8 @@ const contractKey = ref(0)
 const carryOverKey = ref(0)
 const daysKey = ref(0)
 
-// HR never changes their own days (§6)
-const canEditDays = computed(() => canEditEntitlementOf(sessionStore.session, props.uid))
+// HR never changes their own days, nor the contract and carry-over rule behind them (§5.5)
+const canEditEntitlement = computed(() => canEditEntitlementOf(sessionStore.session, props.uid))
 
 onMounted(() => reload())
 
