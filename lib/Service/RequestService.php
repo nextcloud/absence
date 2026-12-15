@@ -1098,8 +1098,9 @@ class RequestService {
 			$new->setWorkingDays($workingDays);
 			$new->setReason($reason);
 			$new->setSupersedesId($original->getId());
-			// Routed like a new request (§5.4a)
-			$escalated = $managerUid === null || $this->managerCurrentlyAway($managerUid);
+			// Routed like a new request (§5.4a): to HR only when the manager on
+			// leave is not back in time to decide it
+			$escalated = $this->availability->needsHrNow($managerUid, $new, $this->clock->serverToday());
 			$new->setStatus($escalated ? LeaveRequest::STATUS_ESCALATED : LeaveRequest::STATUS_PENDING);
 			$new->setEscalated($escalated);
 			$new->setCreatedAt($now);

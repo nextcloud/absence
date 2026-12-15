@@ -1744,8 +1744,15 @@ class RequestServiceTest extends TestCase {
 		self::assertTrue($created->getEscalated());
 	}
 
-	public function testAnEditOfApprovedLeaveRoutesToHrWhileTheManagerIsAway(): void {
-		// The edit asks for a decision like a new request does, so it goes where
+	/** @return iterable<string, array{string, bool}> */
+	public static function editRoutingCases(): iterable {
+		yield 'to HR while the manager is away past its start' => ['+40 days', true];
+		yield 'to the manager who is back before it starts' => ['+3 days', false];
+	}
+
+	#[DataProvider('editRoutingCases')]
+	public function testAnEditOfApprovedLeaveGoesWhereANewRequestWould(string $managerAwayUntil, bool $toHr): void {
+		// The edit asks for approval like a new request does, so it goes where
 		// a new request would go (§5.4a)
 		$start = date('Y-m-d', strtotime('+30 days'));
 		$original = $this->pendingOwnRequest();
@@ -1756,7 +1763,7 @@ class RequestServiceTest extends TestCase {
 		$this->requestMapper->method('find')->with(5)->willReturn($original);
 		$this->requestMapper->method('findBySupersedesId')->willReturn([]);
 		$this->requestMapper->method('findOverlapping')->willReturn([]);
-		$this->requestMapper->method('hasApprovedAbsenceCovering')->willReturn(true);
+		$this->managerOnLeaveUntil(date('Y-m-d', strtotime($managerAwayUntil)));
 		$this->requestMapper->method('insert')->willReturnArgument(0);
 		$this->leaveTypeMapper->method('find')->with(1)->willReturn($this->type(1, true));
 		$this->permission->method('canView')->willReturn(true);
@@ -1770,15 +1777,15 @@ class RequestServiceTest extends TestCase {
 			return $event;
 		});
 
-		$this->notifications->expects(self::once())->method('notifyEscalation')->with(self::anything(), ['hr1']);
-		$this->notifications->expects(self::never())->method('notifyNewRequest');
+		$this->notifications->expects($toHr ? self::once() : self::never())->method('notifyEscalation')->with(self::anything(), ['hr1']);
+		$this->notifications->expects($toHr ? self::never() : self::once())->method('notifyNewRequest');
 
 		$edit = $this->service->update('emp', 5, ['reason' => 'Half a day more', 'replacementUid' => 'aisha']);
 
 		self::assertSame(5, $edit->getSupersedesId());
-		self::assertSame(LeaveRequest::STATUS_ESCALATED, $edit->getStatus());
-		self::assertTrue($edit->getEscalated());
-		self::assertStringEndsWith('Manager is away, routed to HR', (string)$audit[0]->getDetail());
+		self::assertSame($toHr ? LeaveRequest::STATUS_ESCALATED : LeaveRequest::STATUS_PENDING, $edit->getStatus());
+		self::assertSame($toHr, $edit->getEscalated());
+		self::assertSame($toHr, str_ends_with((string)$audit[0]->getDetail(), 'Manager is away, routed to HR'));
 	}
 
 	// ------------------------------------- deciding on the row as it is now ----
