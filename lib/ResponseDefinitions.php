@@ -160,6 +160,7 @@ namespace OCA\Absence;
  *     pending: float,
  *     remaining: float,
  *     available: float,
+ *     nextYear: float,
  * }
  *
  * @psalm-type AbsenceShortNotice = array{

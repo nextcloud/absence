@@ -341,6 +341,9 @@ class RequestService {
 	 * ({@see BalanceService}) — reporting this year's allowance next to last year's
 	 * leave would describe a different thing entirely.
 	 *
+	 * nextYear is what a leave over New Year takes from the following year,
+	 * once the year it starts in is used up.
+	 *
 	 * Null for a type with no ceiling to spend: unpaid and special leave count
 	 * against nothing, so "how many are left" has no answer to give.
 	 *
@@ -360,6 +363,7 @@ class RequestService {
 				'pending' => $row['pending'],
 				'remaining' => $row['remaining'],
 				'available' => $row['available'],
+				'nextYear' => $this->balances->daysInNextYear($request),
 			];
 		}
 		return null;

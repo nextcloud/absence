@@ -163,6 +163,20 @@ class BalanceService {
 	}
 
 	/**
+	 * The days of a leave over New Year that count in the next year (§3.4):
+	 * what the year it starts in had no room left for. 0 for leave within one
+	 * year, and for leave that counts against nothing.
+	 */
+	public function daysInNextYear(LeaveRequest $request): float {
+		if (substr($request->getEndDate(), 0, 4) <= substr($request->getStartDate(), 0, 4)) {
+			return 0.0;
+		}
+		$moved = [];
+		$this->usageAndEntitlements($request->getEmployeeUid(), (int)substr($request->getStartDate(), 0, 4), $moved);
+		return $moved[(int)$request->getId()] ?? 0.0;
+	}
+
+	/**
 	 * Someone's usage and entitlements for a balance: of one year, or of every
 	 * year with null. A year with leave over a New Year next to it needs the
 	 * years before it too ({@see shareAcrossNewYear()}), so then the whole

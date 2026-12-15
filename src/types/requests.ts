@@ -152,6 +152,8 @@ export interface RequestBalance {
 	pending: number
 	remaining: number
 	available: number
+	/** Days of a leave over New Year taken from the following year, once the year it starts in is used up. */
+	nextYear: number
 }
 
 /** Warning that a request gives less notice than the configured period. */
