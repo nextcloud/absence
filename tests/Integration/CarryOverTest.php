@@ -107,6 +107,7 @@ class CarryOverTest extends TestCase {
 	private function service(string $today = '2032-01-01'): EntitlementService {
 		$clock = $this->createMock(ClockService::class);
 		$clock->method('serverToday')->willReturn($today);
+		$clock->method('serverYear')->willReturn((int)substr($today, 0, 4));
 		$clock->method('now')->willReturnCallback(static fn (): \DateTime => new \DateTime('now', new \DateTimeZone('UTC')));
 		$config = Server::get(ConfigService::class);
 		$l = Server::get(IFactory::class)->get(ConfigService::APP_ID);
@@ -476,6 +477,66 @@ class CarryOverTest extends TestCase {
 		$this->service()->rollover(2031);
 
 		self::assertSame(5.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+	}
+
+	/** 2031 had no days yet when the job carried into 2032, as before an import. */
+	private function rolledOverWithoutDays(): void {
+		$this->entitlement(self::WITH_ROW, 2031, 0.0);
+		$this->service()->rollover(2031);
+		Server::get(IAppConfig::class)->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, 2032);
+	}
+
+	public function testDaysGivenToLastYearAreCarriedIntoThisYear(): void {
+		$this->rolledOverWithoutDays();
+		self::assertSame(0.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+
+		$this->service('2032-02-01')->setForEmployee(self::HR, self::WITH_ROW, 2031, $this->annual, ['baseDays' => 20.0]);
+
+		$carried = $this->stored(self::WITH_ROW, 2032);
+		// capped at the company's 5
+		self::assertSame(5.0, $carried->getCarryOverDays());
+		self::assertSame(
+			[EntitlementEvent::ACTOR_SYSTEM, EntitlementEvent::FIELD_CARRY_OVER_DAYS, 0.0, 5.0, 'Carry-over recalculated'],
+			$this->history($carried)[0] ?? null,
+		);
+	}
+
+	public function testLastYearIsNotFollowedBeforeTheJobCarriedIntoThisYear(): void {
+		$this->entitlement(self::WITH_ROW, 2031, 0.0);
+		$this->entitlement(self::WITH_ROW, 2032, 28.0);
+		Server::get(IAppConfig::class)->setValueInt(ConfigService::APP_ID, ConfigLexicon::KEY_LAST_ROLLOVER_YEAR, 2031);
+
+		$this->service('2032-01-01')->setForEmployee(self::HR, self::WITH_ROW, 2031, $this->annual, ['baseDays' => 20.0]);
+
+		self::assertSame(0.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+	}
+
+	public function testACarryOverSetByHandIsNotRecalculated(): void {
+		$this->rolledOverWithoutDays();
+		$this->service('2032-02-01')->setForEmployee(self::HR, self::WITH_ROW, 2032, $this->annual, ['carryOverDays' => 1.0]);
+
+		$this->service('2032-02-01')->setForEmployee(self::HR, self::WITH_ROW, 2031, $this->annual, ['baseDays' => 20.0]);
+
+		self::assertSame(1.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+	}
+
+	public function testWhatExpiredStaysExpiredWhenLastYearChanges(): void {
+		$this->rolledOverWithoutDays();
+		$this->leave(self::WITH_ROW, LeaveRequest::STATUS_APPROVED, '2032-02-02', 2.0);
+
+		// after the company's 31 March: only the 2 days taken by then are kept
+		$this->service('2032-04-10')->setForEmployee(self::HR, self::WITH_ROW, 2031, $this->annual, ['baseDays' => 20.0]);
+
+		self::assertSame(2.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
+	}
+
+	public function testOlderYearsAreNotFollowed(): void {
+		$this->rolledOverWithoutDays();
+		$this->entitlement(self::WITH_ROW, 2030, 0.0);
+
+		$this->service('2032-02-01')->setForEmployee(self::HR, self::WITH_ROW, 2030, $this->annual, ['baseDays' => 20.0]);
+
+		self::assertSame(0.0, $this->stored(self::WITH_ROW, 2032)->getCarryOverDays());
 	}
 
 	public function testTakingTheRuleBackFollowsTheCompanySettingAgain(): void {

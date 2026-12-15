@@ -14,6 +14,7 @@ use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Dashboard\AbsenceWidget;
 use OCA\Absence\Event\LeaveRequestChangedEvent;
 use OCA\Absence\Listener\AccountEnabledListener;
+use OCA\Absence\Listener\LeaveChangedCarryOverListener;
 use OCA\Absence\Listener\LeaveChangedPresenceListener;
 use OCA\Absence\Listener\ManagerChangedListener;
 use OCA\Absence\Listener\UserDeletedListener;
@@ -42,6 +43,7 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(UserChangedEvent::class, ManagerChangedListener::class);
 		$context->registerEventListener(UserChangedEvent::class, AccountEnabledListener::class);
 		$context->registerEventListener(LeaveRequestChangedEvent::class, LeaveChangedPresenceListener::class);
+		$context->registerEventListener(LeaveRequestChangedEvent::class, LeaveChangedCarryOverListener::class);
 		$context->registerUserMigrator(AbsenceMigrator::class);
 		// Integration API for other apps (§14b)
 		$context->registerServiceAlias(IAbsenceProvider::class, AbsenceProvider::class);
