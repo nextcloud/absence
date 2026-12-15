@@ -153,7 +153,7 @@ class CoverageServiceTest extends TestCase {
 
 	public function testTheTeamOfARequestIsTheCurrentOneNotTheManagerAskedAtTheTime(): void {
 		// The request was made under dave, the employee has moved to eve's team since.
-		$this->managerResolver->method('getDirectReports')->with('dave')->willReturn(['alice', 'bob']);
+		$this->managerResolver->method('getDirectReports')->willReturnMap([['dave', ['alice', 'bob']], ['alice', []]]);
 		$this->managerResolver->method('getPeers')->with('alice')->willReturn(['grace']);
 		$this->userManager->method('get')->willReturnCallback(function (string $uid): IUser {
 			$user = $this->createMock(IUser::class);
@@ -172,6 +172,30 @@ class CoverageServiceTest extends TestCase {
 		self::assertSame([1 => ['Grace Test']], $this->service->othersOffFor([$alice]));
 		$this->service->getRequestCoverage($alice);
 		self::assertSame([['grace'], ['grace']], $read);
+	}
+
+	public function testALeadIsCoveredByTheTeamTheyLeadNotByTheOtherLeads(): void {
+		// Dave leads alice and bob, and shares his own manager with erin
+		$this->managerResolver->method('getDirectReports')->willReturnMap([['dave', ['alice', 'bob']], ['alice', []]]);
+		$this->managerResolver->method('getPeers')->willReturnMap([['dave', ['erin']], ['alice', ['bob']]]);
+		$this->userManager->method('get')->willReturnCallback(function (string $uid): IUser {
+			$user = $this->createMock(IUser::class);
+			$user->method('getDisplayName')->willReturn(ucfirst($uid) . ' Test');
+			return $user;
+		});
+		$dave = $this->leave(1, 'dave', '2026-12-21', '2026-12-24', 'frank');
+		$alice = $this->leave(2, 'alice', '2026-12-21', '2026-12-24', 'dave');
+		$read = [];
+		$this->requestMapper->method('findForEmployeesInRange')->willReturnCallback(
+			function (array $uids) use (&$read): array {
+				$read[] = $uids;
+				return [$this->leave(10, 'bob', '2026-12-21', '2026-12-23'), $this->leave(11, 'erin', '2026-12-22', '2026-12-22')];
+			},
+		);
+
+		self::assertSame([1 => ['Bob Test'], 2 => ['Bob Test']], $this->service->othersOffFor([$dave, $alice]));
+		$this->service->getRequestCoverage($dave);
+		self::assertSame(['alice', 'bob'], $read[1]);
 	}
 
 	public function testOthersOffForAnEmptyQueueReadsNothing(): void {

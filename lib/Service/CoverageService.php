@@ -150,12 +150,12 @@ class CoverageService {
 	 * Coverage summary for reviewing a specific request: counts *other* team members
 	 * off during the request's dates and flags a conflict if approving would meet the
 	 * configured threshold. The team is the employee's current one, whoever was their
-	 * manager when they asked.
+	 * manager when they asked: see {@see coverageTeam()}.
 	 *
 	 * @return AbsenceRequestCoverage
 	 */
 	public function getRequestCoverage(LeaveRequest $request, ?string $viewerUid = null): array {
-		$others = $this->managerResolver->getPeers($request->getEmployeeUid());
+		$others = $this->coverageTeam($request->getEmployeeUid());
 		$coverage = $this->getCoverage($others, $request->getStartDate(), $request->getEndDate(), $request->getId(), $viewerUid);
 
 		$threshold = $this->config->getMaxConcurrentAbsences();
@@ -180,7 +180,7 @@ class CoverageService {
 		$from = null;
 		$to = null;
 		foreach ($requests as $request) {
-			$teams[$request->getId()] = $this->managerResolver->getPeers($request->getEmployeeUid());
+			$teams[$request->getId()] = $this->coverageTeam($request->getEmployeeUid());
 			$from = $from === null ? $request->getStartDate() : min($from, $request->getStartDate());
 			$to = $to === null ? $request->getEndDate() : max($to, $request->getEndDate());
 		}
@@ -209,6 +209,17 @@ class CoverageService {
 			$result[$request->getId()] = array_values($names);
 		}
 		return $result;
+	}
+
+	/**
+	 * Whose leave counts against somebody's for coverage: the team they lead
+	 * when they manage anybody, otherwise the others who share their manager.
+	 *
+	 * @return list<string>
+	 */
+	private function coverageTeam(string $uid): array {
+		$reports = $this->managerResolver->getDirectReports($uid);
+		return $reports !== [] ? $reports : $this->managerResolver->getPeers($uid);
 	}
 
 	/**
