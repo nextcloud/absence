@@ -43,7 +43,7 @@
 				</StatTile>
 				<StatTile
 					:value="fmtPct(data.utilization.company.rate)"
-					:label="t('absence', 'annual leave used')"
+					:label="t('absence', 'annual leave taken')"
 					:caption="n('absence', '{used} of {total} day', '{used} of {total} days', data.utilization.company.entitlement, { used: fmtDays(data.utilization.company.used), total: fmtDays(data.utilization.company.entitlement) })">
 					<template #icon>
 						<Leaf :size="20" />

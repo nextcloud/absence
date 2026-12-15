@@ -10,7 +10,7 @@
 		<BalanceRing :row="row" />
 		<dl v-if="row.entitlement !== null" class="ledger">
 			<div class="ledger__row">
-				<dt>{{ t('absence', 'Base allowance') }}</dt>
+				<dt>{{ t('absence', 'Base days') }}</dt>
 				<dd>{{ format(row.baseDays) }}</dd>
 			</div>
 			<div v-if="row.carryOverDays" class="ledger__row">
@@ -26,11 +26,11 @@
 				<dd>{{ format(row.entitlement) }}</dd>
 			</div>
 			<div class="ledger__row">
-				<dt>{{ t('absence', 'Used') }}</dt>
+				<dt>{{ t('absence', 'Taken') }}</dt>
 				<dd>{{ row.used ? '−' + format(row.used) : format(0) }}</dd>
 			</div>
 			<div v-if="row.pending" class="ledger__row ledger__row--pending">
-				<dt>{{ t('absence', 'Pending approval') }}</dt>
+				<dt>{{ t('absence', 'Pending') }}</dt>
 				<dd>{{ '−' + format(row.pending) }}</dd>
 			</div>
 			<div

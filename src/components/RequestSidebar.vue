@@ -54,7 +54,7 @@
 						<dd class="facts__balance">
 							<strong>{{ t('absence', 'Available: {days}', { days: fmtDays(detail.balance.available) }) }}</strong>
 							<span class="facts__muted">
-								{{ t('absence', 'Used: {days}', { days: fmtDays(detail.balance.used) }) }}
+								{{ t('absence', 'Taken: {days}', { days: fmtDays(detail.balance.used) }) }}
 							</span>
 							<span v-if="detail.balance.pending > 0" class="facts__muted">
 								{{ t('absence', 'Pending: {days}', { days: fmtDays(detail.balance.pending) }) }}

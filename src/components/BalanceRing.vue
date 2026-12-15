@@ -35,7 +35,7 @@
 		</div>
 		<div class="ring__meta">
 			<template v-if="row.entitlement !== null">
-				{{ t('absence', '{used} of {total} used', { used: format(row.used), total: format(row.entitlement) }) }}
+				{{ t('absence', '{used} of {total} taken', { used: format(row.used), total: format(row.entitlement) }) }}
 			</template>
 			<template v-else>
 				{{ t('absence', '{used} taken', { used: format(row.used) }) }}

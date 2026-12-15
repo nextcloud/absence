@@ -229,7 +229,7 @@
 				{{ t('absence', 'Load more') }}
 			</NcButton>
 			<p class="employees__note">
-				{{ t('absence', 'Days are the allowance HR sets for each person, plus carry-over and adjustments. Without a manager, a person\'s requests go straight to HR.') }}
+				{{ t('absence', 'Days are the base days HR sets for each person, plus carry-over and adjustments. Without a manager, a person\'s requests go straight to HR.') }}
 			</p>
 		</template>
 
