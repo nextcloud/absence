@@ -246,7 +246,7 @@ class ColleaguesSeeThreeWordsTest extends TestCase {
 	private function calendarTitles(string $viewer): array {
 		[$directory, $resolver, $permission] = $this->fresh();
 		$calendar = new CalendarService(Server::get(ConfigService::class), Server::get(LeaveVisibility::class), Server::get(LeaveRequestMapper::class),
-			Server::get(LeaveTypeMapper::class), Server::get(IUserManager::class), Server::get(IFactory::class), $permission, $directory,
+			Server::get(IUserManager::class), Server::get(IFactory::class), $permission, $directory,
 			Server::get(ClockService::class), Server::get(EmployeeService::class), Server::get(ReplacementMapper::class));
 		$titles = [];
 		foreach ($this->requests as $key => $id) {

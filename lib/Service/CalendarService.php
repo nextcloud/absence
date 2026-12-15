@@ -10,10 +10,8 @@ namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
-use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Db\Replacement;
 use OCA\Absence\Db\ReplacementMapper;
-use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use Sabre\VObject\Component\VCalendar;
@@ -35,7 +33,6 @@ class CalendarService {
 		private ConfigService $config,
 		private LeaveVisibility $visibility,
 		private LeaveRequestMapper $requestMapper,
-		private LeaveTypeMapper $leaveTypeMapper,
 		private IUserManager $userManager,
 		private IFactory $l10nFactory,
 		private PermissionService $permission,
@@ -64,7 +61,10 @@ class CalendarService {
 
 	/**
 	 * The events of the employee's personal calendar, one all-day event per
-	 * leave in force, by object name.
+	 * leave in force, by object name. Titles read "Vacation", "Sick" or
+	 * "Absent" ({@see LeaveVisibility}), like the team calendar's: the owner's
+	 * calendar delegates are colleagues and read it too, and the calendar can
+	 * be shared and synced, so it names no type colleagues may not see.
 	 *
 	 * @return array<string, array{ics: string, lastModified: int|null}>
 	 */
@@ -75,12 +75,15 @@ class CalendarService {
 		$events = [];
 		$requests = $this->requestMapper->findInForceForEmployee($uid);
 		$replacements = $this->replacements->findForRequests(array_map(static fn (LeaveRequest $request): int => (int)$request->getId(), $requests));
+		// The employee's own calendar speaks their language, not the actor's:
+		// the event outlives whoever happened to click "approve".
 		$l = $this->personalL10n($uid);
+		$shownAs = $this->visibility->shownAsAll($requests);
 		foreach ($requests as $request) {
 			$eventUid = 'absence-' . $request->getId();
 			$description = $this->describeReplacements($replacements[(int)$request->getId()] ?? [], $l);
 			$events[$eventUid . '.ics'] = [
-				'ics' => $this->buildIcs($request, $eventUid, $this->personalTitle($request), 'OPAQUE', $description),
+				'ics' => $this->buildIcs($request, $eventUid, LeaveVisibility::label($shownAs[(int)$request->getId()], $l), 'OPAQUE', $description),
 				'lastModified' => $request->getUpdatedAt()?->getTimestamp(),
 			];
 		}
@@ -237,37 +240,9 @@ class CalendarService {
 		return $vcalendar->serialize();
 	}
 
-	private function personalTitle(LeaveRequest $request): string {
-		// The employee's own calendar speaks their language, not the actor's:
-		// the event outlives whoever happened to click "approve".
-		$l = $this->personalL10n($request->getEmployeeUid());
-		// A confidential category (§5.7) never reaches a calendar title — personal
-		// calendars get shared, and the category is HR's alone.
-		if ($this->isHrOnly($request)) {
-			return $l->t('Absence');
-		}
-		return $this->typeLabel($request, $l) . ' · Absence';
-	}
-
-	private function isHrOnly(LeaveRequest $request): bool {
-		try {
-			return $this->leaveTypeMapper->find($request->getTypeId())->getHrOnly();
-		} catch (DoesNotExistException) {
-			return false;
-		}
-	}
-
 	private function personalL10n(string $uid): \OCP\IL10N {
 		$user = $this->userManager->get($uid);
 		$lang = $user !== null ? $this->l10nFactory->getUserLanguage($user) : null;
 		return $this->l10nFactory->get(ConfigService::APP_ID, $lang);
-	}
-
-	private function typeLabel(LeaveRequest $request, \OCP\IL10N $l): string {
-		try {
-			return $this->leaveTypeMapper->find($request->getTypeId())->getLabel();
-		} catch (DoesNotExistException) {
-			return $l->t('Leave');
-		}
 	}
 }
