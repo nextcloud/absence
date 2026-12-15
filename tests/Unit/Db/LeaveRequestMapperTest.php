@@ -55,7 +55,9 @@ class LeaveRequestMapperTest extends TestCase {
 		$qb->method('executeQuery')->willReturnCallback(function () use ($statement): IResult {
 			$rows = [['id' => $statement + 1, 'employee_uid' => $this->employeeLists[$statement][0]], false];
 			$result = $this->createMock(IResult::class);
+			// Older servers read rows with fetch(), newer ones with fetchAssociative()
 			$result->method('fetchAssociative')->willReturnOnConsecutiveCalls(...$rows);
+			$result->method('fetch')->willReturnOnConsecutiveCalls(...$rows);
 			return $result;
 		});
 		return $qb;
