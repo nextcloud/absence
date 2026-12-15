@@ -28,7 +28,7 @@
 			type="number"
 			step="1"
 			:label="t('absence', 'Adjust by (+/−)')"
-			:placeholder="t('absence', 'e.g. 2 to add two days, -2 to take them back')" />
+			:placeholder="t('absence', 'For example 2 to add two days, -2 to take them back')" />
 		<!-- The running total, so it is clear the field above adds to this rather
 		     than replacing it: entering −2 to undo an earlier +2 used to set the
 		     total to −2 and take two days off the allowance instead. -->

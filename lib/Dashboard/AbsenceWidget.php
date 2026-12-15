@@ -170,7 +170,7 @@ class AbsenceWidget implements IAPIWidget, IAPIWidgetV2, IIconWidget {
 				}
 				$items[] = new WidgetItem(
 					$this->displayName($r->getEmployeeUid()) . ' · ' . $this->typeLabel($r, $types, $hrOnlyIds),
-					$this->l->t('Escalated, needs HR · %s', [$this->range($r)]),
+					$this->l->t('With HR · %s', [$this->range($r)]),
 					$base . '#/requests/' . $r->getId(),
 					$appIcon,
 					'hr-' . $r->getId(),

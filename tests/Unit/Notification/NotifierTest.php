@@ -239,7 +239,7 @@ class NotifierTest extends TestCase {
 		$this->prepare(NotificationService::SUBJECT_REMINDER, [
 			'employee' => 'emp', 'noticeDays' => 0, 'noticePeriod' => 14,
 		]);
-		self::assertSame('Short notice: Emp is still waiting for a decision', $this->parsedSubject);
+		self::assertSame('Short notice: Emp is still waiting for approval', $this->parsedSubject);
 		self::assertSame('The leave starts today, with none of the 14 days of notice expected.', $this->parsedMessage);
 	}
 
@@ -401,7 +401,7 @@ class NotifierTest extends TestCase {
 		self::assertSame('Deleted account commented on a leave request', $this->parsedSubject);
 
 		$this->prepare(NotificationService::SUBJECT_WITHDRAWAL, ['employee' => 'gone', 'requestId' => '7']);
-		self::assertSame('Deleted account asked to withdraw approved leave', $this->parsedSubject);
+		self::assertSame('Deleted account requested to withdraw approved leave', $this->parsedSubject);
 	}
 
 	public function testAnAbsenceRecordedByHrSaysWhoAndWhenOnly(): void {
@@ -487,10 +487,10 @@ class NotifierTest extends TestCase {
 	public function testHrApproveOrRejectARegionChangeFromTheNotification(): void {
 		$this->prepare(NotificationService::SUBJECT_REGION_PROPOSED, ['employee' => 'emp', 'before' => 'DE-BY', 'after' => 'DE-BE'], 'hr');
 
-		self::assertSame('Emp asks to change their public holiday region to DE-BE', $this->parsedSubject);
+		self::assertSame('Emp requested to change their public holiday region to DE-BE', $this->parsedSubject);
 		self::assertSame([
 			['label' => 'Approve', 'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/emp/region/approve', 'verb' => 'POST', 'primary' => true],
-			['label' => 'Reject', 'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/emp/region/reject', 'verb' => 'POST', 'primary' => false],
+			['label' => 'Decline', 'link' => 'https://cloud.example/ocs/v2.php/apps/absence/api/v1/profiles/emp/region/reject', 'verb' => 'POST', 'primary' => false],
 		], $this->actions);
 	}
 

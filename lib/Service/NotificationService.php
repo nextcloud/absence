@@ -544,7 +544,7 @@ class NotificationService {
 				$shortNotice
 					? $l->t('Short notice: leave request awaiting HR: %s', [$employee])
 					: $l->t('Leave request awaiting HR: %s', [$employee]),
-				$l->t('A leave request from %1$s for %2$s has been escalated and needs an HR decision.', [$employee, $range]),
+				$l->t('A leave request from %1$s for %2$s is with HR and needs their approval.', [$employee, $range]),
 			],
 			self::SUBJECT_APPROVED => [
 				$l->t('Your leave was approved'),
@@ -557,13 +557,13 @@ class NotificationService {
 			],
 			self::SUBJECT_REMINDER => [
 				$shortNotice
-					? $l->t('Short notice: %s is still waiting for a decision', [$employee])
+					? $l->t('Short notice: %s is still waiting for approval', [$employee])
 					: $l->t('Reminder: leave request from %s', [$employee]),
-				$l->t('%1$s is still waiting for a decision on their leave for %2$s.', [$employee, $range]),
+				$l->t('%1$s is still waiting for approval of their leave for %2$s.', [$employee, $range]),
 			],
 			self::SUBJECT_WITHDRAWAL => [
 				$l->t('Withdrawal requested: %s', [$employee]),
-				$l->t('%1$s asked to withdraw approved leave for %2$s. Please review it in Absence.', [$employee, $range]),
+				$l->t('%1$s requested to withdraw approved leave for %2$s. Please review it in Absence.', [$employee, $range]),
 			],
 			self::SUBJECT_WITHDRAWAL_REJECTED => [
 				$l->t('Your withdrawal request was declined'),

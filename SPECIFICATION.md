@@ -791,7 +791,7 @@ employees — sick leave is the canonical example (`employee_requestable = false
   balance. Each change is in the history ("Shortened by sick leave", "Replaced
   by sick leave", "Rest of a leave split by sick leave"). Other leave on those
   days still refuses the sick leave, and so does leave with an edit or a
-  withdrawal waiting for a decision. The days it took are kept as cancelled
+  withdrawal waiting for approval. The days it took are kept as cancelled
   leave tied to the sick leave (`taken_by_id`): if the sick leave is cancelled,
   for instance because it turns out not to be valid, they are vacation again
   ("Vacation again" in their history) and the person does not keep the days.
@@ -1116,7 +1116,7 @@ asked for in the app: a list of compensatory days says what they make up for.
   lost as things stand (`carryOverExpiring`) and on which date
   (`carryOverExpiryDate`): the carry-over minus the taken leave (approved, or
   approved with a withdrawal pending) starting from 1 January up to and including
-  the date, and the days leave over New Year moved into the year (§3.4). Leave that is still waiting for a decision does not count yet. The
+  the date, and the days leave over New Year moved into the year (§3.4). Leave that is still waiting for approval does not count yet. The
   figure comes from the same rule the expiry applies. It is 0 when no date is
   set, the date has passed, nothing was carried over or the leave taken covers it.
 - The balance card (My leave and the profile) shows it as one line, for example

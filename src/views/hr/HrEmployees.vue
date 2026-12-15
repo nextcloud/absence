@@ -133,7 +133,7 @@
 									<NcChip
 										v-if="row.proposedRegion"
 										noClose
-										:text="t('absence', 'Asks for {code}', { code: row.proposedRegion })" />
+										:text="t('absence', 'Requested {code}', { code: row.proposedRegion })" />
 								</span>
 								<NcChip
 									v-else-if="!row.disabled"

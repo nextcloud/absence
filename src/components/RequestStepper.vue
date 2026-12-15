@@ -61,7 +61,7 @@ const steps = computed<Step[]>(() => {
 			outcome = { label: t('absence', 'Withdrawing'), state: 'current', tone: 'default', icon: '↩️' }
 			break
 		default:
-			outcome = { label: t('absence', 'Decision'), state: 'future', tone: 'default', icon: '•' }
+			outcome = { label: t('absence', 'Approval'), state: 'future', tone: 'default', icon: '•' }
 	}
 
 	return [requested, review, outcome]

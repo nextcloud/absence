@@ -263,7 +263,7 @@ class EmployeeService {
 	public function decideRegion(string $hrUid, string $uid, bool $approve): string {
 		$proposed = $this->proposedRegionOf($uid);
 		if ($proposed === '') {
-			throw new ConflictException($this->l->t('No region change is waiting for a decision.'));
+			throw new ConflictException($this->l->t('No region change is waiting for approval.'));
 		}
 		if ($approve) {
 			$this->saveRegion($uid, $proposed, $hrUid);

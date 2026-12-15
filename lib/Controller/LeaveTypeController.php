@@ -253,7 +253,7 @@ class LeaveTypeController extends OCSController {
 	 */
 	private function assertValidColor(string $color): void {
 		if (preg_match('/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})\z/', $color) !== 1) {
-			throw new ValidationException($this->l->t('The color must be a hex value like #0082c9.'));
+			throw new ValidationException($this->l->t('The colour must be a hex value like #0082c9.'));
 		}
 	}
 

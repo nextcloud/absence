@@ -1426,7 +1426,7 @@ class RequestService {
 	 */
 	public function reject(string $actorUid, int $id, #[\SensitiveParameter] string $comment, ?string $updatedAt): LeaveRequest {
 		if (trim($comment) === '') {
-			throw new ValidationException($this->l->t('A comment is required when rejecting.'));
+			throw new ValidationException($this->l->t('A comment is required when declining.'));
 		}
 		[$request, $seen] = $this->loadForDecision($actorUid, $id, $comment, $updatedAt);
 		$status = $request->getStatus();
@@ -1465,7 +1465,7 @@ class RequestService {
 			$this->audit('withdrawal_rejected', $request, ['actor' => $actorUid, 'hrDetail' => $comment]);
 			return $request;
 		}
-		throw new ConflictException($this->l->t('This request cannot be rejected in its current state.'));
+		throw new ConflictException($this->l->t('This request cannot be declined in its current state.'));
 	}
 
 	/**
@@ -1899,7 +1899,7 @@ class RequestService {
 			if ($vacation->getStatus() === LeaveRequest::STATUS_WITHDRAWAL_PENDING
 				|| $vacation->getSupersedesId() !== null
 				|| $this->requestMapper->findBySupersedesId((int)$vacation->getId()) !== []) {
-				throw new ConflictException($this->l->t('Your leave on these days has a change waiting for a decision. Cancel the change first, or ask HR to record the sick leave.'));
+				throw new ConflictException($this->l->t('Your leave on these days has a change waiting for approval. Cancel the change first, or ask HR to record the sick leave.'));
 			}
 			$before = $this->snapshot($vacation);
 			$dayBefore = (new \DateTimeImmutable($start))->modify('-1 day')->format('Y-m-d');
@@ -2045,7 +2045,7 @@ class RequestService {
 	private function assertNoPendingEdit(LeaveRequest $original): void {
 		foreach ($this->requestMapper->findBySupersedesId($original->getId()) as $sibling) {
 			if (!in_array($sibling->getStatus(), LeaveRequest::TERMINAL_STATUSES, true)) {
-				throw new ConflictException($this->l->t('There is already a pending edit of this leave. Wait for a decision on it, or cancel it first.'));
+				throw new ConflictException($this->l->t('There is already a pending edit of this leave. Wait for its approval, or cancel it first.'));
 			}
 		}
 	}
