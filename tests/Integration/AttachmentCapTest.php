@@ -42,7 +42,7 @@ class AttachmentCapTest extends TestCase {
 		$this->alices = $this->request(self::ALICE);
 		$this->bobs = $this->request(self::BOB);
 		$this->tmp = (string)tempnam(sys_get_temp_dir(), 'att');
-		file_put_contents($this->tmp, 'doctor says rest');
+		file_put_contents($this->tmp, "%PDF-1.4\nrest up");
 	}
 
 	protected function tearDown(): void {

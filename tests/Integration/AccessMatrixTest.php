@@ -266,8 +266,8 @@ class AccessMatrixTest extends TestCase {
 		$entitlement = Server::get(EntitlementMapper::class)->insert($entitlement);
 
 		$this->upload = tempnam(sys_get_temp_dir(), 'itest-access');
-		file_put_contents($this->upload, 'itest');
-		$upload = ['name' => 'note.txt', 'type' => 'text/plain', 'tmp_name' => $this->upload, 'size' => 5, 'error' => \UPLOAD_ERR_OK];
+		file_put_contents($this->upload, "%PDF-1.4\nitest");
+		$upload = ['name' => 'note.pdf', 'type' => 'application/pdf', 'tmp_name' => $this->upload, 'size' => 14, 'error' => \UPLOAD_ERR_OK];
 		$attachment = Server::get(AttachmentService::class)->upload($owner, $request->getId(), $upload);
 
 		$holiday = Server::get(HolidayService::class)->create('2027-01-06', self::HOLIDAY_REGION, 'itest access day');
