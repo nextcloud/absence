@@ -18,6 +18,7 @@ use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Notification\IAction;
 use OCP\Notification\INotification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -26,6 +27,7 @@ use PHPUnit\Framework\TestCase;
  */
 class NotifierTest extends TestCase {
 	private Notifier $notifier;
+	private string $locale = 'en';
 	private string $parsedSubject = '';
 	private string $parsedMessage = '';
 	private string $link = '';
@@ -48,6 +50,7 @@ class NotifierTest extends TestCase {
 		$l->method('l')->willReturnCallback(
 			static fn (string $type, \DateTime $date): string => $date->format('Y-m-d'),
 		);
+		$l->method('getLocaleCode')->willReturnCallback(fn (): string => $this->locale);
 		$l10nFactory = $this->createMock(IFactory::class);
 		$l10nFactory->method('get')->willReturn($l);
 
@@ -238,6 +241,87 @@ class NotifierTest extends TestCase {
 		]);
 		self::assertSame('Short notice: Emp is still waiting for a decision', $this->parsedSubject);
 		self::assertSame('The leave starts today, with none of the 14 days of notice expected.', $this->parsedMessage);
+	}
+
+	/** @return array<string, array{string}> */
+	public static function decidingSubjects(): array {
+		return [
+			'new request' => [NotificationService::SUBJECT_NEW_REQUEST],
+			'escalation' => [NotificationService::SUBJECT_ESCALATION],
+			'reminder' => [NotificationService::SUBJECT_REMINDER],
+			'withdrawal' => [NotificationService::SUBJECT_WITHDRAWAL],
+		];
+	}
+
+	/**
+	 * Approve sits right next to the text, so the text has to say what it approves:
+	 * two weeks in August are not two weeks in January.
+	 */
+	#[DataProvider('decidingSubjects')]
+	public function testADecisionNamesTheDatesAndDaysItAnswers(string $subject): void {
+		$this->prepare($subject, [
+			'employee' => 'emp',
+			'requestId' => '7',
+			'start' => '2027-01-11',
+			'end' => '2027-01-22',
+			'workingDays' => 10.0,
+			'updatedAt' => '2026-12-01T09:00:00+00:00',
+		]);
+
+		self::assertSame('2027-01-11 – 2027-01-22 · 10 days', $this->parsedMessage);
+		self::assertTrue($this->actions[0]['primary']);
+	}
+
+	public function testOneDayIsNamedOnce(): void {
+		$this->prepare(NotificationService::SUBJECT_NEW_REQUEST, [
+			'employee' => 'emp', 'start' => '2027-01-11', 'end' => '2027-01-11', 'workingDays' => 1,
+		]);
+
+		self::assertSame('2027-01-11 · 1 day', $this->parsedMessage);
+	}
+
+	public function testTheDatesLeadTheWarningAndTheReason(): void {
+		$this->prepare(NotificationService::SUBJECT_NEW_REQUEST, [
+			'employee' => 'emp',
+			'start' => '2027-01-11',
+			'end' => '2027-01-22',
+			'workingDays' => 10.0,
+			'note' => 'Family wedding abroad.',
+			'noteAuthor' => 'emp',
+			'noticeDays' => 1,
+			'noticePeriod' => 14,
+		]);
+
+		self::assertSame(
+			'2027-01-11 – 2027-01-22 · 10 days · The leave starts in 1 day, less than the 14 days of notice expected. Family wedding abroad.',
+			$this->parsedMessage,
+		);
+	}
+
+	public function testAHalfDayIsWrittenTheWayTheReaderWritesNumbers(): void {
+		$this->locale = 'de_DE';
+		$this->prepare(NotificationService::SUBJECT_REMINDER, [
+			'employee' => 'emp', 'start' => '2027-01-11', 'end' => '2027-01-12', 'workingDays' => 1.5,
+		]);
+
+		self::assertSame('2027-01-11 – 2027-01-12 · 1,5 days', $this->parsedMessage);
+	}
+
+	public function testANotificationStoredWithoutTheDaysStillNamesTheDates(): void {
+		$this->prepare(NotificationService::SUBJECT_ESCALATION, [
+			'employee' => 'emp', 'start' => '2027-01-11', 'end' => '2027-01-22',
+		]);
+
+		self::assertSame('2027-01-11 – 2027-01-22', $this->parsedMessage);
+	}
+
+	public function testAnOutcomeKeepsItsOwnMessage(): void {
+		// Nothing is decided on these, and they say what happened in their own words.
+		$this->prepare(NotificationService::SUBJECT_APPROVED, [
+			'employee' => 'emp', 'start' => '2027-01-11', 'end' => '2027-01-22', 'workingDays' => 10.0,
+		]);
+
+		self::assertSame('Enjoy your time off!', $this->parsedMessage);
 	}
 
 	public function testTheApproveButtonAnswersTheVersionTheNotificationWasSentFor(): void {

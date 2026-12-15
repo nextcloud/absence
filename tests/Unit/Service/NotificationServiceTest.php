@@ -366,6 +366,18 @@ class NotificationServiceTest extends TestCase {
 		self::assertSame('2026-02-01T09:00:00+00:00', $this->pushed[0]['updatedAt']);
 	}
 
+	public function testADecisionNotificationCarriesTheWorkingDaysItAsksAbout(): void {
+		$this->withUsers('emp', 'boss');
+		$request = $this->request();
+		$request->setWorkingDays(3.0);
+
+		$this->service->notifyNewRequest($request, 'boss');
+
+		self::assertSame('2026-02-10', $this->pushed[0]['start']);
+		self::assertSame('2026-02-12', $this->pushed[0]['end']);
+		self::assertSame(3.0, $this->pushed[0]['workingDays']);
+	}
+
 	public function testTheApplicantsReasonTravelsWithTheNewRequestNotification(): void {
 		// Without it the manager is asked to decide on a request whose stated reason
 		// they can only read by opening the app.

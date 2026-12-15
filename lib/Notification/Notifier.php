@@ -21,6 +21,16 @@ use OCP\Notification\INotifier;
 use OCP\Notification\UnknownNotificationException;
 
 class Notifier implements INotifier {
+	/** The notifications that ask their recipient for a decision, with buttons to give it */
+	private const DECIDING = [
+		NotificationService::SUBJECT_NEW_REQUEST,
+		NotificationService::SUBJECT_ESCALATION,
+		// The reminder exists *because* the decision is overdue — it is the place
+		// a one-click answer pays off most.
+		NotificationService::SUBJECT_REMINDER,
+		NotificationService::SUBJECT_WITHDRAWAL,
+	];
+
 	public function __construct(
 		private IFactory $l10nFactory,
 		private IURLGenerator $urlGenerator,
@@ -163,15 +173,17 @@ class Notifier implements INotifier {
 		};
 
 		// The substance beats the boilerplate that would otherwise fill this line:
-		// "Review it in Absence." says nothing the Review button doesn't, while how
-		// short the notice is and what the employee wrote are the reasons to look at
-		// all. The warning leads, because it bears on the answer rather than the ask.
-		$detail = array_filter([
+		// "Review it in Absence." says nothing the Review button doesn't, while the
+		// dates asked for, how short the notice is and what the employee wrote are
+		// the reasons to look at all. The dates lead, as Approve answers for them;
+		// the warning comes next, because it bears on the answer rather than the ask.
+		$summary = in_array($notification->getSubject(), self::DECIDING, true) ? $this->requestSummary($l, $params) : '';
+		$detail = implode(' ', array_filter([
 			$notice !== null ? NoticeService::sentence($l, $notice) : '',
 			$note,
-		]);
-		if ($detail !== []) {
-			$message = implode(' ', $detail);
+		]));
+		if ($summary !== '' || $detail !== '') {
+			$message = implode(' · ', array_filter([$summary, $detail]));
 		}
 
 		$notification->setParsedSubject($subject);
@@ -202,15 +214,7 @@ class Notifier implements INotifier {
 	 */
 	private function addDecisionActions(INotification $notification, IL10N $l, string $requestId, string $link, string $updatedAt): void {
 		$subject = $notification->getSubject();
-		$deciding = [
-			NotificationService::SUBJECT_NEW_REQUEST,
-			NotificationService::SUBJECT_ESCALATION,
-			// The reminder exists *because* the decision is overdue — it is the place
-			// a one-click answer pays off most.
-			NotificationService::SUBJECT_REMINDER,
-			NotificationService::SUBJECT_WITHDRAWAL,
-		];
-		if (!in_array($subject, $deciding, true)) {
+		if (!in_array($subject, self::DECIDING, true)) {
 			return;
 		}
 
@@ -416,6 +420,49 @@ class Notifier implements INotifier {
 
 	private function formatDate(IL10N $l, string $date): string {
 		return (string)$l->l('date', new \DateTime($date), ['width' => 'medium']);
+	}
+
+	/**
+	 * What a decision is about, like "Jan 11, 2027 – Jan 22, 2027 · 10 days": the
+	 * dates, and the working days where the notification carries them. Empty for
+	 * a notification stored without dates. No leave type: it would have to be
+	 * held back from managers on a confidential request (§5.7).
+	 *
+	 * @param array<array-key, mixed> $params
+	 */
+	private function requestSummary(IL10N $l, array $params): string {
+		$start = (string)($params['start'] ?? '');
+		$end = (string)($params['end'] ?? '');
+		if ($start === '' || $end === '') {
+			return '';
+		}
+		$range = $start === $end
+			? $this->formatDate($l, $start)
+			: $this->formatDate($l, $start) . ' – ' . $this->formatDate($l, $end);
+		$days = is_numeric($params['workingDays'] ?? null) ? (float)$params['workingDays'] : 0.0;
+		if ($days <= 0.0) {
+			return $range;
+		}
+		// A fraction (a half day stored before §3.3) takes the plural: "1.5 days".
+		$count = floor($days) === $days ? (int)$days : 2;
+		return $range . ' · ' . $l->n('%s day', '%s days', $count, [$this->formatNumber($l, $days)]);
+	}
+
+	/** A count of days in the reader's locale, with at most one decimal: "1,5" in German. */
+	private function formatNumber(IL10N $l, float $value): string {
+		if (class_exists(\NumberFormatter::class)) {
+			try {
+				$formatter = new \NumberFormatter($l->getLocaleCode() ?: $l->getLanguageCode(), \NumberFormatter::DECIMAL);
+				$formatter->setAttribute(\NumberFormatter::MAX_FRACTION_DIGITS, 1);
+				$formatted = $formatter->format($value);
+				if ($formatted !== false) {
+					return $formatted;
+				}
+			} catch (\Throwable) {
+				// An unknown locale falls back to the plain number below.
+			}
+		}
+		return rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.');
 	}
 
 	private function displayName(IL10N $l, string $uid): string {

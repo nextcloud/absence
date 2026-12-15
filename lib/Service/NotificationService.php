@@ -438,6 +438,7 @@ class NotificationService {
 					'requestId' => (string)$request->getId(),
 					'start' => $request->getStartDate(),
 					'end' => $request->getEndDate(),
+					'workingDays' => $request->getWorkingDays(),
 					'actionable' => $actionable,
 					'note' => $this->preview($note),
 					'noteAuthor' => (string)$noteAuthorUid,

@@ -1713,6 +1713,15 @@ activity entry from it, as all of them lead to a page they cannot open.
 - **Actionable where the recipient owes an answer.** The four notifications that ask
   for a decision — new request, escalation, reminder, withdrawal — carry three
   buttons: **Approve**, **Decline** and **Review**.
+  - *What is being decided* opens their message: the dates in the reader's
+    locale and the working days, e.g. "Jan 11, 2027 – Jan 22, 2027 · 10 days"
+    (one date for a single day; a half day stored before §3.3 reads "1.5 days",
+    with the reader's decimal separator). The short-notice warning and the
+    applicant's note follow it. No leave type: it would have to be held back on
+    a confidential request (§5.7), and the request one click away shows it to
+    whoever may see it. A notification stored without the working days names
+    the dates only; one stored without dates keeps the plain text it had then
+    ("Review it in Absence.").
   - *Approve* is a `POST` straight to `request#approve`, the same endpoint the app
     uses, so the common answer costs one click and no page load. The notification
     dismisses itself on success; a request whose state moved on in the meantime
