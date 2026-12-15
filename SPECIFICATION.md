@@ -1057,7 +1057,9 @@ asked for in the app: a list of compensatory days says what they make up for.
   end of Q1). On that date the job removes the carry-over that was not used: what
   stays is the part covered by taken leave starting on or before the date. A day
   the month does not have that year is its last day: `02-29` expires on 28 February
-  outside leap years.
+  outside leap years. The settings page and the employee editor pick the day from a
+  list of the months in the user's language, with *Kept all year* for no expiry, and
+  the days of the month picked, the 29th of February included; the API keeps `MM-DD`.
 - **A rule of their own.** HR can override the whole company setting for one
   employee in the employee editor (§13, `PUT /api/v1/profiles/{uid}/carryover`) or in the
   employees JSON (§6.5): `none`, `unlimited`, or `capped` with its own number of

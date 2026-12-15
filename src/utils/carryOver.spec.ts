@@ -11,7 +11,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	t: (_app: string, text: string, vars: Record<string, string> = {}) => text.replace(/\{(\w+)\}/g, (_match: string, key: string) => vars[key] ?? ''),
 }))
 
-const { carryOverExpiryNotice, describeCarryOverRule } = await import('./carryOver.ts')
+const { carryOverExpiryNotice, describeCarryOverRule, expiryDaysIn, parseMonthDay, toMonthDay } = await import('./carryOver.ts')
 
 describe('carryOverExpiryNotice', () => {
 	it('says how many days expire and when, in the account locale', () => {
@@ -51,5 +51,36 @@ describe('describeCarryOverRule', () => {
 	it('leaves out limit and expiry where the policy has none', () => {
 		expect(describeCarryOverRule({ policy: 'unlimited', cap: null, expiry: '' })).toBe('All remaining days, kept all year')
 		expect(describeCarryOverRule({ policy: 'none', cap: 5, expiry: '03-31' })).toBe('No carry-over')
+	})
+})
+
+describe('expiry day', () => {
+	it('offers the days of each month, the 29th of February included', () => {
+		expect([1, 2, 3, 4, 6, 9, 11, 12].map(expiryDaysIn)).toEqual([31, 29, 31, 30, 30, 30, 30, 31])
+	})
+
+	it('reads the month and day the API sends', () => {
+		expect(parseMonthDay('03-31')).toEqual({ month: 3, day: 31 })
+		expect(parseMonthDay('02-29')).toEqual({ month: 2, day: 29 })
+		expect(parseMonthDay('')).toBeNull()
+	})
+
+	it('reads no day from what is not one', () => {
+		expect(parseMonthDay('31.03')).toBeNull()
+		expect(parseMonthDay('04-31')).toBeNull()
+		expect(parseMonthDay('13-01')).toBeNull()
+		expect(parseMonthDay('3-31')).toBeNull()
+	})
+
+	it('writes the day the way the API takes it', () => {
+		expect(toMonthDay(3, 31)).toBe('03-31')
+		expect(toMonthDay(12, 1)).toBe('12-01')
+		expect(toMonthDay(null, 15)).toBe('')
+	})
+
+	it('moves a day the month does not have to its last, and takes the last without one', () => {
+		expect(toMonthDay(4, 31)).toBe('04-30')
+		expect(toMonthDay(2, 31)).toBe('02-29')
+		expect(toMonthDay(6, null)).toBe('06-30')
 	})
 })
