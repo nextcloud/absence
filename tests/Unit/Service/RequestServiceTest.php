@@ -34,6 +34,7 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\LeaveVisibility;
+use OCA\Absence\Service\ManagerAvailability;
 use OCA\Absence\Service\ManagerResolver;
 use OCA\Absence\Service\NoticeService;
 use OCA\Absence\Service\NotificationService;
@@ -182,6 +183,7 @@ class RequestServiceTest extends TestCase {
 			new ReplacementService($this->replacementMapper, $this->employees, $this->userManager, $this->l10nMock()),
 			$this->config,
 			$this->workingDayCounter,
+			new ManagerAvailability($this->requestMapper, $this->config),
 		);
 	}
 
@@ -1684,6 +1686,38 @@ class RequestServiceTest extends TestCase {
 		self::assertSame([], array_filter($arguments, static fn ($value): bool => is_string($value) && str_contains($value, 'Itest private')));
 	}
 
+	private function managerOnLeaveUntil(string $end): void {
+		$leave = new LeaveRequest();
+		$leave->setStartDate(date('Y-m-d', strtotime('-1 day')));
+		$leave->setEndDate($end);
+		$this->requestMapper->method('findApprovedCovering')->willReturnCallback(static fn (string $uid, string $day): ?LeaveRequest => $day <= $end ? $leave : null);
+	}
+
+	public function testARequestForLaterWaitsForTheManagerOnLeave(): void {
+		// Back long before the leave starts: the manager decides it, not HR
+		$type = $this->type(1, true);
+		$this->leaveTypeMapper->method('find')->with(1)->willReturn($type);
+		$this->permission->method('isHr')->with('emp')->willReturn(false);
+		$this->managerResolver->method('getManagerUid')->willReturn('boss');
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->managerOnLeaveUntil(date('Y-m-d', strtotime('+3 days')));
+		// What the old rule asked: away today
+		$this->requestMapper->method('hasApprovedAbsenceCovering')->willReturn(true);
+		$this->requestMapper->method('insert')->willReturnArgument(0);
+		$this->notifications->expects(self::never())->method('notifyEscalation');
+
+		$start = date('Y-m-d', strtotime('+60 days'));
+		$created = $this->service->create('emp', [
+			'typeId' => 1,
+			'startDate' => $start,
+			'endDate' => $start,
+			'workingDays' => 1.0,
+			'replacementUid' => 'aisha',
+		]);
+
+		self::assertSame(LeaveRequest::STATUS_PENDING, $created->getStatus());
+	}
+
 	public function testARequestRoutesToHrWhileTheManagerIsAway(): void {
 		// §5.4a: the decider is on approved leave today — waiting out the whole
 		// escalation window would only delay the answer HR gives anyway.
@@ -1693,11 +1727,11 @@ class RequestServiceTest extends TestCase {
 		$this->permission->method('getHrUids')->willReturn(['hr1']);
 		$this->managerResolver->method('getManagerUid')->willReturn('boss');
 		$this->requestMapper->method('findOverlapping')->willReturn([]);
-		$this->requestMapper->method('hasApprovedAbsenceCovering')->willReturn(true);
+		$start = date('Y-m-d', strtotime('+30 days'));
+		$this->managerOnLeaveUntil(date('Y-m-d', strtotime('+40 days')));
 		$this->requestMapper->method('insert')->willReturnArgument(0);
 		$this->notifications->expects(self::once())->method('notifyEscalation');
 
-		$start = date('Y-m-d', strtotime('+30 days'));
 		$created = $this->service->create('emp', [
 			'typeId' => 1,
 			'startDate' => $start,

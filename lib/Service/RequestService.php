@@ -112,6 +112,7 @@ class RequestService {
 		private ReplacementService $replacements,
 		private ConfigService $config,
 		private WorkingDayCounter $workingDayCounter,
+		private ManagerAvailability $availability,
 	) {
 	}
 
@@ -267,6 +268,7 @@ class RequestService {
 				'noteProvided' => null,
 				'balance' => null,
 				'shortNotice' => null,
+				'managerAway' => null,
 			];
 		}
 		// What was written while the absence was confidential stays with HR,
@@ -324,6 +326,7 @@ class RequestService {
 			// Only for someone who may decide, like the coverage summary: it is there to
 			// inform a decision, and the employee already knows how late they asked.
 			'shortNotice' => $canDecide ? $this->notice->warningFor($request) : null,
+			'managerAway' => $this->managerAwayFor($actorUid, $request),
 		];
 		if ($canDecide) {
 			$detail['coverage'] = $this->coverage->getRequestCoverage($request, $actorUid);
@@ -538,6 +541,23 @@ class RequestService {
 		return $names[$uid] ?? null;
 	}
 
+	/**
+	 * Who decides a pending request and until when they are on leave, so the
+	 * employee knows why nothing happens yet. Only for the people who may see
+	 * the balance, and not for leave without an end date, which goes to HR.
+	 *
+	 * @return ?array{name: string, until: string}
+	 */
+	private function managerAwayFor(string $actorUid, LeaveRequest $request): ?array {
+		if ($request->getStatus() !== LeaveRequest::STATUS_PENDING
+			|| !$this->permission->canViewBalanceOf($actorUid, $request->getEmployeeUid())) {
+			return null;
+		}
+		$managerUid = $this->managerResolver->getManagerUid($request->getEmployeeUid());
+		$until = $managerUid === null ? null : $this->availability->awayUntil($managerUid, $this->clock->serverToday());
+		return $managerUid === null || $until === null || $until === '' ? null : ['name' => $this->displayName($managerUid), 'until' => $until];
+	}
+
 	/** A user's display name, or "Deleted account" when no account has the uid. */
 	private function displayName(string $uid): string {
 		return $this->userManager->getDisplayName($uid) ?? $this->l->t('Deleted account');
@@ -725,10 +745,9 @@ class RequestService {
 				$request->setDecidedBy($actorUid);
 				$request->setDecidedAt($now);
 				$request->setEscalated(false);
-			} elseif ($managerUid === null || $this->managerCurrentlyAway($managerUid)) {
-				// Nobody to decide, or the decider is on approved leave right now
-				// (§5.4a): waiting the full escalation window to tell HR what the app
-				// already knows would only delay the answer.
+			} elseif ($this->availability->needsHrNow($managerUid, $request, $this->clock->serverToday())) {
+				// Nobody to decide, or the decider is on leave and not back in time
+				// to decide before it starts (§5.4a). Leave starting later waits for them.
 				$request->setStatus(LeaveRequest::STATUS_ESCALATED);
 				$request->setEscalated(true);
 			} else {
