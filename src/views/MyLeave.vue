@@ -33,8 +33,82 @@
 			</NcButton>
 		</section>
 
-		<section v-if="rings.length" class="overview">
-			<BalanceCard v-for="row in rings" :key="row.typeId + '-' + row.year" :row="row" />
+		<section
+			v-for="group in balances"
+			:key="group.year"
+			class="overview"
+			:aria-labelledby="'absence-balance-' + group.year">
+			<h3 :id="'absence-balance-' + group.year" class="overview__title">
+				{{ t('absence', 'Balance {year}', { year: group.year }) }}
+			</h3>
+			<BalanceCard v-for="row in group.rows" :key="row.typeId + '-' + row.year" :row="row" />
+		</section>
+
+		<section class="requests">
+			<h3 class="requests__title">
+				{{ t('absence', 'Upcoming and pending') }}
+			</h3>
+			<SkeletonList v-if="requestsStore.loading" :rows="4" />
+			<template v-else-if="requestsStore.requests.length">
+				<TransitionGroup
+					v-if="requestParts.upcoming.length"
+					tag="ul"
+					name="rli"
+					class="requests__list">
+					<RequestListItem
+						v-for="r in requestParts.upcoming"
+						:key="r.id"
+						:request="r"
+						:active="requestsStore.selectedId === r.id"
+						@select="requestsStore.select($event)" />
+				</TransitionGroup>
+				<p v-else class="requests__none">
+					{{ t('absence', 'No upcoming leave and no open requests.') }}
+				</p>
+				<template v-if="requestParts.past.length">
+					<NcButton
+						class="requests__toggle"
+						variant="tertiary"
+						size="small"
+						:aria-expanded="showPast ? 'true' : 'false'"
+						aria-controls="absence-past-requests"
+						@click="showPast = !showPast">
+						<template #icon>
+							<ChevronUp v-if="showPast" :size="20" />
+							<ChevronDown v-else :size="20" />
+						</template>
+						{{ showPast
+							? t('absence', 'Hide past requests')
+							: t('absence', 'Show past requests ({count})', { count: requestParts.past.length }) }}
+					</NcButton>
+					<TransitionGroup
+						v-show="showPast"
+						id="absence-past-requests"
+						tag="ul"
+						name="rli"
+						class="requests__list">
+						<RequestListItem
+							v-for="r in requestParts.past"
+							:key="r.id"
+							:request="r"
+							:active="requestsStore.selectedId === r.id"
+							@select="requestsStore.select($event)" />
+					</TransitionGroup>
+				</template>
+			</template>
+			<NcEmptyContent
+				v-else
+				:name="t('absence', 'No leave requests yet')"
+				:description="t('absence', 'Your leave requests will appear here once you submit one.')">
+				<template #icon>
+					<PalmIllustration />
+				</template>
+				<template #action>
+					<NcButton variant="primary" @click="openNew">
+						{{ t('absence', 'Request time off') }}
+					</NcButton>
+				</template>
+			</NcEmptyContent>
 		</section>
 
 		<YearInReview :year="year" />
@@ -59,38 +133,6 @@
 			</template>
 		</section>
 
-		<section class="requests">
-			<h3 class="requests__title">
-				{{ t('absence', 'Requests') }}
-			</h3>
-			<SkeletonList v-if="requestsStore.loading" :rows="4" />
-			<TransitionGroup
-				v-else-if="requestsStore.requests.length"
-				tag="ul"
-				name="rli"
-				class="requests__list">
-				<RequestListItem
-					v-for="r in requestsStore.requests"
-					:key="r.id"
-					:request="r"
-					:active="requestsStore.selectedId === r.id"
-					@select="requestsStore.select($event)" />
-			</TransitionGroup>
-			<NcEmptyContent
-				v-else
-				:name="t('absence', 'No leave requests yet')"
-				:description="t('absence', 'Your leave requests will appear here once you submit one.')">
-				<template #icon>
-					<PalmIllustration />
-				</template>
-				<template #action>
-					<NcButton variant="primary" @click="openNew">
-						{{ t('absence', 'Request time off') }}
-					</NcButton>
-				</template>
-			</NcEmptyContent>
-		</section>
-
 		<SickFollowUpDialog
 			v-if="backFrom"
 			:request="backFrom"
@@ -102,13 +144,15 @@
 
 <script setup lang="ts">
 import type { LeaveTypeLook } from '../stores/leaveTypes.ts'
-import type { LeaveRequest } from '../types/index.ts'
+import type { BalanceRow, LeaveRequest } from '../types/index.ts'
 
 import { showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
+import ChevronUp from 'vue-material-design-icons/ChevronUp.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import BarChart from '../components/BarChart.vue'
@@ -117,6 +161,7 @@ import RequestListItem from '../components/RequestListItem.vue'
 import SickFollowUpDialog from '../components/SickFollowUpDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 import YearInReview from '../components/YearInReview.vue'
+import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
@@ -124,6 +169,7 @@ import { celebratedIds } from '../utils/celebrations.ts'
 import { addWorkingDaysByMonth, formatCountdown, formatDate, formatRange, toIso } from '../utils/dates.ts'
 import { openNewKey } from '../utils/injectionKeys.ts'
 import { locale } from '../utils/locale.ts'
+import { balanceYears, NEXT_YEAR_FROM_MONTH, splitRequests } from '../utils/myLeave.ts'
 import { isSickLeaveType } from '../utils/sickFollowUp.ts'
 
 const requestsStore = useRequestsStore()
@@ -167,11 +213,27 @@ const openNewRequest = inject(openNewKey)
 const now = ref(Date.now())
 // The sick leave "I'm back" was clicked on
 const backFrom = ref<LeaveRequest | null>(null)
+// Next year's balance when the all-years answer has none: fetched from December on
+const nextYearRows = ref<BalanceRow[]>([])
+// Whether the requests that are done with are listed
+const showPast = ref(false)
 let clock: ReturnType<typeof setInterval> | undefined
 
+// Primitives, so the parts of the page that read only the date do not
+// re-render with every tick of the clock
 const year = computed(() => new Date(now.value).getFullYear())
+const month = computed(() => new Date(now.value).getMonth())
+const todayIso = computed(() => toIso(new Date(now.value)))
 
-const rings = computed(() => requestsStore.balance.balances.filter((b) => b.year === year.value && b.countsAgainstBalance))
+/** The balance cards, grouped by year */
+const balances = computed(() => {
+	const loaded = requestsStore.balance.balances
+	const extra = loaded.some((b) => b.year === year.value + 1) ? [] : nextYearRows.value
+	return balanceYears([...loaded, ...extra], year.value, month.value)
+})
+
+/** My requests: what is still ahead or open, and what is done with */
+const requestParts = computed(() => splitRequests(requestsStore.requests, todayIso.value))
 
 /** Approved counting leave (annual etc.) per month of the current year. */
 const leaveByMonth = computed(() => monthChart((type) => type.countsAgainstBalance !== false && type.key !== 'sick', null))
@@ -305,6 +367,25 @@ async function reload(): Promise<void> {
 		requestsStore.loadMyBalance(),
 	])
 	celebrateNewApprovals()
+	await loadNextYear()
+}
+
+/**
+ * From December on, fetch next year's balance when the all-years answer left it
+ * out, as it does for a year without entitlements or leave yet.
+ */
+async function loadNextYear(): Promise<void> {
+	const next = year.value + 1
+	if (month.value < NEXT_YEAR_FROM_MONTH || requestsStore.balance.balances.some((b) => b.year === next)) {
+		nextYearRows.value = []
+		return
+	}
+	try {
+		nextYearRows.value = (await api.getMyBalance(next)).balances.filter((b) => b.year === next)
+	} catch {
+		// Next year's cards are an extra: the page goes on without them
+		nextYearRows.value = []
+	}
 }
 
 /**
@@ -414,6 +495,11 @@ function celebrateNewApprovals(): void {
 	display: flex;
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline, 4px) * 3);
+
+	&__title {
+		margin: 0;
+		font-size: var(--default-font-size);
+	}
 }
 
 .charts {
@@ -453,6 +539,15 @@ function celebrateNewApprovals(): void {
 		padding: 0;
 		margin: 0;
 		list-style: none;
+	}
+
+	&__none {
+		margin: 0;
+		color: var(--color-text-maxcontrast);
+	}
+
+	&__toggle {
+		margin-block: calc(var(--default-grid-baseline, 4px) * 2);
 	}
 }
 </style>
