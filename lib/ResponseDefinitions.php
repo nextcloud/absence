@@ -269,6 +269,7 @@ namespace OCA\Absence;
  *     available: ?float,
  *     carryOverExpiring: float,
  *     carryOverExpiryDate: ?string,
+ *     usedByMonth?: list<float>,
  * }
  *
  * @psalm-type AbsenceVacationYear = array{
@@ -308,6 +309,7 @@ namespace OCA\Absence;
  *     available: ?float,
  *     carryOverExpiring: float,
  *     carryOverExpiryDate: ?string,
+ *     usedByMonth?: list<float>,
  *     employeeUid: string,
  *     displayName: string,
  * }

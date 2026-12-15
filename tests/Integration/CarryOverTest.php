@@ -27,6 +27,7 @@ use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\EntitlementValidator;
+use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\VacationHistory;
 use OCP\IAppConfig;
@@ -529,6 +530,7 @@ class CarryOverTest extends TestCase {
 			Server::get(ConfigService::class),
 			$clock,
 			$this->fresh(EmployeeService::class),
+			Server::get(HolidayService::class),
 			Server::get(IFactory::class)->get(ConfigService::APP_ID),
 		);
 

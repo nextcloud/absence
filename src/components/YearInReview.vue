@@ -40,7 +40,7 @@ import { n, t } from '@nextcloud/l10n'
 import { computed } from 'vue'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
-import { addWorkingDaysByMonth } from '../utils/dates.ts'
+import { usedByMonth } from '../utils/balance.ts'
 import { formatNumber, locale } from '../utils/locale.ts'
 
 const props = defineProps<{
@@ -78,14 +78,10 @@ const stats = computed<YearStats | null>(() => {
 	if (!mine.length) {
 		return null
 	}
-	const months = new Array<number>(12).fill(0)
-	let days = 0
-	let longest = 0
-	for (const r of mine) {
-		days += r.workingDays
-		longest = Math.max(longest, r.workingDays)
-		addWorkingDaysByMonth(months, r.startDate, r.endDate, r.workingDays, props.year)
-	}
+	// The days and months as the balance counts them, leave over a New Year included
+	const months = usedByMonth(requestsStore.balance.balances, props.year, (row) => row.countsAgainstBalance && row.typeKey !== 'sick')
+	const days = months.reduce((sum, month) => sum + month, 0)
+	const longest = Math.max(...mine.map((r) => r.workingDays))
 	let favouriteMonth: string | null = null
 	const peak = Math.max(...months)
 	if (peak > 0) {

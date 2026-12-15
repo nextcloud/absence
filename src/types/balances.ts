@@ -31,6 +31,8 @@ export interface BalanceRow {
 	carryOverExpiring: number
 	/** 'YYYY-MM-DD', null whenever carryOverExpiring is 0. */
 	carryOverExpiryDate: string | null
+	/** The used days by month, January first, as the balance counts them. Only in one's own balance. */
+	usedByMonth?: number[]
 }
 
 /** GET /ocs/v2.php/apps/absence/api/v1/balance and GET /ocs/v2.php/apps/absence/api/v1/employees/{uid}/balance. */

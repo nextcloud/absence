@@ -187,31 +187,3 @@ export function seasonOf(date: Date, country?: string | null): Season {
 	}
 	return OPPOSITE_SEASON[northern]
 }
-
-/**
- * Spread a request's manually entered working-day count over the months of
- * `year`, proportionally to the calendar days it covers in each month. Adds
- * the result onto `buckets` (an array of 12 numbers, mutated in place).
- *
- * @param buckets the twelve months, added onto
- * @param startIso 'YYYY-MM-DD'
- * @param endIso 'YYYY-MM-DD'
- * @param workingDays the count entered on the request
- * @param year the year the months belong to
- */
-export function addWorkingDaysByMonth(buckets: number[], startIso: string, endIso: string, workingDays: number, year: number): void {
-	const dayMs = 86400000
-	const start = new Date(startIso + 'T00:00:00')
-	const end = new Date(endIso + 'T00:00:00')
-	const totalDays = Math.round((end.getTime() - start.getTime()) / dayMs) + 1
-	for (let month = 0; month < 12; month++) {
-		const monthStart = new Date(year, month, 1)
-		const monthEnd = new Date(year, month + 1, 0)
-		const overlapStart = start > monthStart ? start : monthStart
-		const overlapEnd = end < monthEnd ? end : monthEnd
-		const overlap = Math.round((overlapEnd.getTime() - overlapStart.getTime()) / dayMs) + 1
-		if (overlap > 0) {
-			buckets[month] = (buckets[month] ?? 0) + workingDays * (overlap / totalDays)
-		}
-	}
-}

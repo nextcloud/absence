@@ -46,3 +46,24 @@ export function balanceTone(row: Pick<BalanceRow, 'entitlement' | 'available'> |
 	}
 	return available < row.entitlement * LOW_BALANCE_RATIO ? 'low' : ''
 }
+
+/**
+ * The used days of the matching balance rows of a year, by month, January
+ * first: what the leave charts of one's own balance show.
+ *
+ * @param rows the balance rows, of every year
+ * @param year the year
+ * @param matches which rows to count
+ */
+export function usedByMonth(rows: BalanceRow[], year: number, matches: (row: BalanceRow) => boolean): number[] {
+	const months = new Array<number>(12).fill(0)
+	for (const row of rows) {
+		if (row.year !== year || !matches(row)) {
+			continue
+		}
+		row.usedByMonth?.forEach((days, month) => {
+			months[month] = (months[month] ?? 0) + days
+		})
+	}
+	return months
+}
