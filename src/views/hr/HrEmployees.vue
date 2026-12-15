@@ -93,10 +93,10 @@
 							<th>{{ t('absence', 'Since') }}</th>
 							<th>{{ t('absence', 'Manager') }}</th>
 							<th class="num">
-								{{ t('absence', 'Days') }}
+								{{ t('absence', 'Entitlement') }}
 							</th>
 							<th class="num">
-								{{ t('absence', 'Taken') }}
+								{{ t('absence', 'Used') }}
 							</th>
 							<th class="num">
 								{{ t('absence', 'Available') }}

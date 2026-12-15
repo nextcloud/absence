@@ -1381,7 +1381,7 @@ class RequestService {
 	 */
 	public function reject(string $actorUid, int $id, #[\SensitiveParameter] string $comment, ?string $updatedAt): LeaveRequest {
 		if (trim($comment) === '') {
-			throw new ValidationException($this->l->t('A comment is required when rejecting.'));
+			throw new ValidationException($this->l->t('A reason is required when declining.'));
 		}
 		[$request, $seen] = $this->loadForDecision($actorUid, $id, $comment, $updatedAt);
 		$status = $request->getStatus();
@@ -1420,7 +1420,7 @@ class RequestService {
 			$this->audit('withdrawal_rejected', $request, ['actor' => $actorUid, 'hrDetail' => $comment]);
 			return $request;
 		}
-		throw new ConflictException($this->l->t('This request cannot be rejected in its current state.'));
+		throw new ConflictException($this->l->t('This request cannot be declined in its current state.'));
 	}
 
 	/**

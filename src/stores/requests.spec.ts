@@ -2,6 +2,8 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import type { RequestCreateData } from '../types/index.ts'
+
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -13,10 +15,11 @@ const api = {
 	approveRequest: vi.fn(),
 }
 const showError = vi.fn()
+const showSuccess = vi.fn()
 
 vi.mock('../services/api.ts', () => ({ default: api }))
 vi.mock('../services/logger.ts', () => ({ logger: { error: vi.fn() } }))
-vi.mock('@nextcloud/dialogs', () => ({ showError, showSuccess: vi.fn() }))
+vi.mock('@nextcloud/dialogs', () => ({ showError, showSuccess }))
 vi.mock('@nextcloud/initial-state', () => ({ loadState: vi.fn((app: string, key: string, fallback: unknown) => fallback) }))
 vi.mock('@nextcloud/l10n', () => ({ t: (app: string, text: string) => text }))
 
@@ -56,6 +59,18 @@ describe('requests store', () => {
 		api.getSession.mockResolvedValueOnce({ uid: 'manager', pendingApprovals: 0 })
 		await store.approveRequest(3, null, '2026-01-01T00:00:00+00:00')
 		expect(useSessionStore().session).toEqual({ uid: 'manager', pendingApprovals: 0 })
+	})
+
+	it('says a request is on its way, and leave booked at once is recorded', async () => {
+		const store = useRequestsStore()
+		api.getSession.mockResolvedValue({ uid: 'alice' })
+		api.createRequest.mockResolvedValueOnce({ id: 4, status: 'PENDING' })
+		await store.createRequest({} as RequestCreateData)
+		expect(showSuccess).toHaveBeenLastCalledWith('On its way ✈️')
+
+		api.createRequest.mockResolvedValueOnce({ id: 5, status: 'APPROVED' })
+		await store.createRequest({} as RequestCreateData)
+		expect(showSuccess).toHaveBeenLastCalledWith('Recorded')
 	})
 
 	it('keeps the session when refreshing it fails', async () => {

@@ -85,7 +85,7 @@
 				</template>
 				<template #action>
 					<NcButton variant="primary" @click="openNew">
-						{{ t('absence', 'Request time off') }}
+						{{ t('absence', 'New request') }}
 					</NcButton>
 				</template>
 			</NcEmptyContent>

@@ -1839,7 +1839,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Vacation | Carry-over cap (days) | 5 | Used when `capped`. |
 | Vacation | Carry-over expiry | none / `MM-DD` (e.g. `03-31`) | §6.2. HR can give one employee a rule of their own instead of these three settings (§6.2). |
 | Approvals | Escalation window | 3 working days | For EscalationJob (§5.4). |
-| Approvals | Reminder lead time | 1 day before escalation | For ReminderJob. |
+| Approvals | Reminder lead time | 1 working day before escalation | For ReminderJob. |
 | Approvals | Max concurrent team absences | 2 | Conflict threshold (§8). |
 | Approvals | Expected notice period | 14 calendar days | Short-notice threshold (§8); `0` disables. |
 | Calendar | CalDAV: personal read-only "My absences" calendar | true | §10. |
@@ -1877,8 +1877,8 @@ The HR area (visible only to HR-group members) provides:
    everyone the directory counts as an employee (§2.2), one row each, with their
    region code (§7.2), working days and contract percentage of the period in force
    today (§6.4), start date and end date (both as the locale's date, the same
-   format on every row), manager (§2.1), and for the selected year the annual days
-   (§6.4), taken and available, and sick days. Missing data is flagged rather than left
+   format on every row), manager (§2.1), and for the selected year the annual
+   entitlement (§6.4), used and available days, and sick days. Missing data is flagged rather than left
    blank: *No region code*, *No contract data* (no working pattern) and *No start
    date*. Having no manager is not missing data: the person at the top and often HR
    have none, and their requests go straight to HR, so the cell reads *No manager* in
@@ -2351,7 +2351,7 @@ NcContent(app-name="absence")
   with the same filters; the employee filter offers their reports. "See all their
   absences" on a report's profile opens it filtered to that person.
 - **HR** (HR group only): *Employees* (§13: one row per person with region code,
-  working days, contract, start, manager and the year's days, taken, available and sick
+  working days, contract, start, manager and the year's entitlement, used, available and sick
   days; filter chips, search, "Load more", the employee editor from each row's *Edit*,
   skeleton on load; `#/hr/balances` redirects there), *Statistics* (stat tiles + a **`LineChart`** area for monthly trend and a
   **`DonutChart`** with legend for by-type, following the `dataviz` palette & a11y
@@ -2447,7 +2447,8 @@ App-specific components built on top of the above (see §15.7): `BalanceRing`,
 
 Warm, concise, human, translatable. Examples (final strings via l10n):
 empty my-leave → "Nothing booked yet — your next adventure starts here 🌴";
-request sent → "On its way ✈️";
+request sent → "On its way ✈️"; leave booked at once (HR recording it, or a type
+without an approval step) → "Recorded";
 escalation → "Your manager's been quiet, so HR will take a look." Decisions are
 deliberately quiet — approval shows no toast. Clarity always wins:
 error and validation copy stays plain and helpful.
@@ -2455,7 +2456,16 @@ error and validation copy stays plain and helpful.
 A balance has one headline word and number: **Available** (entitlement − used −
 pending, §3.4). The balance ring, the ledger, the request detail (short lines:
 Available, Used, Pending), HR's *Employees* list and the dashboard widget all use
-it. Labels inside components are in sentence case, not uppercase.
+it, and where the parts are shown they are **Entitlement** and **Used** (the ledger,
+the team table, the *Employees* list). Labels inside components are in sentence case,
+not uppercase.
+
+One word per thing: a manager **declines** a request (button, status chip, sidebar
+"Declined by", history, mail; the status stays `REJECTED` internally), and the action
+that opens the request dialog, the dialog itself and the empty state's button all read
+**New request**. The reason field's hint addresses the manager only when people ask
+for their own leave; HR recording or correcting someone's leave writes a note for the
+record, and the hint drops "optional" when the type requires a reason.
 
 ### 15.6 Dashboard widget (implemented, role-aware)
 

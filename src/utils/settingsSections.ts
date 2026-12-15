@@ -105,7 +105,7 @@ export function settingsTables() {
 
 	const approvalFields: ApprovalField[] = [
 		{ key: 'escalation_window_days', label: t('absence', 'Escalate to HR after (working days)'), max: 365 },
-		{ key: 'reminder_lead_days', label: t('absence', 'Remind the manager (days before)'), max: 365 },
+		{ key: 'reminder_lead_days', label: t('absence', 'Remind the manager (working days before escalation)'), max: 365 },
 		{ key: 'max_concurrent_absences', label: t('absence', 'Too many people off at once (per team)'), max: 9999 },
 		{ key: 'notice_period_days', label: t('absence', 'Short notice under (days)'), max: 365, hint: t('absence', '0 switches the warning off.') },
 	]
