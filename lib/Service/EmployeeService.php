@@ -20,6 +20,7 @@ use OCA\Absence\Db\EmployeeChangeMapper;
 use OCA\Absence\Db\Employment;
 use OCA\Absence\Db\EmploymentMapper;
 use OCA\Absence\Exception\ConflictException;
+use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\Exception\NotFoundException;
 use OCA\Absence\Exception\ValidationException;
 use OCP\AppFramework\Db\TTransactional;
@@ -145,16 +146,20 @@ class EmployeeService {
 	}
 
 	/**
-	 * Replaces someone's contract data with what HR entered.
+	 * Replaces someone's contract data with what HR entered. Not their own:
+	 * the contract sets their entitlement (§5.5).
 	 *
 	 * @param list<array{from?: mixed, weekdays?: mixed, percent?: mixed}> $periods
 	 * @return Contract
-	 * @throws NotFoundException|ValidationException
+	 * @throws ForbiddenException|NotFoundException|ValidationException
 	 */
 	public function saveContract(string $uid, ?string $start, ?string $end, array $periods, ?string $actor): array {
 		$uid = $this->directory->canonicalUid($uid);
 		if ($uid === null || !$this->directory->isEmployee($uid)) {
 			throw new NotFoundException($this->l->t('Employee not found'));
+		}
+		if ($actor === $uid) {
+			throw new ForbiddenException($this->l->t('Somebody else from HR has to change your own contract.'));
 		}
 		$after = $this->validate($start, $end, $periods);
 		$before = $this->getContract($uid);
@@ -404,15 +409,19 @@ class EmployeeService {
 	 * company setting (§6.2). It applies from the next rollover on: the days
 	 * already carried over and their expiry keep the rule they were computed
 	 * with, so that rollover and expiry are never redone with another one.
+	 * Not their own: it is part of their entitlement (§5.5).
 	 *
 	 * @param ?array<array-key, mixed> $override policy, cap and expiry
 	 * @return ?CarryOverOverride
-	 * @throws NotFoundException|ValidationException
+	 * @throws ForbiddenException|NotFoundException|ValidationException
 	 */
 	public function saveCarryOver(string $uid, ?array $override, ?string $actor): ?array {
 		$uid = $this->directory->canonicalUid($uid);
 		if ($uid === null || !$this->directory->isEmployee($uid)) {
 			throw new NotFoundException($this->l->t('Employee not found'));
+		}
+		if ($actor === $uid) {
+			throw new ForbiddenException($this->l->t('Somebody else from HR has to change your own carry-over rule.'));
 		}
 		$values = $override === null ? null : $this->validateCarryOver($override);
 		$before = $this->carryOverOverride($uid);

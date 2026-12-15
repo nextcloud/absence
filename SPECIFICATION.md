@@ -704,6 +704,15 @@ The app knows when the decider is away — it manages their leave too:
   entitlement out and answer `ownSkipped: true`. occ has no actor and changes
   every entitlement. On their own row and profile, the employee editor (§13) has
   no leave days form and says "Somebody else from HR changes your own days."
+- **Nor what it follows from.** The contract (§6.4) and the carry-over rule (§6.2)
+  decide how many days someone has: an earlier start gives them years of default
+  days, an unlimited rule with no expiry keeps every unused day. Nobody changes
+  their own through the API (403, "Somebody else from HR has to change your own
+  contract." and "… your own carry-over rule.") or the employees JSON (§6.5, the
+  entry is refused: "somebody else from HR has to change your own contract" or
+  "… carry-over rule"). In the employee editor their own contract and carry-over
+  sections only say that somebody else from HR changes them; the profile still
+  shows both. Their own region code stays theirs to set (§7.2).
 
 ### 5.6 HR-recorded leave (e.g. sick leave)
 
@@ -1043,7 +1052,7 @@ asked for in the app: a list of compensatory days says what they make up for.
   the month does not have that year is its last day: `02-29` expires on 28 February
   outside leap years.
 - **A rule of their own.** HR can override the whole company setting for one
-  employee in the employee editor (§13, `PUT /api/v1/profiles/{uid}/carryover`) or in the
+  employee other than themselves (§5.5) in the employee editor (§13, `PUT /api/v1/profiles/{uid}/carryover`) or in the
   employees JSON (§6.5): `none`, `unlimited`, or `capped` with its own number of
   days, and for `capped` and `unlimited` its own expiry day (empty: never). The same
   checks as the company setting apply (§12). It lasts until HR changes it or sets
@@ -1105,7 +1114,7 @@ pattern: the ISO weekdays someone works and their contract percentage, **from a 
 on** (`absence_employments`, `absence_periods`). A change of pattern is a new
 period with its own date, so the past keeps the pattern it had; someone can work 5 days
 at 70%. Only HR edits it (`PUT /api/v1/profiles/{uid}/contract`, the whole contract at
-once); the person, their manager and HR read it. The start date and the working
+once), and not their own (§5.5); the person, their manager and HR read it. The start date and the working
 pattern are not confidential: every employee may know when someone started and their
 part time. Other apps learn who works on which day from `getAvailability()`, and the
 percentage from `getWorkingTimeShares()` where the settings allow it (§14b). The end date stays
@@ -1191,7 +1200,10 @@ current data of every employee, *Download* saves the same text, and
 - Refused, with the line of the entry (or its number) and who it is about: unknown
   users, accounts that are not employees (guests, people outside the employees group,
   §2.2), the same person twice (also as uid and e-mail), invalid region codes or
-  dates, an end before the start, and two periods starting on the same day.
+  dates, an end before the start, and two periods starting on the same day. And a
+  change to the importing HR member's own contract, carry-over rule, vacation days
+  or adjustments (§5.5): their entry may stay in the list as long as those match
+  what is stored.
 - *Review changes* (`POST /api/v1/employees/json` with `dryRun`, or `--dry-run`) shows per
   employee each field that changes, now and after, plus how many stay the same. *Apply*
   writes the whole list in one transaction, or nothing while one entry is wrong
@@ -2975,3 +2987,8 @@ Recorded during the build so the spec matches the code:
   sick leave (`Version1029…`), and the person's switch hides their sick leave
   everywhere colleagues look. The seeded `annual` type is called "Vacation"
   (`Version1030…`).
+- **HR's own contract and carry-over rule** (§5.5, §6.5): HR could not change their
+  own entitlement, but could change their own contract and carry-over rule, on the
+  profile and in the employees JSON, and so their entitlement after all: an earlier
+  start date gives years of default days, an unlimited rule keeps every unused day.
+  Both now need somebody else from HR, like the entitlement.
