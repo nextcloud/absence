@@ -41,7 +41,7 @@ class Provider implements IProvider {
 			ActivityPublisher::SUBJECT_APPROVED => $l->t('Leave for %1$s (%2$s) was approved', [$employee, $range]),
 			ActivityPublisher::SUBJECT_REJECTED => $l->t('Leave for %1$s (%2$s) was declined', [$employee, $range]),
 			ActivityPublisher::SUBJECT_CANCELLED => $l->t('Leave for %1$s (%2$s) was cancelled', [$employee, $range]),
-			ActivityPublisher::SUBJECT_ESCALATED => $l->t('Leave for %1$s (%2$s) was escalated to HR', [$employee, $range]),
+			ActivityPublisher::SUBJECT_ESCALATED => $l->t('Leave for %1$s (%2$s) was sent to HR', [$employee, $range]),
 			ActivityPublisher::SUBJECT_WITHDRAWAL => $l->t('%1$s requested to withdraw leave for %2$s', [$employee, $range]),
 			ActivityPublisher::SUBJECT_BALANCE_ADJUSTED => $this->balanceAdjusted($l, $employee, $params),
 			default => throw new UnknownActivityException('Unknown subject'),

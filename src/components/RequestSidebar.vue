@@ -98,7 +98,7 @@
 					</template>
 					<template v-if="detail.decidedBy">
 						<dt v-if="detail.status === 'REJECTED'">
-							{{ t('absence', 'Rejected by') }}
+							{{ t('absence', 'Declined by') }}
 						</dt>
 						<dt v-else>
 							{{ t('absence', 'Approved by') }}
@@ -117,7 +117,7 @@
 						<dd>{{ detail.noteProvided ? t('absence', 'Provided to HR') : t('absence', 'Not yet provided to HR') }}</dd>
 					</template>
 					<template v-if="detail.decisionComment">
-						<dt>{{ t('absence', 'Decision note') }}</dt>
+						<dt>{{ t('absence', 'Note') }}</dt>
 						<dd>{{ detail.decisionComment }}</dd>
 					</template>
 				</dl>

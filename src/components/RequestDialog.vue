@@ -13,7 +13,7 @@
 		@update:open="(open) => !open && $emit('close')">
 		<div class="dialog">
 			<NcNoteCard v-if="hrMode" type="info">
-				{{ t('absence', 'Record an absence on behalf of an employee (e.g. sick leave). It is booked directly, without an approval step.') }}
+				{{ t('absence', 'Record an absence on behalf of an employee, for example sick leave. It is booked directly, without an approval step.') }}
 			</NcNoteCard>
 
 			<div v-if="hrMode" class="dialog__field">

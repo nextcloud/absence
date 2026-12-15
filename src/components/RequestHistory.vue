@@ -81,7 +81,7 @@ function eventMeta(type: RequestEventType): EventMeta {
 		request_approved: { label: t('absence', 'Approved'), icon: '✅' },
 		request_rejected: { label: t('absence', 'Declined'), icon: '✋' },
 		withdrawal_rejected: { label: t('absence', 'Withdrawal declined'), icon: '✋' },
-		request_escalated: { label: t('absence', 'Escalated to HR'), icon: '⏫' },
+		request_escalated: { label: t('absence', 'With HR'), icon: '⏫' },
 		comment_added: { label: t('absence', 'Comment'), icon: '💬' },
 	} satisfies Record<RequestEventType, EventMeta>
 	return map[type] || { label: type, icon: '•' }

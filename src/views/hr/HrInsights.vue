@@ -27,7 +27,7 @@
 			<div class="tiles">
 				<StatTile
 					:value="formatHours(data.approval.medianHours)"
-					:label="t('absence', 'median time to a decision')"
+					:label="t('absence', 'median time to approval')"
 					:caption="t('absence', '95th percentile {p}', { p: formatHours(data.approval.p95Hours) })">
 					<template #icon>
 						<TimerOutline :size="20" />
@@ -35,8 +35,8 @@
 				</StatTile>
 				<StatTile
 					:value="fmtPct(data.approval.escalationRate)"
-					:label="t('absence', 'of requests escalated')"
-					:caption="n('absence', '%n request needed a decision', '%n requests needed a decision', data.approval.needingDecision)">
+					:label="t('absence', 'of requests sent to HR')"
+					:caption="n('absence', '%n request needed approval', '%n requests needed approval', data.approval.needingDecision)">
 					<template #icon>
 						<ArrowUpBoldCircleOutline :size="20" />
 					</template>
@@ -66,20 +66,20 @@
 					{{ t('absence', 'Approval health') }}
 				</h3>
 				<p class="surface__lead">
-					{{ t('absence', 'How long decisions take, and who is holding requests up. Only leave that goes to a manager is counted.') }}
+					{{ t('absence', 'How long approvals take, and who is holding requests up. Only leave that goes to a manager is counted.') }}
 				</p>
 				<table v-if="data.approval.perManager.length" class="grid">
 					<thead>
 						<tr>
 							<th>{{ t('absence', 'Manager') }}</th>
 							<th class="num">
-								{{ t('absence', 'Decisions') }}
+								{{ t('absence', 'Approvals') }}
 							</th>
 							<th class="num">
 								{{ t('absence', 'Median') }}
 							</th>
 							<th class="num">
-								{{ t('absence', 'Escalated') }}
+								{{ t('absence', 'With HR') }}
 							</th>
 						</tr>
 					</thead>
@@ -104,7 +104,7 @@
 					</tbody>
 				</table>
 				<p v-else class="muted">
-					{{ t('absence', 'No decisions recorded yet this year.') }}
+					{{ t('absence', 'No approvals recorded yet this year.') }}
 				</p>
 			</section>
 

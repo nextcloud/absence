@@ -44,14 +44,14 @@
 
 		<div v-if="proposedCode" class="region-code__suggestion">
 			<p>
-				<strong>{{ uid ? t('absence', 'Asked for {region}', { region: describeCode(proposedCode) }) : t('absence', 'Waiting for HR: {region}', { region: describeCode(proposedCode) }) }}</strong>
+				<strong>{{ uid ? t('absence', 'Requested {region}', { region: describeCode(proposedCode) }) : t('absence', 'Waiting for HR: {region}', { region: describeCode(proposedCode) }) }}</strong>
 				<span class="region-code__hint">
 					{{ uid ? t('absence', 'Their region changes once you approve.') : t('absence', 'Your region changes once HR approves.') }}
 				</span>
 			</p>
 			<div v-if="uid" class="region-code__actions">
 				<NcButton :disabled="saving" @click="decide(false)">
-					{{ t('absence', 'Reject') }}
+					{{ t('absence', 'Decline') }}
 				</NcButton>
 				<NcButton variant="primary" :disabled="saving" @click="decide(true)">
 					{{ t('absence', 'Approve') }}
@@ -389,7 +389,7 @@ function decide(approve: boolean) {
 	;(approve ? api.approveRegion(uid) : api.rejectRegion(uid))
 		.then(({ regionCode }) => {
 			emit('saved', regionCode)
-			showSuccess(approve ? t('absence', 'Region change approved') : t('absence', 'Region change rejected'))
+			showSuccess(approve ? t('absence', 'Region change approved') : t('absence', 'Region change declined'))
 		})
 		.catch((e: unknown) => showError(serverMessage(e) || t('absence', 'Could not decide the region change')))
 		.finally(() => {

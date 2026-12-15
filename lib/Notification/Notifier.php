@@ -87,7 +87,7 @@ class Notifier implements INotifier {
 				$notice !== null
 					? $l->t('Short notice: leave request from %s needs HR', [$employee])
 					: $l->t('Leave request from %s needs HR', [$employee]),
-				$l->t('This request was escalated and needs a decision.'),
+				$l->t('This request is with HR and needs approval.'),
 			],
 			NotificationService::SUBJECT_APPROVED => [
 				$l->t('Your leave was approved 🎉'),
@@ -99,12 +99,12 @@ class Notifier implements INotifier {
 			],
 			NotificationService::SUBJECT_REMINDER => [
 				$notice !== null
-					? $l->t('Short notice: %s is still waiting for a decision', [$employee])
-					: $l->t('Reminder: %s is waiting for a decision', [$employee]),
+					? $l->t('Short notice: %s is still waiting for approval', [$employee])
+					: $l->t('Reminder: %s is waiting for approval', [$employee]),
 				'',
 			],
 			NotificationService::SUBJECT_WITHDRAWAL => [
-				$l->t('%s asked to withdraw approved leave', [$employee]),
+				$l->t('%s requested to withdraw approved leave', [$employee]),
 				$l->t('Review the withdrawal in Absence.'),
 			],
 			NotificationService::SUBJECT_WITHDRAWAL_REJECTED => [
@@ -323,7 +323,7 @@ class Notifier implements INotifier {
 				? $l->t('Your public holiday region is now %s', [$code])
 				: $l->t('Your public holiday region stays as it was'))
 				->setParsedMessage(!empty($params['approved'])
-					? $l->t('%s approved the change you asked for.', [$this->displayName($l, (string)($params['actor'] ?? ''))])
+					? $l->t('%s approved the change you requested.', [$this->displayName($l, (string)($params['actor'] ?? ''))])
 					: $l->t('%1$s did not approve %2$s. Ask HR if it should change.', [$this->displayName($l, (string)($params['actor'] ?? '')), $code]))
 				->setIcon($this->icon())
 				->setLink($this->appLink('#/profile'));
@@ -341,9 +341,9 @@ class Notifier implements INotifier {
 			return $notification->setParsedSubject($l->t('%1$s set their public holiday region to %2$s', [$name, $after]))
 				->setParsedMessage($before === '' ? $l->t('They had none before.') : $l->t('It was %s, without the region.', [$before]));
 		}
-		$notification->setParsedSubject($l->t('%1$s asks to change their public holiday region to %2$s', [$name, $after]))
+		$notification->setParsedSubject($l->t('%1$s requested to change their public holiday region to %2$s', [$name, $after]))
 			->setParsedMessage($l->t('It is %s now. It changes once you approve.', [$before]));
-		foreach (['approve' => $l->t('Approve'), 'reject' => $l->t('Reject')] as $action => $label) {
+		foreach (['approve' => $l->t('Approve'), 'reject' => $l->t('Decline')] as $action => $label) {
 			$button = $notification->createAction();
 			$button->setLabel($action)
 				->setParsedLabel($label)

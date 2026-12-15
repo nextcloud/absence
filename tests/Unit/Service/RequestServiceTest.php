@@ -2148,7 +2148,7 @@ class RequestServiceTest extends TestCase {
 	/** @return array<string, array{\Closure(RequestService): mixed, string}> */
 	public static function refusedDecisions(): array {
 		return [
-			'a rejection without a comment' => [static fn (RequestService $s) => $s->reject('mgr', 5, '  ', self::SEEN), 'A comment is required when rejecting.'],
+			'a rejection without a comment' => [static fn (RequestService $s) => $s->reject('mgr', 5, '  ', self::SEEN), 'A comment is required when declining.'],
 			'an overlong rejection comment' => [static fn (RequestService $s) => $s->reject('mgr', 5, str_repeat('x', 4001), self::SEEN), 'Comment is too long.'],
 			'an overlong approval comment' => [static fn (RequestService $s) => $s->approve('mgr', 5, str_repeat('x', 4001), self::SEEN), 'Comment is too long.'],
 			'an approval without the version' => [static fn (RequestService $s) => $s->approve('mgr', 5, null, null), 'updatedAt is missing: reload the request and decide again.'],
@@ -2593,7 +2593,7 @@ class RequestServiceTest extends TestCase {
 	public function testAVacationWithAChangeWaitingIsLeftAlone(): void {
 		$vacation = $this->vacation('2027-03-08', '2027-03-12', LeaveRequest::STATUS_WITHDRAWAL_PENDING);
 		$this->expectException(ConflictException::class);
-		$this->expectExceptionMessage('Your leave on these days has a change waiting for a decision.');
+		$this->expectExceptionMessage('Your leave on these days has a change waiting for approval.');
 
 		$this->sickOver($vacation, true, '2027-03-10', '2027-03-10');
 	}
