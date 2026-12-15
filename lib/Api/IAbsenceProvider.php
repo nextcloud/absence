@@ -58,9 +58,10 @@ interface IAbsenceProvider {
 	 * contract, a public holiday of their region (§7.2), or a day of approved leave.
 	 *
 	 * Nothing about why: no leave type, reason or percentage, and leave still
-	 * waiting for a decision does not count. Before the contract starts and after
-	 * it ends nobody is expected. People who are no active employees (§2.2) are
-	 * left out of the result.
+	 * waiting for a decision does not count. Before the contract starts nobody is
+	 * expected. The contract end is not told: after it their last working weekdays
+	 * go on. People who are no active employees (§2.2), such as those who left and
+	 * whose account is disabled, are left out of the result.
 	 *
 	 * @param list<string> $userIds
 	 * @return array<string, array<string, bool>> by user, then by day

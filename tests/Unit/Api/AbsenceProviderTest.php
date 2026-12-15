@@ -10,6 +10,7 @@ namespace OCA\Absence\Tests\Unit\Api;
 
 use OCA\Absence\Api\Absence;
 use OCA\Absence\Api\AbsenceProvider;
+use OCA\Absence\Db\Holiday;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
@@ -34,6 +35,7 @@ class AbsenceProviderTest extends TestCase {
 	private ConfigService&MockObject $config;
 	private EmployeeService&MockObject $employees;
 	private EmployeeDirectory&MockObject $directory;
+	private HolidayService&MockObject $holidays;
 	private IEventDispatcher&MockObject $dispatcher;
 	private AbsenceProvider $provider;
 	private bool $colleaguesSeeSick = true;
@@ -58,10 +60,11 @@ class AbsenceProviderTest extends TestCase {
 		$this->employees = $this->createMock(EmployeeService::class);
 		$this->directory = $this->createMock(EmployeeDirectory::class);
 		$this->dispatcher = $this->createMock(IEventDispatcher::class);
+		$this->holidays = $this->createMock(HolidayService::class);
 		$this->config->method('colleaguesSeeSickLeave')->willReturnCallback(fn (): bool => $this->colleaguesSeeSick);
 		$this->config->method('isSickShownAsOutOfOffice')->willReturnCallback(fn (string $uid): bool => in_array($uid, $this->hidingSick, true));
 		$visibility = new LeaveVisibility($leaveTypeMapper, $this->config, $this->createMock(IUserConfig::class));
-		$this->provider = new AbsenceProvider($this->requestMapper, $leaveTypeMapper, $this->personalDefaults, $this->createMock(HolidayService::class), $this->employees, $this->config, $this->directory, $visibility, $this->dispatcher);
+		$this->provider = new AbsenceProvider($this->requestMapper, $leaveTypeMapper, $this->personalDefaults, $this->holidays, $this->employees, $this->config, $this->directory, $visibility, $this->dispatcher);
 	}
 
 	private function type(int $id, string $key, bool $hrOnly): LeaveType {
@@ -166,6 +169,55 @@ class AbsenceProviderTest extends TestCase {
 		self::assertSame(Absence::STATUS_PENDING, AbsenceProvider::status(LeaveRequest::STATUS_PENDING));
 		self::assertSame(Absence::STATUS_CLOSED, AbsenceProvider::status(LeaveRequest::STATUS_REJECTED));
 		self::assertSame(Absence::STATUS_CLOSED, AbsenceProvider::status(LeaveRequest::STATUS_CANCELLED));
+	}
+
+	public function testAvailabilityFollowsTheContractLeaveAndHolidays(): void {
+		$this->directory->method('filterActive')->willReturn(['robin']);
+		$this->config->method('getRegionCodes')->willReturn(['robin' => 'DE-BY']);
+		$this->employees->method('getContract')->willReturn(['start' => '2026-03-03', 'end' => null, 'periods' => [
+			['from' => '2026-01-01', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+		]]);
+		$holiday = new Holiday();
+		$holiday->setDate('2026-03-05');
+		$this->holidays->method('forRegions')->with(['DE-BY'], '2026-03-02', '2026-03-08')->willReturn([$holiday]);
+		$leave = $this->request(7, 1, '2026-03-04', LeaveRequest::STATUS_APPROVED);
+		$leave->setEmployeeUid('robin');
+		$this->requestMapper->method('findForEmployeesInRange')->with(['robin'], '2026-03-02', '2026-03-08', LeaveRequest::USED_STATUSES)->willReturn([$leave]);
+
+		self::assertSame(['robin' => [
+			'2026-03-02' => false, // before the contract starts
+			'2026-03-03' => true,
+			'2026-03-04' => false, // approved leave
+			'2026-03-05' => false, // public holiday of the region
+			'2026-03-06' => true,
+			'2026-03-07' => false, // not a working day
+			'2026-03-08' => false,
+		]], $this->provider->getAvailability(['robin'], '2026-03-02', '2026-03-08'));
+	}
+
+	public function testAvailabilityDoesNotTellTheContractEnd(): void {
+		$periods = [
+			['from' => '2026-03-02', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+			['from' => '2026-07-01', 'weekdays' => [1, 2, 3, 4], 'percent' => 80],
+		];
+		$this->directory->method('filterActive')->willReturn(['leaving', 'staying']);
+		$this->employees->method('getContract')->willReturnMap([
+			['leaving', ['start' => '2026-03-02', 'end' => '2026-12-29', 'periods' => $periods]],
+			['staying', ['start' => '2026-03-02', 'end' => null, 'periods' => $periods]],
+		]);
+
+		$availability = $this->provider->getAvailability(['leaving', 'staying'], '2026-12-28', '2027-01-03');
+
+		self::assertSame([
+			'2026-12-28' => true,
+			'2026-12-29' => true,
+			'2026-12-30' => true,
+			'2026-12-31' => true,
+			'2027-01-01' => false, // a Friday, not in the last period
+			'2027-01-02' => false,
+			'2027-01-03' => false,
+		], $availability['leaving']);
+		self::assertSame($availability['staying'], $availability['leaving']);
 	}
 
 	public function testWorkingTimeSharesTellThePercentageOnlyWhenItChanges(): void {

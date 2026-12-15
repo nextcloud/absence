@@ -131,10 +131,14 @@ class AbsenceProvider implements IAbsenceProvider {
 	}
 
 	/**
+	 * Whether the contract has the day as a working day. The end date is not
+	 * used: it stays with the person, their manager and HR (§6.4), so after it
+	 * the last period goes on.
+	 *
 	 * @param array{start: ?string, end: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>} $contract
 	 */
 	private static function worksOn(array $contract, string $day): bool {
-		if ($contract['start'] === null || $day < $contract['start'] || ($contract['end'] !== null && $day > $contract['end'])) {
+		if ($contract['start'] === null || $day < $contract['start']) {
 			return false;
 		}
 		$current = null;
