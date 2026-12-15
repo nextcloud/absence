@@ -13,6 +13,8 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\Replacement;
 use OCA\Absence\Db\RequestComment;
 use OCP\App\IAppManager;
+use OCP\Config\IUserConfig;
+use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -81,6 +83,7 @@ class NotificationService {
 		private PermissionService $permission,
 		private ConfigService $config,
 		private IAppManager $appManager,
+		private IUserConfig $userConfig,
 	) {
 	}
 
@@ -124,14 +127,14 @@ class NotificationService {
 			return;
 		}
 		try {
-			$l = $this->l10nFactory->get(ConfigService::APP_ID, $this->l10nFactory->getUserLanguage($user));
+			$l = $this->l10nFor($user);
 			$heading = $l->n('%n leave request waits for HR', '%n leave requests wait for HR', count($requests));
 			$template = $this->mailer->createEMailTemplate('absence.escalation_digest');
 			$template->setSubject($heading);
 			$template->addHeader();
 			$template->addHeading($heading);
 			foreach ($requests as $request) {
-				$line = $this->displayName($l, $request->getEmployeeUid()) . ': ' . $request->getStartDate() . ' – ' . $request->getEndDate();
+				$line = $this->displayName($l, $request->getEmployeeUid()) . ': ' . LocaleFormat::range($l, $request->getStartDate(), $request->getEndDate());
 				if ($this->notice->warningFor($request) !== null) {
 					$line .= ' · ' . $l->t('short notice');
 				}
@@ -478,8 +481,7 @@ class NotificationService {
 			return;
 		}
 		try {
-			$lang = $this->l10nFactory->getUserLanguage($user);
-			$l = $this->l10nFactory->get(ConfigService::APP_ID, $lang);
+			$l = $this->l10nFor($user);
 			[$heading, $body] = $this->emailContent($l, $subject, $request, $notes, $notice !== null);
 
 			$template = $this->mailer->createEMailTemplate('absence.' . $subject);
@@ -525,11 +527,11 @@ class NotificationService {
 	 * @param list<array{author:?string,text:string}> $notes
 	 * @return array{0:string,1:string} heading and body
 	 */
-	private function emailContent(\OCP\IL10N $l, string $subject, LeaveRequest $request, #[\SensitiveParameter] array $notes, bool $shortNotice): array {
+	private function emailContent(IL10N $l, string $subject, LeaveRequest $request, #[\SensitiveParameter] array $notes, bool $shortNotice): array {
 		$employee = $this->displayName($l, $request->getEmployeeUid());
 		$noteAuthorUid = $notes[0]['author'] ?? null;
 		$author = $noteAuthorUid !== null && $noteAuthorUid !== '' ? $this->displayName($l, $noteAuthorUid) : '';
-		$range = $request->getStartDate() . ' – ' . $request->getEndDate();
+		$range = LocaleFormat::range($l, $request->getStartDate(), $request->getEndDate());
 		// The heading is also the mail's subject line, so a short-notice request says
 		// so in the inbox — where the decider still has time to act on it.
 		return match ($subject) {
@@ -547,7 +549,7 @@ class NotificationService {
 			],
 			self::SUBJECT_APPROVED => [
 				$l->t('Your leave was approved'),
-				$l->t('Your leave request for %s has been approved. Enjoy!', [$range]),
+				$l->t('Your leave request for %s has been approved. Enjoy your time off.', [$range]),
 			],
 			self::SUBJECT_REJECTED => [
 				$l->t('Your leave was declined'),
@@ -618,7 +620,7 @@ class NotificationService {
 			],
 			self::SUBJECT_SICK_STILL_OPEN => [
 				$l->t('Is %s still on sick leave?', [$employee]),
-				$l->t('The sick leave of %1$s has no end date and runs since %2$s. Confirm it goes on, or say they are back, in Absence.', [$employee, $range]),
+				$l->t('The sick leave of %1$s has no end date and runs since %2$s. Confirm it goes on, or say they are back, in Absence.', [$employee, LocaleFormat::date($l, $request->getStartDate())]),
 			],
 			self::SUBJECT_COMMENT => count($notes) > 1 ? [
 				$l->t('New comments on the leave request of %s', [$employee]),
@@ -631,7 +633,16 @@ class NotificationService {
 		};
 	}
 
-	private function displayName(\OCP\IL10N $l, string $uid): string {
+	/**
+	 * The recipient's language and locale. Mails are sent from background jobs
+	 * and while somebody else is signed in, whose locale is not the recipient's.
+	 */
+	private function l10nFor(IUser $user): IL10N {
+		$locale = $this->userConfig->getValueString($user->getUID(), 'core', 'locale');
+		return $this->l10nFactory->get(ConfigService::APP_ID, $this->l10nFactory->getUserLanguage($user), $locale !== '' ? $locale : null);
+	}
+
+	private function displayName(IL10N $l, string $uid): string {
 		return $this->userManager->getDisplayName($uid) ?? $l->t('Deleted account');
 	}
 
@@ -761,7 +772,7 @@ class NotificationService {
 			return;
 		}
 		try {
-			$l = $this->l10nFactory->get(ConfigService::APP_ID, $this->l10nFactory->getUserLanguage($user));
+			$l = $this->l10nFor($user);
 			$heading = $l->t('Carried-over days are about to expire');
 			$template = $this->mailer->createEMailTemplate('absence.' . self::SUBJECT_CARRYOVER_EXPIRING);
 			$template->setSubject($heading);
