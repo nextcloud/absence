@@ -791,11 +791,18 @@ employees — sick leave is the canonical example (`employee_requestable = false
   balance. Each change is in the history ("Shortened by sick leave", "Replaced
   by sick leave", "Rest of a leave split by sick leave"). Other leave on those
   days still refuses the sick leave, and so does leave with an edit or a
-  withdrawal waiting for approval. The days it took are kept as cancelled
-  leave tied to the sick leave (`taken_by_id`): if the sick leave is cancelled,
-  for instance because it turns out not to be valid, they are vacation again
-  ("Vacation again" in their history) and the person does not keep the days.
-  Days other leave covers by then stay cancelled.
+  withdrawal waiting for approval. Leave that is itself still waiting for
+  approval gives its days the same way. The days it took are kept as cancelled
+  leave tied to the sick leave (`taken_by_id`), with the status they had
+  (`taken_status`) and, when they were cut out of a longer leave, that request
+  (`taken_from_id`): if the sick leave is cancelled, for instance because it
+  turns out not to be valid, they are vacation again ("Vacation again" in their
+  history) and the person does not keep the days. They come back in the status
+  they had: approved days approved, days that were waiting for approval
+  waiting again, and their line manager (HR for escalated leave, or when there
+  is no manager) is asked as for a new request. Days other leave covers by then stay
+  cancelled, and so do days whose request was rejected or cancelled since (an
+  approved edit that replaced it keeps it booked).
 - **Long sick leave.** Once a day, HR and the person's line manager are told
   when the calendar days of plain sick leave (`key = 'sick'`) within the last 12
   months reach `sick_alert_weeks` weeks (6 by default, 0 = never), once a year

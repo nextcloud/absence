@@ -1286,7 +1286,7 @@ class RequestService {
 	 * @param ?\DateTimeInterface $seen see {@see freshForTransition()}
 	 */
 	private function transitionToCancelled(string $actorUid, LeaveRequest $request, array $from, string $action = 'request_cancelled', ?\DateTimeInterface $seen = null): LeaveRequest {
-		[$request, $wasApproved, $edits] = $this->withEmployeeLock($request->getEmployeeUid(), fn (): array => $this->atomic(function () use ($actorUid, $request, $from, $seen): array {
+		[$request, $wasApproved, $edits, $restored] = $this->withEmployeeLock($request->getEmployeeUid(), fn (): array => $this->atomic(function () use ($actorUid, $request, $from, $seen): array {
 			$request = $this->freshForTransition((int)$request->getId(), $from, $seen);
 			// If an already-approved leave is being cancelled, the replacement no longer
 			// covers. WITHDRAWAL_PENDING counts too: it is approved leave awaiting a
@@ -1303,8 +1303,16 @@ class RequestService {
 					}
 				}
 			}
-			return [$request, $wasApproved, $edits];
+			return [$request, $wasApproved, $edits, $this->giveBackTakenDays($actorUid, $request)];
 		}, $this->db));
+		// Vacation days given back undecided wait for a decision again, like a new request
+		foreach ($restored as $days) {
+			if ($days->getStatus() === LeaveRequest::STATUS_ESCALATED) {
+				$this->notifications->notifyEscalation($days, $this->permission->getHrUids());
+			} elseif ($days->getStatus() === LeaveRequest::STATUS_PENDING) {
+				$this->notifications->notifyNewRequest($days, (string)$days->getManagerUid());
+			}
+		}
 		$this->notifications->dismiss($request);
 		if ($wasApproved) {
 			$this->notifications->notifyReplacementCancelled($request, $this->replacements->forRequest((int)$request->getId()));
@@ -1350,11 +1358,7 @@ class RequestService {
 		$request->setDecidedBy($actorUid);
 		$request->setDecidedAt($now);
 		$request->setUpdatedAt($now);
-		$request = $this->requestMapper->update($request);
-		if ($status === LeaveRequest::STATUS_CANCELLED) {
-			$this->giveBackTakenDays($actorUid, $request);
-		}
-		return $request;
+		return $this->requestMapper->update($request);
 	}
 
 	/**
@@ -1911,6 +1915,7 @@ class RequestService {
 
 			$now = $this->clock->now();
 			if ($pieces === []) {
+				$vacation->setTakenStatus($vacation->getStatus());
 				$vacation->setStatus(LeaveRequest::STATUS_CANCELLED);
 				$vacation->setUpdatedAt($now);
 				$this->requestMapper->update($vacation);
@@ -1952,6 +1957,8 @@ class RequestService {
 				$days->{'set' . $field}($vacation->{'get' . $field}());
 			}
 			$days->setStatus(LeaveRequest::STATUS_CANCELLED);
+			$days->setTakenStatus($vacation->getStatus());
+			$days->setTakenFromId((int)$vacation->getId());
 			$days->setStartDate($takenStart);
 			$days->setEndDate($takenEnd);
 			$days->setWorkingDays((float)$this->workingDayCounter->count($employeeUid, $takenStart, $takenEnd));
@@ -1966,23 +1973,59 @@ class RequestService {
 
 	/**
 	 * Cancelled sick leave gives back to vacation the days it took from it
-	 * (§5.6): they were vacation, the person does not get them back. Days other
-	 * leave covers by now stay as they are. Runs in the transaction of the
+	 * (§5.6): they were vacation, the person does not get them back. They get
+	 * the status they had, so undecided days wait for a decision again. Days
+	 * other leave covers by now stay as they are, as do days cut from a request
+	 * that was rejected or cancelled since. Runs in the transaction of the
 	 * cancellation.
+	 *
+	 * @return list<LeaveRequest> the days given back
 	 */
-	private function giveBackTakenDays(string $actorUid, LeaveRequest $sickLeave): void {
+	private function giveBackTakenDays(string $actorUid, LeaveRequest $sickLeave): array {
+		$restored = [];
 		foreach ($this->requestMapper->findTakenBy((int)$sickLeave->getId()) as $days) {
 			if ($days->getStatus() !== LeaveRequest::STATUS_CANCELLED
+				|| ($days->getTakenFromId() !== null && !$this->stillBooked($days->getTakenFromId()))
 				|| $this->requestMapper->findOverlapping($days->getEmployeeUid(), $days->getStartDate(), $days->getEndDate(), [$sickLeave->getId()]) !== []) {
 				continue;
 			}
+			$status = $days->getTakenStatus() ?? LeaveRequest::STATUS_APPROVED;
+			// Nobody to ask: undecided leave without a manager goes to HR, as on creation
+			if ($status === LeaveRequest::STATUS_PENDING && $days->getManagerUid() === null) {
+				$status = LeaveRequest::STATUS_ESCALATED;
+			}
 			$before = $this->snapshot($days);
-			$days->setStatus(LeaveRequest::STATUS_APPROVED);
+			$days->setStatus($status);
+			if ($status === LeaveRequest::STATUS_ESCALATED) {
+				$days->setEscalated(true);
+			}
 			$days->setTakenById(null);
 			$days->setUpdatedAt($this->clock->now());
 			$this->requestMapper->update($days);
 			$this->audit('request_restored', $days, ['actor' => $actorUid, 'detail' => 'Vacation again: the sick leave on these days was cancelled'], $before);
+			$restored[] = $days;
 		}
+		return $restored;
+	}
+
+	/**
+	 * Whether the leave of a request is still booked, by it or by an edit that
+	 * replaced it (§5.3): not rejected, cancelled or gone.
+	 */
+	private function stillBooked(int $id): bool {
+		try {
+			if (in_array($this->requestMapper->find($id)->getStatus(), LeaveRequest::ACTIVE_STATUSES, true)) {
+				return true;
+			}
+		} catch (DoesNotExistException) {
+			return false;
+		}
+		foreach ($this->requestMapper->findBySupersedesId($id) as $edit) {
+			if ($this->stillBooked((int)$edit->getId())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
