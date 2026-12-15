@@ -1744,6 +1744,43 @@ class RequestServiceTest extends TestCase {
 		self::assertTrue($created->getEscalated());
 	}
 
+	public function testAnEditOfApprovedLeaveRoutesToHrWhileTheManagerIsAway(): void {
+		// The edit asks for a decision like a new request does, so it goes where
+		// a new request would go (§5.4a)
+		$start = date('Y-m-d', strtotime('+30 days'));
+		$original = $this->pendingOwnRequest();
+		$original->setStatus(LeaveRequest::STATUS_APPROVED);
+		$original->setStartDate($start);
+		$original->setEndDate($start);
+		$original->setWorkingDays(1.0);
+		$this->requestMapper->method('find')->with(5)->willReturn($original);
+		$this->requestMapper->method('findBySupersedesId')->willReturn([]);
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->method('hasApprovedAbsenceCovering')->willReturn(true);
+		$this->requestMapper->method('insert')->willReturnArgument(0);
+		$this->leaveTypeMapper->method('find')->with(1)->willReturn($this->type(1, true));
+		$this->permission->method('canView')->willReturn(true);
+		$this->permission->method('canModify')->willReturn(true);
+		$this->permission->method('isHr')->willReturn(false);
+		$this->permission->method('getHrUids')->willReturn(['hr1']);
+		$this->managerResolver->method('getManagerUid')->willReturn('boss');
+		$audit = [];
+		$this->eventMapper->method('insert')->willReturnCallback(function (RequestEvent $event) use (&$audit): RequestEvent {
+			$audit[] = $event;
+			return $event;
+		});
+
+		$this->notifications->expects(self::once())->method('notifyEscalation')->with(self::anything(), ['hr1']);
+		$this->notifications->expects(self::never())->method('notifyNewRequest');
+
+		$edit = $this->service->update('emp', 5, ['reason' => 'Half a day more', 'replacementUid' => 'aisha']);
+
+		self::assertSame(5, $edit->getSupersedesId());
+		self::assertSame(LeaveRequest::STATUS_ESCALATED, $edit->getStatus());
+		self::assertTrue($edit->getEscalated());
+		self::assertStringEndsWith('Manager is away, routed to HR', (string)$audit[0]->getDetail());
+	}
+
 	// ------------------------------------- deciding on the row as it is now ----
 
 	/** The same request as $request, in the status somebody else just gave it. */
