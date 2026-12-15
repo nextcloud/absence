@@ -842,8 +842,8 @@ Rules, enforced server-side at every surface:
   Withholding happens at serialization (`typeId` is nulled; the client already
   renders a null type as "Absent"), in the coverage/timeline feeds (where
   colleagues see "Absent" too, §8), in balance rows, in the dashboard widget, and in both CalDAV event
-  titles (a personal calendar can be shared, so even the employee's own event
-  says only "Absence"). On the profile page (§15.2) a confidential absence is
+  titles (the personal calendar's delegates read it, so even the employee's own
+  event says only "Absent", §10). On the profile page (§15.2) a confidential absence is
   neither the next leave nor part of the sick days, and when sick leave itself
   is confidential the sick days are not sent (`sick` is null).
 - **Nothing else tells the category either**: for non-HR the `typeId` list
@@ -1376,7 +1376,7 @@ admins' to fill, so they remind nobody.
       type HR adds.
 
     The rule lives in `LeaveVisibility` and applies everywhere colleagues or other
-    apps look: the timeline, the team calendar (§10), the user status and the
+    apps look: the timeline, both calendars (§10), the user status and the
     out-of-office (§10.1), and `IAbsenceProvider` with its event (§14b). The switch
     and the toggle can only hide more: nothing reveals another type to colleagues.
   - **Whose leave type is shown.** The type itself (`typeId`) travels with an event
@@ -1505,8 +1505,14 @@ refused.
      all-day `VEVENT` (`TRANSP: OPAQUE`, so it counts as busy) per leave in force.
      The owner and their calendar delegates read it. It is offered for every user
      principal with leave in force, so free/busy lookups by colleagues see it, while
-     the ACL keeps everyone else out. Event titles follow the employee's language and
-     never name a confidential type (§5.7). An event with replacements has a
+     the ACL keeps everyone else out. Event titles read "Vacation", "Sick" or
+     "Absent" (§8), in the employee's language: the delegates are colleagues, and
+     the calendar is synced and can be passed on as a whole, so it says what
+     colleagues may see and nothing more. Sick leave reads "Sick" only while the
+     admin lets colleagues see it and the person does not hide theirs; its
+     categories, confidential types (§5.7) and every other type read "Absent".
+     The person sees the type itself in the app. No other property of an event
+     names the type either. An event with replacements has a
      `DESCRIPTION`: "Replacement: <name>", or "Replacements:" then one line per
      person with the days they cover (§5.1). The team calendar's events have it too,
      in the viewer's language.
@@ -1844,7 +1850,7 @@ Each change is logged as `admin_config_updated` with the changed keys.
 | Approvals | Expected notice period | 14 calendar days | Short-notice threshold (§8); `0` disables. |
 | Calendar | CalDAV: personal read-only "My absences" calendar | true | §10. |
 | Calendar | CalDAV: read-only team calendar of each employee and HR member | true | §10. |
-| What colleagues see | Colleagues may see sick leave | true | Colleagues and other apps see leave as "Vacation", "Sick" or "Absent" (§8): on the timeline, the team calendar, in the status and out-of-office, and through `IAbsenceProvider` (§14b). On: each person decides on their profile whether their sick leave shows as "Sick". Off: it is "Absent" for everyone, and the profile switch is hidden. It can only hide: no setting shows colleagues any other type. `colleagues_see_sick_leave`; it replaced `shared_calendar_visibility` (neutral/reveal) in 1.0.0-beta.12: the upgrade (`Version1029…`) turns it on where types were revealed and off where they were not, the old default, and deletes the old key. A new install starts with it on. |
+| What colleagues see | Colleagues may see sick leave | true | Colleagues and other apps see leave as "Vacation", "Sick" or "Absent" (§8): on the timeline, in both calendars, in the status and out-of-office, and through `IAbsenceProvider` (§14b). On: each person decides on their profile whether their sick leave shows as "Sick". Off: it is "Absent" for everyone, and the profile switch is hidden. It can only hide: no setting shows colleagues any other type. `colleagues_see_sick_leave`; it replaced `shared_calendar_visibility` (neutral/reveal) in 1.0.0-beta.12: the upgrade (`Version1029…`) turns it on where types were revealed and off where they were not, the old default, and deletes the old key. A new install starts with it on. |
 | Status and out-of-office | Set the status and out-of-office of people on leave | true | §10.1, with their contract days in their working hours. Off: nothing new is set, and the next run of the job (within 15 minutes) reverts the statuses and removes the out-of-office the app set, as they would otherwise stay after the leave. Working hours stay as they are. |
 | Emails | Quote reasons and comments in emails | true | §11. Off: a mail says what happened and links to the request; notifications keep their preview. |
 | Public holidays | Everyone can add and edit public holidays | off | §7.2. Importing a whole list stays with HR. Each switch is also written to the public holiday history. |
@@ -2540,7 +2546,7 @@ under `prefers-reduced-motion: reduce`.
 - An employee may only read their own data; a manager only their reports; HR all.
 - Sick-leave reasons/notes are sensitive: never expose reason/note text to peers.
 - Colleagues and other apps see three words of anybody's leave, never its type:
-  "Vacation", "Sick" or "Absent" (§8), on the timeline, the team calendar, in the
+  "Vacation", "Sick" or "Absent" (§8), on the timeline, in both calendars, in the
   status and the out-of-office (§10, §10.1) and through `IAbsenceProvider` (§14b).
   Each person can hide their sick leave as "Absent", and the admin can do so for
   everyone; nothing reveals more.
@@ -2683,7 +2689,7 @@ mobile-tuned views.
 | Coverage | Team overlap view + conflict warnings for managers |
 | Granularity | Whole dates and full days only, no half days (§3.3) |
 | HR reports | Per-employee balances, company trends/charts, CSV/Excel export, who's-off calendar |
-| What colleagues see | "Vacation", "Sick" or "Absent", never the leave type: timeline, team calendar, status, out-of-office, other apps (§8) |
+| What colleagues see | "Vacation", "Sick" or "Absent", never the leave type: timeline, both calendars, status, out-of-office, other apps (§8) |
 | Status and out-of-office | Leave in force sets the predefined user status and the Availability out-of-office (vacation, sick or out of office, naming the replacement), the contract days switch the working hours; the person's own status and out-of-office are kept; on by default, an admin switch (§10.1) |
 | Lifecycle | Full edit workflow (edit/cancel/withdraw with re-approval + balance restore) |
 | HR role | Configurable Nextcloud group (none until an admin chooses it) |
@@ -2975,3 +2981,11 @@ Recorded during the build so the spec matches the code:
   sick leave (`Version1029…`), and the person's switch hides their sick leave
   everywhere colleagues look. The seeded `annual` type is called "Vacation"
   (`Version1030…`).
+- **Personal calendar titles** (§5.7, §8, §10): the personal calendar titled each
+  event with the leave type ("Child sick leave · Absence"), and only `hr_only` types
+  as "Absence". The owner's calendar delegates read it, and they are colleagues, so
+  an assistant who manages the calendar learned the sick-leave category, and the
+  person's choice to hide their sick leave did not reach it. Titles now read
+  "Vacation", "Sick" or "Absent" by the rule colleagues see everywhere else, so the
+  owner's own events no longer name other types either. Delegates keep their read
+  access: they plan around the person's days off, which the titles still show.

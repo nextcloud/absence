@@ -168,7 +168,7 @@ class PersonalCalendarTest extends TestCase {
 
 		$summary = (string)Reader::read($this->calendar()->getChild('absence-' . $leave->getId() . '.ics')->get())->VEVENT->SUMMARY;
 
-		self::assertSame('Absence', $summary);
+		self::assertSame('Absent', $summary);
 	}
 
 	private function calendar(): PersonalCalendar {
