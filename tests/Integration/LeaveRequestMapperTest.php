@@ -171,6 +171,7 @@ class LeaveRequestMapperTest extends TestCase {
 		self::assertSame(1, $this->mapper->countPendingForEmployees($uids));
 		self::assertSame([$pending->getId()], array_map(static fn (LeaveRequest $r): int => $r->getId(), $this->mapper->findPendingForEmployees($uids)));
 		self::assertSame([$pending->getId()], array_map(static fn (LeaveRequest $r): int => $r->getId(), $this->mapper->findFiltered(['employeeUids' => $uids])));
+		self::assertSame([$pending->getId()], array_map(static fn (LeaveRequest $r): int => $r->getId(), $this->mapper->findForEmployeesInRange($uids, '2026-11-01', '2026-11-30', [LeaveRequest::STATUS_PENDING])));
 	}
 
 	/**
