@@ -10,6 +10,7 @@ namespace OCA\Absence\Notification;
 
 use OCA\Absence\Service\CarryOverReminderService;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\LocaleFormat;
 use OCA\Absence\Service\NoticeService;
 use OCA\Absence\Service\NotificationService;
 use OCP\IL10N;
@@ -91,7 +92,7 @@ class Notifier implements INotifier {
 			],
 			NotificationService::SUBJECT_APPROVED => [
 				$l->t('Your leave was approved 🎉'),
-				$l->t('Enjoy your time off!'),
+				$l->t('Enjoy your time off.'),
 			],
 			NotificationService::SUBJECT_REJECTED => [
 				$l->t('Your leave request was declined'),
@@ -413,13 +414,9 @@ class Notifier implements INotifier {
 			return $l->t('%s is absent', [$employee]);
 		}
 		if ($start === $end) {
-			return $l->t('%1$s is absent on %2$s', [$employee, $this->formatDate($l, $start)]);
+			return $l->t('%1$s is absent on %2$s', [$employee, LocaleFormat::date($l, $start)]);
 		}
-		return $l->t('%1$s is absent from %2$s to %3$s', [$employee, $this->formatDate($l, $start), $this->formatDate($l, $end)]);
-	}
-
-	private function formatDate(IL10N $l, string $date): string {
-		return (string)$l->l('date', new \DateTime($date), ['width' => 'medium']);
+		return $l->t('%1$s is absent from %2$s to %3$s', [$employee, LocaleFormat::date($l, $start), LocaleFormat::date($l, $end)]);
 	}
 
 	/**

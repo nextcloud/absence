@@ -18,6 +18,7 @@ use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Tests\Unit\TraceArgumentsTrait;
 use OCP\App\IAppManager;
+use OCP\Config\IUserConfig;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -69,6 +70,9 @@ class NotificationServiceTest extends TestCase {
 	/** The setting that lets emails quote what people wrote. */
 	private bool $quoteText = true;
 	private IAppManager&MockObject $appManager;
+	private IUserConfig&MockObject $userConfig;
+	/** Nextcloud locales of the accounts, by uid; the others have none set. */
+	private array $locales = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -103,21 +107,11 @@ class NotificationServiceTest extends TestCase {
 		);
 		$this->notificationManager->method('createNotification')->willReturn($notification);
 
-		$l10n = $this->createMock(IL10N::class);
-		// Interpolate for real, so a mismatch between a format string and its
-		// arguments shows up here rather than in a recipient's inbox.
-		$l10n->method('t')->willReturnCallback(
-			static fn (string $text, $parameters = []): string => $parameters === [] ? $text : vsprintf($text, (array)$parameters),
-		);
-		// Mirrors L10N::n: pick the form by count, substitute %n, then vsprintf the rest.
-		$l10n->method('n')->willReturnCallback(
-			static function (string $singular, string $plural, int $count, array $parameters = []): string {
-				$text = str_replace('%n', (string)$count, $count === 1 ? $singular : $plural);
-				return $parameters === [] ? $text : vsprintf($text, $parameters);
-			},
-		);
+		// One translator per locale, formatting dates and numbers as that locale
+		// does, so a test sees which reader's locale a mail was written in. Without
+		// a locale the server falls back to the instance's, here en_US.
 		$l10nFactory->method('getUserLanguage')->willReturn('en');
-		$l10nFactory->method('get')->willReturn($l10n);
+		$l10nFactory->method('get')->willReturnCallback(fn (string $app, ?string $lang = null, ?string $locale = null): IL10N => $this->l10n($locale ?? 'en_US'));
 
 		$this->template = $this->createMock(IEMailTemplate::class);
 		$this->template->method('setSubject')->willReturnCallback(
@@ -163,6 +157,11 @@ class NotificationServiceTest extends TestCase {
 		$permission->method('isHrOnlyRequest')->willReturnCallback(fn (): bool => $this->confidential);
 		$permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => str_starts_with($uid, 'hr'));
 
+		$this->userConfig = $this->createMock(IUserConfig::class);
+		$this->userConfig->method('getValueString')->willReturnCallback(
+			fn (string $uid, string $app, string $key): string => $app === 'core' && $key === 'locale' ? ($this->locales[$uid] ?? '') : '',
+		);
+
 		$this->service = new NotificationService(
 			$this->notificationManager,
 			$this->mailer,
@@ -175,7 +174,30 @@ class NotificationServiceTest extends TestCase {
 			$permission,
 			$config,
 			$this->appManager,
+			$this->userConfig,
 		);
+	}
+
+	private function l10n(string $locale): IL10N {
+		$l10n = $this->createMock(IL10N::class);
+		// Interpolate for real, so a mismatch between a format string and its
+		// arguments shows up here rather than in a recipient's inbox.
+		$l10n->method('t')->willReturnCallback(
+			static fn (string $text, $parameters = []): string => $parameters === [] ? $text : vsprintf($text, (array)$parameters),
+		);
+		// Mirrors L10N::n: pick the form by count, substitute %n, then vsprintf the rest.
+		$l10n->method('n')->willReturnCallback(
+			static function (string $singular, string $plural, int $count, array $parameters = []): string {
+				$text = str_replace('%n', (string)$count, $count === 1 ? $singular : $plural);
+				return $parameters === [] ? $text : vsprintf($text, $parameters);
+			},
+		);
+		$l10n->method('getLocaleCode')->willReturn($locale);
+		// The medium date of the two locales the tests use
+		$l10n->method('l')->willReturnCallback(
+			static fn (string $type, \DateTime $date): string => $date->format($locale === 'de_DE' ? 'd.m.Y' : 'M j, Y'),
+		);
+		return $l10n;
 	}
 
 	/**
@@ -280,6 +302,7 @@ class NotificationServiceTest extends TestCase {
 			$this->createMock(PermissionService::class),
 			$this->createMock(ConfigService::class),
 			$this->appManager,
+			$this->createMock(IUserConfig::class),
 		);
 	}
 
@@ -329,7 +352,7 @@ class NotificationServiceTest extends TestCase {
 		]);
 
 		self::assertSame('New comments on the leave request of Emp', $this->emailSubject);
-		self::assertSame(['There are 2 new comments on the leave request of Emp for 2026-02-10 – 2026-02-12.'], $this->emailBody);
+		self::assertSame(['There are 2 new comments on the leave request of Emp for Feb 10, 2026 – Feb 12, 2026.'], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
 		self::assertSame(['https://cloud.example.com/apps/absence/#/requests/7'], $this->emailButtons);
 	}
@@ -341,7 +364,7 @@ class NotificationServiceTest extends TestCase {
 		$this->service->sendCommentMail($this->request(), 'emp', [$this->comment('boss', 'Can you move this a day later?')]);
 
 		self::assertSame('New comment from Boss', $this->emailSubject);
-		self::assertSame(['There is a new comment on the leave request of Emp for 2026-02-10 – 2026-02-12.'], $this->emailBody);
+		self::assertSame(['There is a new comment on the leave request of Emp for Feb 10, 2026 – Feb 12, 2026.'], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
 	}
 
@@ -438,7 +461,7 @@ class NotificationServiceTest extends TestCase {
 
 		$this->service->notifyDecision($request, false);
 
-		self::assertSame(['Your leave request for 2026-02-10 – 2026-02-12 was declined.'], $this->emailBody);
+		self::assertSame(['Your leave request for Feb 10, 2026 – Feb 12, 2026 was declined.'], $this->emailBody);
 		self::assertSame([['Too many people out that week.', 'Boss wrote:']], $this->emailNotes);
 	}
 
@@ -453,7 +476,7 @@ class NotificationServiceTest extends TestCase {
 		$this->service->notifyDecision($request, false);
 
 		self::assertSame('Your leave was declined', $this->emailSubject);
-		self::assertSame(['Your leave request for 2026-02-10 – 2026-02-12 was declined.'], $this->emailBody);
+		self::assertSame(['Your leave request for Feb 10, 2026 – Feb 12, 2026 was declined.'], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
 		self::assertSame(['https://cloud.example.com/apps/absence/#/requests/7'], $this->emailButtons);
 		self::assertSame('Too many people out that week.', $this->pushed[0]['note']);
@@ -469,7 +492,7 @@ class NotificationServiceTest extends TestCase {
 		$this->service->notifyNewRequest($request, 'boss');
 
 		self::assertSame([
-			'Emp requested leave for 2026-02-10 – 2026-02-12. Please review it in Absence.',
+			'Emp requested leave for Feb 10, 2026 – Feb 12, 2026. Please review it in Absence.',
 			'The leave starts in 5 days, less than the 14 days of notice expected.',
 		], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
@@ -539,7 +562,7 @@ class NotificationServiceTest extends TestCase {
 		self::assertSame('New leave request from Emp', $this->emailSubject);
 		self::assertNull($this->pushed[0]['noticeDays']);
 		self::assertSame(
-			['Emp requested leave for 2026-02-10 – 2026-02-12. Please review it in Absence.'],
+			['Emp requested leave for Feb 10, 2026 – Feb 12, 2026. Please review it in Absence.'],
 			$this->emailBody,
 		);
 	}
@@ -605,7 +628,7 @@ class NotificationServiceTest extends TestCase {
 		self::assertStringNotContainsString('Parental', $stored);
 
 		self::assertSame('Emp is absent', $this->emailSubject);
-		self::assertSame(['HR recorded an absence for Emp for 2026-02-10 – 2026-02-12.'], $this->emailBody);
+		self::assertSame(['HR recorded an absence for Emp for Feb 10, 2026 – Feb 12, 2026.'], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
 	}
 
@@ -668,7 +691,7 @@ class NotificationServiceTest extends TestCase {
 
 		// Who and when, not the reason
 		self::assertSame('1 leave request waits for HR', $this->emailSubject);
-		self::assertSame([['Emp: 2026-02-10 – 2026-02-12', '']], $this->emailNotes);
+		self::assertSame([['Emp: Feb 10, 2026 – Feb 12, 2026', '']], $this->emailNotes);
 	}
 
 	public function testAMailThatFailsLogsATraceWithoutTheComment(): void {
@@ -699,6 +722,57 @@ class NotificationServiceTest extends TestCase {
 		self::assertSame([['days' => 3.0, 'date' => '2032-03-31']], $this->pushed);
 		self::assertSame('Carried-over days are about to expire', $this->emailSubject);
 		self::assertStringStartsWith('3 carried-over days expire on ', $this->emailBody[0]);
+	}
+
+	public function testCarryOverDaysAndDateAreMailedInTheRecipientsLocale(): void {
+		$this->withUsers('robin');
+		$this->locales = ['robin' => 'de_DE'];
+
+		$this->service->notifyCarryOverExpiring('robin', 2.5, '2032-03-31');
+
+		self::assertSame(['2,5 carried-over days expire on 31.03.2032. Leave that starts on or before that date uses them up first.'], $this->emailBody);
+	}
+
+	public function testARequestMailGivesTheDatesInTheRecipientsLocaleNotTheEmployees(): void {
+		// The mail goes out while the employee is signed in, in their locale
+		$this->withUsers('emp', 'boss');
+		$this->locales = ['emp' => 'en_US', 'boss' => 'de_DE'];
+
+		$this->service->notifyNewRequest($this->request(), 'boss');
+
+		self::assertSame(['Emp requested leave for 10.02.2026 – 12.02.2026. Please review it in Absence.'], $this->emailBody);
+	}
+
+	public function testTheDigestGivesTheDatesInTheRecipientsLocale(): void {
+		$this->withUsers('emp', 'hr1');
+		$this->locales = ['hr1' => 'de_DE'];
+
+		$this->service->sendEscalationDigest('hr1', [$this->request()]);
+
+		self::assertSame([['Emp: 10.02.2026 – 12.02.2026', '']], $this->emailNotes);
+	}
+
+	public function testAOneDayLeaveIsMailedAsThatDayAndCalmly(): void {
+		$this->withUsers('emp', 'boss');
+		$request = $this->request();
+		$request->setEndDate('2026-02-10');
+		$request->setStatus(LeaveRequest::STATUS_APPROVED);
+		$request->setDecidedBy('boss');
+
+		$this->service->notifyDecision($request, true);
+
+		self::assertSame('Your leave was approved', $this->emailSubject);
+		self::assertSame(['Your leave request for Feb 10, 2026 has been approved. Enjoy your time off.'], $this->emailBody);
+	}
+
+	public function testOpenEndedSickLeaveIsMailedAsRunningSinceItsFirstDay(): void {
+		$this->withUsers('emp', 'boss');
+		$request = $this->request();
+		$request->setOpenEnded(true);
+
+		$this->service->notifySickStillOpen($request, ['boss']);
+
+		self::assertSame(['The sick leave of Emp has no end date and runs since Feb 10, 2026. Confirm it goes on, or say they are back, in Absence.'], $this->emailBody);
 	}
 
 	public function testCarryOverReminderSkipsADisabledAccount(): void {
