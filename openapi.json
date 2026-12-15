@@ -2589,7 +2589,8 @@
                     "used",
                     "pending",
                     "remaining",
-                    "available"
+                    "available",
+                    "nextYear"
                 ],
                 "properties": {
                     "year": {
@@ -2613,6 +2614,10 @@
                         "format": "double"
                     },
                     "available": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "nextYear": {
                         "type": "number",
                         "format": "double"
                     }

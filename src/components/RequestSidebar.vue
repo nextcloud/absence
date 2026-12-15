@@ -38,7 +38,15 @@
 					<dt>{{ t('absence', 'Dates') }}</dt>
 					<dd>{{ rangeLabel }}</dd>
 					<dt>{{ t('absence', 'Working days') }}</dt>
-					<dd>{{ detail.workingDays }}</dd>
+					<dd v-if="yearSplit" class="facts__balance">
+						<span>{{ detail.workingDays }}</span>
+						<span class="facts__muted">
+							{{ t('absence', '{kept} from {year} · {moved} from {next}', { kept: fmtDays(yearSplit.kept), year: yearSplit.year, moved: fmtDays(yearSplit.moved), next: yearSplit.year + 1 }) }}
+						</span>
+					</dd>
+					<dd v-else>
+						{{ detail.workingDays }}
+					</dd>
 					<!-- What this absence leaves them with, so nobody has to go to the
 					     Balances report to find out. Absent for leave that counts against
 					     nothing, where "available" has no answer. -->
@@ -443,6 +451,15 @@ function applyDecideIntent() {
 		rejecting.value = true
 	}
 }
+
+/** How a leave over New Year shares its days between the two years */
+const yearSplit = computed(() => {
+	const balance = detail.value?.balance
+	if (!detail.value || !balance || detail.value.endDate.slice(0, 4) === detail.value.startDate.slice(0, 4)) {
+		return null
+	}
+	return { year: balance.year, kept: detail.value.workingDays - balance.nextYear, moved: balance.nextYear }
+})
 
 /**
  * A day count without a trailing `.0`, so "22 days" not "22.0 days".

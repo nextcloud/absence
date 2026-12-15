@@ -345,6 +345,28 @@ class BalanceServiceTest extends TestCase {
 		self::assertSame([2024 => 15.0, 2025 => 28.0, 2026 => 1.0], [2024 => $used[2024], 2025 => $used[2025], 2026 => $used[2026]]);
 	}
 
+	public function testDaysInNextYearAreWhatTheFirstYearHasNoRoomFor(): void {
+		$requests = [
+			$this->leave(1, '2025-06-02', '2025-06-27', 24.0),
+			$this->leave(2, '2025-12-22', '2026-01-02', 7.0),
+			$this->leave(3, '2026-03-02', '2026-03-06', 5.0),
+		];
+		$this->requestMapper->method('findAcrossNewYear')->willReturn([$requests[1]]);
+		$this->requestMapper->method('findAllForEmployee')->willReturn($requests);
+		$this->leaveTypeMapper->method('findAll')->willReturn([$this->annualType()]);
+		$entitlement = new Entitlement();
+		$entitlement->setId(1);
+		$entitlement->setEmployeeUid('alice');
+		$entitlement->setYear(2025);
+		$entitlement->setTypeId(1);
+		$entitlement->setBaseDays(28.0);
+		$this->entitlementMapper->method('findForEmployee')->willReturn([$entitlement]);
+
+		// 4 of the 28 days are left in 2025: 3 of the Christmas leave go to 2026
+		self::assertSame(3.0, $this->service->daysInNextYear($requests[1]));
+		self::assertSame(0.0, $this->service->daysInNextYear($requests[2]));
+	}
+
 	public function testUsedDaysByMonthFollowTheBalanceAndTheWorkingDays(): void {
 		$requests = [
 			$this->leave(1, '2025-06-02', '2025-06-27', 18.0),
