@@ -100,6 +100,22 @@ describe('timelineRows', () => {
 		])
 	})
 
+	it('gives the popover the type as shown, the dates and the status until approved', () => {
+		const rows = timelineRows([
+			absence('alice', 1),
+			{ ...absence('alice', 1, '2026-11-16', '2026-11-16'), status: 'PENDING' },
+			absence('bob', null, '2026-11-09', '2026-11-11', 'sick'),
+			{ ...absence('dave', null), status: 'ESCALATED' },
+		], [], 2026, 10, look)
+
+		expect(rows.flatMap((row) => row.segments.map((segment) => segment.details))).toEqual([
+			['🌴 Vacation', 'Nov 9, 2026 – Nov 11, 2026'],
+			['🌴 Vacation', 'Nov 16, 2026', 'Pending'],
+			['🤒 Sick', 'Nov 9, 2026 – Nov 11, 2026'],
+			['Absent', 'Nov 9, 2026 – Nov 11, 2026', 'With HR'],
+		])
+	})
+
 	it('shows a withheld type as Absent, without an icon', () => {
 		const [row] = timelineRows([absence('bob', null)], [], 2026, 10, look)
 

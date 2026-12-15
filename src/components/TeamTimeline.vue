@@ -92,24 +92,47 @@
 							<span v-if="row.holidays.has(d.iso)" class="hidden-visually">{{ holidayLabel(row, d.iso) }}</span>
 						</span>
 						<span v-if="todayIndex >= 0" class="gantt__today" :style="{ '--day': todayIndex }" />
-						<component
-							:is="selectable ? 'button' : 'span'"
-							v-for="(seg, i) in row.segments"
-							:key="i"
-							class="gantt__pill"
-							:class="{
-								'gantt__pill--pending': seg.pending,
-								'gantt__pill--single': seg.length === 1,
-								'gantt__pill--clickable': selectable,
-								'gantt__pill--active': selectable && requestsStore.selectedId === seg.requestId,
-							}"
-							:type="selectable ? 'button' : null"
-							:style="{ '--day': seg.first, '--length': seg.length, '--pill': seg.color, '--pill-text': seg.textColor }"
-							:title="seg.title"
-							@click="selectable && $emit('select', seg.requestId)">
-							<span class="gantt__pill-icon" aria-hidden="true">{{ seg.icon }}</span>
-							<span class="hidden-visually">{{ seg.label }}</span>
-						</component>
+						<template v-for="(seg, i) in row.segments" :key="i">
+							<!-- HR opens the request straight away: the sidebar has every detail -->
+							<span v-if="selectable" class="gantt__pill-anchor" :style="{ '--day': seg.first, '--length': seg.length }">
+								<button
+									type="button"
+									class="gantt__pill"
+									:class="{
+										'gantt__pill--pending': seg.pending,
+										'gantt__pill--single': seg.length === 1,
+										'gantt__pill--active': requestsStore.selectedId === seg.requestId,
+									}"
+									:style="{ '--pill': seg.color, '--pill-text': seg.textColor }"
+									:title="seg.title"
+									@click="$emit('select', seg.requestId)">
+									<span class="gantt__pill-icon" aria-hidden="true">{{ seg.icon }}</span>
+									<span class="hidden-visually">{{ seg.label }}</span>
+								</button>
+							</span>
+							<AbsenceDetailsPopover
+								v-else
+								class="gantt__pill-anchor"
+								:style="{ '--day': seg.first, '--length': seg.length }"
+								:heading="row.name"
+								:lines="seg.details">
+								<template #trigger="{ attrs }">
+									<button
+										v-bind="attrs"
+										type="button"
+										class="gantt__pill"
+										:class="{
+											'gantt__pill--pending': seg.pending,
+											'gantt__pill--single': seg.length === 1,
+										}"
+										:style="{ '--pill': seg.color, '--pill-text': seg.textColor }"
+										:title="seg.title">
+										<span class="gantt__pill-icon" aria-hidden="true">{{ seg.icon }}</span>
+										<span class="hidden-visually">{{ seg.label }}</span>
+									</button>
+								</template>
+							</AbsenceDetailsPopover>
+						</template>
 					</div>
 				</div>
 			</div>
@@ -151,6 +174,7 @@ import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue
 import CalendarBlankOutline from 'vue-material-design-icons/CalendarBlankOutline.vue'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
+import AbsenceDetailsPopover from './AbsenceDetailsPopover.vue'
 import EmployeeName from './EmployeeName.vue'
 import SkeletonList from './SkeletonList.vue'
 import api from '../services/api.ts'
@@ -165,7 +189,7 @@ import { localeWeekend } from '../utils/weekdays.ts'
 
 const props = withDefaults(defineProps<{
 	scope?: CoverageScope
-	// Turn the pills into buttons that open the request. Only set it where the
+	// Pills open the request instead of a popover. Only set it where the
 	// viewer may actually read every request in the timeline (HR's "Who's off") —
 	// elsewhere the calendar can include leave whose detail the API would refuse.
 	selectable?: boolean
@@ -459,22 +483,44 @@ $day-min-w: 24px;
 		z-index: 1;
 	}
 
-	&__pill {
+	// Places the pill; the popover's wrapper element
+	&__pill-anchor {
 		position: absolute;
 		top: 8px;
 		inset-inline-start: calc(var(--day) * 100% / var(--days) + 2px);
 		width: calc(var(--length) * 100% / var(--days) - 4px);
 		height: 26px;
+		z-index: 1;
+	}
+
+	// A <button>: override the server's control styling
+	&__pill {
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+		margin: 0;
 		display: flex;
 		align-items: center;
 		padding: 0 8px;
+		border: none;
 		border-radius: var(--border-radius-pill, 14px);
 		background: var(--pill);
 		color: var(--pill-text, #fff);
+		font: inherit;
 		font-size: var(--font-size-small);
+		text-align: start;
 		overflow: hidden;
-		z-index: 1;
+		cursor: pointer;
 		animation: pill-in 300ms ease both;
+
+		&:hover {
+			filter: brightness(1.08);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--color-main-text);
+			outline-offset: 1px;
+		}
 
 		// One day is barely wider than the icon: centre it instead of padding it off-centre
 		&--single {
@@ -496,25 +542,6 @@ $day-min-w: 24px;
 				color-mix(in srgb, var(--pill) 55%, transparent) 12px
 			);
 			opacity: 0.9;
-		}
-
-		// As a <button> the pill inherits the browser's control styling, which
-		// would otherwise override the shared look above.
-		&--clickable {
-			border: none;
-			font: inherit;
-			text-align: start;
-			cursor: pointer;
-
-			&:hover {
-				filter: brightness(1.08);
-				box-shadow: 0 2px 6px var(--color-box-shadow);
-			}
-
-			&:focus-visible {
-				outline: 2px solid var(--color-main-text);
-				outline-offset: 1px;
-			}
 		}
 
 		&--active {

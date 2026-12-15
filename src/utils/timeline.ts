@@ -29,6 +29,8 @@ export interface TimelineSegment {
 	pending: boolean
 	title: string
 	label: string
+	/** The lines of its popover under the person's name: the type as shown, the dates and, until approved, the status */
+	details: string[]
 }
 
 /** One person with their absences of the month */
@@ -103,6 +105,7 @@ export function timelineRows(events: CoverageEvent[], holidays: JsonMap<PersonHo
 		const type = segmentLook(ev, look)
 		const dates = formatRange(ev.start, ev.end)
 		const status = statusMeta(ev.status).label
+		const pending = ev.status !== 'APPROVED'
 		row.segments.push({
 			requestId: ev.requestId,
 			first: startIdx,
@@ -110,10 +113,11 @@ export function timelineRows(events: CoverageEvent[], holidays: JsonMap<PersonHo
 			color: type.color,
 			textColor: readableTextColor(type.color),
 			icon: type.icon,
-			pending: ev.status !== 'APPROVED',
-			title: `${type.label} · ${dates}${ev.status !== 'APPROVED' ? ' (' + status + ')' : ''}`,
+			pending,
+			title: `${type.label} · ${dates}${pending ? ' (' + status + ')' : ''}`,
 			// What a screen reader gets instead of position, colour and stripes
 			label: t('absence', '{person}: {type}, {dates}, {status}', { person: ev.displayName, type: type.label, dates, status }, undefined, { escape: false, sanitize: false }),
+			details: [type.icon ? `${type.icon} ${type.label}` : type.label, dates, ...(pending ? [status] : [])],
 		})
 	}
 	return [...byUid.values()].sort((a, b) => a.name.localeCompare(b.name))

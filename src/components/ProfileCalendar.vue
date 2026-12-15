@@ -56,26 +56,51 @@
 						<template v-if="day.inMonth">
 							<span v-if="day.holiday" class="profile-calendar__holiday" :title="day.holiday">🎉<span class="profile-calendar__label"> {{ day.holiday }}</span></span>
 							<span v-else-if="day.nonWorking" class="profile-calendar__note profile-calendar__label">{{ t('absence', 'Non-working day') }}</span>
-							<span
-								v-for="item in day.leave"
-								:key="item.id"
-								class="profile-calendar__chip"
-								:style="{ '--chip-color': leaveTypesStore.leaveType(item.typeId).color }"
-								:title="label(item)">
-								<template v-if="day.labelled.has(item.id)">
-									{{ leaveTypesStore.leaveType(item.typeId).icon }}<span class="profile-calendar__label"> {{ leaveTypesStore.leaveType(item.typeId).label }}</span>
-								</template>
-							</span>
-							<template v-if="!day.weekend && !day.nonWorking && !day.holiday">
-								<span
-									v-for="{ period, named } in periodsOn(covering, day.iso, day === week[0])"
-									:key="period.employeeUid + period.firstDay"
-									class="profile-calendar__chip profile-calendar__chip--covering"
-									:title="t('absence', 'Covering for {name}', { name: period.displayName }, undefined, { escape: false, sanitize: false })">
-									<template v-if="named">
-										🤝<span class="profile-calendar__label"> {{ period.displayName }}</span>
+							<template v-for="item in day.leave" :key="item.id">
+								<AbsenceDetailsPopover
+									v-if="day.labelled.has(item.id)"
+									:heading="typeName(item)"
+									:lines="[formatRange(item.startDate, item.endDate), ...replacementLines(item)]">
+									<template #trigger="{ attrs }">
+										<button
+											v-bind="attrs"
+											type="button"
+											class="profile-calendar__chip"
+											:style="{ '--chip-color': leaveTypesStore.leaveType(item.typeId).color }"
+											:title="label(item)"
+											:aria-label="leaveTypesStore.leaveType(item.typeId).label">
+											{{ leaveTypesStore.leaveType(item.typeId).icon }}<span class="profile-calendar__label"> {{ leaveTypesStore.leaveType(item.typeId).label }}</span>
+										</button>
 									</template>
-								</span>
+								</AbsenceDetailsPopover>
+								<span
+									v-else
+									class="profile-calendar__chip"
+									:style="{ '--chip-color': leaveTypesStore.leaveType(item.typeId).color }"
+									:title="label(item)" />
+							</template>
+							<template v-if="!day.weekend && !day.nonWorking && !day.holiday">
+								<template v-for="{ period, named } in periodsOn(covering, day.iso, day === week[0])" :key="period.employeeUid + period.firstDay">
+									<AbsenceDetailsPopover
+										v-if="named"
+										:heading="coveringFor(period)"
+										:lines="[formatRange(period.firstDay, period.lastDay)]">
+										<template #trigger="{ attrs }">
+											<button
+												v-bind="attrs"
+												type="button"
+												class="profile-calendar__chip profile-calendar__chip--covering"
+												:title="coveringFor(period)"
+												:aria-label="coveringFor(period)">
+												🤝<span class="profile-calendar__label"> {{ period.displayName }}</span>
+											</button>
+										</template>
+									</AbsenceDetailsPopover>
+									<span
+										v-else
+										class="profile-calendar__chip profile-calendar__chip--covering"
+										:title="coveringFor(period)" />
+								</template>
 							</template>
 						</template>
 					</td>
@@ -112,6 +137,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
+import AbsenceDetailsPopover from './AbsenceDetailsPopover.vue'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { formatRange, toIso } from '../utils/dates.ts'
@@ -177,21 +203,44 @@ function move(step: number): void {
 }
 
 /**
- * The type's emoji and label, or "Absent" when the viewer may not know it (§5.7),
- * and who covers.
+ * The type's emoji and label, or "Absent" when the viewer may not know it (§5.7).
+ *
+ * @param request the leave
+ */
+function typeName(request: LeaveRequest): string {
+	const type = leaveTypesStore.leaveType(request.typeId)
+	return `${type.icon} ${type.label}`
+}
+
+/**
+ * Who covers, with their days when there are several.
+ *
+ * @param request the leave
+ */
+function replacementLines(request: LeaveRequest): string[] {
+	if (request.replacements.length === 1) {
+		return [t('absence', 'Replacement: {name}', { name: request.replacements[0]!.displayName }, undefined, { escape: false, sanitize: false })]
+	}
+	if (request.replacements.length > 1) {
+		return [t('absence', 'Replacements:'), ...request.replacements.map((replacement) => `${replacement.displayName}, ${formatRange(replacement.firstDay, replacement.lastDay)}`)]
+	}
+	return []
+}
+
+/**
+ * The type and who covers, for the tooltip.
  *
  * @param request the leave
  */
 function label(request: LeaveRequest): string {
-	const type = leaveTypesStore.leaveType(request.typeId)
-	const lines = [`${type.icon} ${type.label}`]
-	if (request.replacements.length === 1) {
-		lines.push(t('absence', 'Replacement: {name}', { name: request.replacements[0]!.displayName }, undefined, { escape: false, sanitize: false }))
-	} else if (request.replacements.length > 1) {
-		lines.push(t('absence', 'Replacements:'))
-		lines.push(...request.replacements.map((replacement) => `${replacement.displayName}, ${formatRange(replacement.firstDay, replacement.lastDay)}`))
-	}
-	return lines.join('\n')
+	return [typeName(request), ...replacementLines(request)].join('\n')
+}
+
+/**
+ * @param period a colleague they cover for
+ */
+function coveringFor(period: Covering): string {
+	return t('absence', 'Covering for {name}', { name: period.displayName }, undefined, { escape: false, sanitize: false })
 }
 
 /** Loads the month's leave and public holidays, the days around it included */
@@ -325,6 +374,38 @@ async function load(): Promise<void> {
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	// The first chip of a stretch opens its details: a <button>, without the server's control styling
+	button.profile-calendar__chip {
+		width: 100%;
+		height: auto;
+		margin-inline: 0;
+		margin-block-end: 0;
+		border: none;
+		border-inline-start: 3px solid var(--chip-color);
+		color: var(--color-main-text);
+		font: inherit;
+		font-size: var(--font-size-small, 13px);
+		text-align: start;
+		cursor: pointer;
+
+		&:hover {
+			background: color-mix(in srgb, var(--chip-color) 30%, transparent);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--color-main-text);
+			outline-offset: -2px;
+		}
+	}
+
+	button.profile-calendar__chip--covering {
+		border: 1px dashed var(--color-primary-element);
+
+		&:hover {
+			background: var(--color-background-hover);
+		}
 	}
 
 	&__holiday,
