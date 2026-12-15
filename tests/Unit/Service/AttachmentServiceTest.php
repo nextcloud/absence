@@ -26,6 +26,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
+use OCP\Files\IMimeTypeDetector;
 use OCP\Files\NotFoundException as FilesNotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFile;
@@ -56,6 +57,8 @@ class AttachmentServiceTest extends TestCase {
 	private NotificationService&MockObject $notifications;
 	private LeaveTypeMapper&MockObject $leaveTypes;
 	private AttachmentService $service;
+	/** A doctor's note as the uploads in these tests carry it */
+	private const NOTE = "%PDF-1.4\ndoctor says rest";
 	/** @var array<string, string> the stored files by name, once {@see storeInMemory()} is called */
 	private array $files = [];
 
@@ -82,6 +85,9 @@ class AttachmentServiceTest extends TestCase {
 			}
 			return strrev($plaintext);
 		});
+		// Tells the type from the content the way the server does
+		$mimeTypes = $this->createMock(IMimeTypeDetector::class);
+		$mimeTypes->method('detectString')->willReturnCallback(static fn (string $data): string => (new \finfo(FILEINFO_MIME_TYPE))->buffer($data) ?: 'application/octet-stream');
 		$this->service = new AttachmentService(
 			$this->attachmentMapper,
 			$this->requestMapper,
@@ -94,6 +100,7 @@ class AttachmentServiceTest extends TestCase {
 			$crypto,
 			$this->notifications = $this->createMock(NotificationService::class),
 			$this->leaveTypes = $this->createMock(LeaveTypeMapper::class),
+			$mimeTypes,
 		);
 	}
 
@@ -128,10 +135,15 @@ class AttachmentServiceTest extends TestCase {
 		return $request;
 	}
 
-	private function upload(): array {
+	private function upload(string $content = self::NOTE, string $name = 'note.pdf', string $type = 'application/pdf'): array {
 		$tmp = tempnam(sys_get_temp_dir(), 'att');
-		file_put_contents($tmp, 'doctor says rest');
-		return ['name' => 'note.pdf', 'type' => 'application/pdf', 'tmp_name' => $tmp, 'size' => 16, 'error' => \UPLOAD_ERR_OK];
+		file_put_contents($tmp, $content);
+		return ['name' => $name, 'type' => $type, 'tmp_name' => $tmp, 'size' => strlen($content), 'error' => \UPLOAD_ERR_OK];
+	}
+
+	/** Seals like the crypto stand-in of {@see setUp()} */
+	private static function sealed(string $plaintext): string {
+		return 'sealed:' . base64_encode(strrev($plaintext));
 	}
 
 	public function testTheEmployeeAttachesToTheirOwnSickRecord(): void {
@@ -142,7 +154,7 @@ class AttachmentServiceTest extends TestCase {
 			$a->setId(77);
 			return $a;
 		});
-		$this->folder->expects(self::once())->method('newFile')->with('77.enc', 'sealed:' . base64_encode('tser syas rotcod'));
+		$this->folder->expects(self::once())->method('newFile')->with('77.enc', self::sealed(self::NOTE));
 
 		$attachment = $this->service->upload('emp', 5, $this->upload());
 
@@ -166,8 +178,8 @@ class AttachmentServiceTest extends TestCase {
 		self::assertSame(['77.enc'], array_keys($this->files));
 		self::assertStringNotContainsString('doctor says rest', $this->files['77.enc']);
 		// The limits count what was uploaded, not what is stored
-		self::assertSame(16, $attachment->getSize());
-		self::assertSame('doctor says rest', $this->service->download('hr', 77)['content']);
+		self::assertSame(strlen(self::NOTE), $attachment->getSize());
+		self::assertSame(self::NOTE, $this->service->download('hr', 77)['content']);
 	}
 
 	public function testTheReminderOfTheDoctorsNoteGoesOnceItIsAdded(): void {
@@ -199,6 +211,107 @@ class AttachmentServiceTest extends TestCase {
 			->with(self::anything(), NotificationService::SUBJECT_SICK_NOTE_PROVIDED, ['boss', 'hr']);
 
 		$this->service->upload('emp', 5, $this->upload());
+	}
+
+	/** @return array<string, array{string, string, string}> */
+	public static function notesAndCertificates(): array {
+		return [
+			'PDF' => [self::NOTE, 'note.pdf', 'application/pdf'],
+			'JPEG' => ["\xFF\xD8\xFF\xE0\x00\x10JFIF\x00", 'scan.JPG', 'image/jpeg'],
+			'PNG' => ["\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", 'scan.png', 'image/png'],
+			'HEIC' => ["\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic", 'IMG_0001.HEIC', 'image/heic'],
+			'WebP' => ["RIFF\x24\x00\x00\x00WEBPVP8 ", 'scan.webp', 'image/webp'],
+		];
+	}
+
+	#[DataProvider('notesAndCertificates')]
+	public function testNotesAndCertificatesAreStoredWithTheTypeOfTheirContent(string $content, string $name, string $mime): void {
+		$this->request();
+		$this->permission->method('isHr')->willReturn(false);
+		$this->storeInMemory();
+		$this->attachmentMapper->method('insert')->willReturnCallback(static function (Attachment $a): Attachment {
+			$a->setId(77);
+			return $a;
+		});
+
+		// Whatever the browser said
+		$attachment = $this->service->upload('emp', 5, $this->upload($content, $name, 'text/html'));
+		$this->attachmentMapper->method('find')->willReturn($attachment);
+		$download = $this->service->download('emp', 77);
+
+		self::assertSame($mime, $attachment->getMime());
+		self::assertSame($name, $attachment->getName());
+		self::assertSame(['mime' => $mime, 'name' => $name], ['mime' => $download['mime'], 'name' => $download['name']]);
+	}
+
+	/** @return array<string, array{string, string}> */
+	public static function filesThatAreNoNote(): array {
+		return [
+			'a web page' => ['<!DOCTYPE html><html><script>alert(1)</script></html>', 'note.html'],
+			'an SVG picture' => ['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'note.svg'],
+			'a web page that starts like a PNG' => ["\x89PNG\r\n\x1a\n<html><script>alert(1)</script></html>", 'note.png'],
+			'a document with macros' => ["PK\x03\x04\x14\x00\x06\x00\x08\x00\x00\x00!\x00[Content_Types].xml", 'note.docm'],
+			'plain text named like a PDF' => ['doctor says rest', 'note.pdf'],
+		];
+	}
+
+	#[DataProvider('filesThatAreNoNote')]
+	public function testFilesOfOtherTypesAreRefusedWhateverTheBrowserCallsThem(string $content, string $name): void {
+		$this->request();
+		$this->permission->method('isHr')->willReturn(true);
+		$this->attachmentMapper->expects(self::never())->method('insert');
+		$this->folder->expects(self::never())->method('newFile');
+
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage('Please attach a PDF or a picture (JPEG, PNG, HEIC or WebP).');
+		$this->service->upload('hr', 5, $this->upload($content, $name, 'application/pdf'));
+	}
+
+	/** @return array<string, array{string, string}> */
+	public static function namesThatDoNotFit(): array {
+		return [
+			'another extension' => ['note.html', 'note.html.pdf'],
+			'no extension' => ['note', 'note.pdf'],
+			'no name' => ['', 'attachment.pdf'],
+		];
+	}
+
+	#[DataProvider('namesThatDoNotFit')]
+	public function testANameGetsTheExtensionOfTheType(string $name, string $stored): void {
+		$this->request();
+		$this->permission->method('isHr')->willReturn(true);
+		$this->attachmentMapper->method('insert')->willReturnArgument(0);
+
+		self::assertSame($stored, $this->service->upload('hr', 5, $this->upload(self::NOTE, $name))->getName());
+	}
+
+	public function testAnOldFileOfAnotherTypeDownloadsAsBytesUnderItsName(): void {
+		$this->request();
+		$this->permission->method('isHr')->willReturn(true);
+		$this->storeInMemory();
+		$this->files['9.enc'] = self::sealed('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+		$attachment = $this->attachment('emp');
+		$attachment->setEncrypted(true);
+		$attachment->setName('note.svg');
+		$attachment->setMime('image/svg+xml');
+
+		$download = $this->service->download('hr', 9);
+
+		self::assertSame(['mime' => 'application/octet-stream', 'name' => 'note.svg'], ['mime' => $download['mime'], 'name' => $download['name']]);
+	}
+
+	public function testAnOldFileIsServedAsWhatItIsNotAsWhatTheBrowserSaid(): void {
+		$this->request();
+		$this->permission->method('isHr')->willReturn(true);
+		$this->storeInMemory();
+		$this->files['9'] = self::NOTE;
+		$attachment = $this->attachment('emp');
+		$attachment->setName('note.html');
+		$attachment->setMime('text/html');
+
+		$download = $this->service->download('hr', 9);
+
+		self::assertSame(['mime' => 'application/pdf', 'name' => 'note.html.pdf'], ['mime' => $download['mime'], 'name' => $download['name']]);
 	}
 
 	public function testAFileStoredBeforeEncryptionStillDownloads(): void {
@@ -337,18 +450,18 @@ class AttachmentServiceTest extends TestCase {
 		$this->request();
 		$this->permission->method('isHr')->willReturn(true);
 		$this->attachmentMapper->method('sumSizeForEmployee')->with('emp')
-			->willReturn(AttachmentService::MAX_PER_EMPLOYEE_BYTES - 16);
+			->willReturn(AttachmentService::MAX_PER_EMPLOYEE_BYTES - strlen(self::NOTE));
 		$this->attachmentMapper->method('insert')->willReturnArgument(0);
 		$this->folder->expects(self::once())->method('newFile');
 
-		self::assertSame(16, $this->service->upload('hr', 5, $this->upload())->getSize());
+		self::assertSame(strlen(self::NOTE), $this->service->upload('hr', 5, $this->upload())->getSize());
 	}
 
 	public function testAnUploadPastTheCapOfTheEmployeeIsRejectedWhoeverUploads(): void {
 		$this->request();
 		$this->permission->method('isHr')->willReturn(true);
 		$this->attachmentMapper->method('sumSizeForEmployee')->with('emp')
-			->willReturn(AttachmentService::MAX_PER_EMPLOYEE_BYTES - 15);
+			->willReturn(AttachmentService::MAX_PER_EMPLOYEE_BYTES - strlen(self::NOTE) + 1);
 		$this->attachmentMapper->expects(self::never())->method('insert');
 		$this->folder->expects(self::never())->method('newFile');
 

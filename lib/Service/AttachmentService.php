@@ -20,6 +20,7 @@ use OCA\Absence\Exception\ValidationException;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\AppData\IAppDataFactory;
+use OCP\Files\IMimeTypeDetector;
 use OCP\Files\NotFoundException as FilesNotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\IL10N;
@@ -57,6 +58,21 @@ class AttachmentService {
 	/** Stored bytes on all requests of one employee: the files sit outside any user quota. */
 	public const MAX_PER_EMPLOYEE_BYTES = 200 * 1024 * 1024;
 	private const ENCRYPTED_SUFFIX = '.enc';
+	/**
+	 * The types a note or certificate comes in, told from the content, with the
+	 * file name extensions that go with each; the first is added to a name
+	 * without one of them. Nothing a browser or an office suite would run.
+	 */
+	private const ALLOWED_TYPES = [
+		'application/pdf' => ['pdf'],
+		'image/jpeg' => ['jpg', 'jpeg'],
+		'image/png' => ['png'],
+		'image/heic' => ['heic', 'heif'],
+		'image/heif' => ['heif', 'heic'],
+		'image/webp' => ['webp'],
+	];
+	/** What a stored file of any other type is served as. */
+	private const FALLBACK_MIME = 'application/octet-stream';
 
 	public function __construct(
 		private AttachmentMapper $attachmentMapper,
@@ -70,6 +86,7 @@ class AttachmentService {
 		private ICrypto $crypto,
 		private NotificationService $notifications,
 		private LeaveTypeMapper $leaveTypes,
+		private IMimeTypeDetector $mimeTypes,
 	) {
 	}
 
@@ -126,17 +143,21 @@ class AttachmentService {
 		if ($this->attachmentMapper->sumSizeForEmployee($request->getEmployeeUid()) + $size > self::MAX_PER_EMPLOYEE_BYTES) {
 			throw new ValidationException($this->l->t('All attachments of one person together can be up to %s MB.', [(string)(self::MAX_PER_EMPLOYEE_BYTES / 1024 / 1024)]));
 		}
-		$name = $this->sanitizeName((string)($upload['name'] ?? ''));
 		$content = file_get_contents($upload['tmp_name']);
 		if ($content === false) {
 			throw new ValidationException($this->l->t('The upload did not arrive intact. Please try again.'));
 		}
+		$mime = $this->allowedType($content);
+		if ($mime === null) {
+			throw new ValidationException($this->l->t('This kind of file cannot be attached. Please attach a PDF or a picture (JPEG, PNG, HEIC or WebP).'));
+		}
+		$name = $this->nameFor($this->sanitizeName((string)($upload['name'] ?? '')), $mime);
 
 		$attachment = new Attachment();
 		$attachment->setRequestId($requestId);
 		$attachment->setUploaderUid($actorUid);
 		$attachment->setName($name);
-		$attachment->setMime($this->sanitizeMime((string)($upload['type'] ?? '')));
+		$attachment->setMime($mime);
 		$attachment->setSize($size);
 		$attachment->setCreatedAt($this->clock->now());
 		$attachment->setEncrypted(true);
@@ -171,7 +192,12 @@ class AttachmentService {
 	}
 
 	/**
-	 * @return array{attachment:Attachment,content:string}
+	 * The file with the type and name to serve it under. Both follow its content,
+	 * not what was recorded at upload: files stored before the type was checked
+	 * carry the browser's word for it, and are served as
+	 * `application/octet-stream` under their name when they are of another type.
+	 *
+	 * @return array{attachment:Attachment,content:string,mime:string,name:string}
 	 * @throws NotFoundException
 	 */
 	public function download(string $actorUid, int $attachmentId): array {
@@ -182,23 +208,28 @@ class AttachmentService {
 		} catch (FilesNotFoundException) {
 			throw new NotFoundException($this->l->t('Attachment not found'));
 		}
-		if (!$attachment->getEncrypted()) {
-			$this->auditDownload($actorUid, $request, $attachment);
-			return ['attachment' => $attachment, 'content' => $stored];
-		}
-		try {
-			$content = $this->crypto->decrypt($stored);
-		} catch (\Exception $e) {
-			// Changed on disk, or the instance secret changed since it was stored
-			$this->logger->error('Absence: a stored attachment could not be decrypted', [
-				'app' => 'absence',
-				'attachmentId' => $attachment->getId(),
-				'exception' => $e,
-			]);
-			throw new NotFoundException($this->l->t('This attachment can no longer be read'));
+		$content = $stored;
+		if ($attachment->getEncrypted()) {
+			try {
+				$content = $this->crypto->decrypt($stored);
+			} catch (\Exception $e) {
+				// Changed on disk, or the instance secret changed since it was stored
+				$this->logger->error('Absence: a stored attachment could not be decrypted', [
+					'app' => 'absence',
+					'attachmentId' => $attachment->getId(),
+					'exception' => $e,
+				]);
+				throw new NotFoundException($this->l->t('This attachment can no longer be read'));
+			}
 		}
 		$this->auditDownload($actorUid, $request, $attachment);
-		return ['attachment' => $attachment, 'content' => $content];
+		$mime = $this->allowedType($content);
+		return [
+			'attachment' => $attachment,
+			'content' => $content,
+			'mime' => $mime ?? self::FALLBACK_MIME,
+			'name' => $mime === null ? $attachment->getName() : $this->nameFor($attachment->getName(), $mime),
+		];
 	}
 
 	/**
@@ -401,7 +432,21 @@ class AttachmentService {
 		return mb_substr($name, 0, 255);
 	}
 
-	private function sanitizeMime(string $mime): string {
-		return preg_match('#^[\w.+-]+/[\w.+-]+$#', $mime) === 1 ? mb_substr($mime, 0, 128) : 'application/octet-stream';
+	/** The type of a file told from its content, when it is one of {@see ALLOWED_TYPES}. */
+	private function allowedType(#[\SensitiveParameter] string $content): ?string {
+		$mime = $this->mimeTypes->detectString($content);
+		return isset(self::ALLOWED_TYPES[$mime]) ? $mime : null;
+	}
+
+	/**
+	 * The name with an extension that fits the type, so that a downloaded file
+	 * opens as what it is: a picture named `note.html` becomes `note.html.png`.
+	 */
+	private function nameFor(#[\SensitiveParameter] string $name, string $mime): string {
+		$extensions = self::ALLOWED_TYPES[$mime];
+		if (in_array(mb_strtolower(pathinfo($name, PATHINFO_EXTENSION)), $extensions, true)) {
+			return $name;
+		}
+		return mb_substr($name, 0, 250) . '.' . $extensions[0];
 	}
 }

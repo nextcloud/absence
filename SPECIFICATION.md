@@ -437,6 +437,22 @@ of stored files per employee: the sizes recorded for the attachments on all
 their requests are summed, whoever uploaded them, and an upload that would go
 past 200 MB is refused with a validation error naming the limit. The cap is a
 constant, not a setting: the bytes sit in app data, outside any user quota.
+
+**Types.** A note or certificate is a PDF or a picture: the server tells the
+type from the content (`IMimeTypeDetector::detectString`), never from the
+browser's word or the file name, and takes only PDF, JPEG, PNG, HEIC/HEIF and
+WebP. Anything else (a web page, an SVG picture, an office document with
+macros) is refused with a validation error that names the types it takes, so
+that nothing that runs code reaches HR as a "doctor's note". The detected type
+is what `mime` stores, and a name whose extension does not fit it gets the
+type's extension added (`note.html` with PDF content becomes `note.html.pdf`),
+so the downloaded file opens as what it is. A download is served with the type
+of its content too, and the name fitted the same way; a file of any other type,
+which only an upload from before the check can be, downloads as
+`application/octet-stream` under its name. The download is always
+`Content-Disposition: attachment` with `nosniff`. The upload buttons offer the
+same types (`accept`), and the request's one names them next to the size limit.
+
 Attachments never appear in the request-history timeline (it is
 manager-visible); adds and removals go to the admin audit log (§11). The GDPR
 purge removes rows and bytes, each file before its row: a file that cannot be
@@ -1998,7 +2014,8 @@ cookie is enough.
 
 **Attachments (§3.8)**
 - `GET  /api/v1/requests/{id}/attachments`: list (HR + employee only; [] for the others who see the request).
-- `POST /api/v1/requests/{id}/attachments`: multipart upload (field `file`).
+- `POST /api/v1/requests/{id}/attachments`: multipart upload (field `file`); a
+  type other than PDF, JPEG, PNG, HEIC/HEIF or WebP is a 422 (§3.8).
 - `GET  /api/v1/attachments/{id}`: download (plain link; permission is the gate).
 - `DELETE /api/v1/attachments/{id}`: HR or the uploader.
 - An attachment the caller may not see is a 404 "Attachment not found", like an
@@ -2897,6 +2914,11 @@ Recorded during the build so the spec matches the code:
   appdata, which server-side encryption skips. New uploads are encrypted with
   `ICrypto`; `Version1022…` adds the `encrypted` flag and `EncryptAttachmentsJob`
   encrypts the files stored before.
+- **Attachment types** (§3.8): any file was taken, stored and served with the type
+  the browser named, so an employee could hand HR a web page, an SVG picture or a
+  document with macros as a doctor's note. Only PDF and common pictures are taken
+  now, told from the content, and downloads are served with the type of their
+  content; older files of other types download as `application/octet-stream`.
 - **Emails without the text** (§11, §12): emails always quoted reasons, decision
   comments and comments in full. The `mail_quote_text` switch, on by default, leaves
   that text out of them; notifications keep their preview.

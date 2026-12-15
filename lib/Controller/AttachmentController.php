@@ -122,8 +122,8 @@ class AttachmentController extends OCSController {
 		}
 		$response = new DataDownloadResponse(
 			$result['content'],
-			$result['attachment']->getName(),
-			$result['attachment']->getMime(),
+			$result['name'],
+			$result['mime'],
 		);
 		// Documents are downloaded, never rendered in the app's origin.
 		$response->addHeader('X-Content-Type-Options', 'nosniff');
