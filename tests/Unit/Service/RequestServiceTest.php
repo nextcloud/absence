@@ -2605,6 +2605,72 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(LeaveRequest::STATUS_APPROVED, $created->getStatus());
 	}
 
+	/**
+	 * `hr` enters leave of a type employees request that ended last week, for
+	 * $employeeUid; `hr`'s line manager is $hrManagerUid, everybody else's `boss`.
+	 *
+	 * @param array<string, mixed> $extra
+	 */
+	private function hrEntersPastLeave(string $employeeUid, ?string $hrManagerUid = 'boss', array $extra = []): LeaveRequest {
+		$type = $this->type(1, true);
+		$type->setRequiresReplacement(true);
+		$this->leaveTypeMapper->method('find')->willReturn($type);
+		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => in_array($uid, ['hr', 'hr2'], true));
+		$this->permission->method('getHrUids')->willReturn(['hr', 'hr2']);
+		$this->managerResolver->method('getManagerUid')->willReturnCallback(static fn (string $uid): ?string => $uid === 'hr' ? $hrManagerUid : 'boss');
+		$this->userManager->method('userExists')->willReturn(true);
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->method('insert')->willReturnArgument(0);
+		$this->rebuildService();
+
+		return $this->service->create('hr', [
+			'typeId' => 1,
+			'employeeUid' => $employeeUid,
+			'startDate' => date('Y-m-d', strtotime('-9 days')),
+			'endDate' => date('Y-m-d', strtotime('-7 days')),
+			'workingDays' => 3.0,
+			...$extra,
+		]);
+	}
+
+	public function testHrOwnPastLeaveWaitsForTheirManager(): void {
+		$this->notifications->expects(self::once())->method('notifyNewRequest')
+			->with(self::isInstanceOf(LeaveRequest::class), 'boss');
+
+		$request = $this->hrEntersPastLeave('hr', extra: ['replacementUid' => 'kim']);
+
+		self::assertSame(LeaveRequest::STATUS_PENDING, $request->getStatus());
+		self::assertNull($request->getDecidedBy());
+	}
+
+	public function testHrOwnPastLeaveWithoutAManagerGoesToTheRestOfHr(): void {
+		$this->notifications->expects(self::once())->method('notifyEscalation')
+			->with(self::isInstanceOf(LeaveRequest::class), ['hr', 'hr2']);
+
+		$request = $this->hrEntersPastLeave('hr', null, ['replacementUid' => 'kim']);
+
+		self::assertSame(LeaveRequest::STATUS_ESCALATED, $request->getStatus());
+		self::assertNull($request->getDecidedBy());
+	}
+
+	public function testHrOwnPastLeaveNamesWhoCovered(): void {
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->expectException(ValidationException::class);
+
+		$this->hrEntersPastLeave('hr');
+	}
+
+	public function testHrCorrectsSomebodyElsesPastLeaveWithoutAskingOrTellingAnybody(): void {
+		$this->notifications->expects(self::never())->method('notifyNewRequest');
+		$this->notifications->expects(self::never())->method('notifyAbsenceRecorded');
+		$this->notifications->expects(self::never())->method('notifyReplacementAssigned');
+
+		$request = $this->hrEntersPastLeave('emp');
+
+		self::assertSame(LeaveRequest::STATUS_APPROVED, $request->getStatus());
+		self::assertSame('hr', $request->getDecidedBy());
+	}
+
 	// ---------------------------------------------- free text in the history ----
 
 	/**
