@@ -29,6 +29,10 @@ class ProviderTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);
+		// A European locale, to tell it from the stored 'YYYY-MM-DD'
+		$l10n->method('l')->willReturnCallback(
+			static fn (string $type, \DateTime $date): string => $date->format('d.m.Y'),
+		);
 		$l10n->method('t')->willReturnCallback(
 			static fn (string $text, array $parameters = []): string => vsprintf($text, $parameters)
 		);
@@ -65,7 +69,7 @@ class ProviderTest extends TestCase {
 		$event->method('getSubjectParameters')->willReturn(['employee' => 'gone', 'start' => '2026-08-03', 'end' => '2026-08-07']);
 
 		$event->expects($this->once())->method('setParsedSubject')
-			->with('Leave for Deleted account (2026-08-03 – 2026-08-07) was approved')
+			->with('Leave for Deleted account (03.08.2026 – 07.08.2026) was approved')
 			->willReturnSelf();
 
 		$this->provider->parse('en', $event);
@@ -92,7 +96,7 @@ class ProviderTest extends TestCase {
 
 		$event->expects($this->once())
 			->method('setParsedSubject')
-			->with('Leave for Alice Doe (2026-08-03 – 2026-08-07) was approved');
+			->with('Leave for Alice Doe (03.08.2026 – 07.08.2026) was approved');
 		$event->expects($this->once())
 			->method('setIcon')
 			->with('https://cloud.example.com/img/app-dark.svg');
@@ -123,7 +127,7 @@ class ProviderTest extends TestCase {
 
 		$event->expects($this->once())
 			->method('setParsedSubject')
-			->with('Leave for Alice Doe (2026-08-03 – 2026-08-07) was updated');
+			->with('Leave for Alice Doe (03.08.2026 – 07.08.2026) was updated');
 
 		$this->assertSame($event, $this->provider->parse('en', $event));
 	}

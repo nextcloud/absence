@@ -28,7 +28,7 @@
 					</template>
 				</div>
 				<p v-if="ev.detail" class="timeline__detail">
-					{{ ev.detail }}
+					{{ localizeDays(ev.detail) }}
 				</p>
 			</div>
 		</li>
@@ -47,7 +47,7 @@ import { t } from '@nextcloud/l10n'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import History from 'vue-material-design-icons/History.vue'
-import { formatDateTime } from '../utils/dates.ts'
+import { formatDateTime, localizeDays } from '../utils/dates.ts'
 
 defineProps<{
 	/** The entries of a request's history, oldest first */
