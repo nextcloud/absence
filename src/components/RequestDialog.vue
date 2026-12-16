@@ -293,7 +293,7 @@ const holidayChecker = ref<((iso: string) => boolean) | null>(null)
 // The public holidays fetched so far for the person whose absence this is.
 // Replaced with the person, so a late answer for the previous one lands nowhere.
 let holidaySource: { code: string, years: Set<number>, days: HolidayRecord[] } | null = null
-// The contract periods of somebody else whose absence this is, once loaded.
+// The contract periods of the person whose absence this is, once loaded.
 const subjectPeriods = ref<ContractPeriod[] | null>(null)
 const reason = ref('')
 const submitting = ref(false)
@@ -453,14 +453,17 @@ const keepsStoredFraction = computed(() => props.request !== null
 	&& workingDaysNum.value === props.request.workingDays)
 
 /**
- * The weekdays the absent person works: mine from the session, somebody
- * else's from their contract on the first day of the absence. Null when
- * nothing is known, and then nothing is prefilled.
+ * The weekdays the absent person works on the first day of the absence, from
+ * their contract, as the server counts them: a contract that changes before
+ * the leave counts with the new weekdays. Mine fall back to the session's
+ * (Availability, else Monday to Friday) without a contract. Null when nothing
+ * is known, and then nothing is prefilled.
  */
 const subjectWeekdays = computed<Set<number> | null>(() => {
+	const contract = weekdaysOn(subjectPeriods.value, startIso.value)
 	return isOwnLeave.value
-		? parseWeekdays(sessionStore.session.workWeekdays || '1,2,3,4,5')
-		: weekdaysOn(subjectPeriods.value, startIso.value)
+		? contract ?? parseWeekdays(sessionStore.session.workWeekdays || '1,2,3,4,5')
+		: contract
 })
 
 // The prefill note only shows while the value is a count made here: not
@@ -647,19 +650,23 @@ async function loadSubject() {
 		return
 	}
 	let code = formatRegionCode(sessionStore.session.holidayCountry ?? '', sessionStore.session.holidayRegion ?? '')
-	if (!isOwnLeave.value) {
-		try {
-			const profile = await api.getProfile(uid)
-			if (!isLatest()) {
-				return
-			}
-			subjectPeriods.value = profile.contract.periods
+	try {
+		const profile = await api.getProfile(uid)
+		if (!isLatest()) {
+			return
+		}
+		subjectPeriods.value = profile.contract.periods
+		if (!isOwnLeave.value) {
 			code = profile.regionCode
-			recomputePrefill()
-		} catch {
-			if (isLatest()) {
-				showError(t('absence', 'Could not load the working days of {name}', { name: subjectName.value }, undefined, { escape: false, sanitize: false }))
-			}
+		}
+		recomputePrefill()
+	} catch {
+		if (!isLatest()) {
+			return
+		}
+		// My own leave still counts from the session's weekdays
+		if (!isOwnLeave.value) {
+			showError(t('absence', 'Could not load the working days of {name}', { name: subjectName.value }, undefined, { escape: false, sanitize: false }))
 			return
 		}
 	}

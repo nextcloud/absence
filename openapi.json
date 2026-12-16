@@ -2795,6 +2795,7 @@
                     "canAttach",
                     "noteProvided",
                     "balance",
+                    "countedDays",
                     "shortNotice",
                     "managerAway"
                 ],
@@ -2924,6 +2925,11 @@
                                 "$ref": "#/components/schemas/RequestBalance"
                             }
                         ]
+                    },
+                    "countedDays": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
                     },
                     "coverage": {
                         "$ref": "#/components/schemas/RequestCoverage"

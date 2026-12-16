@@ -307,6 +307,32 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(['year' => 2027, 'used' => 0.0, 'pending' => 2.0, 'available' => 28.0], $balance['following']);
 	}
 
+	public function testDetailSaysWhatTheDatesAddUpToSoAReviewerSeesAnOffCount(): void {
+		// 3 days typed for dates that hold 4 working days
+		$request = $this->pendingOwnRequest();
+		$this->requestMapper->method('find')->with(5)->willReturn($request);
+		$this->permission->method('canView')->willReturn(true);
+		$this->permission->method('canViewBalanceOf')->willReturn(true);
+		$this->commentMapper->method('findForRequest')->willReturn([]);
+		$this->eventMapper->method('findForRequest')->willReturn([]);
+		$this->workingDayCounter->method('count')->with('emp', '2026-02-10', '2026-02-12')->willReturn(4);
+
+		self::assertSame(4, $this->service->getDetail('hr', 5)['countedDays']);
+	}
+
+	public function testDetailLeavesOutTheCountForAHalfDaySavedBeforeFullDays(): void {
+		$request = $this->pendingOwnRequest();
+		$request->setWorkingDays(2.5);
+		$this->requestMapper->method('find')->with(5)->willReturn($request);
+		$this->permission->method('canView')->willReturn(true);
+		$this->permission->method('canViewBalanceOf')->willReturn(true);
+		$this->commentMapper->method('findForRequest')->willReturn([]);
+		$this->eventMapper->method('findForRequest')->willReturn([]);
+		$this->workingDayCounter->expects(self::never())->method('count');
+
+		self::assertNull($this->service->getDetail('hr', 5)['countedDays']);
+	}
+
 	public function testDetailWithholdsTheBalanceFromSomeoneWhoMayNotSeeIt(): void {
 		$request = $this->pendingOwnRequest();
 		$this->requestMapper->method('find')->with(5)->willReturn($request);
@@ -318,7 +344,9 @@ class RequestServiceTest extends TestCase {
 
 		$this->balances->expects(self::never())->method('getBalance');
 
-		self::assertNull($this->service->getDetail('peer', 5)['balance']);
+		$detail = $this->service->getDetail('peer', 5);
+		self::assertNull($detail['balance']);
+		self::assertNull($detail['countedDays']);
 	}
 
 	/** @return array<string, array{bool, bool, ?bool}> */
