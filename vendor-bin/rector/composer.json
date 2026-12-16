@@ -1,0 +1,12 @@
+{
+	"config": {
+		"platform": {
+			"php": "8.2.27"
+		},
+		"sort-packages": true
+	},
+	"require-dev": {
+		"nextcloud/rector": "^0.6.0",
+		"rector/rector": "^2.9.3"
+	}
+}
