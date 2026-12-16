@@ -1709,7 +1709,7 @@ its place, or it goes.
   from the container, the service behind the Availability settings. With the
   out-of-office hidden on the server (`IAvailabilityCoordinator::isEnabled()`) nothing
   is set.
-- Removing it does not go through `AbsenceService::clearAbsence()`: on Nextcloud 34 to
+- Removing it does not go through `AbsenceService::clearAbsence()`: on Nextcloud 35 and
   36 that removes the start and end jobs of everybody's out-of-office
   (`OutOfOfficeEventDispatcherJob`), and the apps that follow them (user status, Mail)
   then miss the start or the end of other people's. The app deletes the row through the
@@ -2710,7 +2710,7 @@ As built:
 ```
 apps/absence/
 ├── appinfo/
-│   └── info.xml            # id=absence, ns=Absence, NC 34–36, nav entry, jobs, notifier, activity, repair steps, settings
+│   └── info.xml            # id=absence, ns=Absence, NC 35–36, nav entry, jobs, notifier, activity, repair steps, settings
 ├── composer.json           # OCA\Absence\ autoload, dev deps (phpunit, psalm, cs-fixer, nextcloud/ocp)
 ├── package.json            # frontend deps (@nextcloud/vue 9, vue 3, @nextcloud/vite-config)
 ├── vite.config.js          # inlineCSS injection → js/absence-*.mjs
@@ -2796,7 +2796,7 @@ mobile-tuned views.
 | Escalation | Auto-escalate to HR after a configurable pending window |
 | History | Per-request timeline (§3.7) shown to employee/manager/HR |
 | Dashboard | Role-aware API widget (§15.6) |
-| Platform | Nextcloud 34 (compatible up to 36), standard PHP + Vue 3 app, full multi-language |
+| Platform | Nextcloud 35 (compatible up to 36), standard PHP + Vue 3 app, full multi-language |
 
 ---
 
@@ -2829,7 +2829,7 @@ Recorded during the build so the spec matches the code:
   whole app (no separate stylesheet to enqueue). Output: `js/absence-*.mjs`.
 - **CalendarSyncJob** was dropped — synchronous CalDAV writes on decision suffice for
   phase 1 (§10, §19).
-- **Platform range** widened to NC 34–36 in `info.xml`.
+- **Platform range** NC 35–36 in `info.xml` (35 for the ORM).
 - **Sick leave is HR-recorded, not self-requested** (§5.6): added an
   `employee_requestable` flag to leave types (sick = false), a migration to add it on
   existing installs (`Version1002…`, app bumped to 1.0.2), HR create-on-behalf via an

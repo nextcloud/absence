@@ -156,7 +156,7 @@ class OutOfOfficeSync {
 
 	/**
 	 * Removes the person's out-of-office as the dav app's AbsenceService does,
-	 * but only its own two start and end jobs: clearAbsence() of Nextcloud 34 to
+	 * but only its own two start and end jobs: clearAbsence() of Nextcloud 35 and
 	 * 36 removes those jobs of everybody, and other people's out-of-office then
 	 * never starts or ends for the apps that listen.
 	 */

@@ -36,7 +36,7 @@ class UserStatusSync {
 
 	/**
 	 * The icon user_status shows for each predefined status (PredefinedStatusService,
-	 * the same on Nextcloud 34 to 36): IUserStatus has no message id, the icon tells
+	 * the same on Nextcloud 35 and 36): IUserStatus has no message id, the icon tells
 	 * whether the status is still the one the app set.
 	 */
 	private const ICONS = [

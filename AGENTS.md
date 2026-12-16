@@ -8,7 +8,7 @@ This file provides guidance to AI coding agents (e.g. Claude Code) when working 
 
 ## What this is
 
-**Absence** is a Nextcloud app (app id `absence`, namespace `OCA\Absence`) for leave/vacation management: employees request leave, line managers approve, HR gets oversight, entitlements, and exports. PHP backend on the Nextcloud App Framework (NC 34–36, PHP 8.2), Vue 3 + `@nextcloud/vue` 9 frontend built with Vite.
+**Absence** is a Nextcloud app (app id `absence`, namespace `OCA\Absence`) for leave/vacation management: employees request leave, line managers approve, HR gets oversight, entitlements, and exports. PHP backend on the Nextcloud App Framework (NC 35–36, PHP 8.2), Vue 3 + `@nextcloud/vue` 9 frontend built with Vite.
 
 **`SPECIFICATION.md` is the single source of truth** for the data model, request state machine, roles, workflows, API, and design system. Consult it before changing behavior; when implementation deviates from the original design, record the delta in its §21 "Implementation notes". §20 has a one-table summary of key decisions.
 

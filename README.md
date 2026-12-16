@@ -11,7 +11,7 @@
 **Employees apply. Managers approve in one click. HR sees everything.**
 No spreadsheets, no per-seat SaaS bill, no employee data leaving your server.
 
-[![Nextcloud 34–36](https://img.shields.io/badge/Nextcloud-34%E2%80%9336-0082c9?logo=nextcloud&logoColor=white)](https://nextcloud.com)
+[![Nextcloud 35–36](https://img.shields.io/badge/Nextcloud-35%E2%80%9336-0082c9?logo=nextcloud&logoColor=white)](https://nextcloud.com)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE)
 [![Built to a spec](https://img.shields.io/badge/built%20to-SPECIFICATION.md-success)](./SPECIFICATION.md)
 
@@ -467,7 +467,7 @@ assessment and your works council will want to look at:
 
 ## Requirements & installation
 
-- **Nextcloud 34, 35 or 36**
+- **Nextcloud 35 or 36**
 - The **Guests** app is optional; instances without it are unaffected
 
 Install from the Nextcloud App Store, or enable a checkout with:

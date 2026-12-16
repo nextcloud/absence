@@ -10,9 +10,8 @@ declare(strict_types=1);
 namespace OCA\Absence\Migration;
 
 use Closure;
-use Doctrine\DBAL\Types\Type;
 use OCP\DB\ISchemaWrapper;
-use OCP\DB\Types;
+use OCP\DB\Schema\ColumnType;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
@@ -61,7 +60,7 @@ class Version1012Date20261111120000 extends SimpleMigrationStep {
 			$table = $schema->getTable($name);
 			$quotedTable = $qb->getTableName($name);
 			foreach ($columns as $columnName) {
-				if (!$table->hasColumn($columnName) || self::isText($table->getColumn($columnName))) {
+				if (!$table->hasColumn($columnName) || $table->getColumn($columnName)->getType() === ColumnType::String) {
 					continue;
 				}
 				$column = $qb->getColumnName($columnName);
@@ -93,9 +92,8 @@ class Version1012Date20261111120000 extends SimpleMigrationStep {
 					continue;
 				}
 				$column = $table->getColumn($columnName);
-				if (!self::isText($column)) {
-					/** @psalm-suppress UndefinedClass Doctrine is not part of the OCP stubs */
-					$column->setType($column->getType() instanceof \BackedEnum ? Types::STRING : Type::getType(Types::STRING));
+				if ($column->getType() !== ColumnType::String) {
+					$column->setType(ColumnType::String);
 					$column->setLength(10);
 					$changed = true;
 				}
@@ -108,16 +106,5 @@ class Version1012Date20261111120000 extends SimpleMigrationStep {
 			}
 		}
 		return $changed ? $schema : null;
-	}
-
-	/**
-	 * Nextcloud 35 and later hand out their own column, with an enum as type;
-	 * Nextcloud 34 hands out the Doctrine one.
-	 */
-	private static function isText(object $column): bool {
-		/** @psalm-suppress MixedMethodCall the column class depends on the server version */
-		$type = $column->getType();
-		/** @psalm-suppress UndefinedClass Doctrine is not part of the OCP stubs */
-		return ($type instanceof \BackedEnum ? $type->value : Type::lookupName($type)) === Types::STRING;
 	}
 }
