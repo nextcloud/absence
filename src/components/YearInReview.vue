@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
   -
   - A small, warm summary of the year's time off so far: days taken, trips
-  - booked, the longest break and the busiest month. Reads from the store's own
+  - booked, the longest break and the month with the most days off. Reads from the store's own
   - approved requests; renders nothing until there is at least one trip to show.
 -->
 <template>
@@ -29,7 +29,7 @@
 			</div>
 			<div v-if="stats.favouriteMonth" class="yir__tile">
 				<span class="yir__value yir__value--word">{{ stats.favouriteMonth }}</span>
-				<span class="yir__label">{{ t('absence', 'your busiest month') }}</span>
+				<span class="yir__label">{{ t('absence', 'most days off') }}</span>
 			</div>
 		</div>
 	</section>
