@@ -17,6 +17,7 @@ use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\RegionReminderService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -83,6 +84,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees')]
 	public function index(?int $year = null): DataResponse {
 		return $this->handle(function () use ($year): array {
 			$this->permission->assertHr((string)$this->userId);
@@ -108,6 +110,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/missing')]
 	public function missing(): DataResponse {
 		return $this->handle(function (): array {
 			$this->permission->assertHr((string)$this->userId);
@@ -132,6 +135,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/json')]
 	public function exportJson(): DataResponse {
 		return $this->handle(function (): array {
 			$this->permission->assertHr((string)$this->userId);
@@ -161,6 +165,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/employees/json')]
 	public function importJson(string $json, bool $dryRun = true, string $fingerprint = ''): DataResponse {
 		return $this->handle(function () use ($json, $dryRun, $fingerprint): array {
 			$this->permission->assertHr((string)$this->userId);
@@ -197,6 +202,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/employees/match')]
 	public function match(array $lines): DataResponse {
 		return $this->handle(function () use ($lines): array {
 			$this->permission->assertHr((string)$this->userId);
@@ -226,6 +232,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/employees/batch')]
 	public function batch(array $uids, array $changes, bool $dryRun = true, string $fingerprint = ''): DataResponse {
 		return $this->handle(function () use ($uids, $changes, $dryRun, $fingerprint): array {
 			$this->permission->assertHr((string)$this->userId);
@@ -262,6 +269,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/employees/remind')]
 	public function remind(bool $dryRun = true): DataResponse {
 		return $this->handle(function () use ($dryRun): array {
 			$this->permission->assertHr((string)$this->userId);
@@ -306,6 +314,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/search')]
 	public function search(string $search = '', int $limit = 20): DataResponse {
 		return $this->handle(function () use ($search, $limit): array {
 			$search = trim($search);
@@ -369,6 +378,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/teammates')]
 	public function teammates(?string $uid = null): DataResponse {
 		return $this->handle(fn (): array => $this->coverage->getTeammates((string)$this->userId, $uid ?? (string)$this->userId));
 	}
@@ -394,6 +404,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/{uid}/away')]
 	public function away(string $uid, string $from, string $to): DataResponse {
 		return $this->handle(fn (): array => ['away' => $this->coverage->isAway((string)$this->userId, $uid, $from, $to)]);
 	}
@@ -420,6 +431,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/{uid}/covering')]
 	public function covering(string $uid, string $from, string $to): DataResponse {
 		return $this->handle(fn (): array => $this->coverage->coveredBy((string)$this->userId, $uid, $from, $to));
 	}
@@ -474,6 +486,7 @@ class EmployeeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/groups')]
 	public function groups(): DataResponse {
 		return $this->handle(function (): array {
 			$this->permission->assertHr((string)$this->userId);

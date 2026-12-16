@@ -12,6 +12,7 @@ use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Service\SickLeaveService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -61,6 +62,7 @@ class SickController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests/{id}/back')]
 	public function back(int $id, ?string $firstDayBack = null): DataResponse {
 		return $this->handle(fn () => $this->requests->serializeForActor((string)$this->userId, $this->sickLeave->back((string)$this->userId, $id, $firstDayBack)));
 	}
@@ -84,6 +86,7 @@ class SickController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests/{id}/extend')]
 	public function extend(int $id, ?string $until = null): DataResponse {
 		return $this->handle(fn () => $this->requests->serializeForActor((string)$this->userId, $this->sickLeave->extend((string)$this->userId, $id, $until)));
 	}
@@ -105,6 +108,7 @@ class SickController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/sick/today')]
 	public function today(): DataResponse {
 		return $this->handle(fn (): array => $this->sickLeave->offSickToday((string)$this->userId));
 	}
@@ -127,6 +131,7 @@ class SickController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests/{id}/confirm')]
 	public function confirm(int $id): DataResponse {
 		return $this->handle(fn () => $this->requests->serializeForActor((string)$this->userId, $this->sickLeave->confirm((string)$this->userId, $id)));
 	}

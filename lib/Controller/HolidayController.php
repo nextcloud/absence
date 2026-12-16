@@ -16,6 +16,7 @@ use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PermissionService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -78,6 +79,7 @@ class HolidayController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/holidays')]
 	public function index(int $year, ?string $region = null): DataResponse {
 		return $this->handle(function () use ($year, $region) {
 			$this->validator->assertYear($year);
@@ -112,6 +114,7 @@ class HolidayController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/holidays/history')]
 	public function history(): DataResponse {
 		return $this->handle(function () {
 			$showActors = $this->permission->isEmployeeOrHr((string)$this->userId);
@@ -151,6 +154,7 @@ class HolidayController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/holidays/applying')]
 	public function applying(string $code, string $from, string $to): DataResponse {
 		return $this->handle(function () use ($code, $from, $to) {
 			[$from, $to] = $this->assertValidRange($from, $to, self::MAX_RANGE_DAYS);
@@ -178,6 +182,7 @@ class HolidayController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/holidays/regions')]
 	public function regions(): DataResponse {
 		return $this->handle(fn () => $this->service->regions());
 	}
@@ -203,6 +208,7 @@ class HolidayController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/holidays')]
 	public function create(string $date, string $region, string $label, bool $recurring = false): DataResponse {
 		return $this->handle(function () use ($date, $region, $label, $recurring) {
 			$this->permission->assertCanEditHolidays((string)$this->userId);
@@ -234,6 +240,7 @@ class HolidayController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/holidays/{id}')]
 	public function update(int $id, string $date, string $region, string $label, bool $recurring = false): DataResponse {
 		return $this->handle(function () use ($id, $date, $region, $label, $recurring) {
 			$this->permission->assertCanEditHolidays((string)$this->userId);
@@ -259,6 +266,7 @@ class HolidayController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/holidays/{id}')]
 	public function destroy(int $id): DataResponse {
 		return $this->handle(function () use ($id) {
 			$this->permission->assertCanEditHolidays((string)$this->userId);
@@ -287,6 +295,7 @@ class HolidayController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 20, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/holidays/import')]
 	public function import(string $json, bool $dryRun = false): DataResponse {
 		return $this->handle(function () use ($json, $dryRun) {
 			$this->permission->assertHr((string)$this->userId);

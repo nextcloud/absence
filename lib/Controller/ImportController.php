@@ -12,6 +12,7 @@ use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\LeaveImportService;
 use OCA\Absence\Service\PermissionService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -60,6 +61,7 @@ class ImportController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 20, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/import/leave')]
 	public function leave(#[\SensitiveParameter] string $json, bool $dryRun = false): DataResponse {
 		return $this->handle(function () use ($json, $dryRun) {
 			$this->permission->assertHr((string)$this->userId);

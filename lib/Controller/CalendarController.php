@@ -13,6 +13,7 @@ use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\PeopleFilter;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -66,6 +67,7 @@ class CalendarController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/calendar')]
 	public function index(string $from, string $to, string $scope = 'team', ?string $group = null, ?string $manager = null, ?string $region = null): DataResponse {
 		return $this->handle(function () use ($from, $to, $scope, $group, $manager, $region) {
 			$uids = $this->service->resolveScopeUids((string)$this->userId, $scope, withOwnManager: true);

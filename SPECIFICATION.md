@@ -2059,7 +2059,8 @@ or when the browser cannot parse the stored link.
 
 ## 14. HTTP API (Controllers)
 
-RESTful controllers under `lib/Controller/`, routes in `appinfo/routes.php`, all
+RESTful controllers under `lib/Controller/`, routes as `#[ApiRoute]` (OCS) and
+`#[FrontpageRoute]` (the SPA page) attributes on their methods, all
 guarded by the appropriate middleware/attribute-based access checks
 (`#[NoAdminRequired]` for employee endpoints; explicit HR/manager checks in a shared
 `PermissionService`). All list endpoints paginate and accept filters.
@@ -2709,8 +2710,7 @@ As built:
 ```
 apps/absence/
 ├── appinfo/
-│   ├── info.xml            # id=absence, ns=Absence, NC 34–36, nav entry, jobs, notifier, activity, repair steps, settings
-│   └── routes.php          # app routes for the SPA + JSON API (§14)
+│   └── info.xml            # id=absence, ns=Absence, NC 34–36, nav entry, jobs, notifier, activity, repair steps, settings
 ├── composer.json           # OCA\Absence\ autoload, dev deps (phpunit, psalm, cs-fixer, nextcloud/ocp)
 ├── package.json            # frontend deps (@nextcloud/vue 9, vue 3, @nextcloud/vite-config)
 ├── vite.config.js          # inlineCSS injection → js/absence-*.mjs

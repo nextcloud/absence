@@ -11,6 +11,7 @@ namespace OCA\Absence\Controller;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\SettingsService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -56,6 +57,7 @@ class SettingsController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/settings')]
 	public function show(): DataResponse {
 		return $this->handle(fn () => $this->settings->get((string)$this->userId));
 	}
@@ -78,6 +80,7 @@ class SettingsController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/settings')]
 	public function update(array $values): DataResponse {
 		return $this->handle(fn () => $this->settings->update((string)$this->userId, $values));
 	}
@@ -98,6 +101,7 @@ class SettingsController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/settings/groups/{kind}')]
 	public function createGroup(string $kind): DataResponse {
 		return $this->handle(fn () => $this->settings->createGroup((string)$this->userId, $kind));
 	}
@@ -118,6 +122,7 @@ class SettingsController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/settings/employees-preview')]
 	public function employeesPreview(string $group = ''): DataResponse {
 		return $this->handle(fn () => $this->settings->previewEmployeesGroup((string)$this->userId, $group));
 	}

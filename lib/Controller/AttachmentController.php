@@ -13,6 +13,7 @@ use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\AttachmentService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
@@ -60,6 +61,7 @@ class AttachmentController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/requests/{id}/attachments')]
 	public function index(int $id): DataResponse {
 		return $this->handle(fn () => array_map(
 			static fn ($a) => $a->jsonSerialize(),
@@ -85,6 +87,7 @@ class AttachmentController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 20, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests/{id}/attachments')]
 	public function create(int $id): DataResponse {
 		return $this->handle(function () use ($id): array {
 			$upload = $this->request->getUploadedFile('file');
@@ -114,6 +117,7 @@ class AttachmentController extends OCSController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/attachments/{id}')]
 	public function download(int $id): DataResponse|DataDownloadResponse {
 		try {
 			$result = $this->service->download((string)$this->userId, $id);
@@ -146,6 +150,7 @@ class AttachmentController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/attachments/{id}')]
 	public function destroy(int $id): DataResponse {
 		return $this->handle(function () use ($id): array {
 			$this->service->delete((string)$this->userId, $id);

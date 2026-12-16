@@ -15,6 +15,7 @@ use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\ProRataService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -67,6 +68,7 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/entitlements')]
 	public function index(string $employeeUid, ?int $year = null): DataResponse {
 		return $this->handle(function () use ($employeeUid, $year) {
 			$this->permission->assertHr((string)$this->userId);
@@ -103,6 +105,7 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/entitlements')]
 	public function create(string $employeeUid, int $year, int $typeId, ?float $baseDays = null, ?float $carryOverDays = null, ?float $manualAdjustment = null, ?float $adjustmentDelta = null, #[\SensitiveParameter] ?string $adjustmentNote = null): DataResponse {
 		return $this->handle(function () use ($employeeUid, $year, $typeId, $baseDays, $carryOverDays, $manualAdjustment, $adjustmentDelta, $adjustmentNote) {
 			$this->permission->assertHr((string)$this->userId);
@@ -141,6 +144,7 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/entitlements/{id}')]
 	public function update(int $id, ?float $baseDays = null, ?float $carryOverDays = null, ?float $manualAdjustment = null, ?float $adjustmentDelta = null, #[\SensitiveParameter] ?string $adjustmentNote = null): DataResponse {
 		return $this->handle(function () use ($id, $baseDays, $carryOverDays, $manualAdjustment, $adjustmentDelta, $adjustmentNote) {
 			$this->permission->assertHr((string)$this->userId);
@@ -173,6 +177,7 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/entitlements/{id}/history')]
 	public function history(int $id): DataResponse {
 		return $this->handle(function () use ($id) {
 			$this->permission->assertHr((string)$this->userId);
@@ -214,6 +219,7 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/entitlements/default-preview')]
 	public function defaultPreview(float $from, float $to, int $year): DataResponse {
 		return $this->handle(function () use ($from, $to, $year) {
 			$this->permission->assertCanManageSettings((string)$this->userId);
@@ -243,6 +249,7 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/entitlements/apply-default')]
 	public function applyDefault(float $from, float $to, int $year, array $uids = []): DataResponse {
 		return $this->handle(function () use ($from, $to, $year, $uids) {
 			$this->permission->assertCanManageSettings((string)$this->userId);
@@ -269,6 +276,7 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/entitlements/pro-rata')]
 	public function proRata(string $employeeUid, int $year): DataResponse {
 		return $this->handle(function () use ($employeeUid, $year) {
 			$this->permission->assertHr((string)$this->userId);
@@ -296,6 +304,7 @@ class EntitlementController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/entitlements/bulk')]
 	public function bulk(int $year, int $typeId, float $baseDays, ?string $group = null): DataResponse {
 		return $this->handle(function () use ($year, $typeId, $baseDays, $group) {
 			$this->permission->assertHr((string)$this->userId);
