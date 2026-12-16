@@ -131,7 +131,7 @@ class NotificationService {
 			$template->addHeader();
 			$template->addHeading($heading);
 			foreach ($requests as $request) {
-				$line = $this->displayName($l, $request->getEmployeeUid()) . ': ' . $request->getStartDate() . ' – ' . $request->getEndDate();
+				$line = $this->displayName($l, $request->getEmployeeUid()) . ': ' . LocalDates::range($l, $request->getStartDate(), $request->getEndDate());
 				if ($this->notice->warningFor($request) !== null) {
 					$line .= ' · ' . $l->t('short notice');
 				}
@@ -528,7 +528,7 @@ class NotificationService {
 		$employee = $this->displayName($l, $request->getEmployeeUid());
 		$noteAuthorUid = $notes[0]['author'] ?? null;
 		$author = $noteAuthorUid !== null && $noteAuthorUid !== '' ? $this->displayName($l, $noteAuthorUid) : '';
-		$range = $request->getStartDate() . ' – ' . $request->getEndDate();
+		$range = LocalDates::range($l, $request->getStartDate(), $request->getEndDate());
 		// The heading is also the mail's subject line, so a short-notice request says
 		// so in the inbox — where the decider still has time to act on it.
 		return match ($subject) {

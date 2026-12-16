@@ -13,6 +13,7 @@ const {
 	formatDateTime,
 	formatRange,
 	formatShortRange,
+	localizeDays,
 	parseWeekdays,
 	seasonOf,
 	toIso,
@@ -160,5 +161,12 @@ describe('seasonOf', () => {
 	it('falls back to northern seasons when no country is set', () => {
 		expect(seasonOf(new Date(2026, 0, 15), null)).toBe('winter')
 		expect(seasonOf(new Date(2026, 0, 15), undefined)).toBe('winter')
+	})
+})
+
+describe('localizeDays', () => {
+	it('writes the stored days of a history entry in the account locale', () => {
+		expect(localizeDays('Vacation, 2026-03-02 – 2026-03-06 (5 days)')).toBe('Vacation, Mar 2, 2026 – Mar 6, 2026 (5 days)')
+		expect(localizeDays('Rest of a leave split by sick leave')).toBe('Rest of a leave split by sick leave')
 	})
 })

@@ -106,6 +106,10 @@ class NotificationServiceTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		// Interpolate for real, so a mismatch between a format string and its
 		// arguments shows up here rather than in a recipient's inbox.
+		// A European locale, to tell it from the stored 'YYYY-MM-DD'
+		$l10n->method('l')->willReturnCallback(
+			static fn (string $type, \DateTime $date): string => $date->format('d.m.Y'),
+		);
 		$l10n->method('t')->willReturnCallback(
 			static fn (string $text, $parameters = []): string => $parameters === [] ? $text : vsprintf($text, (array)$parameters),
 		);
@@ -329,7 +333,7 @@ class NotificationServiceTest extends TestCase {
 		]);
 
 		self::assertSame('New comments on the leave request of Emp', $this->emailSubject);
-		self::assertSame(['There are 2 new comments on the leave request of Emp for 2026-02-10 – 2026-02-12.'], $this->emailBody);
+		self::assertSame(['There are 2 new comments on the leave request of Emp for 10.02.2026 – 12.02.2026.'], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
 		self::assertSame(['https://cloud.example.com/apps/absence/#/requests/7'], $this->emailButtons);
 	}
@@ -341,7 +345,7 @@ class NotificationServiceTest extends TestCase {
 		$this->service->sendCommentMail($this->request(), 'emp', [$this->comment('boss', 'Can you move this a day later?')]);
 
 		self::assertSame('New comment from Boss', $this->emailSubject);
-		self::assertSame(['There is a new comment on the leave request of Emp for 2026-02-10 – 2026-02-12.'], $this->emailBody);
+		self::assertSame(['There is a new comment on the leave request of Emp for 10.02.2026 – 12.02.2026.'], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
 	}
 
@@ -428,7 +432,7 @@ class NotificationServiceTest extends TestCase {
 
 		$this->service->notifyDecision($request, false);
 
-		self::assertSame(['Your leave request for 2026-02-10 – 2026-02-12 was declined.'], $this->emailBody);
+		self::assertSame(['Your leave request for 10.02.2026 – 12.02.2026 was declined.'], $this->emailBody);
 		self::assertSame([['Too many people out that week.', 'Boss wrote:']], $this->emailNotes);
 	}
 
@@ -443,7 +447,7 @@ class NotificationServiceTest extends TestCase {
 		$this->service->notifyDecision($request, false);
 
 		self::assertSame('Your leave was declined', $this->emailSubject);
-		self::assertSame(['Your leave request for 2026-02-10 – 2026-02-12 was declined.'], $this->emailBody);
+		self::assertSame(['Your leave request for 10.02.2026 – 12.02.2026 was declined.'], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
 		self::assertSame(['https://cloud.example.com/apps/absence/#/requests/7'], $this->emailButtons);
 		self::assertSame('Too many people out that week.', $this->pushed[0]['note']);
@@ -459,7 +463,7 @@ class NotificationServiceTest extends TestCase {
 		$this->service->notifyNewRequest($request, 'boss');
 
 		self::assertSame([
-			'Emp requested leave for 2026-02-10 – 2026-02-12. Please review it in Absence.',
+			'Emp requested leave for 10.02.2026 – 12.02.2026. Please review it in Absence.',
 			'The leave starts in 5 days, less than the 14 days of notice expected.',
 		], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
@@ -529,7 +533,7 @@ class NotificationServiceTest extends TestCase {
 		self::assertSame('New leave request from Emp', $this->emailSubject);
 		self::assertNull($this->pushed[0]['noticeDays']);
 		self::assertSame(
-			['Emp requested leave for 2026-02-10 – 2026-02-12. Please review it in Absence.'],
+			['Emp requested leave for 10.02.2026 – 12.02.2026. Please review it in Absence.'],
 			$this->emailBody,
 		);
 	}
@@ -595,7 +599,7 @@ class NotificationServiceTest extends TestCase {
 		self::assertStringNotContainsString('Parental', $stored);
 
 		self::assertSame('Emp is absent', $this->emailSubject);
-		self::assertSame(['HR recorded an absence for Emp for 2026-02-10 – 2026-02-12.'], $this->emailBody);
+		self::assertSame(['HR recorded an absence for Emp for 10.02.2026 – 12.02.2026.'], $this->emailBody);
 		self::assertSame([], $this->emailNotes);
 	}
 
@@ -658,7 +662,7 @@ class NotificationServiceTest extends TestCase {
 
 		// Who and when, not the reason
 		self::assertSame('1 leave request waits for HR', $this->emailSubject);
-		self::assertSame([['Emp: 2026-02-10 – 2026-02-12', '']], $this->emailNotes);
+		self::assertSame([['Emp: 10.02.2026 – 12.02.2026', '']], $this->emailNotes);
 	}
 
 	public function testAMailThatFailsLogsATraceWithoutTheComment(): void {

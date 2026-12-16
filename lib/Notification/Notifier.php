@@ -10,6 +10,7 @@ namespace OCA\Absence\Notification;
 
 use OCA\Absence\Service\CarryOverReminderService;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\LocalDates;
 use OCA\Absence\Service\NoticeService;
 use OCA\Absence\Service\NotificationService;
 use OCP\IL10N;
@@ -380,13 +381,9 @@ class Notifier implements INotifier {
 			return $l->t('%s is absent', [$employee]);
 		}
 		if ($start === $end) {
-			return $l->t('%1$s is absent on %2$s', [$employee, $this->formatDate($l, $start)]);
+			return $l->t('%1$s is absent on %2$s', [$employee, LocalDates::day($l, $start)]);
 		}
-		return $l->t('%1$s is absent from %2$s to %3$s', [$employee, $this->formatDate($l, $start), $this->formatDate($l, $end)]);
-	}
-
-	private function formatDate(IL10N $l, string $date): string {
-		return (string)$l->l('date', new \DateTime($date), ['width' => 'medium']);
+		return $l->t('%1$s is absent from %2$s to %3$s', [$employee, LocalDates::day($l, $start), LocalDates::day($l, $end)]);
 	}
 
 	/**
@@ -403,9 +400,7 @@ class Notifier implements INotifier {
 		if ($start === '' || $end === '') {
 			return '';
 		}
-		$range = $start === $end
-			? $this->formatDate($l, $start)
-			: $this->formatDate($l, $start) . ' – ' . $this->formatDate($l, $end);
+		$range = LocalDates::range($l, $start, $end);
 		$days = is_numeric($params['workingDays'] ?? null) ? (float)$params['workingDays'] : 0.0;
 		if ($days <= 0.0) {
 			return $range;

@@ -85,6 +85,17 @@ export function formatDate(iso: string | null | undefined): string {
 }
 
 /**
+ * A text with its 'YYYY-MM-DD' days written in the account locale, for the
+ * history entries the server stores in plain text: "Dates 2026-03-02 – 2026-03-06"
+ * reads "Dates Mar 2, 2026 – Mar 6, 2026".
+ *
+ * @param text the text as stored
+ */
+export function localizeDays(text: string): string {
+	return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) => formatDate(day))
+}
+
+/**
  * A timestamp as a date and a time in the account locale: "Mar 7, 2026, 2:30 PM".
  *
  * @param iso an ISO 8601 timestamp, null or '' for none

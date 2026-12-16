@@ -10,6 +10,7 @@ namespace OCA\Absence\Activity;
 
 use OCA\Absence\Service\ActivityPublisher;
 use OCA\Absence\Service\ConfigService;
+use OCA\Absence\Service\LocalDates;
 use OCP\Activity\Exceptions\UnknownActivityException;
 use OCP\Activity\IEvent;
 use OCP\Activity\IProvider;
@@ -33,7 +34,9 @@ class Provider implements IProvider {
 		$l = $this->l10nFactory->get(ConfigService::APP_ID, $language);
 		$params = $event->getSubjectParameters();
 		$employee = $this->displayName($l, (string)($params['employee'] ?? ''));
-		$range = trim((string)($params['start'] ?? '') . ' – ' . (string)($params['end'] ?? ''), ' –');
+		$start = (string)($params['start'] ?? '');
+		$end = (string)($params['end'] ?? '');
+		$range = $start === '' ? '' : LocalDates::range($l, $start, $end === '' ? $start : $end);
 
 		$subject = match ($event->getSubject()) {
 			ActivityPublisher::SUBJECT_CREATED => $l->t('%1$s requested leave for %2$s', [$employee, $range]),
