@@ -154,6 +154,16 @@ export interface RequestBalance {
 	available: number
 	/** Days of a leave over New Year taken from the following year, once the year it starts in is used up. */
 	nextYear: number
+	/** The following year's balance for a leave over New Year, null for leave within one year. */
+	following: RequestYearBalance | null
+}
+
+/** The employee's balance for the request's type in one year. */
+export interface RequestYearBalance {
+	year: number
+	used: number
+	pending: number
+	available: number
 }
 
 /** Warning that a request gives less notice than the configured period. */

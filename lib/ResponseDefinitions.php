@@ -161,6 +161,14 @@ namespace OCA\Absence;
  *     remaining: float,
  *     available: float,
  *     nextYear: float,
+ *     following: ?AbsenceRequestYearBalance,
+ * }
+ *
+ * @psalm-type AbsenceRequestYearBalance = array{
+ *     year: int,
+ *     used: float,
+ *     pending: float,
+ *     available: float,
  * }
  *
  * @psalm-type AbsenceShortNotice = array{

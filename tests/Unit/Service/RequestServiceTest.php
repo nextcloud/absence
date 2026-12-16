@@ -280,6 +280,31 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(2026, $detail['balance']['year']);
 		self::assertSame(22.0, $detail['balance']['remaining']);
 		self::assertSame(19.0, $detail['balance']['available']);
+		self::assertNull($detail['balance']['following']);
+	}
+
+	public function testDetailOfLeaveOverNewYearAlsoCarriesTheFollowingYearsBalance(): void {
+		$request = $this->pendingOwnRequest();
+		$request->setStartDate('2026-12-21');
+		$request->setEndDate('2027-01-08');
+		$this->requestMapper->method('find')->with(5)->willReturn($request);
+		$this->permission->method('canView')->willReturn(true);
+		$this->permission->method('canViewBalanceOf')->with('hr', 'emp')->willReturn(true);
+		$this->commentMapper->method('findForRequest')->willReturn([]);
+		$this->eventMapper->method('findForRequest')->willReturn([]);
+
+		$this->balances = $this->createMock(BalanceService::class);
+		$this->balances->method('getBalance')->willReturnMap([
+			['emp', 2026, false, ['employeeUid' => 'emp', 'balances' => [['typeId' => 1, 'entitlement' => 28.0, 'used' => 24.0, 'pending' => 0.0, 'remaining' => 4.0, 'available' => 4.0]]]],
+			['emp', 2027, false, ['employeeUid' => 'emp', 'balances' => [['typeId' => 1, 'entitlement' => 30.0, 'used' => 0.0, 'pending' => 2.0, 'remaining' => 30.0, 'available' => 28.0]]]],
+		]);
+		$this->rebuildService();
+
+		$balance = $this->service->getDetail('hr', 5)['balance'];
+
+		self::assertSame(2026, $balance['year']);
+		self::assertSame(4.0, $balance['available']);
+		self::assertSame(['year' => 2027, 'used' => 0.0, 'pending' => 2.0, 'available' => 28.0], $balance['following']);
 	}
 
 	public function testDetailWithholdsTheBalanceFromSomeoneWhoMayNotSeeIt(): void {

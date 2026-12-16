@@ -2590,7 +2590,8 @@
                     "pending",
                     "remaining",
                     "available",
-                    "nextYear"
+                    "nextYear",
+                    "following"
                 ],
                 "properties": {
                     "year": {
@@ -2620,6 +2621,14 @@
                     "nextYear": {
                         "type": "number",
                         "format": "double"
+                    },
+                    "following": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RequestYearBalance"
+                            }
+                        ]
                     }
                 }
             },
@@ -3101,6 +3110,33 @@
                     },
                     "decision": {
                         "$ref": "#/components/schemas/RequestDecision"
+                    }
+                }
+            },
+            "RequestYearBalance": {
+                "type": "object",
+                "required": [
+                    "year",
+                    "used",
+                    "pending",
+                    "available"
+                ],
+                "properties": {
+                    "year": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "used": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "pending": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "available": {
+                        "type": "number",
+                        "format": "double"
                     }
                 }
             },
