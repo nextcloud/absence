@@ -367,10 +367,10 @@ class BalanceServiceTest extends TestCase {
 		self::assertSame(0.0, $this->service->daysInNextYear($requests[2]));
 	}
 
-	public function testUsedDaysByMonthFollowTheBalanceAndTheWorkingDays(): void {
+	public function testUsedDaysByMonthFollowTheDatesAndTheWorkingDays(): void {
 		$requests = [
 			$this->leave(1, '2025-06-02', '2025-06-27', 18.0),
-			// 6 working days in December and 6 in January (1 January is a holiday), 10 of them fit in 2025
+			// 7 working days in December and 6 in January (25 December and 1 January are holidays), 10 of the 12 days fit in 2025
 			$this->leave(2, '2025-12-22', '2026-01-09', 12.0),
 			// Wednesday to Tuesday over a month end: 4 working days in August and 1 in September
 			$this->leave(3, '2026-08-26', '2026-09-01', 5.0),
@@ -396,8 +396,38 @@ class BalanceServiceTest extends TestCase {
 			$rows[$row['year']] = [$row['used'], $row['usedByMonth'] ?? null];
 		}
 
-		self::assertSame([7.0, [2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 1.0, 0.0, 0.0, 0.0]], $rows[2026]);
-		self::assertSame([28.0, [0.0, 0.0, 0.0, 0.0, 0.0, 18.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10.0]], $rows[2025]);
+		// The balance counts 10 in 2025 and 2 in 2026, the months show when they were taken
+		self::assertSame([7.0, [6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 1.0, 0.0, 0.0, 0.0]], $rows[2026]);
+		self::assertSame([28.0, [0.0, 0.0, 0.0, 0.0, 0.0, 18.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0]], $rows[2025]);
+	}
+
+	public function testLeaveOverNewYearShowsInTheMonthsItIsTakenInEvenWhenTheOldYearCountsAllOfIt(): void {
+		// 7 working days in December (25 December is a holiday) and 6 in January (1 January is one)
+		$requests = [$this->leave(1, '2025-12-22', '2026-01-09', 13.0)];
+		$this->requestMapper->method('findAcrossNewYear')->willReturn($requests);
+		$this->requestMapper->method('findAllForEmployee')->willReturn($requests);
+		$this->leaveTypeMapper->method('findAll')->willReturn([$this->annualType()]);
+		$entitlements = [];
+		foreach ([2025, 2026] as $year) {
+			$entitlement = new Entitlement();
+			$entitlement->setId($year);
+			$entitlement->setEmployeeUid('alice');
+			$entitlement->setYear($year);
+			$entitlement->setTypeId(1);
+			$entitlement->setBaseDays(30.0);
+			$entitlements[] = $entitlement;
+		}
+		$this->entitlementMapper->method('findForEmployee')->willReturn($entitlements);
+		$this->holidays->method('forPeople')->willReturn(['alice' => [['date' => '2025-12-25', 'label' => 'Christmas'], ['date' => '2026-01-01', 'label' => 'New Year']]]);
+
+		$rows = [];
+		foreach ($this->service->getBalance('alice', null, true)['balances'] as $row) {
+			$rows[$row['year']] = [$row['used'], $row['usedByMonth'] ?? null];
+		}
+
+		// 2025 has room for all 13 days, so it counts them, but January still shows the 6 taken then
+		self::assertSame([13.0, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0]], $rows[2025]);
+		self::assertSame([0.0, [6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], $rows[2026]);
 	}
 
 	public function testUsedDaysByMonthAreOnlyAddedWhenAsked(): void {

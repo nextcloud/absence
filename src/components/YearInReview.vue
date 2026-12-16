@@ -78,7 +78,7 @@ const stats = computed<YearStats | null>(() => {
 	if (!mine.length) {
 		return null
 	}
-	// The days and months as the balance counts them, leave over a New Year included
+	// The days taken in each month of the year, leave over a New Year split by its dates
 	const months = usedByMonth(requestsStore.balance.balances, props.year, (row) => row.countsAgainstBalance && row.typeKey !== 'sick')
 	const days = months.reduce((sum, month) => sum + month, 0)
 	const longest = Math.max(...mine.map((r) => r.workingDays))

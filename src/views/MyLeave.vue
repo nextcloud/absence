@@ -266,8 +266,9 @@ function tick(): void {
 }
 
 /**
- * BarChart data (12 months of the current year) from the used days of my
- * balance rows that match, so the bars add up to what the balance says.
+ * BarChart data (12 months of the current year): the days of my balance rows
+ * that match, in the month they are taken. Leave over New Year shows in
+ * January even when the old year's balance counts it.
  * Months without leave stay at zero so the chart is always visible.
  *
  * @param matches which balance rows to count
