@@ -1265,20 +1265,24 @@ everyone at an event, a new region for a team.
 
 - **People.** HR ticks them in a list of every employee, or pastes a column of
   names (one user ID, e-mail address or name per line), and *Match employees*
-  finds them (`POST /api/v1/employees/match`). A name matches when every word of
-  the line starts a word of the employee's name, in any order, ignoring accents,
-  case and punctuation: "D. Okafor" and "Okafor, Daniel" both find Daniel Okafor.
-  The full name as written wins over longer names it starts. A line that fits
-  several people lists them to pick one, a line that fits nobody says so and is
-  left out.
+  finds them (`POST /api/v1/employees/match`). A user ID, an e-mail address or
+  the same words as an employee's name, in any order and ignoring accents, case
+  and punctuation, is an *exact* match: "Okafor, Daniel" finds Daniel Okafor.
+  Otherwise each word of the line is paired with a different word of the name: a
+  word that starts it ("D." or "Dan" for Daniel) or a close spelling of it
+  (Jaro-Winkler 0.88 or more, "Danel" for Daniel) counts. The person with the
+  best score is a *close* match, ticked but shown so HR can set it aside. Several
+  people within 0.03 of the best are listed to pick one, a line that fits nobody
+  says so and is left out.
 - **Changes**, any of them together:
   - *Yearly allowance*: the vacation days of a year, which the following years
     start from at the rollover (§6.2). For a one-time change, the adjustment.
   - *Adjustment*: days added to (or taken from) one year, with a note. It adds to
-    each person's adjustment, never replaces it. With *pro-rata*, someone employed
-    for only part of the year gets the share for the months they are employed on
-    the 15th, rounded up to a whole day like the pro-rata allowance (§6.6), towards
-    zero for a cut, and nothing in a year they are not employed in.
+    each person's adjustment, never replaces it. With *pro-rata*, each person gets
+    their share of the year like the pro-rata allowance (§6.6): the months they
+    are employed on the 15th, each by the days a week they work then out of 5.
+    It is rounded up to a whole day, towards zero for a cut, and nothing in a year
+    they are not employed in.
   - *Region* and *carry-over rule*, as on the profile.
 - **Review and apply.** The changes become these people's entries of the employee
   list (§6.5) with the changes written in, and go through its review and import:
