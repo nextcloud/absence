@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Controller;
 
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\SessionService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -26,7 +27,7 @@ class PageController extends Controller {
 		private IInitialState $initialState,
 		private SessionService $sessionService,
 		private LeaveTypeMapper $leaveTypeMapper,
-		private \OCA\Absence\Service\PermissionService $permission,
+		private PermissionService $permission,
 		private ?string $userId,
 	) {
 		parent::__construct($appName, $request);

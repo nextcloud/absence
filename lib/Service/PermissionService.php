@@ -9,7 +9,9 @@ declare(strict_types=1);
 namespace OCA\Absence\Service;
 
 use OCA\Absence\Db\LeaveRequest;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Exception\ForbiddenException;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\IGroupManager;
 use OCP\IL10N;
@@ -76,8 +78,8 @@ class PermissionService {
 	 * never learns the confidential categories (§5.7), so neither the type list
 	 * API nor the SPA bootstrap can leak their names.
 	 *
-	 * @param list<\OCA\Absence\Db\LeaveType> $types
-	 * @return list<\OCA\Absence\Db\LeaveType>
+	 * @param list<LeaveType> $types
+	 * @return list<LeaveType>
 	 */
 	public function filterVisibleTypes(string $viewerUid, array $types): array {
 		if ($this->isHr($viewerUid)) {
@@ -170,11 +172,11 @@ class PermissionService {
 	}
 
 	/**
-	 * @throws \OCA\Absence\Exception\ForbiddenException
+	 * @throws ForbiddenException
 	 */
 	public function assertHr(string $uid): void {
 		if (!$this->isHr($uid)) {
-			throw new \OCA\Absence\Exception\ForbiddenException($this->l->t('HR role required'));
+			throw new ForbiddenException($this->l->t('HR role required'));
 		}
 	}
 
@@ -186,11 +188,11 @@ class PermissionService {
 	}
 
 	/**
-	 * @throws \OCA\Absence\Exception\ForbiddenException
+	 * @throws ForbiddenException
 	 */
 	public function assertCanEditHolidays(string $uid): void {
 		if (!$this->canEditHolidays($uid)) {
-			throw new \OCA\Absence\Exception\ForbiddenException($this->l->t('Only HR edits public holidays'));
+			throw new ForbiddenException($this->l->t('Only HR edits public holidays'));
 		}
 	}
 
@@ -199,11 +201,11 @@ class PermissionService {
 	 * them without being in HR: on a fresh install nobody is, and an admin has
 	 * to pick the HR group first.
 	 *
-	 * @throws \OCA\Absence\Exception\ForbiddenException
+	 * @throws ForbiddenException
 	 */
 	public function assertCanManageSettings(string $uid): void {
 		if (!$this->isHr($uid) && !$this->isAdmin($uid)) {
-			throw new \OCA\Absence\Exception\ForbiddenException($this->l->t('HR or admin role required'));
+			throw new ForbiddenException($this->l->t('HR or admin role required'));
 		}
 	}
 

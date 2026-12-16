@@ -9,12 +9,16 @@ declare(strict_types=1);
 namespace OCA\Absence\Tests\Unit\Controller;
 
 use OCA\Absence\Controller\EmployeeController;
+use OCA\Absence\Service\BatchChangeService;
+use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeJsonService;
 use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\PermissionService;
+use OCA\Absence\Service\RegionReminderService;
 use OCP\Collaboration\Collaborators\ISearch;
 use OCP\IGroupManager;
+use OCP\IL10N;
 use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -46,12 +50,12 @@ class EmployeeControllerTest extends TestCase {
 			$this->employees,
 			$this->createMock(EmployeeListService::class),
 			$this->createMock(EmployeeJsonService::class),
-			$this->createMock(\OCA\Absence\Service\RegionReminderService::class),
+			$this->createMock(RegionReminderService::class),
 			$permission,
 			$this->createMock(LoggerInterface::class),
-			$this->createMock(\OCP\IL10N::class),
-			$this->createMock(\OCA\Absence\Service\CoverageService::class),
-			$this->createMock(\OCA\Absence\Service\BatchChangeService::class),
+			$this->createMock(IL10N::class),
+			$this->createMock(CoverageService::class),
+			$this->createMock(BatchChangeService::class),
 		);
 	}
 

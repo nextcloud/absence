@@ -14,6 +14,7 @@ use OCA\Absence\Service\LocalDates;
 use OCP\Activity\Exceptions\UnknownActivityException;
 use OCP\Activity\IEvent;
 use OCP\Activity\IProvider;
+use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
@@ -68,7 +69,7 @@ class Provider implements IProvider {
 	 *
 	 * @param array<string,mixed> $params
 	 */
-	private function balanceAdjusted(\OCP\IL10N $l, string $employee, array $params): string {
+	private function balanceAdjusted(IL10N $l, string $employee, array $params): string {
 		$summary = trim((string)($params['summary'] ?? ''));
 		$note = trim((string)($params['note'] ?? ''));
 		if ($summary === '') {
@@ -80,7 +81,7 @@ class Provider implements IProvider {
 		return $l->t('Leave balance of %1$s was adjusted: %2$s (%3$s)', [$employee, $summary, $note]);
 	}
 
-	private function displayName(\OCP\IL10N $l, string $uid): string {
+	private function displayName(IL10N $l, string $uid): string {
 		if ($uid === '') {
 			return '';
 		}

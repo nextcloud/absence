@@ -31,6 +31,7 @@ use OCA\Absence\Service\RetentionService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\AppData\IAppDataFactory;
+use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
@@ -213,7 +214,7 @@ class RetentionTest extends TestCase {
 		$appData = Server::get(IAppDataFactory::class)->get(ConfigService::APP_ID);
 		try {
 			return $appData->getFolder('attachments');
-		} catch (\OCP\Files\NotFoundException) {
+		} catch (NotFoundException) {
 			return $appData->newFolder('attachments');
 		}
 	}

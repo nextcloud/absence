@@ -23,6 +23,7 @@ use OCP\Config\IUserConfig;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
+use OCP\Migration\IMigrationStep;
 use OCP\Migration\IOutput;
 use OCP\Server;
 use PHPUnit\Framework\TestCase;
@@ -178,11 +179,11 @@ class UpgradeKeepsDataTest extends TestCase {
 		self::assertFalse($result?->hasTable(self::OLD_EVENTS));
 	}
 
-	private function runPostSchemaChange(\OCP\Migration\IMigrationStep $migration): void {
+	private function runPostSchemaChange(IMigrationStep $migration): void {
 		$migration->postSchemaChange($this->createMock(IOutput::class), fn (): ISchemaWrapper => new SchemaWrapper($this->db), []);
 	}
 
-	private function runChangeSchema(\OCP\Migration\IMigrationStep $migration): void {
+	private function runChangeSchema(IMigrationStep $migration): void {
 		$schema = $migration->changeSchema($this->createMock(IOutput::class), fn (): ISchemaWrapper => new SchemaWrapper($this->db), []);
 		if ($schema instanceof SchemaWrapper) {
 			$this->db->migrateToSchema($schema->getWrappedSchema());

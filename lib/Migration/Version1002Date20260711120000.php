@@ -10,6 +10,7 @@ namespace OCA\Absence\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
@@ -45,7 +46,7 @@ class Version1002Date20260711120000 extends SimpleMigrationStep {
 		// Sick leave is recorded by HR, not self-requested. Only touch the seeded row.
 		$qb = $this->db->getQueryBuilder();
 		$qb->update('absence_leave_types')
-			->set('employee_requestable', $qb->createNamedParameter(false, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_BOOL))
+			->set('employee_requestable', $qb->createNamedParameter(false, IQueryBuilder::PARAM_BOOL))
 			->where($qb->expr()->eq('key', $qb->createNamedParameter('sick')));
 		$affected = $qb->executeStatement();
 		if ($affected > 0) {

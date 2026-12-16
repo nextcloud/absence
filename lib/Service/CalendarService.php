@@ -14,6 +14,7 @@ use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Db\Replacement;
 use OCA\Absence\Db\ReplacementMapper;
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\IL10N;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use Sabre\VObject\Component\VCalendar;
@@ -150,7 +151,7 @@ class CalendarService {
 	 * @param array<string, string> $names the active employees, uid => display name
 	 * @return array<string, array{ics: string, lastModified: int|null}>
 	 */
-	private function daysOffEvents(array $names, string $windowStart, string $windowEnd, \OCP\IL10N $l): array {
+	private function daysOffEvents(array $names, string $windowStart, string $windowEnd, IL10N $l): array {
 		$uids = array_map('strval', array_keys($names));
 		$this->contracts->preload($uids);
 		$events = [];
@@ -199,7 +200,7 @@ class CalendarService {
 	 *
 	 * @param list<Replacement> $replacements in the order they cover
 	 */
-	private function describeReplacements(array $replacements, \OCP\IL10N $l): ?string {
+	private function describeReplacements(array $replacements, IL10N $l): ?string {
 		$name = fn (Replacement $replacement): string => $this->userManager->getDisplayName($replacement->getReplacementUid()) ?? $replacement->getReplacementUid();
 		if (count($replacements) === 1) {
 			return $l->t('Replacement: %s', [$name($replacements[0])]);
@@ -257,13 +258,13 @@ class CalendarService {
 		}
 	}
 
-	private function personalL10n(string $uid): \OCP\IL10N {
+	private function personalL10n(string $uid): IL10N {
 		$user = $this->userManager->get($uid);
 		$lang = $user !== null ? $this->l10nFactory->getUserLanguage($user) : null;
 		return $this->l10nFactory->get(ConfigService::APP_ID, $lang);
 	}
 
-	private function typeLabel(LeaveRequest $request, \OCP\IL10N $l): string {
+	private function typeLabel(LeaveRequest $request, IL10N $l): string {
 		try {
 			return $this->leaveTypeMapper->find($request->getTypeId())->getLabel();
 		} catch (DoesNotExistException) {
