@@ -2086,7 +2086,8 @@ class RequestService {
 	/**
 	 * Move the end of approved sick leave (§5.6): the person is back, it goes on
 	 * longer, or open-ended leave grows by a day. Booked straight away like any
-	 * sick leave, recorded in the history; the caller checks who may.
+	 * sick leave, recorded in the history; the caller checks who may. When it
+	 * grows, the added days are taken from vacation like new sick leave takes them.
 	 *
 	 * @param ?string $actorUid null for the app itself
 	 * @throws ConflictException|NotFoundException|ValidationException
@@ -2098,9 +2099,16 @@ class RequestService {
 		}
 		$workingDays = $this->normaliseWorkingDays($workingDays);
 		$this->assertWorkingDaysFitRange($workingDays, $request->getStartDate(), $end);
-		[$request, $before] = $this->withEmployeeLock($request->getEmployeeUid(), fn (): array => $this->atomic(function () use ($request, $end, $openEnded, $workingDays): array {
+		[$request, $before] = $this->withEmployeeLock($request->getEmployeeUid(), fn (): array => $this->atomic(function () use ($actorUid, $request, $end, $openEnded, $workingDays): array {
 			$request = $this->freshForTransition((int)$request->getId(), [LeaveRequest::STATUS_APPROVED]);
 			$before = $this->snapshot($request);
+			if ($end > $request->getEndDate()) {
+				$from = (new \DateTimeImmutable($request->getEndDate()))->modify('+1 day')->format('Y-m-d');
+				foreach ($this->makeRoomForSickLeave($actorUid ?? RequestEvent::ACTOR_SYSTEM, $request->getEmployeeUid(), $from, $end) as $days) {
+					$days->setTakenById((int)$request->getId());
+					$this->requestMapper->update($days);
+				}
+			}
 			$request->setEndDate($end);
 			$request->setWorkingDays($workingDays);
 			if ($openEnded && !$request->getOpenEnded()) {

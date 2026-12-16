@@ -212,7 +212,7 @@ class SickLeaveService {
 				$this->requestService->rescheduleSickLeave(null, $request, $today, true, $this->count($request, $today));
 				$moved++;
 			} catch (\Throwable $e) {
-				// One that cannot move, say a vacation booked from today, must not stop the others
+				// One that cannot move, say other leave booked from today, must not stop the others
 				$this->logger->warning('Absence: could not extend open-ended sick leave', ['exception' => $e, 'requestId' => $request->getId()]);
 			}
 		}
