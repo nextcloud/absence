@@ -517,6 +517,25 @@ namespace OCA\Absence;
  *     fields: list<array{field: 'region'|'start'|'end', before: ?string, after: ?string}|array{field: 'contract', before: list<AbsenceContractPeriod>, after: list<AbsenceContractPeriod>}|array{field: 'vacation'|'adjustment', year: int, before: float, after: float, note?: string, stored?: bool}|array{field: 'carryOver', before: ?AbsenceCarryOverRuleOverride, after: ?AbsenceCarryOverRuleOverride}>,
  * }
  *
+ * @psalm-type AbsenceMatchCandidate = array{
+ *     uid: string,
+ *     displayName: string,
+ *     score: float,
+ * }
+ *
+ * @psalm-type AbsenceNameMatch = array{
+ *     line: string,
+ *     status: 'exact'|'close'|'ambiguous'|'missing',
+ *     candidates: list<AbsenceMatchCandidate>,
+ * }
+ *
+ * @psalm-type AbsenceBatchChanges = array{
+ *     allowance?: array{year: int, days: int},
+ *     adjustment?: array{year: int, days: int, note: string, proRata: bool},
+ *     region?: string,
+ *     carryOver?: array{policy: 'company'|'none'|'capped'|'unlimited', cap?: ?float, expiry?: string},
+ * }
+ *
  * @psalm-type AbsenceEmployeesJsonPlan = array{
  *     changes: list<AbsenceEmployeesJsonChange>,
  *     unchanged: int,

@@ -8,6 +8,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import AbsencesView from './views/AbsencesView.vue'
 import ApprovalsView from './views/ApprovalsView.vue'
 import HolidaysView from './views/HolidaysView.vue'
+import HrBatchChanges from './views/hr/HrBatchChanges.vue'
 import HrEmployees from './views/hr/HrEmployees.vue'
 import HrExports from './views/hr/HrExports.vue'
 import HrInsights from './views/hr/HrInsights.vue'
@@ -52,6 +53,7 @@ const routes: RouteRecordRaw[] = [
 	{ path: '/team/absences', name: 'team-absences', component: AbsencesView, props: { scope: 'reports' }, meta: { manager: true } },
 	{ path: '/hr/absences', name: 'hr-absences', component: AbsencesView, props: { scope: 'hr' }, meta: { hr: true } },
 	{ path: '/hr/employees', name: 'hr-employees', component: HrEmployees, meta: { hr: true } },
+	{ path: '/hr/batch', name: 'hr-batch', component: HrBatchChanges, meta: { hr: true } },
 	{ path: '/hr/balances', redirect: '/hr/employees' },
 	{ path: '/hr/statistics', name: 'hr-statistics', component: HrStatistics, meta: { hr: true } },
 	{ path: '/hr/insights', name: 'hr-insights', component: HrInsights, meta: { hr: true } },

@@ -132,6 +132,8 @@ class AccessMatrixTest extends TestCase {
 			'employee#covering' => [$viewers, ['uid' => '{owner}'] + $from],
 			'employee#exportJson' => [$hr, []],
 			'employee#importJson' => [$hr, ['json' => '[]', 'dryRun' => true]],
+			'employee#match' => [$hr, ['lines' => ['itest nobody']]],
+			'employee#batch' => [$hr, ['uids' => [], 'changes' => [], 'dryRun' => true]],
 			'employee#remind' => [$hr, ['dryRun' => true]],
 			'employee#groups' => [$hr, []],
 

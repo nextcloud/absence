@@ -102,6 +102,11 @@
 								</span>
 							</template>
 						</NcAppNavigationItem>
+						<NcAppNavigationItem :name="t('absence', 'Batch changes')" :to="{ name: 'hr-batch' }">
+							<template #icon>
+								<PlaylistEdit :size="20" />
+							</template>
+						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Statistics')" :to="{ name: 'hr-statistics' }">
 							<template #icon>
 								<ChartBar :size="20" />
@@ -231,6 +236,7 @@ import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import LightbulbOnOutline from 'vue-material-design-icons/LightbulbOnOutline.vue'
 import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
 import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
+import PlaylistEdit from 'vue-material-design-icons/PlaylistEdit.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Thermometer from 'vue-material-design-icons/Thermometer.vue'
 import ConfettiBurst from './components/ConfettiBurst.vue'

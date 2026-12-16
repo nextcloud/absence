@@ -14,6 +14,7 @@ use OCA\Absence\Controller\ConfigController;
 use OCA\Absence\Controller\EmployeeController;
 use OCA\Absence\Controller\ProfileController;
 use OCA\Absence\Notification\Notifier;
+use OCA\Absence\Service\BatchChangeService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
@@ -194,7 +195,7 @@ class RegionReminderTest extends TestCase {
 		return new EmployeeController('absence', Server::get(IRequest::class), $uid, Server::get(IUserManager::class),
 			Server::get(IGroupManager::class), Server::get(ISearch::class), Server::get(EmployeeDirectory::class),
 			Server::get(EmployeeListService::class), Server::get(EmployeeJsonService::class), Server::get(RegionReminderService::class),
-			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(CoverageService::class));
+			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(CoverageService::class), Server::get(BatchChangeService::class));
 	}
 
 	private function profileController(string $uid): ProfileController {

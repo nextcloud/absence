@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
+import type { UserRef } from './common.ts'
 import type { CarryOverRuleValues, ContractPeriod } from './employees.ts'
 import type { HolidayDescription } from './holidays.ts'
 
@@ -151,4 +152,34 @@ export interface EmployeesJsonPlan {
 	errors: EmployeeJsonProblem[]
 	/** What the review compared, to send back on apply: the server answers 409 if it changed since. Null while an entry is wrong. */
 	fingerprint: string | null
+}
+
+/**
+ * POST /ocs/v2.php/apps/absence/api/v1/employees/match (HR only): who one pasted line names. Exact
+ * for the account or the same words as its name, close when one name fits
+ * clearly best (an initial, a typo), ambiguous when several fit about as well
+ * (at most 5 listed to pick one), missing when none does.
+ */
+export interface NameMatch {
+	line: string
+	status: 'exact' | 'close' | 'ambiguous' | 'missing'
+	candidates: MatchCandidate[]
+}
+
+/** Someone a pasted line may name, with how well it fits them from 0 to 1 (1: the same words). */
+export interface MatchCandidate extends UserRef {
+	score: number
+}
+
+/**
+ * What POST /ocs/v2.php/apps/absence/api/v1/employees/batch changes for each employee it names (§6.5a).
+ * The answer is an {@link EmployeesJsonPlan}, like the employees import.
+ */
+export interface BatchChanges {
+	/** The vacation days of a year, which the following years start from */
+	allowance?: { year: number, days: number }
+	/** Added to each person's adjustment; with proRata, their share of the year */
+	adjustment?: { year: number, days: number, note: string, proRata: boolean }
+	region?: string
+	carryOver?: { policy: 'company' } | CarryOverRuleValues
 }

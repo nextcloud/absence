@@ -8,6 +8,7 @@ import type {
 	AttachmentDeleted,
 	BalanceParams,
 	BalancesReportParams,
+	BatchChanges,
 	CalendarResponse,
 	CarryOverUpdateData,
 	Contract,
@@ -52,6 +53,7 @@ import type {
 	LeaveTypeCreateData,
 	LeaveTypeListParams,
 	LeaveTypeUpdateData,
+	NameMatch,
 	PeopleFilterValues,
 	PersonalConfig,
 	PersonalConfigUpdateData,
@@ -232,6 +234,10 @@ export default {
 	exportEmployeesJson: () => ocsGet<EmployeesJsonExport>('/employees/json'),
 	// Applying sends the `fingerprint` of the review: the server answers 409 if the list or the data changed since
 	importEmployeesJson: (json: string, dryRun: boolean, fingerprint?: string) => ocsPost<EmployeesJsonPlan>('/employees/json', { json, dryRun, fingerprint }),
+	// Who each pasted line names, for the batch changes
+	matchEmployees: (lines: string[]) => ocsPost<NameMatch[]>('/employees/match', { lines }),
+	// The same changes for many employees, reviewed (dryRun) or made with the review's fingerprint
+	batchChangeEmployees: (uids: string[], changes: BatchChanges, dryRun: boolean, fingerprint?: string) => ocsPost<EmployeesJsonPlan>('/employees/batch', { uids, changes, dryRun, fingerprint }),
 	// HR reminds the people without a region code; dryRun only says who
 	remindMissingRegion: (dryRun: boolean) => ocsPost<RegionReminder>('/employees/remind', { dryRun } satisfies RegionReminderData),
 

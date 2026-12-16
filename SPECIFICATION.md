@@ -1258,6 +1258,39 @@ current data of every employee, *Download* saves the same text, and
   absence:import-employees <file> [--dry-run]` does the same with no author, like the
   public holiday import.
 
+### 6.5a Batch changes (HR)
+
+The same changes for many employees at once, without editing JSON: extra days for
+everyone at an event, a new region for a team.
+
+- **People.** HR ticks them in a list of every employee, or pastes a column of
+  names (one user ID, e-mail address or name per line), and *Match employees*
+  finds them (`POST /api/v1/employees/match`). A user ID, an e-mail address or
+  the same words as an employee's name, in any order and ignoring accents, case
+  and punctuation, is an *exact* match: "Okafor, Daniel" finds Daniel Okafor.
+  Otherwise each word of the line is paired with a different word of the name: a
+  word that starts it ("D." or "Dan" for Daniel) or a close spelling of it
+  (Jaro-Winkler 0.88 or more, "Danel" for Daniel) counts. The person with the
+  best score is a *close* match, ticked but shown so HR can set it aside. Several
+  people within 0.03 of the best are listed to pick one, a line that fits nobody
+  says so and is left out.
+- **Changes**, any of them together:
+  - *Yearly allowance*: the vacation days of a year, which the following years
+    start from at the rollover (§6.2). For a one-time change, the adjustment.
+  - *Adjustment*: days added to (or taken from) one year, with a note. It adds to
+    each person's adjustment, never replaces it. With *pro-rata*, each person gets
+    their share of the year like the pro-rata allowance (§6.6): the months they
+    are employed on the 15th, each by the days a week they work then out of 5.
+    It is rounded up to a whole day, towards zero for a cut, and nothing in a year
+    they are not employed in.
+  - *Region* and *carry-over rule*, as on the profile.
+- **Review and apply.** The changes become these people's entries of the employee
+  list (§6.5) with the changes written in, and go through its review and import:
+  `POST /api/v1/employees/batch` with `dryRun` answers the same table, and applying
+  needs its fingerprint, so a change made to one of them since refuses all of it
+  (409). The same checks apply, an HR member's own days included, and every change
+  is in the person's history and the audit log.
+
 ### 6.6 Pro rata suggestion (HR)
 
 The entitlement editor suggests, for the annual type, what the contract (§6.4)
