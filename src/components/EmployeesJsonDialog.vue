@@ -43,39 +43,7 @@
 				</div>
 			</template>
 
-			<template v-else>
-				<p class="json__hint">
-					{{ n('absence', '{count} employee stays the same.', '{count} employees stay the same.', plan.unchanged, { count: plan.unchanged }) }}
-				</p>
-				<div v-if="plan.changes.length" class="json__table">
-					<table>
-						<thead>
-							<tr>
-								<th>{{ t('absence', 'Employee') }}</th>
-								<th>{{ t('absence', 'Account') }}</th>
-								<th>{{ t('absence', 'Field') }}</th>
-								<th>{{ t('absence', 'Now') }}</th>
-								<th>{{ t('absence', 'After') }}</th>
-							</tr>
-						</thead>
-						<tbody>
-							<template v-for="change in plan.changes" :key="change.user">
-								<tr v-for="(field, index) in change.fields" :key="change.user + field.field">
-									<td>{{ index === 0 ? change.name : '' }}</td>
-									<td>{{ index === 0 ? change.user : '' }}</td>
-									<td>{{ fieldLabel(field) }}</td>
-									<td class="json__now">
-										<span v-for="(line, i) in describe(field).now" :key="i" class="json__line">{{ line }}</span>
-									</td>
-									<td class="json__after">
-										<span v-for="(line, i) in describe(field).after" :key="i" class="json__line">{{ line }}</span>
-									</td>
-								</tr>
-							</template>
-						</tbody>
-					</table>
-				</div>
-			</template>
+			<EmployeesPlanTable v-else :plan="plan" />
 		</div>
 
 		<template #actions>
@@ -110,23 +78,20 @@
 </template>
 
 <script setup lang="ts">
-import type { CarryOverRuleValues, ContractPeriod, EmployeeJsonFieldChange, EmployeeJsonProblem, EmployeesJsonPlan } from '../types/index.ts'
+import type { EmployeeJsonProblem } from '../types/index.ts'
 
-import { isAxiosError } from '@nextcloud/axios'
-import { showError, showSuccess } from '@nextcloud/dialogs'
+import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
+import EmployeesPlanTable from './EmployeesPlanTable.vue'
 import SkeletonList from './SkeletonList.vue'
+import { useEmployeesPlan } from '../composables/useEmployeesPlan.ts'
 import api from '../services/api.ts'
-import { describeCarryOverRule } from '../utils/carryOver.ts'
-import { contractDiff, describePeriod } from '../utils/contract.ts'
-import { formatDate } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
-import { regionFlag } from '../utils/regions.ts'
 
 const emit = defineEmits<{
 	close: []
@@ -134,11 +99,12 @@ const emit = defineEmits<{
 }>()
 
 const loading = ref(true)
-const busy = ref(false)
 const json = ref('')
 const count = ref(0)
-const plan = ref<EmployeesJsonPlan | null>(null)
-const errors = ref<EmployeeJsonProblem[]>([])
+const { plan, errors, busy, review, apply } = useEmployeesPlan(
+	(dryRun, fingerprint) => api.importEmployeesJson(json.value, dryRun, fingerprint),
+	() => emit('saved'),
+)
 
 const gutter = useTemplateRef<HTMLOListElement>('gutter')
 const editor = useTemplateRef<HTMLTextAreaElement>('editor')
@@ -185,61 +151,6 @@ function where(error: EmployeeJsonProblem): string {
 }
 
 /**
- * @param change a changed field
- */
-function fieldLabel(change: EmployeeJsonFieldChange): string {
-	if (change.field === 'vacation') {
-		return t('absence', 'Vacation days {year}', { year: change.year })
-	}
-	if (change.field === 'adjustment') {
-		return t('absence', 'Adjustment {year}', { year: change.year })
-	}
-	const labels: Record<string, string> = {
-		region: t('absence', 'Region'),
-		start: t('absence', 'Start'),
-		end: t('absence', 'End'),
-		contract: t('absence', 'Contract'),
-		carryOver: t('absence', 'Carry-over'),
-	}
-	return labels[change.field] ?? change.field
-}
-
-/**
- * The two sides of a changed field, as lines of text.
- *
- * @param change a changed field
- */
-function describe(change: EmployeeJsonFieldChange): { now: string[], after: string[] } {
-	const none = t('absence', 'none')
-	if (change.field === 'vacation') {
-		const now = change.stored ? String(change.before) : t('absence', '{days} by default, not stored', { days: change.before })
-		return { now: [now], after: [String(change.after)] }
-	}
-	if (change.field === 'adjustment') {
-		const signed = (days: number) => (days > 0 ? `+${days}` : String(days))
-		return { now: [signed(change.before)], after: [signed(change.after), change.note] }
-	}
-	if (change.field === 'carryOver') {
-		const rule = (value: CarryOverRuleValues | null) => (value ? describeCarryOverRule(value) : t('absence', 'company setting'))
-		return { now: [rule(change.before)], after: [rule(change.after)] }
-	}
-	if (change.field === 'region') {
-		const code = (value: string | null) => (value ? `${regionFlag(value)} ${value}` : none)
-		return { now: [code(change.before)], after: [code(change.after)] }
-	}
-	if (change.field !== 'contract') {
-		return { now: [change.before ? formatDate(change.before) : none], after: [change.after ? formatDate(change.after) : none] }
-	}
-	const { removed, added, kept } = contractDiff(change.before, change.after)
-	const from = (period: ContractPeriod) => t('absence', '{pattern} from {date}', { pattern: describePeriod(period), date: formatDate(period.from) })
-	const since = (period: ContractPeriod) => t('absence', '{pattern} since {date}', { pattern: describePeriod(period), date: formatDate(period.from) })
-	return {
-		now: removed.length ? removed.map(from) : (kept.length ? kept.map(since) : [none]),
-		after: added.length ? added.map(from) : [t('absence', 'removed')],
-	}
-}
-
-/**
  * Keeps the line numbers beside their lines.
  *
  * @param event the scroll of the text
@@ -259,45 +170,6 @@ function download() {
 	link.download = 'employees.json'
 	link.click()
 	URL.revokeObjectURL(link.href)
-}
-
-/**
- * Asks the server what the list would change, or what is wrong with it.
- */
-async function review() {
-	busy.value = true
-	try {
-		const checked = await api.importEmployeesJson(json.value, true)
-		errors.value = checked.errors
-		plan.value = checked.errors.length ? null : checked
-	} catch (e) {
-		showError(serverMessage(e) || t('absence', 'Could not check the list'))
-	} finally {
-		busy.value = false
-	}
-}
-
-/**
- * Saves the reviewed list. A 409 means someone changed the data since the
- * review: review again, so the table shows what the list changes now.
- */
-async function apply() {
-	if (!plan.value?.fingerprint) {
-		return
-	}
-	busy.value = true
-	try {
-		const result = await api.importEmployeesJson(json.value, false, plan.value.fingerprint)
-		showSuccess(n('absence', '{count} employee updated', '{count} employees updated', result.changes.length, { count: result.changes.length }))
-		emit('saved')
-	} catch (e) {
-		showError(serverMessage(e) || t('absence', 'Could not save the list'))
-		if (isAxiosError(e) && e.response?.status === 409) {
-			await review()
-		}
-	} finally {
-		busy.value = false
-	}
 }
 </script>
 
@@ -384,43 +256,6 @@ async function apply() {
 
 	&__editor:focus-within {
 		border-color: var(--color-main-text);
-	}
-
-	// The modal sits outside the app's root, where the shared table styles apply
-	&__table {
-		max-height: 50vh;
-		overflow: auto;
-
-		table {
-			width: 100%;
-			border-collapse: collapse;
-		}
-
-		th, td {
-			padding: 10px 8px;
-			text-align: start;
-			vertical-align: top;
-			border-bottom: 1px solid var(--color-border);
-		}
-
-		th {
-			font-size: var(--font-size-small);
-			font-weight: 600;
-			color: var(--color-text-maxcontrast);
-		}
-	}
-
-	&__line {
-		display: block;
-	}
-
-	&__now {
-		color: var(--color-text-maxcontrast);
-	}
-
-	&__after {
-		color: var(--color-success-text);
-		font-weight: 600;
 	}
 }
 </style>
