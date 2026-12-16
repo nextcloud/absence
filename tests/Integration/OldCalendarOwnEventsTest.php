@@ -11,7 +11,7 @@ namespace OCA\Absence\Tests\Integration;
 
 use OCA\Absence\Migration\MoveOwnEventsOutOfOldCalendars;
 use OCA\DAV\CalDAV\CalDavBackend;
-use OCP\IConfig;
+use OCP\Config\IUserConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
@@ -44,7 +44,7 @@ class OldCalendarOwnEventsTest extends TestCase {
 		foreach ($this->backend->getCalendarsForUser(self::PRINCIPAL) as $calendar) {
 			$this->backend->deleteCalendar((int)$calendar['id'], true);
 		}
-		Server::get(IConfig::class)->deleteUserValue(self::USER, 'dav', 'defaultCalendar');
+		Server::get(IUserConfig::class)->deleteUserConfig(self::USER, 'dav', 'defaultCalendar');
 		Server::get(IUserManager::class)->get(self::USER)?->delete();
 		parent::tearDown();
 	}
@@ -63,7 +63,7 @@ class OldCalendarOwnEventsTest extends TestCase {
 		$this->calendar('absence', 'Absence', [self::MEETING => 'meeting']);
 		$personal = $this->calendar('personal', 'Personal', []);
 		$work = $this->calendar('work', 'Work', []);
-		Server::get(IConfig::class)->setUserValue(self::USER, 'dav', 'defaultCalendar', 'work');
+		Server::get(IUserConfig::class)->setValueString(self::USER, 'dav', 'defaultCalendar', 'work');
 
 		$this->repair(Server::get(ContainerInterface::class));
 
@@ -74,12 +74,12 @@ class OldCalendarOwnEventsTest extends TestCase {
 	public function testADefaultPointingAtTheOldCalendarGoesBackToPersonal(): void {
 		$this->calendar('absence', 'Absence', [self::MEETING => 'meeting']);
 		$personal = $this->calendar('personal', 'Personal', []);
-		Server::get(IConfig::class)->setUserValue(self::USER, 'dav', 'defaultCalendar', 'absence');
+		Server::get(IUserConfig::class)->setValueString(self::USER, 'dav', 'defaultCalendar', 'absence');
 
 		$this->repair(Server::get(ContainerInterface::class));
 
 		self::assertSame([self::MEETING], $this->events($personal));
-		self::assertSame('', Server::get(IConfig::class)->getUserValue(self::USER, 'dav', 'defaultCalendar'));
+		self::assertSame('', Server::get(IUserConfig::class)->getValueString(self::USER, 'dav', 'defaultCalendar'));
 	}
 
 	public function testAnEventTheTargetHasAlreadyStaysAndTheOldCalendarIsRenamed(): void {
@@ -127,7 +127,7 @@ class OldCalendarOwnEventsTest extends TestCase {
 		(new MoveOwnEventsOutOfOldCalendars(
 			Server::get(IDBConnection::class),
 			$container,
-			Server::get(IConfig::class),
+			Server::get(IUserConfig::class),
 			Server::get(IFactory::class),
 			Server::get(IUserManager::class),
 			Server::get(LoggerInterface::class),
