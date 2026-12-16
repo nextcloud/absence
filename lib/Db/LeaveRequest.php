@@ -41,6 +41,10 @@ use OCP\AppFramework\Db\Entity;
  * @method void setSupersedesId(?int $supersedesId)
  * @method int|null getTakenById()
  * @method void setTakenById(?int $takenById)
+ * @method string|null getTakenStatus()
+ * @method void setTakenStatus(?string $takenStatus)
+ * @method int|null getTakenFromId()
+ * @method void setTakenFromId(?int $takenFromId)
  * @method \DateTime getCreatedAt()
  * @method void setCreatedAt(\DateTime $createdAt)
  * @method \DateTime getUpdatedAt()
@@ -115,6 +119,10 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 	protected ?int $supersedesId = null;
 	/** Vacation days sick leave took (§5.6): the sick leave, so they are vacation again if it is cancelled. */
 	protected ?int $takenById = null;
+	/** The status the days had when sick leave took them, which they get back with them. */
+	protected ?string $takenStatus = null;
+	/** The request days sick leave took were cut from, when they were not the whole of it. */
+	protected ?int $takenFromId = null;
 	protected ?\DateTime $createdAt = null;
 	protected ?\DateTime $updatedAt = null;
 	/** Sick leave with no known end (§5.6): it runs until the person is back, its end moves to today each day. */
@@ -130,6 +138,7 @@ class LeaveRequest extends Entity implements \JsonSerializable {
 		$this->addType('disability', 'boolean');
 		$this->addType('supersedesId', 'integer');
 		$this->addType('takenById', 'integer');
+		$this->addType('takenFromId', 'integer');
 		$this->addType('createdAt', 'datetime');
 		$this->addType('updatedAt', 'datetime');
 		$this->addType('openEnded', 'boolean');

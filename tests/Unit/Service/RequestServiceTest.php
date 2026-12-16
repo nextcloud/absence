@@ -46,6 +46,7 @@ use OCA\Absence\Service\WorkingDayCounter;
 use OCA\Absence\Tests\Unit\ClockMockTrait;
 use OCA\Absence\Tests\Unit\L10nMockTrait;
 use OCA\Absence\Tests\Unit\TraceArgumentsTrait;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Config\IUserConfig;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
@@ -2595,20 +2596,145 @@ class RequestServiceTest extends TestCase {
 		self::assertSame(LeaveRequest::STATUS_CANCELLED, $taken->getStatus());
 	}
 
-	private function takenBySickLeave(): LeaveRequest {
+	public function testSickLeaveOverAPendingVacationKeepsWhatItWas(): void {
+		$vacation = $this->vacation('2027-03-08', '2027-03-09', LeaveRequest::STATUS_PENDING);
+
+		$this->sickOver($vacation, true, '2027-03-08', '2027-03-10');
+
+		self::assertSame([LeaveRequest::STATUS_CANCELLED, LeaveRequest::STATUS_PENDING], [$vacation->getStatus(), $vacation->getTakenStatus()]);
+	}
+
+	public function testTheDaysSickLeaveCutsFromAVacationKeepTheirStatusAndWhereTheyCameFrom(): void {
+		$vacation = $this->vacation('2027-03-08', '2027-03-12', LeaveRequest::STATUS_ESCALATED);
+		$inserted = [];
+		$this->requestMapper->method('insert')->willReturnCallback(static function (LeaveRequest $r) use (&$inserted): LeaveRequest {
+			// The vacation's rest, the days the sick leave takes, then the sick leave
+			$r->setId(41 + count($inserted));
+			return $inserted[] = $r;
+		});
+
+		$this->sickOver($vacation, true, '2027-03-10', '2027-03-10');
+
+		$taken = $inserted[1];
+		self::assertSame(
+			[LeaveRequest::STATUS_CANCELLED, LeaveRequest::STATUS_ESCALATED, 40],
+			[$taken->getStatus(), $taken->getTakenStatus(), $taken->getTakenFromId()],
+		);
+	}
+
+	public function testCancelledSickLeaveGivesUndecidedDaysBackUndecided(): void {
+		$taken = $this->takenBySickLeave(LeaveRequest::STATUS_PENDING);
+		$taken->setManagerUid('mgr');
+		$taken->setCreatedAt(new \DateTime('2026-01-05 09:00:00'));
+		// The line manager changed since the leave was asked for
+		$this->managerResolver->method('getManagerUid')->with('emp')->willReturn('boss');
+		$this->notifications->expects(self::once())->method('notifyNewRequest')->with($taken, 'boss');
+		$before = new \DateTime();
+
+		$this->cancelSickLeave(stillFree: true);
+
+		self::assertSame([LeaveRequest::STATUS_PENDING, null, null, 'boss'], [$taken->getStatus(), $taken->getTakenById(), $taken->getDecidedBy(), $taken->getManagerUid()]);
+		// A new escalation window starts, or the hourly job would send it to HR right away
+		self::assertGreaterThanOrEqual($before->getTimestamp(), $taken->getCreatedAt()->getTimestamp());
+	}
+
+	public function testUndecidedDaysGoBackToHrWhenTheManagerIsAwayUntilAfterTheyStart(): void {
+		$taken = $this->takenBySickLeave(LeaveRequest::STATUS_PENDING);
+		$taken->setManagerUid('boss');
+		$this->managerResolver->method('getManagerUid')->with('emp')->willReturn('boss');
+		$away = $this->vacation('2026-01-01', '2026-01-01');
+		$away->setOpenEnded(true);
+		$this->requestMapper->method('findApprovedCovering')->willReturnCallback(static fn (string $uid): ?LeaveRequest => $uid === 'boss' ? $away : null);
+		$this->notifications->expects(self::once())->method('notifyEscalation');
+		$this->notifications->expects(self::never())->method('notifyNewRequest');
+
+		$this->cancelSickLeave(stillFree: true);
+
+		self::assertSame([LeaveRequest::STATUS_ESCALATED, true], [$taken->getStatus(), $taken->getEscalated()]);
+	}
+
+	public function testCancelledSickLeaveGivesEscalatedDaysBackToHr(): void {
+		$taken = $this->takenBySickLeave(LeaveRequest::STATUS_ESCALATED);
+		$taken->setManagerUid('mgr');
+		$this->managerResolver->method('getManagerUid')->willReturn('mgr');
+		$this->permission->method('getHrUids')->willReturn(['hr', 'hr2']);
+		$this->notifications->expects(self::once())->method('notifyEscalation')->with($taken, ['hr', 'hr2']);
+		$this->notifications->expects(self::never())->method('notifyNewRequest');
+
+		$this->cancelSickLeave(stillFree: true);
+
+		self::assertSame([LeaveRequest::STATUS_ESCALATED, true], [$taken->getStatus(), $taken->getEscalated()]);
+	}
+
+	public function testUndecidedDaysWithNobodyToAskGoBackToHr(): void {
+		$taken = $this->takenBySickLeave(LeaveRequest::STATUS_PENDING);
+		$this->notifications->expects(self::once())->method('notifyEscalation');
+		$this->notifications->expects(self::never())->method('notifyNewRequest');
+
+		$this->cancelSickLeave(stillFree: true);
+
+		self::assertSame(LeaveRequest::STATUS_ESCALATED, $taken->getStatus());
+	}
+
+	/**
+	 * @return array<string, array{string, string}>
+	 */
+	public static function closedSince(): array {
+		return [
+			'pending, rejected since' => [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_REJECTED],
+			'pending, cancelled since' => [LeaveRequest::STATUS_PENDING, LeaveRequest::STATUS_CANCELLED],
+			'approved, withdrawn since' => [LeaveRequest::STATUS_APPROVED, LeaveRequest::STATUS_CANCELLED],
+		];
+	}
+
+	#[DataProvider('closedSince')]
+	public function testDaysCutFromLeaveClosedSinceStayCancelled(string $was, string $now): void {
+		$taken = $this->takenBySickLeave($was);
+		$taken->setTakenFromId(40);
+		$this->notifications->expects(self::never())->method('notifyNewRequest');
+
+		$this->cancelSickLeave(stillFree: true, others: [$this->vacation('2027-03-08', '2027-03-09', $now)]);
+
+		self::assertSame(LeaveRequest::STATUS_CANCELLED, $taken->getStatus());
+	}
+
+	public function testDaysCutFromLeaveAnEditReplacedAreVacationAgain(): void {
+		$taken = $this->takenBySickLeave(LeaveRequest::STATUS_APPROVED);
+		$taken->setTakenFromId(40);
+		$edit = $this->vacation('2027-03-08', '2027-03-09');
+		$edit->setId(45);
+		$edit->setSupersedesId(40);
+		$this->requestMapper->method('findBySupersedesId')->willReturnCallback(static fn (int $id): array => $id === 40 ? [$edit] : []);
+
+		$this->cancelSickLeave(stillFree: true, others: [$this->vacation('2027-03-08', '2027-03-09', LeaveRequest::STATUS_CANCELLED), $edit]);
+
+		self::assertSame(LeaveRequest::STATUS_APPROVED, $taken->getStatus());
+	}
+
+	private function takenBySickLeave(?string $takenStatus = null): LeaveRequest {
 		$taken = $this->vacation('2027-03-10', '2027-03-10', LeaveRequest::STATUS_CANCELLED);
 		$taken->setId(42);
 		$taken->setTakenById(50);
+		$taken->setTakenStatus($takenStatus);
 		$this->requestMapper->method('findTakenBy')->with(50)->willReturn([$taken]);
 		return $taken;
 	}
 
-	private function cancelSickLeave(bool $stillFree): void {
+	/**
+	 * @param list<LeaveRequest> $others other requests of the person, by id
+	 */
+	private function cancelSickLeave(bool $stillFree, array $others = []): void {
 		$sick = $this->vacation('2027-03-10', '2027-03-10');
 		$sick->setId(50);
 		$sick->setTypeId(3);
 		$sick->setUpdatedAt(new \DateTime(self::SEEN));
-		$this->decidable($sick);
+		$byId = [50 => $sick];
+		foreach ($others as $other) {
+			$byId[$other->getId()] = $other;
+		}
+		$this->requestMapper->method('find')->willReturnCallback(static fn (int $id): LeaveRequest => $byId[$id] ?? throw new DoesNotExistException(''));
+		$this->permission->method('canView')->willReturn(true);
+		$this->permission->method('canModify')->willReturn(true);
 		$this->permission->method('isHr')->willReturnCallback(static fn (string $uid): bool => $uid === 'hr');
 		$this->requestMapper->method('update')->willReturnArgument(0);
 		$other = $this->vacation('2027-03-10', '2027-03-10');
