@@ -61,7 +61,24 @@
 							{{ t('absence', 'Disability-related, visible to HR only') }}
 						</dd>
 					</template>
-					<template v-if="detail.balance">
+					<template v-if="detail.balance?.following">
+						<dt>{{ t('absence', 'Balance') }}</dt>
+						<dd class="facts__years">
+							<template v-for="balance in [detail.balance, detail.balance.following]" :key="balance.year">
+								<span class="facts__year">{{ balance.year }}</span>
+								<span class="facts__balance">
+									<strong>{{ t('absence', '{days} left', { days: fmtDays(balance.available) }) }}</strong>
+									<span class="facts__muted">
+										{{ t('absence', 'Taken: {days}', { days: fmtDays(balance.used) }) }}
+									</span>
+									<span v-if="balance.pending > 0" class="facts__muted">
+										{{ t('absence', 'Pending: {days}', { days: fmtDays(balance.pending) }) }}
+									</span>
+								</span>
+							</template>
+						</dd>
+					</template>
+					<template v-else-if="detail.balance">
 						<dt>{{ t('absence', 'Balance {year}', { year: detail.balance.year }) }}</dt>
 						<dd class="facts__balance">
 							<strong>{{ t('absence', 'Available: {days}', { days: fmtDays(detail.balance.available) }) }}</strong>
@@ -629,6 +646,18 @@ async function postComment() {
 		display: flex;
 		flex-direction: column;
 		gap: 1px;
+	}
+
+	// Leave over New Year: one balance per year, the year beside its numbers
+	&__years {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 6px 12px;
+	}
+
+	&__year {
+		color: var(--color-text-maxcontrast);
+		font-variant-numeric: tabular-nums;
 	}
 }
 

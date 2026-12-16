@@ -342,7 +342,8 @@ class RequestService {
 	 * leave would describe a different thing entirely.
 	 *
 	 * nextYear is what a leave over New Year takes from the following year,
-	 * once the year it starts in is used up.
+	 * once the year it starts in is used up, and following is that year's
+	 * balance, null for leave within one year.
 	 *
 	 * Null for a type with no ceiling to spend: unpaid and special leave count
 	 * against nothing, so "how many are left" has no answer to give.
@@ -351,20 +352,43 @@ class RequestService {
 	 */
 	private function balanceFor(LeaveRequest $request): ?array {
 		$year = (int)substr($request->getStartDate(), 0, 4);
+		$row = $this->balanceRow($request, $year);
+		if ($row === null) {
+			return null;
+		}
+		$following = null;
+		if ((int)substr($request->getEndDate(), 0, 4) > $year) {
+			$next = $this->balanceRow($request, $year + 1);
+			$following = $next === null ? null : [
+				'year' => $year + 1,
+				'used' => $next['used'],
+				'pending' => $next['pending'],
+				'available' => $next['available'],
+			];
+		}
+		return [
+			'year' => $year,
+			'entitlement' => $row['entitlement'],
+			'used' => $row['used'],
+			'pending' => $row['pending'],
+			'remaining' => $row['remaining'],
+			'available' => $row['available'],
+			'nextYear' => $this->balances->daysInNextYear($request),
+			'following' => $following,
+		];
+	}
+
+	/**
+	 * The balance row of the request's type in $year, null for a type without a ceiling.
+	 *
+	 * @return ?array{entitlement: float, used: float, pending: float, remaining: float, available: float}
+	 */
+	private function balanceRow(LeaveRequest $request, int $year): ?array {
 		foreach ($this->balances->getBalance($request->getEmployeeUid(), $year)['balances'] as $row) {
 			// The three are null together, for a type without a ceiling
-			if ($row['typeId'] !== $request->getTypeId() || $row['entitlement'] === null || $row['remaining'] === null || $row['available'] === null) {
-				continue;
+			if ($row['typeId'] === $request->getTypeId() && $row['entitlement'] !== null && $row['remaining'] !== null && $row['available'] !== null) {
+				return ['entitlement' => $row['entitlement'], 'used' => $row['used'], 'pending' => $row['pending'], 'remaining' => $row['remaining'], 'available' => $row['available']];
 			}
-			return [
-				'year' => $year,
-				'entitlement' => $row['entitlement'],
-				'used' => $row['used'],
-				'pending' => $row['pending'],
-				'remaining' => $row['remaining'],
-				'available' => $row['available'],
-				'nextYear' => $this->balances->daysInNextYear($request),
-			];
 		}
 		return null;
 	}
