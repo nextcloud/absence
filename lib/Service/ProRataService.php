@@ -80,6 +80,33 @@ class ProRataService {
 	 *                                                                              count and the average days a week over them
 	 */
 	public static function compute(float $fullDays, int $year, array $contract): array {
+		['months' => $months, 'weekdays' => $weekdays] = self::workedIn($year, $contract);
+		$exact = $fullDays * (float)$weekdays / (float)(12 * self::FULL_WEEK);
+		return [
+			// rounded first, so that 14 does not become 15 over a float's last digit
+			'days' => ceil(round($exact, 6)),
+			'fullDays' => $fullDays,
+			'months' => $months,
+			'daysPerWeek' => $months === 0 ? 0.0 : round((float)$weekdays / (float)$months, 1),
+		];
+	}
+
+	/**
+	 * The share of a full year at full time someone works in $year, from 0 to
+	 * 1: the months they are employed on the 15th, each by the days a week they
+	 * work then (5 at most), as for the pro-rata allowance.
+	 *
+	 * @param Contract $contract
+	 */
+	public static function share(int $year, array $contract): float {
+		return (float)self::workedIn($year, $contract)['weekdays'] / (float)(12 * self::FULL_WEEK);
+	}
+
+	/**
+	 * @param Contract $contract
+	 * @return array{months: int, weekdays: int} the months that count, and the days a week of each added up
+	 */
+	private static function workedIn(int $year, array $contract): array {
 		$periods = $contract['periods'];
 		usort($periods, static fn (array $a, array $b): int => $a['from'] <=> $b['from']);
 		$months = 0;
@@ -98,13 +125,6 @@ class ProRataService {
 			$months++;
 			$weekdays += $inForce;
 		}
-		$exact = $fullDays * (float)$weekdays / (float)(12 * self::FULL_WEEK);
-		return [
-			// rounded first, so that 14 does not become 15 over a float's last digit
-			'days' => ceil(round($exact, 6)),
-			'fullDays' => $fullDays,
-			'months' => $months,
-			'daysPerWeek' => $months === 0 ? 0.0 : round((float)$weekdays / (float)$months, 1),
-		];
+		return ['months' => $months, 'weekdays' => $weekdays];
 	}
 }

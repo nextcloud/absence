@@ -51,6 +51,7 @@ class EmployeeControllerTest extends TestCase {
 			$this->createMock(LoggerInterface::class),
 			$this->createMock(\OCP\IL10N::class),
 			$this->createMock(\OCA\Absence\Service\CoverageService::class),
+			$this->createMock(\OCA\Absence\Service\BatchChangeService::class),
 		);
 	}
 

@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Controller;
 
 use OCA\Absence\ResponseDefinitions;
+use OCA\Absence\Service\BatchChangeService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeJsonService;
@@ -30,12 +31,14 @@ use Psr\Log\LoggerInterface;
 
 /**
  * @psalm-import-type AbsenceAway from ResponseDefinitions
+ * @psalm-import-type AbsenceBatchChanges from ResponseDefinitions
  * @psalm-import-type AbsenceCovering from ResponseDefinitions
  * @psalm-import-type AbsenceEmployeeList from ResponseDefinitions
  * @psalm-import-type AbsenceEmployeesJsonExport from ResponseDefinitions
  * @psalm-import-type AbsenceEmployeesJsonPlan from ResponseDefinitions
  * @psalm-import-type AbsenceError from ResponseDefinitions
  * @psalm-import-type AbsenceGroup from ResponseDefinitions
+ * @psalm-import-type AbsenceNameMatch from ResponseDefinitions
  * @psalm-import-type AbsenceRegionReminder from ResponseDefinitions
  * @psalm-import-type AbsenceUserRef from ResponseDefinitions
  */
@@ -57,6 +60,7 @@ class EmployeeController extends OCSController {
 		private LoggerInterface $logger,
 		private IL10N $l,
 		private CoverageService $coverage,
+		private BatchChangeService $batch,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -167,6 +171,72 @@ class EmployeeController extends OCSController {
 			$this->logger->info('Absence action: employees_imported', [
 				'app' => 'absence',
 				'action' => 'employees_imported',
+				'actor' => $this->userId,
+				'employees' => array_column($plan['changes'], 'user'),
+			]);
+			return $plan;
+		});
+	}
+
+	/**
+	 * Find the employees a pasted list names (HR)
+	 *
+	 * One user ID, e-mail address or name per line, in any order of first and
+	 * last name, ignoring accents and case (§6.5a).
+	 *
+	 * @param list<string> $lines The lines as pasted
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceNameMatch>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: Who each line names
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 30, period: 60)]
+	public function match(array $lines): DataResponse {
+		return $this->handle(function () use ($lines): array {
+			$this->permission->assertHr((string)$this->userId);
+			return $this->batch->match(array_values(array_filter($lines, 'is_string')));
+		});
+	}
+
+	/**
+	 * Review the same changes for many employees, or make them (HR)
+	 *
+	 * Making them needs the `fingerprint` of the review: while the data of these
+	 * employees changed since, nothing is written (§6.5a).
+	 *
+	 * @param list<string> $uids The employees
+	 * @param AbsenceBatchChanges $changes What to change for each of them
+	 * @param bool $dryRun Only say what would change
+	 * @param string $fingerprint The `fingerprint` the review answered with, to write
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEmployeesJsonPlan, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: What changes, or changed
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: The data of these employees changed since the review
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 30, period: 60)]
+	public function batch(array $uids, array $changes, bool $dryRun = true, string $fingerprint = ''): DataResponse {
+		return $this->handle(function () use ($uids, $changes, $dryRun, $fingerprint): array {
+			$this->permission->assertHr((string)$this->userId);
+			$uids = array_values(array_filter($uids, 'is_string'));
+			if ($dryRun) {
+				return $this->batch->plan($uids, $changes, $this->userId);
+			}
+			$plan = $this->batch->apply($uids, $changes, $this->userId, $fingerprint);
+			$this->logger->info('Absence action: employees_batch_changed', [
+				'app' => 'absence',
+				'action' => 'employees_batch_changed',
 				'actor' => $this->userId,
 				'employees' => array_column($plan['changes'], 'user'),
 			]);

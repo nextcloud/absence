@@ -48,6 +48,8 @@ return [
 		['name' => 'employee#covering', 'url' => '/api/v1/employees/{uid}/covering', 'verb' => 'GET'],
 		['name' => 'employee#exportJson', 'url' => '/api/v1/employees/json', 'verb' => 'GET'],
 		['name' => 'employee#importJson', 'url' => '/api/v1/employees/json', 'verb' => 'POST'],
+		['name' => 'employee#match', 'url' => '/api/v1/employees/match', 'verb' => 'POST'],
+		['name' => 'employee#batch', 'url' => '/api/v1/employees/batch', 'verb' => 'POST'],
 		['name' => 'employee#groups', 'url' => '/api/v1/groups', 'verb' => 'GET'],
 
 		// Balances & entitlements
