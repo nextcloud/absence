@@ -220,6 +220,7 @@ namespace OCA\Absence;
  *     canAttach: bool,
  *     noteProvided: ?bool,
  *     balance: ?AbsenceRequestBalance,
+ *     countedDays: ?int,
  *     coverage?: AbsenceRequestCoverage,
  *     shortNotice: ?AbsenceShortNotice,
  *     managerAway: ?array{name: string, until: string},

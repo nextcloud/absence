@@ -56,6 +56,16 @@ describe('estimateMismatch', () => {
 		expect(check(5, { touched: false })).toBeNull()
 	})
 
+	it('checks the count of a saved request as soon as it opens', () => {
+		const request = { startDate: '2026-03-02', endDate: '2026-03-06', workingDays: 4 }
+		expect(check(4, { touched: false, request })).toBe(5)
+		expect(check(5, { touched: false, request })).toBeNull()
+	})
+
+	it('leaves a half day saved before full days alone', () => {
+		expect(check(4.5, {})).toBeNull()
+	})
+
 	it('stays quiet when the number typed is the estimate', () => {
 		expect(check(5, {})).toBeNull()
 	})

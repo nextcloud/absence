@@ -62,16 +62,19 @@ export function prefilledWorkingDays(form: PrefillForm): string | null {
 }
 
 /**
- * The count the dates add up to, when it differs from the number typed by
- * hand, so the form can ask to check it. Null while the prefilled count is
- * shown, when the numbers agree, or when there is nothing to count from.
+ * The count the dates add up to, when it differs from the number in the
+ * field, so the form can ask to check it: a number typed by hand, or the
+ * count a saved request was stored with, from the moment it opens. Null while
+ * the prefilled count of a new request is shown, when the numbers agree, for
+ * a half day saved before full days (§3.3), or when there is nothing to
+ * count from.
  *
  * @param form the state of the form
  * @param entered the number in the field
  */
 export function estimateMismatch(form: PrefillForm, entered: number): number | null {
-	const { touched, startIso, endIso, weekdays, isHoliday } = form
-	if (!touched || !startIso || !endIso || !weekdays) {
+	const { request, touched, startIso, endIso, weekdays, isHoliday } = form
+	if ((!touched && request === null) || !Number.isInteger(entered) || !startIso || !endIso || !weekdays) {
 		return null
 	}
 	const estimate = countWorkingDays(startIso, endIso, weekdays, isHoliday)

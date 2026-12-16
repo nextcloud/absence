@@ -42,14 +42,15 @@
 					<dt>{{ t('absence', 'Dates') }}</dt>
 					<dd>{{ rangeLabel }}</dd>
 					<dt>{{ t('absence', 'Working days') }}</dt>
-					<dd v-if="yearSplit" class="facts__balance">
+					<dd class="facts__balance">
 						<span>{{ detail.workingDays }}</span>
-						<span class="facts__muted">
+						<span v-if="yearSplit" class="facts__muted">
 							{{ t('absence', '{kept} from {year} · {moved} from {next}', { kept: fmtDays(yearSplit.kept), year: yearSplit.year, moved: fmtDays(yearSplit.moved), next: yearSplit.year + 1 }) }}
 						</span>
-					</dd>
-					<dd v-else>
-						{{ detail.workingDays }}
+						<span v-if="countedDays !== null" class="facts__warning">
+							<AlertOutline :size="16" />
+							{{ n('absence', 'The dates add up to {days} working day', 'The dates add up to {days} working days', countedDays, { days: countedDays }) }}
+						</span>
 					</dd>
 					<!-- What this absence leaves them with, so nobody has to go to the
 					     Balances report to find out. Absent for leave that counts against
@@ -255,6 +256,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
+import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
 import CancelIcon from 'vue-material-design-icons/Cancel.vue'
 import Check from 'vue-material-design-icons/Check.vue'
 import Close from 'vue-material-design-icons/Close.vue'
@@ -457,6 +459,12 @@ async function approve() {
 	}
 }
 
+/** What the dates add up to, while it differs from the days entered */
+const countedDays = computed(() => {
+	const counted = detail.value?.countedDays ?? null
+	return counted !== null && counted !== detail.value?.workingDays ? counted : null
+})
+
 /** How a leave over New Year shares its days between the two years */
 const yearSplit = computed(() => {
 	const balance = detail.value?.balance
@@ -621,6 +629,16 @@ async function postComment() {
 	&__muted {
 		color: var(--color-text-maxcontrast);
 		font-weight: 400;
+	}
+
+	&__warning {
+		color: var(--color-warning-text);
+
+		.material-design-icon {
+			display: inline-flex;
+			vertical-align: -3px;
+			margin-inline-end: 4px;
+		}
 	}
 
 	// The balance is three facts, not one sentence: stack them so the headline

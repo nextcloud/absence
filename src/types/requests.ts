@@ -180,6 +180,8 @@ export interface LeaveRequestDetail extends Omit<LeaveRequest, 'decision'> {
 	noteProvided: boolean | null
 	/** Null when the viewer may not see the employee's balance, or for a type without a ceiling. */
 	balance: RequestBalance | null
+	/** The working days the dates add up to, null where the count is not typed by hand or not visible. */
+	countedDays: number | null
 	/** Present when the viewer may decide. */
 	coverage?: RequestCoverage
 	/** Null when the viewer may not decide, or when there is nothing to warn about. */

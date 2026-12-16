@@ -267,6 +267,7 @@ class RequestService {
 				'canAttach' => false,
 				'noteProvided' => null,
 				'balance' => null,
+				'countedDays' => null,
 				'shortNotice' => null,
 				'managerAway' => null,
 			];
@@ -322,6 +323,11 @@ class RequestService {
 			// so a colleague who may read the request still cannot read the allowance.
 			'balance' => $this->permission->canViewBalanceOf($actorUid, $request->getEmployeeUid())
 				? $this->balanceFor($request)
+				: null,
+			// What the dates add up to, so whoever reviews the leave sees a hand-typed
+			// count that is off. Same people as the balance: it tells the working days.
+			'countedDays' => $this->permission->canViewBalanceOf($actorUid, $request->getEmployeeUid())
+				? $this->countedDaysFor($request)
 				: null,
 			// Only for someone who may decide, like the coverage summary: it is there to
 			// inform a decision, and the employee already knows how late they asked.
@@ -1787,6 +1793,19 @@ class RequestService {
 	}
 
 	/** Whether the request is sick leave or one of its categories (§5.6). */
+	/**
+	 * The working days the dates add up to, from the contract on the first day
+	 * and the public holidays. Null where the count is not typed by hand (sick
+	 * leave counts itself), for open-ended leave and for a half day saved
+	 * before leave was taken in full days (§3.3).
+	 */
+	private function countedDaysFor(LeaveRequest $request): ?int {
+		if ($request->getOpenEnded() || $this->isSickLeaveRequest($request) || fmod($request->getWorkingDays(), 1.0) !== 0.0) {
+			return null;
+		}
+		return $this->workingDayCounter->count($request->getEmployeeUid(), $request->getStartDate(), $request->getEndDate());
+	}
+
 	private function isSickLeaveRequest(LeaveRequest $request): bool {
 		try {
 			return self::isSickLeave($this->leaveTypeMapper->find($request->getTypeId()));
