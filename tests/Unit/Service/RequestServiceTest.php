@@ -2572,16 +2572,38 @@ class RequestServiceTest extends TestCase {
 	public function testCancelledSickLeaveGivesUndecidedDaysBackUndecided(): void {
 		$taken = $this->takenBySickLeave(LeaveRequest::STATUS_PENDING);
 		$taken->setManagerUid('mgr');
-		$this->notifications->expects(self::once())->method('notifyNewRequest')->with($taken, 'mgr');
+		$taken->setCreatedAt(new \DateTime('2026-01-05 09:00:00'));
+		// The line manager changed since the leave was asked for
+		$this->managerResolver->method('getManagerUid')->with('emp')->willReturn('boss');
+		$this->notifications->expects(self::once())->method('notifyNewRequest')->with($taken, 'boss');
+		$before = new \DateTime();
 
 		$this->cancelSickLeave(stillFree: true);
 
-		self::assertSame([LeaveRequest::STATUS_PENDING, null, null], [$taken->getStatus(), $taken->getTakenById(), $taken->getDecidedBy()]);
+		self::assertSame([LeaveRequest::STATUS_PENDING, null, null, 'boss'], [$taken->getStatus(), $taken->getTakenById(), $taken->getDecidedBy(), $taken->getManagerUid()]);
+		// A new escalation window starts, or the hourly job would send it to HR right away
+		self::assertGreaterThanOrEqual($before->getTimestamp(), $taken->getCreatedAt()->getTimestamp());
+	}
+
+	public function testUndecidedDaysGoBackToHrWhenTheManagerIsAwayUntilAfterTheyStart(): void {
+		$taken = $this->takenBySickLeave(LeaveRequest::STATUS_PENDING);
+		$taken->setManagerUid('boss');
+		$this->managerResolver->method('getManagerUid')->with('emp')->willReturn('boss');
+		$away = $this->vacation('2026-01-01', '2026-01-01');
+		$away->setOpenEnded(true);
+		$this->requestMapper->method('findApprovedCovering')->willReturnCallback(static fn (string $uid): ?LeaveRequest => $uid === 'boss' ? $away : null);
+		$this->notifications->expects(self::once())->method('notifyEscalation');
+		$this->notifications->expects(self::never())->method('notifyNewRequest');
+
+		$this->cancelSickLeave(stillFree: true);
+
+		self::assertSame([LeaveRequest::STATUS_ESCALATED, true], [$taken->getStatus(), $taken->getEscalated()]);
 	}
 
 	public function testCancelledSickLeaveGivesEscalatedDaysBackToHr(): void {
 		$taken = $this->takenBySickLeave(LeaveRequest::STATUS_ESCALATED);
 		$taken->setManagerUid('mgr');
+		$this->managerResolver->method('getManagerUid')->willReturn('mgr');
 		$this->permission->method('getHrUids')->willReturn(['hr', 'hr2']);
 		$this->notifications->expects(self::once())->method('notifyEscalation')->with($taken, ['hr', 'hr2']);
 		$this->notifications->expects(self::never())->method('notifyNewRequest');

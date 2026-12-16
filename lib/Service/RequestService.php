@@ -1990,15 +1990,20 @@ class RequestService {
 				continue;
 			}
 			$status = $days->getTakenStatus() ?? LeaveRequest::STATUS_APPROVED;
-			// Nobody to ask: undecided leave without a manager goes to HR, as on creation
-			if ($status === LeaveRequest::STATUS_PENDING && $days->getManagerUid() === null) {
-				$status = LeaveRequest::STATUS_ESCALATED;
-			}
 			$before = $this->snapshot($days);
-			$days->setStatus($status);
-			if ($status === LeaveRequest::STATUS_ESCALATED) {
-				$days->setEscalated(true);
+			if ($status !== LeaveRequest::STATUS_APPROVED) {
+				// Asked for again like a new request: the current line manager, a new
+				// escalation window from today (§5.4), and HR when there is nobody to
+				// decide or the manager is away until after it starts (§5.4a)
+				$managerUid = $this->managerResolver->getManagerUid($days->getEmployeeUid());
+				$days->setManagerUid($managerUid);
+				$days->setCreatedAt($this->clock->now());
+				if ($status === LeaveRequest::STATUS_PENDING && $this->availability->needsHrNow($managerUid, $days, $this->clock->serverToday())) {
+					$status = LeaveRequest::STATUS_ESCALATED;
+				}
+				$days->setEscalated($status === LeaveRequest::STATUS_ESCALATED);
 			}
+			$days->setStatus($status);
 			$days->setTakenById(null);
 			$days->setUpdatedAt($this->clock->now());
 			$this->requestMapper->update($days);

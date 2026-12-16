@@ -799,8 +799,10 @@ employees — sick leave is the canonical example (`employee_requestable = false
   turns out not to be valid, they are vacation again ("Vacation again" in their
   history) and the person does not keep the days. They come back in the status
   they had: approved days approved, days that were waiting for approval
-  waiting again, and their line manager (HR for escalated leave, or when there
-  is no manager) is asked as for a new request. Days other leave covers by then stay
+  waiting again. Those are asked for as a new request: the escalation window
+  (§5.4) starts again that day, and the current line manager is asked, or HR
+  for escalated leave, without a manager, or when the manager is away until
+  after the leave starts (§5.4a). Days other leave covers by then stay
   cancelled, and so do days whose request was rejected or cancelled since (an
   approved edit that replaced it keeps it booked).
 - **Long sick leave.** Once a day, HR and the person's line manager are told
