@@ -13,6 +13,7 @@ use OCA\Absence\Exception\AbsenceException;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\RequestService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -68,6 +69,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/requests')]
 	public function index(
 		string $scope = 'mine',
 		?string $status = null,
@@ -114,6 +116,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/requests/{id}')]
 	public function show(int $id): DataResponse {
 		return $this->handle(fn () => $this->service->getDetail((string)$this->userId, $id));
 	}
@@ -143,6 +146,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests')]
 	public function create(int $typeId, string $startDate, string $endDate, ?float $workingDays = null, #[\SensitiveParameter] ?string $reason = null, ?string $employeeUid = null, ?string $replacementUid = null, ?bool $disability = null, ?array $replacements = null, ?bool $openEnded = null): DataResponse {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->create((string)$this->userId, [
 			'openEnded' => $openEnded,
@@ -184,6 +188,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/requests/{id}')]
 	public function update(int $id, ?int $typeId = null, ?string $startDate = null, ?string $endDate = null, #[\SensitiveParameter] ?string $reason = null, ?float $workingDays = null, ?string $replacementUid = null, ?bool $disability = null, ?array $replacements = null): DataResponse {
 		$data = array_filter([
 			'typeId' => $typeId,
@@ -223,6 +228,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests/{id}/cancel')]
 	public function cancel(int $id): DataResponse {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->cancel((string)$this->userId, $id)));
 	}
@@ -245,6 +251,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests/{id}/approve')]
 	public function approve(int $id, #[\SensitiveParameter] ?string $comment = null, ?string $updatedAt = null): DataResponse {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->approve((string)$this->userId, $id, $comment, $updatedAt)));
 	}
@@ -267,6 +274,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests/{id}/reject')]
 	public function reject(int $id, #[\SensitiveParameter] string $comment, ?string $updatedAt = null): DataResponse {
 		return $this->handle(fn () => $this->service->serializeForActor((string)$this->userId, $this->service->reject((string)$this->userId, $id, $comment, $updatedAt)));
 	}
@@ -288,6 +296,7 @@ class RequestController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/requests/{id}/comments')]
 	public function addComment(int $id, #[\SensitiveParameter] string $body): DataResponse {
 		return $this->handle(fn () => $this->service->addComment((string)$this->userId, $id, $body)->jsonSerialize());
 	}

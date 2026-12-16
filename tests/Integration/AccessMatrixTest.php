@@ -328,20 +328,10 @@ class AccessMatrixTest extends TestCase {
 	}
 
 	/**
-	 * A new route, in routes.php (plain or OCS) or as a controller attribute,
-	 * fails here until the matrix says who may call it.
+	 * A new route fails here until the matrix says who may call it.
 	 */
 	public function testEveryRouteIsInTheMatrix(): void {
-		$file = require __DIR__ . '/../../appinfo/routes.php';
-		$routes = array_column([...$file['routes'] ?? [], ...$file['ocs'] ?? []], 'name');
-		foreach (glob(__DIR__ . '/../../lib/Controller/*Controller.php') as $path) {
-			$class = new \ReflectionClass('OCA\\Absence\\Controller\\' . basename($path, '.php'));
-			foreach ($class->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
-				if ($method->getAttributes(Route::class, \ReflectionAttribute::IS_INSTANCEOF) !== []) {
-					$routes[] = lcfirst(substr($class->getShortName(), 0, -strlen('Controller'))) . '#' . $method->getName();
-				}
-			}
-		}
+		$routes = array_keys(self::attributeRoutes());
 		$missing = array_diff($routes, array_keys(self::matrix()));
 		self::assertSame([], array_values($missing), 'Add these routes to the access matrix, with who may call them');
 		self::assertSame([], array_values(array_diff(array_keys(self::matrix()), $routes)), 'These matrix rows have no route any more');
@@ -536,22 +526,38 @@ class AccessMatrixTest extends TestCase {
 	}
 
 	/**
+	 * Every route of the controllers' route attributes, by name.
+	 *
+	 * @return array<string, array{url: string, verb: string, script: string}>
+	 */
+	private static function attributeRoutes(): array {
+		$routes = [];
+		foreach (glob(__DIR__ . '/../../lib/Controller/*Controller.php') as $path) {
+			$class = new \ReflectionClass('OCA\\Absence\\Controller\\' . basename($path, '.php'));
+			$controller = lcfirst(substr($class->getShortName(), 0, -strlen('Controller')));
+			foreach ($class->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+				foreach ($method->getAttributes(Route::class, \ReflectionAttribute::IS_INSTANCEOF) as $attribute) {
+					$route = $attribute->newInstance();
+					$routes[$controller . '#' . $method->getName()] = [
+						'url' => $route->getUrl(),
+						'verb' => $route->getVerb(),
+						// The OCS middleware reads the version of its envelope off the script
+						'script' => $route->getType() === Route::TYPE_API ? '/ocs/v2.php' : '/index.php',
+					];
+				}
+			}
+		}
+		return $routes;
+	}
+
+	/**
 	 * One request through the dispatcher and its middleware, from a fresh
 	 * container as in a new HTTP request.
 	 *
 	 * @param array<string,mixed> $params
 	 */
 	private function call(string $role, string $name, array $params): Response {
-		$route = null;
-		$file = require __DIR__ . '/../../appinfo/routes.php';
-		// The OCS middleware reads the version of its envelope off the script
-		foreach (['routes' => '/index.php', 'ocs' => '/ocs/v2.php'] as $kind => $script) {
-			foreach ($file[$kind] ?? [] as $candidate) {
-				if ($candidate['name'] === $name) {
-					$route = $candidate + ['script' => $script];
-				}
-			}
-		}
+		$route = self::attributeRoutes()[$name] ?? null;
 		self::assertNotNull($route, $name);
 
 		$session = Server::get(IUserSession::class);

@@ -11,6 +11,7 @@ namespace OCA\Absence\Controller;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Service\SessionService;
 use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\ContentSecurityPolicy;
@@ -37,6 +38,7 @@ class PageController extends Controller {
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[FrontpageRoute(verb: 'GET', url: '/')]
 	public function index(): TemplateResponse {
 		$this->initialState->provideInitialState('session', $this->sessionService->getSessionInfo());
 		// Same visibility rule as the leave-types API: confidential categories

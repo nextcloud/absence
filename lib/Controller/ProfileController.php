@@ -15,6 +15,7 @@ use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\ProfileService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -64,6 +65,7 @@ class ProfileController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/profiles/{uid}')]
 	public function show(string $uid): DataResponse {
 		return $this->handle(fn () => $this->profiles->get((string)$this->userId, $uid));
 	}
@@ -89,6 +91,7 @@ class ProfileController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/profiles/{uid}/contract')]
 	public function updateContract(string $uid, ?string $start = null, ?string $end = null, array $periods = []): DataResponse {
 		return $this->handle(function () use ($uid, $start, $end, $periods) {
 			$this->permission->assertHr((string)$this->userId);
@@ -127,6 +130,7 @@ class ProfileController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/profiles/{uid}/carryover')]
 	public function updateCarryOver(string $uid, ?string $policy = null, ?float $cap = null, ?string $expiry = null): DataResponse {
 		return $this->handle(function () use ($uid, $policy, $cap, $expiry) {
 			$this->permission->assertHr((string)$this->userId);
@@ -162,6 +166,7 @@ class ProfileController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/profiles/{uid}/region')]
 	public function updateRegion(string $uid, string $code = ''): DataResponse {
 		return $this->handle(function () use ($uid, $code): array {
 			$this->permission->assertHr((string)$this->userId);
@@ -188,6 +193,7 @@ class ProfileController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/profiles/{uid}/region/approve')]
 	public function approveRegion(string $uid): DataResponse {
 		return $this->decideRegion($uid, true);
 	}
@@ -210,6 +216,7 @@ class ProfileController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/profiles/{uid}/region/reject')]
 	public function rejectRegion(string $uid): DataResponse {
 		return $this->decideRegion($uid, false);
 	}

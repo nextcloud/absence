@@ -609,7 +609,7 @@ rule, workflow and design decision — including the ones deliberately not taken
     `NotificationService`, `NoticeService`, `ReportService`, `ExportService`,
     `PermissionService`, `ManagerResolver`, `EmployeeDirectory`, `ClockService`,
     `ConfigService`, `SessionService`, `PersonalDefaultsService`, `ActivityPublisher`.
-  - `lib/Controller` — thin JSON controllers behind `appinfo/routes.php`.
+  - `lib/Controller` — thin JSON controllers, routes as `#[ApiRoute]` attributes on their methods.
   - `lib/BackgroundJob` — `EscalationJob` (hourly), `ReminderJob` (daily),
     `YearRolloverJob` (daily, idempotent per year).
   - `lib/Notification`, `lib/Activity`, `lib/Dashboard`, `lib/Settings`,

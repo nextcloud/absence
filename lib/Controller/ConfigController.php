@@ -18,6 +18,7 @@ use OCA\Absence\Service\PersonalDefaultsService;
 use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\SessionService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -64,6 +65,7 @@ class ConfigController extends OCSController {
 	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/session')]
 	public function session(): DataResponse {
 		return $this->handle(fn () => $this->sessionService->getSessionInfo());
 	}
@@ -82,6 +84,7 @@ class ConfigController extends OCSController {
 	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/personal/config')]
 	public function personal(): DataResponse {
 		return $this->handle(fn () => $this->personalDefaults->resolve((string)$this->userId));
 	}
@@ -106,6 +109,7 @@ class ConfigController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/personal/config')]
 	public function updatePersonal(array $values): DataResponse {
 		return $this->handle(function () use ($values) {
 			$uid = (string)$this->userId;

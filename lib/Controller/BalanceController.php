@@ -16,6 +16,7 @@ use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\ReportService;
 use OCA\Absence\Service\VacationHistory;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -67,6 +68,7 @@ class BalanceController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/balance')]
 	public function mine(?int $year = null): DataResponse {
 		return $this->handle(function () use ($year) {
 			if ($year !== null) {
@@ -96,6 +98,7 @@ class BalanceController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/{uid}/balance')]
 	public function forEmployee(string $uid, ?int $year = null): DataResponse {
 		return $this->handle(function () use ($uid, $year) {
 			if (!$this->permission->canViewBalanceOf((string)$this->userId, $uid)) {
@@ -128,6 +131,7 @@ class BalanceController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/{uid}/vacation-history')]
 	public function history(string $uid): DataResponse {
 		return $this->handle(fn () => $this->vacationHistory->forEmployee((string)$this->userId, $uid));
 	}
@@ -153,6 +157,7 @@ class BalanceController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/team/balances')]
 	public function team(?int $year = null): DataResponse {
 		return $this->handle(function () use ($year): array {
 			$year ??= $this->balanceService->currentYear();

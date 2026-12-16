@@ -46,7 +46,7 @@ PHP (via composer scripts):
 
 ### Backend (`lib/`)
 
-Request flow: `appinfo/routes.php` → thin `Controller` classes → `Service` classes (all business logic) → `Db` mappers (`OCP\AppFramework\Db\QBMapper` entities). Controllers share `ApiControllerTrait` for error mapping; services throw typed exceptions from `lib/Exception/` (ValidationException, ForbiddenException, ConflictException, NotFoundException).
+Request flow: `#[ApiRoute]` / `#[FrontpageRoute]` attributes on thin `Controller` methods → `Service` classes (all business logic) → `Db` mappers (`OCP\AppFramework\Db\QBMapper` entities). Controllers share `ApiControllerTrait` for error mapping; services throw typed exceptions from `lib/Exception/` (ValidationException, ForbiddenException, ConflictException, NotFoundException).
 
 Key services and their responsibilities:
 - `RequestService`: the request lifecycle/state machine (statuses: PENDING, ESCALATED, APPROVED, REJECTED, CANCELLED, WITHDRAWAL_PENDING; see SPECIFICATION.md §4). Every important action goes through its `audit()` call site, which writes the per-request history (`absence_request_events`), an admin audit log entry, an info-level `nextcloud.log` line (ids only) and the `LeaveRequestChangedEvent` for other apps; the Activity stream is published next to it through `ActivityPublisher`.

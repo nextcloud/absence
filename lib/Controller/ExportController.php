@@ -16,6 +16,7 @@ use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\ExportService;
 use OCA\Absence\Service\PermissionService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
@@ -68,6 +69,7 @@ class ExportController extends OCSController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/export/requests')]
 	public function requests(string $from, string $to, ?string $group = null, ?string $manager = null, ?string $region = null, ?string $employeeUid = null, ?int $typeId = null, ?string $status = null): DataResponse|DataDownloadResponse {
 		try {
 			$this->permission->assertHr((string)$this->userId);
@@ -101,6 +103,7 @@ class ExportController extends OCSController {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[UserRateLimit(limit: 10, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/export/balances')]
 	public function balances(?int $year = null, ?string $group = null): DataResponse|DataDownloadResponse {
 		try {
 			$this->permission->assertHr((string)$this->userId);

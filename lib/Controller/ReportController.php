@@ -15,6 +15,7 @@ use OCA\Absence\Service\InsightsService;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\ReportService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -66,6 +67,7 @@ class ReportController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/reports/insights')]
 	public function insights(?int $year = null): DataResponse {
 		return $this->handle(function () use ($year) {
 			$this->permission->assertHr((string)$this->userId);
@@ -94,6 +96,7 @@ class ReportController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/reports/balances')]
 	public function balances(?int $year = null, ?string $group = null, ?string $manager = null, ?string $region = null): DataResponse {
 		return $this->handle(function () use ($year, $group, $manager, $region) {
 			$this->permission->assertHr((string)$this->userId);
@@ -126,6 +129,7 @@ class ReportController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/reports/sick-leave')]
 	public function sickLeave(?int $year = null, ?string $group = null, ?int $typeId = null, ?string $manager = null, ?string $region = null): DataResponse {
 		return $this->handle(function () use ($year, $group, $typeId, $manager, $region) {
 			$this->permission->assertHr((string)$this->userId);
@@ -155,6 +159,7 @@ class ReportController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/reports/trends')]
 	public function trends(string $from, string $to, ?string $group = null, ?string $manager = null, ?string $region = null): DataResponse {
 		return $this->handle(function () use ($from, $to, $group, $manager, $region) {
 			$this->permission->assertHr((string)$this->userId);

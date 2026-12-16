@@ -17,6 +17,7 @@ use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\PermissionService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -69,6 +70,7 @@ class LeaveTypeController extends OCSController {
 	 * 500: Something unexpected went wrong
 	 */
 	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/leave-types')]
 	public function index(bool $onlyEnabled = false): DataResponse {
 		// Confidential categories (§5.7) are withheld from non-HR viewers — the
 		// names themselves are the sensitive part.
@@ -107,6 +109,7 @@ class LeaveTypeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/leave-types')]
 	public function create(string $key, string $label, string $color = '#0082c9', string $icon = '🌴', bool $countsAgainstBalance = false, bool $requiresApproval = true, bool $requiresNote = false, bool $requiresReplacement = false, bool $employeeRequestable = true, bool $hrOnly = false, int $sortOrder = 0, string $description = ''): DataResponse {
 		return $this->handle(function () use ($key, $label, $color, $icon, $countsAgainstBalance, $requiresApproval, $requiresNote, $requiresReplacement, $employeeRequestable, $hrOnly, $sortOrder, $description) {
 			$this->permission->assertHr((string)$this->userId);
@@ -174,6 +177,7 @@ class LeaveTypeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/leave-types/{id}')]
 	public function update(int $id, ?string $label = null, ?string $color = null, ?string $icon = null, ?bool $countsAgainstBalance = null, ?bool $requiresApproval = null, ?bool $requiresNote = null, ?bool $requiresReplacement = null, ?bool $employeeRequestable = null, ?bool $hrOnly = null, ?bool $enabled = null, ?int $sortOrder = null, ?string $description = null): DataResponse {
 		return $this->handle(function () use ($id, $label, $color, $icon, $countsAgainstBalance, $requiresApproval, $requiresNote, $requiresReplacement, $employeeRequestable, $hrOnly, $enabled, $sortOrder, $description) {
 			$this->permission->assertHr((string)$this->userId);
@@ -296,6 +300,7 @@ class LeaveTypeController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/leave-types/{id}')]
 	public function destroy(int $id): DataResponse {
 		return $this->handle(function () use ($id) {
 			$this->permission->assertHr((string)$this->userId);
