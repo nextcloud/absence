@@ -10,6 +10,8 @@ namespace OCA\Absence\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
+use OCP\Migration\Attributes\AddIndex;
+use OCP\Migration\Attributes\IndexType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -24,6 +26,8 @@ use OCP\Migration\SimpleMigrationStep;
  *    approval and every overlap check ({@see \OCA\Absence\Db\LeaveRequestMapper::findBySupersedesId()}),
  *    and it was an unindexed column scan.
  */
+#[AddIndex(table: 'absence_requests', type: IndexType::INDEX, description: 'Index on status and created_at')]
+#[AddIndex(table: 'absence_requests', type: IndexType::INDEX, description: 'Index on supersedes_id')]
 class Version1005Date20260818150000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

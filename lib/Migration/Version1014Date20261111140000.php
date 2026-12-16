@@ -12,6 +12,7 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DropTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -20,6 +21,9 @@ use OCP\Migration\SimpleMigrationStep;
  * table is only dropped when its new copy holds at least as many rows;
  * otherwise the upgrade stops and the old table keeps its rows.
  */
+#[DropTable(table: 'absence_contract_periods', description: 'Replaced by absence_periods')]
+#[DropTable(table: 'absence_employee_history', description: 'Replaced by absence_emp_history')]
+#[DropTable(table: 'absence_entitlement_events', description: 'Replaced by absence_ent_events')]
 class Version1014Date20261111140000 extends SimpleMigrationStep {
 	public function __construct(
 		private IDBConnection $db,

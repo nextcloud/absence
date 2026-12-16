@@ -16,6 +16,7 @@ use OCP\BackgroundJob\IJobList;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 use Psr\Container\ContainerInterface;
@@ -29,6 +30,10 @@ use Psr\Log\LoggerInterface;
  * bin and its shares. The references to its events on the requests, the job
  * that wrote them and the job's cursor go with it.
  */
+#[DataCleansing(table: 'calendars', description: 'Delete the stored team calendar')]
+#[DataCleansing(table: 'absence_requests', description: 'Clear the calendar event URIs')]
+#[DataCleansing(table: 'jobs', description: 'Remove the calendar sync job')]
+#[DataCleansing(table: 'appconfig', description: 'Delete the calendar sync cursor')]
 class Version1019Date20261118120000 extends SimpleMigrationStep {
 	private const PRINCIPAL = 'principals/system/absence';
 	private const CALENDAR_URI = 'absence-team';

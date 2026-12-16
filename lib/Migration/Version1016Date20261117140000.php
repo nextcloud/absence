@@ -14,6 +14,7 @@ use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Service\ConfigService;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -22,6 +23,7 @@ use OCP\Migration\SimpleMigrationStep;
  * the group `hr`: it is stored, so its members keep the HR role. A new install
  * only runs the schema part of migrations and starts without an HR group.
  */
+#[DataCleansing(table: 'appconfig', description: 'Keep an existing "hr" group as the HR group')]
 class Version1016Date20261117140000 extends SimpleMigrationStep {
 	public function __construct(
 		private IAppConfig $appConfig,

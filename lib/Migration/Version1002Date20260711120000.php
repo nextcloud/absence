@@ -12,6 +12,9 @@ use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -19,6 +22,8 @@ use OCP\Migration\SimpleMigrationStep;
  * Adds the `employee_requestable` flag to leave types and marks the seeded `sick`
  * type as HR-recorded (not self-requestable). Guarded, so a no-op on fresh installs.
  */
+#[AddColumn(table: 'absence_leave_types', name: 'employee_requestable', type: ColumnType::BOOLEAN, description: 'Whether employees can request a leave type themselves')]
+#[DataCleansing(table: 'absence_leave_types', description: 'Mark the seeded sick leave type as recorded by HR only')]
 class Version1002Date20260711120000 extends SimpleMigrationStep {
 	public function __construct(
 		private IDBConnection $db,

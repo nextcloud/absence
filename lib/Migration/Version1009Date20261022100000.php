@@ -12,6 +12,9 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -19,6 +22,9 @@ use OCP\Migration\SimpleMigrationStep;
  * Who added and who last changed each public holiday (§7.2), and the history of
  * changes to the list, since everyone may be allowed to edit it.
  */
+#[AddColumn(table: 'absence_holidays', name: 'created_by', type: ColumnType::STRING, description: 'Who created a holiday')]
+#[AddColumn(table: 'absence_holidays', name: 'updated_by', type: ColumnType::STRING, description: 'Who last changed a holiday')]
+#[CreateTable(table: 'absence_holiday_history', columns: ['id', 'action', 'actor_uid', 'detail', 'created_at'], description: 'History of holiday changes')]
 class Version1009Date20261022100000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

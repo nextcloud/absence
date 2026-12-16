@@ -14,6 +14,9 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -23,6 +26,10 @@ use OCP\Migration\SimpleMigrationStep;
  * its type is reclassified. The rows of requests that are confidential at the
  * time of the upgrade get the flag.
  */
+#[AddColumn(table: 'absence_request_events', name: 'confidential', type: ColumnType::BOOLEAN, description: 'History entries only HR can see')]
+#[AddColumn(table: 'absence_comments', name: 'confidential', type: ColumnType::BOOLEAN, description: 'Comments only HR can see')]
+#[DataCleansing(table: 'absence_request_events', description: 'Mark the history of requests that are confidential as such')]
+#[DataCleansing(table: 'absence_comments', description: 'Mark the comments of requests that are confidential as such')]
 class Version1015Date20261117120000 extends SimpleMigrationStep {
 	private const TABLES = ['absence_request_events', 'absence_comments'];
 

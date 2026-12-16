@@ -11,6 +11,7 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -20,6 +21,7 @@ use OCP\Migration\SimpleMigrationStep;
  * colleagues and other managers still see "Absent". What was written while they
  * were HR-only stays with HR. HR can make one HR-only again.
  */
+#[DataCleansing(table: 'absence_leave_types', description: 'The seeded sick leave categories are no longer HR-only')]
 class Version1032Date20261207120000 extends SimpleMigrationStep {
 	private const SICK_CATEGORIES = ['child_sick', 'doctors_note', 'work_prohibition'];
 

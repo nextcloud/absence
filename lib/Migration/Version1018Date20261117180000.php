@@ -16,6 +16,7 @@ use OCA\Absence\Service\ClockService;
 use OCP\Config\IUserConfig;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -28,6 +29,9 @@ use OCP\Migration\SimpleMigrationStep;
  * that is still being counted. HR moves the date when it is wrong. The setting
  * is then deleted for everybody, as HR owns the weekdays now.
  */
+#[DataCleansing(table: 'absence_periods', description: 'Turn the own working weekdays setting of each person into a contract period')]
+#[DataCleansing(table: 'absence_emp_history', description: 'Log the converted working weekdays in the employee history')]
+#[DataCleansing(table: 'preferences', description: 'Delete the own working weekdays setting')]
 class Version1018Date20261117180000 extends SimpleMigrationStep {
 	private const KEY = 'work_weekdays';
 	private const CHUNK = 500;

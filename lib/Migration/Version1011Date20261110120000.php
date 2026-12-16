@@ -10,6 +10,7 @@ namespace OCA\Absence\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
+use OCP\Migration\Attributes\ModifyColumn;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -17,6 +18,8 @@ use OCP\Migration\SimpleMigrationStep;
  * The request and entitlement histories (§3.7, §3.7b) may have no actor, as the
  * holiday and employee histories already do: a change made from occ has none.
  */
+#[ModifyColumn(table: 'absence_request_events', name: 'actor_uid', description: 'Make the actor nullable')]
+#[ModifyColumn(table: 'absence_entitlement_events', name: 'actor_uid', description: 'Make the actor nullable')]
 class Version1011Date20261110120000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

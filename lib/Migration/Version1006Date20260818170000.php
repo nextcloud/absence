@@ -11,6 +11,8 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -21,6 +23,7 @@ use OCP\Migration\SimpleMigrationStep;
  * manager and the employee's own views, such an absence renders as a neutral
  * "Absent" with dates but no category.
  */
+#[AddColumn(table: 'absence_leave_types', name: 'hr_only', type: ColumnType::BOOLEAN, description: 'Leave types only HR can see and record')]
 class Version1006Date20260818170000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

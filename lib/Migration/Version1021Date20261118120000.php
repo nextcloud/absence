@@ -14,6 +14,9 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -23,6 +26,8 @@ use OCP\Migration\SimpleMigrationStep;
  * as HR reads it, `detail` the same entry without that text. Existing entries
  * are split along the formats RequestService and LeaveImportService write.
  */
+#[AddColumn(table: 'absence_request_events', name: 'hr_detail', type: ColumnType::TEXT, description: 'Free text of a history entry only HR can see')]
+#[DataCleansing(table: 'absence_request_events', description: 'Move the free text of history entries to hr_detail')]
 class Version1021Date20261118120000 extends SimpleMigrationStep {
 	private const TABLE = 'absence_request_events';
 	private const CHUNK = 1000;

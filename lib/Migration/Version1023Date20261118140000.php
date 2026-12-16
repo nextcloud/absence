@@ -11,6 +11,7 @@ namespace OCA\Absence\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
+use OCP\Migration\Attributes\DropColumn;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -19,6 +20,8 @@ use OCP\Migration\SimpleMigrationStep;
  * request, and the note on an entitlement, which the entitlement history and
  * the activity keep for each adjustment.
  */
+#[DropColumn(table: 'absence_requests', name: 'attachment_note', description: 'Attachment note no longer used')]
+#[DropColumn(table: 'absence_entitlements', name: 'adjustment_note', description: 'Adjustment note no longer used')]
 class Version1023Date20261118140000 extends SimpleMigrationStep {
 	private const COLUMNS = [
 		'absence_requests' => 'attachment_note',

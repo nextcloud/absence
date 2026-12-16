@@ -14,6 +14,9 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
 use OCP\IDBConnection;
 use OCP\IUserManager;
+use OCP\Migration\Attributes\CreateTable;
+use OCP\Migration\Attributes\DataCleansing;
+use OCP\Migration\Attributes\ModifyColumn;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -24,6 +27,11 @@ use OCP\Migration\SimpleMigrationStep;
  * which an account could have: those become null too, unless an account has
  * that uid.
  */
+#[CreateTable(table: 'absence_purge_retry', columns: ['uid'], description: 'Deleted accounts whose data purge must be retried')]
+#[ModifyColumn(table: 'absence_attachments', name: 'uploader_uid', description: 'Make the uploader nullable')]
+#[DataCleansing(table: 'absence_request_events', description: 'Clear the deleted_user marker from the actor')]
+#[DataCleansing(table: 'absence_ent_events', description: 'Clear the deleted_user marker from the actor')]
+#[DataCleansing(table: 'absence_attachments', description: 'Clear the deleted_user marker from the uploader')]
 class Version1020Date20261118120000 extends SimpleMigrationStep {
 	private const OLD_MARKER = 'deleted_user';
 	private const ACTOR_COLUMNS = [

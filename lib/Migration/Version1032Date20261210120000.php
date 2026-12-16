@@ -13,6 +13,8 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\CreateTable;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -21,6 +23,8 @@ use OCP\Migration\SimpleMigrationStep;
  * colleague can cover for one absence, each for part of it (§5.1). The one a
  * request had covers it whole.
  */
+#[CreateTable(table: 'absence_replacements', columns: ['id', 'request_id', 'replacement_uid', 'first_day', 'last_day'], description: 'Replacements per request and period')]
+#[DataCleansing(table: 'absence_replacements', description: 'Copy the replacement of each request')]
 class Version1032Date20261210120000 extends SimpleMigrationStep {
 	public function __construct(
 		private IDBConnection $db,

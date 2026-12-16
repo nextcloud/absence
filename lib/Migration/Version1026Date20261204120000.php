@@ -12,6 +12,7 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -19,6 +20,7 @@ use OCP\Migration\SimpleMigrationStep;
  * What the app set in other apps for each person during their leave (§10.1), so
  * that it only ever changes or removes its own.
  */
+#[CreateTable(table: 'absence_presence', columns: ['id', 'employee_uid', 'status_message'], description: 'What the app set in other apps for each person during their leave')]
 class Version1026Date20261204120000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
