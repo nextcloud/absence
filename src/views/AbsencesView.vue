@@ -25,7 +25,7 @@
 			<div v-if="scope === 'hr'" class="page__tools">
 				<NcButton v-if="sessionStore.session.isHr" @click="importing = true">
 					<template #icon>
-						<UploadOutline :size="20" />
+						<NcIconSvgWrapper :svg="upload" :size="20" />
 					</template>
 					{{ t('absence', 'Import leave') }}
 				</NcButton>
@@ -152,16 +152,17 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch } 
 import { useRoute } from 'vue-router'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import CalendarSearchOutline from 'vue-material-design-icons/CalendarSearchOutline.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
 import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
-import UploadOutline from 'vue-material-design-icons/UploadOutline.vue'
 import LeaveImportDialog from '../components/LeaveImportDialog.vue'
 import RequestListItem from '../components/RequestListItem.vue'
 import SkeletonList from '../components/SkeletonList.vue'
+import { upload } from '../icons/materialSymbols.ts'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
