@@ -12,12 +12,17 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
 /**
  * The out-of-office and the working days the app set for each person (§10.1).
  */
+#[AddColumn(table: 'absence_presence', name: 'ooo_request', type: ColumnType::BIGINT, description: 'Leave request of the out-of-office the app set')]
+#[AddColumn(table: 'absence_presence', name: 'ooo_signature', type: ColumnType::STRING, description: 'Signature of the out-of-office the app set')]
+#[AddColumn(table: 'absence_presence', name: 'work_weekdays', type: ColumnType::STRING, description: 'Working weekdays the app set')]
 class Version1027Date20261204140000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

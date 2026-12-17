@@ -13,6 +13,7 @@ use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Service\ConfigService;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -22,6 +23,7 @@ use OCP\Migration\SimpleMigrationStep;
  * Oracle keeps an empty string as NULL, and reading everybody's values then
  * fails on Nextcloud 36. A missing value reads as empty, as before.
  */
+#[DataCleansing(table: 'preferences', description: 'Delete empty holiday country and region settings')]
 class Version1025Date20261204090000 extends SimpleMigrationStep {
 	public function __construct(
 		private IDBConnection $db,

@@ -11,6 +11,7 @@ namespace OCA\Absence\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
+use OCP\Migration\Attributes\DropColumn;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -19,6 +20,7 @@ use OCP\Migration\SimpleMigrationStep;
  * `Version1019…` deleted that calendar and cleared the column, and nothing has
  * written it since.
  */
+#[DropColumn(table: 'absence_requests', name: 'calendar_event_uri', description: 'Calendar event URI no longer used')]
 class Version1031Date20261205120000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

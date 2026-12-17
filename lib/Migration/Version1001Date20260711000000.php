@@ -11,6 +11,9 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -20,6 +23,9 @@ use OCP\Migration\SimpleMigrationStep;
  * columns. All changes are guarded, so this is a no-op on fresh installs where
  * {@see Version1000Date20260710000000} already created them.
  */
+#[CreateTable(table: 'absence_request_events', columns: ['id', 'request_id', 'actor_uid', 'event_type', 'detail', 'created_at'], description: 'History timeline of leave requests, for installs from before it was in the initial schema')]
+#[AddColumn(table: 'absence_requests', name: 'calendar_event_uri', type: ColumnType::STRING, description: 'URI of the calendar event of a request')]
+#[AddColumn(table: 'absence_leave_types', name: 'icon', type: ColumnType::STRING, description: 'Icon of a leave type')]
 class Version1001Date20260711000000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

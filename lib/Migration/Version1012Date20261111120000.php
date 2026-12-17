@@ -14,6 +14,11 @@ use Doctrine\DBAL\Types\Type;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\AddIndex;
+use OCP\Migration\Attributes\ColumnType;
+use OCP\Migration\Attributes\DataCleansing;
+use OCP\Migration\Attributes\IndexType;
+use OCP\Migration\Attributes\ModifyColumn;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -26,6 +31,19 @@ use OCP\Migration\SimpleMigrationStep;
  * type of a column without values, so there the days are first written as text
  * to a new column that then takes the place of the old one.
  */
+#[ModifyColumn(table: 'absence_requests', name: 'start_date', type: ColumnType::STRING, description: 'Store the day as YYYY-MM-DD text')]
+#[ModifyColumn(table: 'absence_requests', name: 'end_date', type: ColumnType::STRING, description: 'Store the day as YYYY-MM-DD text')]
+#[ModifyColumn(table: 'absence_holidays', name: 'date', type: ColumnType::STRING, description: 'Store the day as YYYY-MM-DD text')]
+#[ModifyColumn(table: 'absence_employments', name: 'start_date', type: ColumnType::STRING, description: 'Store the day as YYYY-MM-DD text')]
+#[ModifyColumn(table: 'absence_employments', name: 'end_date', type: ColumnType::STRING, description: 'Store the day as YYYY-MM-DD text')]
+#[ModifyColumn(table: 'absence_contract_periods', name: 'valid_from', type: ColumnType::STRING, description: 'Store the day as YYYY-MM-DD text')]
+#[AddIndex(table: 'absence_requests', type: IndexType::INDEX, description: 'Recreate the date range index if the column change dropped it')]
+#[AddIndex(table: 'absence_holidays', type: IndexType::INDEX, description: 'Recreate the date index if the column change dropped it')]
+#[AddIndex(table: 'absence_contract_periods', type: IndexType::UNIQUE, description: 'Recreate the person and valid_from index if the column change dropped it')]
+#[DataCleansing(table: 'absence_requests', description: 'On Oracle, copy the days to a text column that replaces the date column', notes: ['runs in preSchemaChange'])]
+#[DataCleansing(table: 'absence_holidays', description: 'On Oracle, copy the days to a text column that replaces the date column', notes: ['runs in preSchemaChange'])]
+#[DataCleansing(table: 'absence_employments', description: 'On Oracle, copy the days to a text column that replaces the date column', notes: ['runs in preSchemaChange'])]
+#[DataCleansing(table: 'absence_contract_periods', description: 'On Oracle, copy the days to a text column that replaces the date column', notes: ['runs in preSchemaChange'])]
 class Version1012Date20261111120000 extends SimpleMigrationStep {
 	private const DAYS = [
 		'absence_requests' => ['start_date', 'end_date'],

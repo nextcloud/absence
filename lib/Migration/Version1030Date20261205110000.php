@@ -10,6 +10,7 @@ namespace OCA\Absence\Migration;
 
 use Closure;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -17,6 +18,7 @@ use OCP\Migration\SimpleMigrationStep;
  * Names the seeded `annual` type "Vacation", the word colleagues see for it
  * (§3.2, §8), where it still has its seeded name. A name HR chose stays.
  */
+#[DataCleansing(table: 'absence_leave_types', description: 'Rename the seeded annual leave type to Vacation')]
 class Version1030Date20261205110000 extends SimpleMigrationStep {
 	public function __construct(
 		private IDBConnection $db,

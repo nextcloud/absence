@@ -13,6 +13,7 @@ use OCA\Absence\ConfigLexicon;
 use OCA\Absence\Service\ConfigService;
 use OCP\IAppConfig;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -23,6 +24,7 @@ use OCP\Migration\SimpleMigrationStep;
  * way; sick leave stays hidden where the types were, and visible where they
  * were revealed. Not on a new install, which keeps the default.
  */
+#[DataCleansing(table: 'appconfig', description: 'Turn the shared calendar visibility setting into the colleagues see sick leave setting')]
 class Version1029Date20261205100000 extends SimpleMigrationStep {
 	private const OLD_KEY = 'shared_calendar_visibility';
 

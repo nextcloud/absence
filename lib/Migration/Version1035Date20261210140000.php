@@ -10,6 +10,7 @@ namespace OCA\Absence\Migration;
 
 use Closure;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -19,6 +20,7 @@ use OCP\Migration\SimpleMigrationStep;
  * HR changed stays. A migration, not the seeding repair step, so it runs once:
  * a description HR clears later is not put back.
  */
+#[DataCleansing(table: 'absence_leave_types', description: 'Update the label, icon and description of the seeded work prohibition type')]
 class Version1035Date20261210140000 extends SimpleMigrationStep {
 	public function __construct(
 		private IDBConnection $db,

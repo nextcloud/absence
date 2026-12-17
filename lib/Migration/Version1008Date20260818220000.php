@@ -11,6 +11,7 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -20,6 +21,7 @@ use OCP\Migration\SimpleMigrationStep;
  * own appdata storage (never in anybody's Files), so visibility is enforced
  * by the API alone: HR and the employee, never the manager or colleagues.
  */
+#[CreateTable(table: 'absence_attachments', columns: ['id', 'request_id', 'uploader_uid', 'name', 'mime', 'size', 'created_at'], description: 'Attachments of leave requests')]
 class Version1008Date20260818220000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

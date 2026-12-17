@@ -10,6 +10,7 @@ namespace OCA\Absence\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
+use OCP\Migration\Attributes\DropColumn;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -17,6 +18,7 @@ use OCP\Migration\SimpleMigrationStep;
  * The replacement column of a request goes: its value moved to
  * absence_replacements in {@see Version1032Date20261210120000}.
  */
+#[DropColumn(table: 'absence_requests', name: 'replacement_uid', description: 'Replaced by absence_replacements')]
 class Version1033Date20261210120100 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

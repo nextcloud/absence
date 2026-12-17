@@ -13,6 +13,9 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -21,6 +24,9 @@ use OCP\Migration\SimpleMigrationStep;
  * leave types (seeded true for annual/unpaid/special) and a `replacement_uid` column
  * on requests. Guarded, so a no-op on fresh installs.
  */
+#[AddColumn(table: 'absence_leave_types', name: 'requires_replacement', type: ColumnType::BOOLEAN, description: 'Whether a leave type requires a replacement')]
+#[AddColumn(table: 'absence_requests', name: 'replacement_uid', type: ColumnType::STRING, description: 'Replacement during a leave')]
+#[DataCleansing(table: 'absence_leave_types', description: 'Require a replacement for the seeded annual, unpaid and special leave types')]
 class Version1003Date20260711140000 extends SimpleMigrationStep {
 	public function __construct(
 		private IDBConnection $db,

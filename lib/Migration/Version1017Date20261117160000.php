@@ -12,6 +12,7 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -19,6 +20,7 @@ use OCP\Migration\SimpleMigrationStep;
  * The comment e-mails waiting to be sent: one row per comment and recipient,
  * mailed together once the request's thread has gone quiet (§11).
  */
+#[CreateTable(table: 'absence_comment_mails', columns: ['id', 'comment_id', 'request_id', 'recipient_uid'], description: 'Comment mails waiting to be sent')]
 class Version1017Date20261117160000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

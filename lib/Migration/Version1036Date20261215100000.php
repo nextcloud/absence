@@ -14,6 +14,9 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -25,6 +28,9 @@ use OCP\Migration\SimpleMigrationStep;
  * Days taken before have no status yet: undecided ones are told apart by
  * having no decider.
  */
+#[AddColumn(table: 'absence_requests', name: 'taken_status', type: ColumnType::STRING, description: 'Status of the vacation days when sick leave took them')]
+#[AddColumn(table: 'absence_requests', name: 'taken_from_id', type: ColumnType::BIGINT, description: 'Request the taken days were cut from')]
+#[DataCleansing(table: 'absence_requests', description: 'Set the status of undecided days taken before')]
 class Version1036Date20261215100000 extends SimpleMigrationStep {
 	public function __construct(
 		private IDBConnection $db,

@@ -14,6 +14,8 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\CreateTable;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -27,6 +29,12 @@ use OCP\Migration\SimpleMigrationStep;
  * is copied in one transaction: a copy that fails leaves the new table empty, so
  * running the upgrade again copies it from the start.
  */
+#[CreateTable(table: 'absence_periods', columns: ['id', 'employee_uid', 'valid_from', 'weekdays', 'percent'], description: 'Replaces absence_contract_periods, whose name is too long')]
+#[CreateTable(table: 'absence_emp_history', columns: ['id', 'employee_uid', 'actor_uid', 'field', 'detail', 'created_at'], description: 'Replaces absence_employee_history, whose name is too long')]
+#[CreateTable(table: 'absence_ent_events', columns: ['id', 'entitlement_id', 'employee_uid', 'actor_uid', 'field', 'old_value', 'new_value', 'note', 'created_at'], description: 'Replaces absence_entitlement_events, whose name is too long')]
+#[DataCleansing(table: 'absence_periods', description: 'Copy the rows of absence_contract_periods')]
+#[DataCleansing(table: 'absence_emp_history', description: 'Copy the rows of absence_employee_history')]
+#[DataCleansing(table: 'absence_ent_events', description: 'Copy the rows of absence_entitlement_events')]
 class Version1013Date20261111130000 extends SimpleMigrationStep {
 	/** Old name, new name and the columns to copy (every one but the id) */
 	public const RENAMED = [

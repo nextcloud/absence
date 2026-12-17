@@ -13,6 +13,7 @@ use Closure;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\DataCleansing;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 use Psr\Container\ContainerInterface;
@@ -31,6 +32,8 @@ use Psr\Log\LoggerInterface;
  * them and loses only the leave. An empty one is deleted only when it still
  * has the name 1.0.12 gave it.
  */
+#[DataCleansing(table: 'calendars', description: 'Delete the stored personal Absence calendars that hold only leave events')]
+#[DataCleansing(table: 'calendarobjects', description: 'Delete the leave events from personal Absence calendars that hold events of their own')]
 class Version1024Date20261126150000 extends SimpleMigrationStep {
 	private const PRINCIPAL_PREFIX = 'principals/users/';
 	private const CALENDAR_URI = 'absence';

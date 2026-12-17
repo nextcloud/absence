@@ -11,12 +11,19 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
 /**
  * Initial schema for the Absence app (spec §3).
  */
+#[CreateTable(table: 'absence_leave_types', columns: ['id', 'key', 'label', 'color', 'icon', 'counts_against_balance', 'requires_approval', 'requires_note', 'requires_replacement', 'employee_requestable', 'enabled', 'sort_order'], description: 'Leave types')]
+#[CreateTable(table: 'absence_requests', columns: ['id', 'employee_uid', 'manager_uid', 'type_id', 'start_date', 'end_date', 'working_days', 'status', 'reason', 'replacement_uid', 'attachment_note', 'decided_by', 'decided_at', 'decision_comment', 'escalated', 'supersedes_id', 'calendar_event_uri', 'created_at', 'updated_at'], description: 'Leave requests')]
+#[CreateTable(table: 'absence_entitlements', columns: ['id', 'employee_uid', 'year', 'type_id', 'base_days', 'carry_over_days', 'manual_adjustment', 'adjustment_note', 'created_at', 'updated_at'], description: 'Yearly leave entitlements per person and leave type')]
+#[CreateTable(table: 'absence_holidays', columns: ['id', 'region', 'date', 'label', 'recurring', 'year'], description: 'Public holidays per region')]
+#[CreateTable(table: 'absence_comments', columns: ['id', 'request_id', 'author_uid', 'body', 'created_at'], description: 'Comments on leave requests')]
+#[CreateTable(table: 'absence_request_events', columns: ['id', 'request_id', 'actor_uid', 'event_type', 'detail', 'created_at'], description: 'History timeline of leave requests')]
 class Version1000Date20260710000000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

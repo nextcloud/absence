@@ -11,6 +11,7 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -18,6 +19,7 @@ use OCP\Migration\SimpleMigrationStep;
  * The carry-over rule HR sets for one employee instead of the company setting
  * (§6.2), from the rollover into a year on.
  */
+#[CreateTable(table: 'absence_carryover', columns: ['id', 'employee_uid', 'from_year', 'policy', 'cap', 'expiry'], description: 'Carry-over overrides per person')]
 class Version1028Date20261204160000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

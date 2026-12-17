@@ -12,6 +12,7 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -21,6 +22,9 @@ use OCP\Migration\SimpleMigrationStep;
  * The weekdays people set for themselves stay until `Version1018…` turns them
  * into contract periods, once the tables have their final names.
  */
+#[CreateTable(table: 'absence_employments', columns: ['id', 'employee_uid', 'start_date', 'end_date'], description: 'Employment start and end per person')]
+#[CreateTable(table: 'absence_contract_periods', columns: ['id', 'employee_uid', 'valid_from', 'weekdays', 'percent'], description: 'Working weekdays and percentage per person over time')]
+#[CreateTable(table: 'absence_employee_history', columns: ['id', 'employee_uid', 'actor_uid', 'field', 'detail', 'created_at'], description: 'History of employment and contract changes')]
 class Version1010Date20261023100000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

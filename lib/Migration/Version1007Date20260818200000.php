@@ -11,6 +11,8 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -19,6 +21,7 @@ use OCP\Migration\SimpleMigrationStep;
  * as disability-related (e.g. the additional statutory entitlement). The flag
  * is set and seen by HR alone — serialization withholds it from everyone else.
  */
+#[AddColumn(table: 'absence_requests', name: 'disability', type: ColumnType::BOOLEAN, description: 'HR marks annual leave as disability-related')]
 class Version1007Date20260818200000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {

@@ -11,6 +11,7 @@ namespace OCA\Absence\Migration;
 use Closure;
 use OCP\DB\ISchemaWrapper;
 use OCP\DB\Types;
+use OCP\Migration\Attributes\CreateTable;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
@@ -29,6 +30,7 @@ use OCP\Migration\SimpleMigrationStep;
  * One row per changed figure rather than per save, so "+2 days for the wedding"
  * is a fact that can be read on its own instead of being diffed out of a blob.
  */
+#[CreateTable(table: 'absence_entitlement_events', columns: ['id', 'entitlement_id', 'employee_uid', 'actor_uid', 'field', 'old_value', 'new_value', 'note', 'created_at'], description: 'History of entitlement changes')]
 class Version1004Date20260812120000 extends SimpleMigrationStep {
 	#[\Override]
 	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
