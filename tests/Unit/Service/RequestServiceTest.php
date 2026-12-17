@@ -28,6 +28,7 @@ use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ActivityPublisher;
 use OCA\Absence\Service\AttachmentService;
 use OCA\Absence\Service\BalanceService;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
@@ -180,7 +181,7 @@ class RequestServiceTest extends TestCase {
 			$this->logger,
 			$this->db,
 			$this->lockingProvider,
-			new AbsenceProvider($this->requestMapper, $this->leaveTypeMapper, $this->createMock(PersonalDefaultsService::class), $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class), new LeaveVisibility($this->leaveTypeMapper, $this->config, $this->createMock(IUserConfig::class)), $this->eventDispatcher),
+			new AbsenceProvider($this->requestMapper, $this->leaveTypeMapper, $this->createMock(PersonalDefaultsService::class), $this->createMock(HolidayService::class), $this->createMock(EmployeeService::class), $this->config, $this->createMock(EmployeeDirectory::class), new LeaveVisibility($this->leaveTypeMapper, $this->config, $this->createMock(IUserConfig::class)), $this->eventDispatcher, $this->createMock(ClockService::class)),
 			$this->eventDispatcher,
 			new ReplacementService($this->replacementMapper, $this->employees, $this->userManager, $this->l10nMock()),
 			$this->config,

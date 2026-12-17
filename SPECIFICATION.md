@@ -1157,7 +1157,10 @@ pattern are not confidential: every employee may know when someone started and t
 part time. Other apps learn who works on which day from `getAvailability()`, and the
 percentage from `getWorkingTimeShares()` where the settings allow it (§14b). The end date stays
 with the person, their manager and HR: it can tell that someone leaves before it is
-announced. Every change goes to the person's
+announced. Nothing colleagues or other apps see uses it before it has passed, neither the
+team calendar (§10) nor the availability (§14b); once someone has left, the
+availability counts no working days after it and disabling their account takes
+them out of both. Every change goes to the person's
 history (`absence_emp_history`, with the values before and after and the author)
 and to the admin audit log, and so does a carry-over rule of their own (§6.2); the region code people set themselves (§7.2) and every
 change of their manager (§2.1) go to the same history. When an account is deleted,
@@ -2216,7 +2219,13 @@ not HTTP:
 - **`getAvailability($userIds, $from, $to)`** answers, for each active employee and each
   day of the range (at most 366 days), whether they are expected at work: a working day
   of their contract, not a public holiday of their region, no approved leave. Nothing
-  about why: no leave type, reason, percentage or pending request. It replaced
+  about why: no leave type, reason, percentage or pending request. Before the contract
+  start, which is not confidential (§6.4), nobody is expected. An end date still
+  to come is not used, like on the team calendar (§10): after it the last period goes
+  on, so a rota cannot tell that someone leaves. Once it has passed the person has
+  left, and the days after it are not working days, so a rota does not plan someone
+  whose account is still enabled. Disabling the account takes them out of the answer
+  (§2.2). It replaced
   `getAbsencesForUsers()`, `getAbsencesForEveryone()` and `getContracts()`, deprecated
   in 1.0.0-beta.8 and gone before 1.0.0, so the stable contract tells other apps
   availability only.
@@ -3035,6 +3044,14 @@ Recorded during the build so the spec matches the code:
   least that keeps an account still in the employees group from counting as a
   current employee again and getting the default days from the rollover. Once only
   that row is left, later runs and dry runs skip the person.
+- **Availability ignores a future contract end** (§6.4, §14b): `getAvailability()` answered
+  false for every day after the contract end date, so an app showing colleagues'
+  availability, like a rota, told them that someone leaves and when, a date that
+  stays with the person, their manager and HR. While the end is still to come the last
+  contract period goes on after it, as on the team calendar. Once it has passed the
+  days after it are not working days again: the person has left, and an account HR
+  has not disabled yet must not look available. Days before the contract start stay unavailable: the
+  start date is not confidential.
 - **Free text in error traces** (§11): the trace of a logged exception carried the
   reasons, notes and comments passed down from the controllers whenever
   `zend.exception_ignore_args` was off. Those parameters are now
