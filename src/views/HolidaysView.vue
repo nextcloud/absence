@@ -34,7 +34,7 @@
 				</NcButton>
 				<NcButton v-if="session.isHr" @click="openImport">
 					<template #icon>
-						<UploadOutline :size="20" />
+						<NcIconSvgWrapper :svg="upload" :size="20" />
 					</template>
 					{{ t('absence', 'Import') }}
 				</NcButton>
@@ -169,6 +169,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import History from 'vue-material-design-icons/History.vue'
@@ -176,11 +177,11 @@ import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
-import UploadOutline from 'vue-material-design-icons/UploadOutline.vue'
 import HolidayEditDialog from '../components/HolidayEditDialog.vue'
 import HolidayHistoryDialog from '../components/HolidayHistoryDialog.vue'
 import HolidayImportDialog from '../components/HolidayImportDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
+import { upload } from '../icons/materialSymbols.ts'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { formatDate, toIso } from '../utils/dates.ts'

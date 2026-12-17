@@ -24,30 +24,33 @@
 
 				<NcAppNavigationList>
 					<NcAppNavigationItem :name="t('absence', 'Profile')" :to="{ name: 'profile' }">
-						<template #icon>
-							<AccountCircleOutline :size="20" />
+						<template #icon="{ active }">
+							<AccountCircle v-if="active" :size="20" />
+							<AccountCircleOutline v-else :size="20" />
 						</template>
 					</NcAppNavigationItem>
 
 					<NcAppNavigationItem
 						:name="t('absence', 'My leave')"
 						:to="{ name: 'my' }">
-						<template #icon>
-							<CalendarAccountOutline :size="20" />
+						<template #icon="{ active }">
+							<CalendarAccount v-if="active" :size="20" />
+							<CalendarAccountOutline v-else :size="20" />
 						</template>
 					</NcAppNavigationItem>
 
 					<NcAppNavigationItem
 						:name="t('absence', 'Team')"
 						:to="{ name: 'team' }">
-						<template #icon>
-							<AccountGroupOutline :size="20" />
+						<template #icon="{ active }">
+							<AccountGroup v-if="active" :size="20" />
+							<AccountGroupOutline v-else :size="20" />
 						</template>
 					</NcAppNavigationItem>
 
 					<NcAppNavigationItem :name="t('absence', 'Public holidays')" :to="{ name: 'holidays' }">
-						<template #icon>
-							<PartyPopper :size="20" />
+						<template #icon="{ active }">
+							<NcIconSvgWrapper :svg="active ? celebration : celebrationOutline" :size="20" />
 						</template>
 					</NcAppNavigationItem>
 					<NcAppNavigationItem
@@ -70,8 +73,9 @@
 					<NcAppNavigationList aria-labelledby="absence-navigation-manager">
 						<NavigationApprovals :count="approvalsCount" />
 						<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'team-absences' }">
-							<template #icon>
-								<CalendarSearchOutline :size="20" />
+							<template #icon="{ active }">
+								<CalendarSearch v-if="active" :size="20" />
+								<CalendarSearchOutline v-else :size="20" />
 							</template>
 						</NcAppNavigationItem>
 					</NcAppNavigationList>
@@ -87,13 +91,15 @@
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'hr-absences' }">
-							<template #icon>
-								<CalendarSearchOutline :size="20" />
+							<template #icon="{ active }">
+								<CalendarSearch v-if="active" :size="20" />
+								<CalendarSearchOutline v-else :size="20" />
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Employees')" :to="{ name: 'hr-employees' }">
-							<template #icon>
-								<CardAccountDetailsOutline :size="20" />
+							<template #icon="{ active }">
+								<CardAccountDetails v-if="active" :size="20" />
+								<CardAccountDetailsOutline v-else :size="20" />
 							</template>
 							<template v-if="sessionStore.missingData > 0" #counter>
 								<span class="missing-data" :title="missingDataLabel">
@@ -103,28 +109,31 @@
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Batch changes')" :to="{ name: 'hr-batch' }">
-							<template #icon>
-								<PlaylistEdit :size="20" />
+							<template #icon="{ active }">
+								<NcIconSvgWrapper :svg="active ? editNote : editNoteOutline" :size="20" />
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Statistics')" :to="{ name: 'hr-statistics' }">
-							<template #icon>
-								<ChartBar :size="20" />
+							<template #icon="{ active }">
+								<ChartBox v-if="active" :size="20" />
+								<ChartBoxOutline v-else :size="20" />
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Insights')" :to="{ name: 'hr-insights' }">
-							<template #icon>
-								<LightbulbOnOutline :size="20" />
+							<template #icon="{ active }">
+								<LightbulbOn v-if="active" :size="20" />
+								<LightbulbOnOutline v-else :size="20" />
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Sick leave')" :to="{ name: 'hr-sick-leave' }">
-							<template #icon>
-								<Thermometer :size="20" />
+							<template #icon="{ active }">
+								<NcIconSvgWrapper :svg="active ? homeHealth : homeHealthOutline" :size="20" />
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Who\'s off')" :to="{ name: 'hr-whos-off' }">
-							<template #icon>
-								<CalendarMonthOutline :size="20" />
+							<template #icon="{ active }">
+								<CalendarMonth v-if="active" :size="20" />
+								<CalendarMonthOutline v-else :size="20" />
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem
@@ -141,7 +150,7 @@
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Exports')" :to="{ name: 'hr-exports' }">
 							<template #icon>
-								<DownloadOutline :size="20" />
+								<NcIconSvgWrapper :svg="download" :size="20" />
 							</template>
 						</NcAppNavigationItem>
 					</NcAppNavigationList>
@@ -150,8 +159,9 @@
 			<template v-if="session.isHr || session.isAdmin" #footer>
 				<NcAppNavigationList class="app-navigation-entry__settings">
 					<NcAppNavigationItem :name="t('absence', 'Settings')" :to="{ name: 'hr-settings' }">
-						<template #icon>
-							<CogOutline :size="20" />
+						<template #icon="{ active }">
+							<Cog v-if="active" :size="20" />
+							<CogOutline v-else :size="20" />
 						</template>
 					</NcAppNavigationItem>
 				</NcAppNavigationList>
@@ -219,24 +229,31 @@ import NcAppNavigationNew from '@nextcloud/vue/components/NcAppNavigationNew'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcContent from '@nextcloud/vue/components/NcContent'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
+import AccountCircle from 'vue-material-design-icons/AccountCircle.vue'
 import AccountCircleOutline from 'vue-material-design-icons/AccountCircleOutline.vue'
+import AccountGroup from 'vue-material-design-icons/AccountGroup.vue'
 import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import AccountOffOutline from 'vue-material-design-icons/AccountOffOutline.vue'
 import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
 import BookOpenPageVariantOutline from 'vue-material-design-icons/BookOpenPageVariantOutline.vue'
 import BookOpenVariantOutline from 'vue-material-design-icons/BookOpenVariantOutline.vue'
+import CalendarAccount from 'vue-material-design-icons/CalendarAccount.vue'
 import CalendarAccountOutline from 'vue-material-design-icons/CalendarAccountOutline.vue'
+import CalendarMonth from 'vue-material-design-icons/CalendarMonth.vue'
 import CalendarMonthOutline from 'vue-material-design-icons/CalendarMonthOutline.vue'
+import CalendarSearch from 'vue-material-design-icons/CalendarSearch.vue'
 import CalendarSearchOutline from 'vue-material-design-icons/CalendarSearchOutline.vue'
+import CardAccountDetails from 'vue-material-design-icons/CardAccountDetails.vue'
 import CardAccountDetailsOutline from 'vue-material-design-icons/CardAccountDetailsOutline.vue'
-import ChartBar from 'vue-material-design-icons/ChartBar.vue'
+import ChartBox from 'vue-material-design-icons/ChartBox.vue'
+import ChartBoxOutline from 'vue-material-design-icons/ChartBoxOutline.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
+import Cog from 'vue-material-design-icons/Cog.vue'
 import CogOutline from 'vue-material-design-icons/CogOutline.vue'
-import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
+import LightbulbOn from 'vue-material-design-icons/LightbulbOn.vue'
 import LightbulbOnOutline from 'vue-material-design-icons/LightbulbOnOutline.vue'
 import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
-import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
-import PlaylistEdit from 'vue-material-design-icons/PlaylistEdit.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Thermometer from 'vue-material-design-icons/Thermometer.vue'
 import ConfettiBurst from './components/ConfettiBurst.vue'
@@ -244,6 +261,7 @@ import NavigationApprovals from './components/NavigationApprovals.vue'
 import RequestDialog from './components/RequestDialog.vue'
 import RequestSidebar from './components/RequestSidebar.vue'
 import SickReportDialog from './components/SickReportDialog.vue'
+import { celebration, celebrationOutline, download, editNote, editNoteOutline, homeHealth, homeHealthOutline } from './icons/materialSymbols.ts'
 import { useRequestsStore } from './stores/requests.ts'
 import { useSessionStore } from './stores/session.ts'
 import { openNewKey, openRecordKey, openSickRecordKey } from './utils/injectionKeys.ts'
