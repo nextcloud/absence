@@ -59,8 +59,9 @@ interface IAbsenceProvider {
 	 *
 	 * Nothing about why: no leave type, reason or percentage, and leave still
 	 * waiting for a decision does not count. Before the contract starts nobody is
-	 * expected. The contract end is not told: after it their last working weekdays
-	 * go on. People who are no active employees (§2.2), such as those who left and
+	 * expected. A contract end still to come is not told: after it their last
+	 * working weekdays go on. Once it has passed, the days after it are not
+	 * working days. People who are no active employees (§2.2), such as those who left and
 	 * whose account is disabled, are left out of the result.
 	 *
 	 * @param list<string> $userIds

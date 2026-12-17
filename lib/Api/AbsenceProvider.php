@@ -14,6 +14,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeService;
@@ -34,6 +35,7 @@ class AbsenceProvider implements IAbsenceProvider {
 		private EmployeeDirectory $directory,
 		private LeaveVisibility $visibility,
 		private IEventDispatcher $dispatcher,
+		private ClockService $clock,
 	) {
 	}
 
@@ -85,6 +87,7 @@ class AbsenceProvider implements IAbsenceProvider {
 				}
 			}
 		}
+		$today = $this->clock->serverToday();
 		$availability = [];
 		foreach ($userIds as $userId) {
 			$contract = $this->employees->getContract($userId);
@@ -94,7 +97,7 @@ class AbsenceProvider implements IAbsenceProvider {
 				$this->holidays->forRegions($code === '' ? [] : [$code], $from, $to),
 			), true);
 			foreach (self::days($from, $to) as $day) {
-				$availability[$userId][$day] = self::worksOn($contract, $day)
+				$availability[$userId][$day] = self::worksOn($contract, $day, $today)
 					&& !isset($holidays[$code][$day])
 					&& !isset($leave[$userId][$day]);
 			}
@@ -131,14 +134,16 @@ class AbsenceProvider implements IAbsenceProvider {
 	}
 
 	/**
-	 * Whether the contract has the day as a working day. The end date is not
+	 * Whether the contract has the day as a working day. A future end date is not
 	 * used: it stays with the person, their manager and HR (§6.4), so after it
-	 * the last period goes on.
+	 * the last period goes on. Once it has passed the person has left, and the
+	 * days after it are not working days.
 	 *
 	 * @param array{start: ?string, end: ?string, periods: list<array{from: string, weekdays: list<int>, percent: ?int}>} $contract
 	 */
-	private static function worksOn(array $contract, string $day): bool {
-		if ($contract['start'] === null || $day < $contract['start']) {
+	private static function worksOn(array $contract, string $day, string $today): bool {
+		if ($contract['start'] === null || $day < $contract['start']
+			|| ($contract['end'] !== null && $contract['end'] < $today && $day > $contract['end'])) {
 			return false;
 		}
 		$current = null;
