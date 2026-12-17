@@ -37,7 +37,7 @@
 <script setup lang="ts">
 import type { LeaveRequest } from '../types/index.ts'
 
-import { n, t } from '@nextcloud/l10n'
+import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
 import StatusChip from './StatusChip.vue'
@@ -45,6 +45,7 @@ import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { formatDateTime, formatRange } from '../utils/dates.ts'
 import { waitingFor } from '../utils/decision.ts'
 import { namesAndMore } from '../utils/people.ts'
+import { rowDetails } from '../utils/requestRow.ts'
 
 const props = withDefaults(defineProps<{
 	request: LeaveRequest
@@ -101,15 +102,10 @@ const title = computed(() => {
 })
 
 /** The parts of the date line, each kept on one line when the row wraps. */
-const subtitle = computed(() => {
-	const range = formatRange(props.request.startDate, props.request.endDate)
-	const days = n('absence', '%n working day', '%n working days', props.request.workingDays)
-	const after = props.request.decision?.availableAfter
-	if (after !== undefined && after !== null) {
-		return [range, days, n('absence', '%n available after', '%n available after', Math.round(after * 10) / 10)]
-	}
-	return [range, days]
-})
+const subtitle = computed(() => [
+	formatRange(props.request.startDate, props.request.endDate),
+	...rowDetails(props.request.workingDays, type.value.countsAgainstBalance, props.request.decision?.availableAfter),
+])
 
 /**
  * Selecting a row opens the detail sidebar — it must not navigate.
