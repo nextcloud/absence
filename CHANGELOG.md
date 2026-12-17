@@ -7,6 +7,28 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-rc.4 – 2026-12-17
+
+### Added
+* feat: show the balance of both years for leave over New Year by @skjnldsv in [#451](https://github.com/nextcloud/absence/pull/451)
+* feat(hr): batch changes for many employees at once by @skjnldsv in [#455](https://github.com/nextcloud/absence/pull/455)
+
+### Fixed
+* fix(api): keep the contract end out of the availability by @karlitschek in [#415](https://github.com/nextcloud/absence/pull/415)
+* fix(sick): let longer sick leave take its days from vacation by @karlitschek in [#417](https://github.com/nextcloud/absence/pull/417)
+* fix(sick): give vacation days back in the status they had when sick leave is cancelled by @karlitschek in [#423](https://github.com/nextcloud/absence/pull/423)
+* fix: write dates in the reader's locale in activity, mails and history by @skjnldsv in [#449](https://github.com/nextcloud/absence/pull/449)
+* fix: show leave in the months it is taken in the monthly charts by @skjnldsv in [#450](https://github.com/nextcloud/absence/pull/450)
+* fix: call the month with the most leave "most days off" by @skjnldsv in [#452](https://github.com/nextcloud/absence/pull/452)
+* fix: check the working days against the dates when editing and reviewing by @skjnldsv in [#453](https://github.com/nextcloud/absence/pull/453)
+* fix: leave the working days out of rows that take nothing from the balance by @skjnldsv in [#454](https://github.com/nextcloud/absence/pull/454)
+
+### Other
+* refactor: declare routes as controller attributes by @skjnldsv in [#456](https://github.com/nextcloud/absence/pull/456)
+* refactor: drop the deprecated user config and CSV calls by @skjnldsv in [#457](https://github.com/nextcloud/absence/pull/457)
+* build: add rector with the Nextcloud rules by @skjnldsv in [#458](https://github.com/nextcloud/absence/pull/458)
+* refactor: describe the migrations with attributes by @skjnldsv in [#459](https://github.com/nextcloud/absence/pull/459)
+
 ## 1.0.0-rc.3 – 2026-12-15
 
 > [!IMPORTANT]
