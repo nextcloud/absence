@@ -182,30 +182,34 @@ class ImportService {
 		// Semicolon support: German Excel exports ';'-separated CSV.
 		$delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
 
-		$file = new \SplTempFileObject();
-		$file->fwrite($csv);
-		$file->rewind();
+		$file = fopen('php://temp', 'r+');
+		if ($file === false) {
+			throw new \RuntimeException('Could not buffer the CSV');
+		}
+		fwrite($file, $csv);
+		rewind($file);
 		$header = null;
 		$records = [];
 		$line = 1;
 		$position = 0;
-		while (!$file->eof()) {
+		while (!feof($file)) {
 			$startLine = $line;
 			// A quoted field may span lines
-			$values = $file->fgetcsv($delimiter, '"', '');
-			$end = (int)$file->ftell();
+			$values = fgetcsv($file, null, $delimiter, '"', '');
+			$end = (int)ftell($file);
 			$line += substr_count($csv, "\n", $position, $end - $position);
 			$position = $end;
 			if (!is_array($values) || (count($values) === 1 && trim((string)$values[0]) === '')) {
 				continue;
 			}
-			$values = array_map(strval(...), array_values($values));
+			$values = array_map(strval(...), $values);
 			if ($header === null) {
 				$header = array_map(static fn (string $h): string => strtolower(trim($h)), $values);
 				continue;
 			}
 			$records[$startLine] = $values;
 		}
+		fclose($file);
 		if ($header === null || !in_array('user', $header, true)) {
 			throw new ValidationException("The header row must contain a 'user' column.");
 		}

@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace OCA\Absence\Migration;
 
 use OCA\DAV\CalDAV\CalDavBackend;
+use OCP\Config\IUserConfig;
 use OCP\DB\QueryBuilder\IQueryBuilder;
-use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
@@ -43,7 +43,7 @@ class MoveOwnEventsOutOfOldCalendars implements IRepairStep {
 	public function __construct(
 		private IDBConnection $db,
 		private ContainerInterface $container,
-		private IConfig $config,
+		private IUserConfig $userConfig,
 		private IFactory $l10nFactory,
 		private IUserManager $userManager,
 		private LoggerInterface $logger,
@@ -106,10 +106,10 @@ class MoveOwnEventsOutOfOldCalendars implements IRepairStep {
 	 * the old calendar itself; null when there is none to move to.
 	 */
 	private function targetCalendar(string $principal, string $uid, int $oldCalendarId): ?int {
-		$default = $this->config->getUserValue($uid, 'dav', 'defaultCalendar', self::FALLBACK_TARGET);
+		$default = $this->userConfig->getValueString($uid, 'dav', 'defaultCalendar', self::FALLBACK_TARGET);
 		if ($default === self::CALENDAR_URI) {
 			// New events would go to a calendar that is about to go
-			$this->config->deleteUserValue($uid, 'dav', 'defaultCalendar');
+			$this->userConfig->deleteUserConfig($uid, 'dav', 'defaultCalendar');
 			$default = self::FALLBACK_TARGET;
 		}
 		foreach (array_unique([$default, self::FALLBACK_TARGET]) as $uri) {
