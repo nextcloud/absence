@@ -22,7 +22,7 @@
 					:inputLabel="t('absence', 'Year')" />
 				<NcButton :disabled="!shown.length" @click="download">
 					<template #icon>
-						<DownloadOutline :size="20" />
+						<NcIconSvgWrapper :svg="downloadIcon" :size="20" />
 					</template>
 					{{ t('absence', 'Download') }}
 				</NcButton>
@@ -171,7 +171,6 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import History from 'vue-material-design-icons/History.vue'
 import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
@@ -181,7 +180,7 @@ import HolidayEditDialog from '../components/HolidayEditDialog.vue'
 import HolidayHistoryDialog from '../components/HolidayHistoryDialog.vue'
 import HolidayImportDialog from '../components/HolidayImportDialog.vue'
 import SkeletonList from '../components/SkeletonList.vue'
-import { upload } from '../icons/materialSymbols.ts'
+import { download as downloadIcon, upload } from '../icons/materialSymbols.ts'
 import api from '../services/api.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { formatDate, toIso } from '../utils/dates.ts'
