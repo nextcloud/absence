@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Db;
 
 use OCP\AppFramework\Db\DoesNotExistException;
+use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\QBMapper;
 use OCP\IDBConnection;
 
@@ -60,19 +61,19 @@ class LeaveTypeMapper extends QBMapper {
 	}
 
 	#[\Override]
-	public function insert(\OCP\AppFramework\Db\Entity $entity): \OCP\AppFramework\Db\Entity {
+	public function insert(Entity $entity): Entity {
 		$this->allCache = null;
 		return parent::insert($entity);
 	}
 
 	#[\Override]
-	public function update(\OCP\AppFramework\Db\Entity $entity): \OCP\AppFramework\Db\Entity {
+	public function update(Entity $entity): Entity {
 		$this->allCache = null;
 		return parent::update($entity);
 	}
 
 	#[\Override]
-	public function delete(\OCP\AppFramework\Db\Entity $entity): \OCP\AppFramework\Db\Entity {
+	public function delete(Entity $entity): Entity {
 		$this->allCache = null;
 		return parent::delete($entity);
 	}

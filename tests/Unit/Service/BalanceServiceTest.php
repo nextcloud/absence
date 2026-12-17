@@ -14,6 +14,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
 use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
+use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\BalanceService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
@@ -191,7 +192,7 @@ class BalanceServiceTest extends TestCase {
 
 		$this->entitlementMapper->expects(self::never())->method('insert');
 
-		$this->expectException(\OCA\Absence\Exception\ValidationException::class);
+		$this->expectException(ValidationException::class);
 		$this->service->ensureEntitlement('alice', 2027, 99);
 	}
 

@@ -13,6 +13,7 @@ use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\Replacement;
 use OCA\Absence\Db\RequestComment;
 use OCP\App\IAppManager;
+use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -524,7 +525,7 @@ class NotificationService {
 	 * @param list<array{author:?string,text:string}> $notes
 	 * @return array{0:string,1:string} heading and body
 	 */
-	private function emailContent(\OCP\IL10N $l, string $subject, LeaveRequest $request, #[\SensitiveParameter] array $notes, bool $shortNotice): array {
+	private function emailContent(IL10N $l, string $subject, LeaveRequest $request, #[\SensitiveParameter] array $notes, bool $shortNotice): array {
 		$employee = $this->displayName($l, $request->getEmployeeUid());
 		$noteAuthorUid = $notes[0]['author'] ?? null;
 		$author = $noteAuthorUid !== null && $noteAuthorUid !== '' ? $this->displayName($l, $noteAuthorUid) : '';
@@ -630,7 +631,7 @@ class NotificationService {
 		};
 	}
 
-	private function displayName(\OCP\IL10N $l, string $uid): string {
+	private function displayName(IL10N $l, string $uid): string {
 		return $this->userManager->getDisplayName($uid) ?? $l->t('Deleted account');
 	}
 

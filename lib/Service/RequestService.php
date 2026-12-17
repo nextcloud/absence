@@ -31,6 +31,7 @@ use OCP\AppFramework\Db\TTransactional;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
 use OCP\IL10N;
+use OCP\IUserManager;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
@@ -102,7 +103,7 @@ class RequestService {
 		private ActivityPublisher $activity,
 		private EmployeeDirectory $employees,
 		private AttachmentService $attachments,
-		private \OCP\IUserManager $userManager,
+		private IUserManager $userManager,
 		private IL10N $l,
 		private LoggerInterface $logger,
 		private IDBConnection $db,

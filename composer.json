@@ -34,6 +34,7 @@
 		"openapi": "generate-spec --verbose",
 		"psalm": "psalm --no-cache",
 		"psalm:update-baseline": "psalm --threads=1 --update-baseline",
+		"rector": "rector && composer cs:fix",
 		"test:unit": "phpunit -c tests/phpunit.xml --colors=always --fail-on-warning --fail-on-risky --display-deprecations --display-phpunit-deprecations",
 		"test:integration": "phpunit -c tests/phpunit.integration.xml --colors=always --fail-on-warning --fail-on-risky"
 	},

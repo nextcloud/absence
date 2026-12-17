@@ -24,6 +24,7 @@ use OCA\Absence\Service\ReplacementService;
 use OCA\DAV\BackgroundJob\OutOfOfficeEventDispatcherJob;
 use OCA\DAV\CalDAV\Schedule\Plugin;
 use OCA\DAV\Db\AbsenceMapper;
+use OCA\DAV\Db\Property;
 use OCA\DAV\Db\PropertyMapper;
 use OCA\DAV\Service\AbsenceService;
 use OCP\App\IAppManager;
@@ -32,6 +33,7 @@ use OCP\IAppConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\User\IAvailabilityCoordinator;
 use PHPUnit\Framework\TestCase;
 use Sabre\VObject\Reader;
 
@@ -243,7 +245,7 @@ class PresenceOutOfOfficeTest extends TestCase {
 		$this->leave('annual', 0, 5);
 		$this->presence()->reconcile(self::ROBIN);
 		Server::get(AbsenceMapper::class)->deleteByUserId(self::ROBIN);
-		Server::get(\OCP\User\IAvailabilityCoordinator::class)->clearCache(self::ROBIN);
+		Server::get(IAvailabilityCoordinator::class)->clearCache(self::ROBIN);
 
 		$this->presence()->reconcile(self::ROBIN);
 		$this->presence()->reconcile(self::ROBIN);
@@ -318,7 +320,7 @@ class PresenceOutOfOfficeTest extends TestCase {
 		$value = "BEGIN:VCALENDAR\r\nPRODID:Nextcloud DAV app\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Berlin\r\nEND:VTIMEZONE\r\nBEGIN:VAVAILABILITY\r\n"
 			. "BEGIN:AVAILABLE\r\nDTSTART;TZID=Europe/Berlin:20261204T080000\r\nDTEND;TZID=Europe/Berlin:20261204T160000\r\nUID:own\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE\r\nEND:AVAILABLE\r\n"
 			. "END:VAVAILABILITY\r\nEND:VCALENDAR\r\n";
-		$property = new \OCA\DAV\Db\Property();
+		$property = new Property();
 		$property->setUserid(self::ROBIN);
 		$property->setPropertypath('calendars/' . self::ROBIN . '/inbox');
 		$property->setPropertyname(self::AVAILABILITY);

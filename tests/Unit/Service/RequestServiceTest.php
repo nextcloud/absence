@@ -54,6 +54,7 @@ use OCP\IRequest;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -666,7 +667,7 @@ class RequestServiceTest extends TestCase {
 		// A second one must not be created: both could be approved and overlap.
 		$this->requestMapper->expects(self::never())->method('insert');
 
-		$this->expectException(\OCA\Absence\Exception\ConflictException::class);
+		$this->expectException(ConflictException::class);
 		$this->service->update('emp', 5, ['startDate' => '2026-03-02', 'endDate' => '2026-03-04']);
 	}
 
@@ -692,7 +693,7 @@ class RequestServiceTest extends TestCase {
 		$this->requestMapper->expects(self::never())->method('update');
 		$this->notifications->expects(self::never())->method('notifyWithdrawal');
 
-		$this->expectException(\OCA\Absence\Exception\ConflictException::class);
+		$this->expectException(ConflictException::class);
 		$this->service->cancel('emp', 5);
 	}
 
@@ -980,12 +981,12 @@ class RequestServiceTest extends TestCase {
 		$this->permission->method('canView')->willReturn(true);
 		$this->permission->method('canDecide')->willReturn(true);
 		$this->lockingProvider->method('acquireLock')
-			->willThrowException(new \OCP\Lock\LockedException('absence/employee/emp'));
+			->willThrowException(new LockedException('absence/employee/emp'));
 
 		// Rather than proceeding on a stale read of the employee's other requests.
 		$this->requestMapper->expects(self::never())->method('update');
 
-		$this->expectException(\OCA\Absence\Exception\ConflictException::class);
+		$this->expectException(ConflictException::class);
 		$this->service->approve('boss', 6, null, self::SEEN);
 	}
 
@@ -2395,7 +2396,7 @@ class RequestServiceTest extends TestCase {
 
 	public function testTheHistorySaysTheEmployeeReportedIt(): void {
 		$this->eventMapper->expects(self::once())->method('insert')->with(self::callback(
-			static fn (\OCA\Absence\Db\RequestEvent $event): bool => str_ends_with((string)$event->getDetail(), 'Reported by the employee'),
+			static fn (RequestEvent $event): bool => str_ends_with((string)$event->getDetail(), 'Reported by the employee'),
 		))->willReturnArgument(0);
 
 		$this->reportSick(0);
