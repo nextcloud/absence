@@ -1152,7 +1152,12 @@ pattern: the ISO weekdays someone works and their contract percentage, **from a 
 on** (`absence_employments`, `absence_periods`). A change of pattern is a new
 period with its own date, so the past keeps the pattern it had; someone can work 5 days
 at 70%. Only HR edits it (`PUT /api/v1/profiles/{uid}/contract`, the whole contract at
-once); the person, their manager and HR read it. The start date and the working
+once); the person, their manager and HR read it. In the editor the patterns follow on from each
+other: the first starts on the start date and moves along when HR changes it, no
+two start on the same day and none after the end date; the endpoint refuses a
+contract that breaks this (422). With no pattern yet, the editor shows the one
+assumed until then, Monday to Friday at 100%, to change from the start date. The
+import of employees as JSON keeps the patterns it brings as they are. The start date and the working
 pattern are not confidential: every employee may know when someone started and their
 part time. Other apps learn who works on which day from `getAvailability()`, and the
 percentage from `getWorkingTimeShares()` where the settings allow it (§14b). The end date stays

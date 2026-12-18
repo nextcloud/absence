@@ -13,6 +13,7 @@ use OCA\Absence\Db\ContractPeriodMapper;
 use OCA\Absence\Db\EmployeeChange;
 use OCA\Absence\Db\EmployeeChangeMapper;
 use OCA\Absence\Db\EmploymentMapper;
+use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\AuditLog;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeDirectory;
@@ -59,6 +60,8 @@ class EmployeeServiceTest extends TestCase {
 		$this->directory = $this->createMock(EmployeeDirectory::class);
 		$this->directory->method('isEmployee')->willReturnCallback(static fn (string $uid): bool => $uid !== 'guest');
 		$this->notifications = $this->createMock(NotificationService::class);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => vsprintf($text, $parameters));
 
 		$this->service = new EmployeeService(
 			$this->createMock(EmploymentMapper::class),
@@ -72,8 +75,33 @@ class EmployeeServiceTest extends TestCase {
 			new AuditLog($this->createMock(IDBConnection::class), $dispatcher),
 			$this->notifications,
 			$this->createMock(HolidayService::class),
-			$this->createMock(IL10N::class),
+			$l10n,
 		);
+	}
+
+	public function testTheFirstWorkingPatternStartsOnTheStartDate(): void {
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage('The first working pattern starts on the start date, 2026-03-02');
+		$this->service->assertContinuous(['start' => '2026-03-02', 'end' => null, 'periods' => [
+			['from' => '2026-03-09', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+		]]);
+	}
+
+	public function testNoWorkingPatternStartsAfterTheEndDate(): void {
+		$this->expectException(ValidationException::class);
+		$this->expectExceptionMessage('A working pattern starts after the end date: 2026-10-01');
+		$this->service->assertContinuous(['start' => '2026-03-02', 'end' => '2026-09-30', 'periods' => [
+			['from' => '2026-03-02', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+			['from' => '2026-10-01', 'weekdays' => [1, 2, 3], 'percent' => 60],
+		]]);
+	}
+
+	public function testPatternsFollowingOnFromTheStartDateAreAccepted(): void {
+		$this->expectNotToPerformAssertions();
+		$this->service->assertContinuous(['start' => '2026-03-02', 'end' => '2026-09-30', 'periods' => [
+			['from' => '2026-03-02', 'weekdays' => [1, 2, 3, 4, 5], 'percent' => 100],
+			['from' => '2026-09-30', 'weekdays' => [1, 2, 3], 'percent' => 60],
+		]]);
 	}
 
 	public function testAChangeBySomeoneIsKeptAuditedAndTold(): void {

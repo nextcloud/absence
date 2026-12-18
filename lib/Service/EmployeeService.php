@@ -580,6 +580,28 @@ class EmployeeService {
 		return ['start' => $start, 'end' => $end, 'periods' => array_values($clean)];
 	}
 
+	/**
+	 * Checks that the working patterns HR enter follow on from each other (§6.4):
+	 * with a start date, the first one starts on it, and none starts after the
+	 * end date. Imports keep what they bring, so only the editor checks this.
+	 *
+	 * @param Contract $contract as {@see validate()} returns it, periods by date
+	 * @throws ValidationException
+	 */
+	public function assertContinuous(array $contract): void {
+		$periods = $contract['periods'];
+		if ($periods === [] || $contract['start'] === null) {
+			return;
+		}
+		if ($periods[0]['from'] !== $contract['start']) {
+			throw new ValidationException($this->l->t('The first working pattern starts on the start date, %s', [$contract['start']]));
+		}
+		$last = $periods[count($periods) - 1]['from'];
+		if ($contract['end'] !== null && $last > $contract['end']) {
+			throw new ValidationException($this->l->t('A working pattern starts after the end date: %s', [$last]));
+		}
+	}
+
 	private function isDate(string $value): bool {
 		if (!preg_match(self::DATE, $value)) {
 			return false;

@@ -95,6 +95,7 @@ class ProfileController extends OCSController {
 	public function updateContract(string $uid, ?string $start = null, ?string $end = null, array $periods = []): DataResponse {
 		return $this->handle(function () use ($uid, $start, $end, $periods) {
 			$this->permission->assertHr((string)$this->userId);
+			$this->employees->assertContinuous($this->employees->validate($start, $end, $periods));
 			$contract = $this->employees->saveContract($uid, $start, $end, $periods, $this->userId);
 			// Their working hours follow the new working days
 			$this->presence->reconcile($uid);

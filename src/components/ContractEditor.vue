@@ -63,15 +63,15 @@
 							:label="t('absence', 'Percent')" />
 					</td>
 					<td>
-						<NcButton variant="tertiary" @click="periods.splice(index, 1)">
+						<NcButton variant="tertiary" :disabled="periods.length === 1" @click="periods.splice(index, 1)">
 							{{ t('absence', 'Delete') }}
 						</NcButton>
 					</td>
 				</tr>
 			</tbody>
 		</table>
-		<p v-if="!periods.length" class="contract-editor__hint">
-			{{ t('absence', 'No working pattern yet: Monday to Friday is assumed.') }}
+		<p v-if="problem" class="contract-editor__hint" role="alert">
+			{{ problem }}
 		</p>
 
 		<div class="contract-editor__actions">
@@ -81,7 +81,7 @@
 				</template>
 				{{ t('absence', 'Add a change') }}
 			</NcButton>
-			<NcButton type="submit" variant="primary" :disabled="saving">
+			<NcButton type="submit" variant="primary" :disabled="saving || problem !== null">
 				{{ t('absence', 'Save') }}
 			</NcButton>
 		</div>
@@ -93,12 +93,13 @@ import type { Contract } from '../types/index.ts'
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import api from '../services/api.ts'
+import { continuityError, followStartDate } from '../utils/contract.ts'
 import { toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { weekOrder } from '../utils/weekdays.ts'
@@ -124,10 +125,22 @@ let nextKey = 0
 
 const start = ref(props.contract.start)
 const end = ref(props.contract.end)
-// Newest first, like the history
-const periods = ref<EditedPeriod[]>(props.contract.periods
-	.map((period) => ({ ...period, weekdays: [...period.weekdays], percent: period.percent ?? '', key: nextKey++ }))
-	.reverse())
+// Newest first, like the history. Without any, the pattern assumed until now
+// (Monday to Friday, full time) is there to change, from the start date.
+const periods = ref<EditedPeriod[]>(props.contract.periods.length
+	? props.contract.periods
+			.map((period) => ({ ...period, weekdays: [...period.weekdays], percent: period.percent ?? '', key: nextKey++ }))
+			.reverse()
+	: [{ from: start.value, weekdays: [1, 2, 3, 4, 5], percent: 100, key: nextKey++ }])
+
+// The pattern that starts on the start date moves along with it
+watch(start, (after, before) => {
+	for (const period of periods.value) {
+		period.from = followStartDate(period.from, before, after)
+	}
+})
+
+const problem = computed(() => continuityError(start.value, end.value, periods.value.map((period) => period.from)))
 
 const order = weekOrder()
 // In the order of the user's week
