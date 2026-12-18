@@ -1276,7 +1276,8 @@ everyone at an event, a new region for a team.
   (Jaro-Winkler 0.88 or more, "Danel" for Daniel) counts. The person with the
   best score is a *close* match, ticked but shown so HR can set it aside. Several
   people within 0.03 of the best are listed to pick one, a line that fits nobody
-  says so and is left out.
+  says so and is left out. Disabled accounts (§2.2) are never matched: people
+  who left do not get the changes of an event they were not at.
 - **Changes**, any of them together:
   - *Yearly allowance*: the vacation days of a year, which the following years
     start from at the rollover (§6.2). For a one-time change, the adjustment.
