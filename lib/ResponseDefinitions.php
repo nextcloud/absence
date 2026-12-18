@@ -371,6 +371,13 @@ namespace OCA\Absence;
  *     ownSkipped: bool,
  * }
  *
+ * @psalm-type AbsenceNextYear = array{
+ *     year: int,
+ *     baseDays: float,
+ *     carryOverDays: float,
+ *     days: float,
+ * }
+ *
  * @psalm-type AbsenceProRata = array{
  *     days: float,
  *     fullDays: float,

@@ -54,6 +54,7 @@ import type {
 	LeaveTypeListParams,
 	LeaveTypeUpdateData,
 	NameMatch,
+	NextYearEstimate,
 	PeopleFilterValues,
 	PersonalConfig,
 	PersonalConfigUpdateData,
@@ -201,6 +202,8 @@ export default {
 	applyDefaultEntitlement: (from: number, to: number, year: number, uids: string[]) => ocsPost<EntitlementBulkResult>('/entitlements/apply-default', { from, to, year, uids }),
 	// What the contract would give for the year, for HR to take over or not.
 	proRataEntitlement: (employeeUid: string, year: number) => ocsGet<ProRataSuggestion>('/entitlements/pro-rata', { employeeUid, year }),
+	// The person, their manager and HR; null when the contract ends this year (§6.2a)
+	nextYearEstimate: (uid: string) => ocsGet<NextYearEstimate | null>(`/employees/${user(uid)}/next-year`),
 	// HR and the person's manager add to the adjustments of a year (§6.1a)
 	adjustDays: (uid: string, data: { year: number, typeId: number, days: number, note: string }) => ocsPost<Entitlement>(`/employees/${user(uid)}/adjustments`, data),
 	// The same for a contract HR are editing and have not saved yet

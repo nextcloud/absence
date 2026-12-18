@@ -111,6 +111,7 @@
 				<template v-else>
 					<BalanceCard v-for="row in balances" :key="row.typeId" :row="row" />
 				</template>
+				<NextYearEstimate v-if="nextYear" :estimate="nextYear" class="profile__note" />
 				<p v-if="profile.nextLeave && !profile.self" class="profile__note">
 					{{ n('absence', 'Next leave: {range}, {count} working day', 'Next leave: {range}, {count} working days', profile.nextLeave.workingDays, { range: formatRange(profile.nextLeave.startDate, profile.nextLeave.endDate), count: profile.nextLeave.workingDays }) }}
 				</p>
@@ -225,7 +226,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, Profile, ProfileChange } from '../types/index.ts'
+import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, NextYearEstimate as NextYearEstimateData, Profile, ProfileChange } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
@@ -239,6 +240,7 @@ import PlusMinusVariant from 'vue-material-design-icons/PlusMinusVariant.vue'
 import AdjustDaysDialog from '../components/AdjustDaysDialog.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import EmployeeEditDialog from '../components/EmployeeEditDialog.vue'
+import NextYearEstimate from '../components/NextYearEstimate.vue'
 import ProfileCalendar from '../components/ProfileCalendar.vue'
 import RegionCodeField from '../components/RegionCodeField.vue'
 import SkeletonList from '../components/SkeletonList.vue'
@@ -277,6 +279,7 @@ const startLoad = latestOnly()
 
 const profile = ref<Profile | null>(null)
 const balances = ref<BalanceRow[]>([])
+const nextYear = ref<NextYearEstimateData | null>(null)
 // One's own requests of this year on, to split the vacation days
 const ownRequests = ref<LeaveRequest[]>([])
 const error = ref<string | null>(null)
@@ -342,16 +345,19 @@ async function load(quiet = false): Promise<void> {
 	refusedName.value = null
 	try {
 		const own = props.uid === undefined || props.uid === sessionStore.session.uid
-		const [loaded, balance, requests] = await Promise.all([
+		const [loaded, balance, requests, estimate] = await Promise.all([
 			api.getProfile(profileUid.value),
 			api.getEmployeeBalance(profileUid.value, year),
 			own ? api.listRequests({ scope: 'mine', from: `${year}-01-01`, limit: 500 }) : [],
+			// A side note: the profile shows without it
+			api.nextYearEstimate(profileUid.value).catch(() => null),
 		])
 		if (!isLatest()) {
 			return
 		}
 		balances.value = balance.balances.filter((row) => row.countsAgainstBalance && row.typeKey === 'annual')
 		ownRequests.value = requests
+		nextYear.value = estimate
 		profile.value = loaded
 	} catch (e) {
 		if (!isLatest()) {

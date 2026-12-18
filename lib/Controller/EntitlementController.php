@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace OCA\Absence\Controller;
 
 use OCA\Absence\Db\EntitlementEvent;
+use OCA\Absence\Exception\ForbiddenException;
 use OCA\Absence\ResponseDefinitions;
 use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
@@ -29,6 +30,7 @@ use Psr\Log\LoggerInterface;
 /**
  * @psalm-import-type AbsenceDefaultPreview from ResponseDefinitions
  * @psalm-import-type AbsenceEntitlement from ResponseDefinitions
+ * @psalm-import-type AbsenceNextYear from ResponseDefinitions
  * @psalm-import-type AbsenceEntitlementBulkResult from ResponseDefinitions
  * @psalm-import-type AbsenceEntitlementEvent from ResponseDefinitions
  * @psalm-import-type AbsenceError from ResponseDefinitions
@@ -256,6 +258,36 @@ class EntitlementController extends OCSController {
 		return $this->handle(function () use ($from, $to, $year, $uids) {
 			$this->permission->assertCanManageSettings((string)$this->userId);
 			return $this->service->applyDefault((string)$this->userId, $from, $to, $year, $uids);
+		});
+	}
+
+	/**
+	 * What the next year would give an employee's vacation
+	 *
+	 * For the person, their manager and HR: the base days the rollover
+	 * continues and the days it would carry over from what is left now, if
+	 * nothing else changes (§6.2a). Null when the contract ends this year.
+	 *
+	 * @param string $uid The employee
+	 * @return DataResponse<Http::STATUS_OK, AbsenceNextYear|null, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The estimate, null without one
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/employees/{uid}/next-year')]
+	public function nextYear(string $uid): DataResponse {
+		return $this->handle(function () use ($uid) {
+			if (!$this->permission->canViewBalanceOf((string)$this->userId, $uid)) {
+				throw new ForbiddenException($this->l->t('Not allowed to view this balance'));
+			}
+			return $this->service->estimateNextYear($uid);
 		});
 	}
 

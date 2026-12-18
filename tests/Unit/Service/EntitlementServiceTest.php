@@ -13,6 +13,7 @@ use OCA\Absence\Db\EntitlementEvent;
 use OCA\Absence\Db\EntitlementEventMapper;
 use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ActivityPublisher;
@@ -162,6 +163,40 @@ class EntitlementServiceTest extends TestCase {
 
 		$this->assertSame(30.0, $written->getBaseDays());
 		$this->assertSame(10.0, $written->getCarryOverDays());
+	}
+
+	/**
+	 * The estimate for bob, from his rows of the running year and of the next
+	 * when given, with what is left of the running year.
+	 */
+	private function estimateForBob(float $base, float $remaining, ?float $nextBase = null): ?array {
+		$year = (int)date('Y');
+		$annual = new LeaveType();
+		$annual->setId(1);
+		$annual->setKey(LeaveType::ANNUAL_KEY);
+		$annual->setCountsAgainstBalance(true);
+		$this->leaveTypeMapper->method('findAll')->willReturn([$annual]);
+		$row = fn (int $y, float $days): Entitlement => Entitlement::fromRow(['id' => $y, 'employeeUid' => 'bob', 'year' => $y, 'typeId' => 1, 'baseDays' => $days]);
+		$this->entitlementMapper->method('findForEmployee')->willReturnMap([
+			['bob', $year, [$row($year, $base)]],
+			['bob', $year + 1, $nextBase === null ? [] : [$row($year + 1, $nextBase)]],
+		]);
+		$this->balanceService->method('getBalancesForEmployees')->with(['bob'], $year)
+			->willReturn(['bob' => [['typeId' => 1, 'remaining' => $remaining]]]);
+		return $this->service->estimateNextYear('bob');
+	}
+
+	public function testTheNextYearContinuesTheBaseWithTheCappedCarryOver(): void {
+		$this->config->method('getCarryOverPolicy')->willReturn(ConfigService::CARRYOVER_CAPPED);
+		$this->config->method('getCarryOverCap')->willReturn(5.0);
+
+		$this->assertSame(['year' => (int)date('Y') + 1, 'baseDays' => 25.0, 'carryOverDays' => 5.0, 'days' => 30.0], $this->estimateForBob(25.0, 8.0));
+	}
+
+	public function testABaseAlreadySetForTheNextYearCounts(): void {
+		$this->config->method('getCarryOverPolicy')->willReturn(ConfigService::CARRYOVER_UNLIMITED);
+
+		$this->assertSame(['year' => (int)date('Y') + 1, 'baseDays' => 20.0, 'carryOverDays' => 3.0, 'days' => 23.0], $this->estimateForBob(25.0, 3.0, 20.0));
 	}
 
 	public function testRolloverReportsTheRowsThatFailed(): void {

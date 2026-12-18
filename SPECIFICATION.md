@@ -1017,6 +1017,15 @@ statutory entitlement for employees with a recognised disability. Rules:
   2100, day counts as whole numbers from -9999 to 9999 (a half day is refused, not
   rounded, §3.3), and a base that is not negative.
 
+### 6.2a Next year's estimate
+
+The profile and the employee editor show what the next year would give someone's
+vacation if nothing else changes: the base the rollover (§6.2) continues, the stored
+base of the next year when HR already set one, and what it would carry over from what
+is left of the running year under the next year's rule
+(`GET /api/v1/employees/{uid}/next-year`, the person, their manager and HR). Nothing
+is shown when the contract ends in the running year or the account is disabled.
+
 ### 6.3 CSV import (onboarding)
 
 `occ absence:import-entitlements <file.csv> [--year N] [--dry-run]` brings

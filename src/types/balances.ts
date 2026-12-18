@@ -136,6 +136,17 @@ export interface EntitlementBulkResult {
 	ownSkipped: boolean
 }
 
+/** GET /ocs/v2.php/apps/absence/api/v1/employees/{uid}/next-year: what the next year would give, if nothing else changes. */
+export interface NextYearEstimate {
+	year: number
+	/** The base the rollover continues */
+	baseDays: number
+	/** What it would carry over from what is left now, under the rule of the next year */
+	carryOverDays: number
+	/** Both together */
+	days: number
+}
+
 /** GET /ocs/v2.php/apps/absence/api/v1/entitlements/pro-rata: what the contract would give for a year. */
 export interface ProRataSuggestion {
 	/** The suggested base, rounded up to the next whole day. */
