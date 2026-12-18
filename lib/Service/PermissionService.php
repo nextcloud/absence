@@ -172,6 +172,18 @@ class PermissionService {
 	}
 
 	/**
+	 * Adjusting someone's days for a year (§6.1a): HR, and the person's
+	 * manager. Nobody adjusts their own: the entitlement service refuses it.
+	 *
+	 * @throws ForbiddenException
+	 */
+	public function assertCanAdjust(string $actorUid, string $employeeUid): void {
+		if (!$this->isHr($actorUid) && !$this->isManagerOf($actorUid, $employeeUid)) {
+			throw new ForbiddenException($this->l->t('Only HR and their manager can adjust their days.'));
+		}
+	}
+
+	/**
 	 * @throws ForbiddenException
 	 */
 	public function assertHr(string $uid): void {

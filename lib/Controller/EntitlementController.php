@@ -260,6 +260,41 @@ class EntitlementController extends OCSController {
 	}
 
 	/**
+	 * Adjust an employee's days for a year (HR and their manager)
+	 *
+	 * Adds to the adjustments of the year, like the adjustment of the
+	 * entitlement editor, and goes to the same history (§6.1a). The base days,
+	 * carry-over and contract stay HR's.
+	 *
+	 * @param string $uid The employee
+	 * @param int $year The year
+	 * @param int $typeId The counting leave type
+	 * @param float $days The whole days to add, negative to take some away
+	 * @param string $note Why, for the history
+	 * @return DataResponse<Http::STATUS_OK, AbsenceEntitlement, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The entitlement as adjusted
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 30, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/employees/{uid}/adjustments')]
+	public function adjust(string $uid, int $year, int $typeId, float $days, #[\SensitiveParameter] string $note): DataResponse {
+		return $this->handle(function () use ($uid, $year, $typeId, $days, $note) {
+			$this->permission->assertCanAdjust((string)$this->userId, $uid);
+			return $this->service->setForEmployee((string)$this->userId, $uid, $year, $typeId, [
+				'adjustmentDelta' => $days,
+				'adjustmentNote' => $note,
+			])->jsonSerialize();
+		});
+	}
+
+	/**
 	 * What an employee's contract would give them for a year (HR)
 	 *
 	 * For HR to take over or not (§6.6).

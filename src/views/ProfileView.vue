@@ -48,12 +48,18 @@
 					</p>
 				</div>
 			</div>
-			<div v-if="profile && (sessionStore.session.isHr || profile.canEditContract)" class="profile__actions">
+			<div v-if="profile && (sessionStore.session.isHr || profile.canEditContract || (profile.canAdjust && balances.length))" class="profile__actions">
 				<NcButton v-if="sessionStore.session.isHr" @click="openRecordForm?.({ uid: profileUid, displayName: profile.displayName })">
 					<template #icon>
 						<CalendarPlusOutline :size="20" />
 					</template>
 					{{ t('absence', 'Record absence') }}
+				</NcButton>
+				<NcButton v-if="profile.canAdjust && balances.length" @click="adjusting = true">
+					<template #icon>
+						<PlusMinusVariant :size="20" />
+					</template>
+					{{ t('absence', 'Adjust days') }}
 				</NcButton>
 				<NcButton v-if="profile.canEditContract" @click="editing = true">
 					<template #icon>
@@ -68,6 +74,15 @@
 				· <a :href="settingsUrl" target="_blank" rel="noopener noreferrer">{{ t('absence', 'Change') }} ↗</a>
 			</p>
 		</header>
+
+		<AdjustDaysDialog
+			v-if="adjusting && profile && balances[0]"
+			:uid="profileUid"
+			:displayName="profile.displayName"
+			:year="year"
+			:row="balances[0]"
+			@close="adjusting = false"
+			@saved="adjusting = false; load()" />
 
 		<EmployeeEditDialog
 			v-if="editing && profile"
@@ -220,6 +235,8 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import CalendarPlusOutline from 'vue-material-design-icons/CalendarPlusOutline.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
+import PlusMinusVariant from 'vue-material-design-icons/PlusMinusVariant.vue'
+import AdjustDaysDialog from '../components/AdjustDaysDialog.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import EmployeeEditDialog from '../components/EmployeeEditDialog.vue'
 import ProfileCalendar from '../components/ProfileCalendar.vue'
@@ -267,6 +284,7 @@ const error = ref<string | null>(null)
 const refusedName = ref<string | null>(null)
 // HR's editor for this person is open
 const editing = ref(false)
+const adjusting = ref(false)
 const year = new Date().getFullYear()
 
 const contactsUrl = computed(() => generateUrl('/apps/contacts/u/{uid}', { uid: profileUid.value }))

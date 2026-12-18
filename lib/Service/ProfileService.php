@@ -90,6 +90,8 @@ class ProfileService {
 			'displayName' => $user->getDisplayName(),
 			'self' => $viewer === $uid,
 			'canEditContract' => $isHr,
+			// Their manager adjusts their days for a year; HR do it in the editor (§6.1a)
+			'canAdjust' => !$isHr && $viewer !== $uid && $this->permission->isManagerOf($viewer, $uid),
 			'manager' => $managerUid === null ? null : ['uid' => $managerUid, 'displayName' => $this->displayName($managerUid)],
 			'timezone' => $this->userConfig->getValueString($uid, 'core', 'timezone'),
 			'contacts' => $this->appManager->isEnabledForUser('contacts'),
