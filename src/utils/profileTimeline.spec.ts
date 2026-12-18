@@ -13,7 +13,7 @@ vi.mock('@nextcloud/l10n', () => ({
 	n: (_app: string, singular: string, plural: string, count: number, vars: Record<string, string> = {}) => (count === 1 ? singular : plural).replace(/{(\w+)}/g, (_, key: string) => vars[key] ?? key),
 }))
 
-const { timelineByMonth, timelineCategory, timelineSentence } = await import('./profileTimeline.ts')
+const { timelineByMonth, timelineCategory, timelineRail, timelineSentence } = await import('./profileTimeline.ts')
 
 const base = { actor: 'hr', actorName: 'Robin HR' }
 const adjustment = (createdAt: string): TimelineEntry => ({ ...base, kind: 'vacation', createdAt, year: 2026, typeId: 1, typeLabel: 'Vacation', figure: 'manual_adjustment', oldValue: -12, newValue: -11, note: null })
@@ -57,5 +57,17 @@ describe('timelineByMonth', () => {
 	it('keeps only the chosen category, and drops the months left empty', () => {
 		const months = timelineByMonth(entries, 'sickness')
 		expect(months.map((month) => [month.key, month.entries.length])).toEqual([['2026-11', 1]])
+	})
+})
+
+describe('timelineRail', () => {
+	it('lists every month of the year with its count, empty ones at 0', () => {
+		const rail = timelineRail(timelineByMonth(entries, null), 2026)
+		expect(rail).toHaveLength(12)
+		expect(rail.filter((month) => month.count).map((month) => [month.key, month.label, month.count])).toEqual([
+			['2026-03', 'Mar', 1],
+			['2026-11', 'Nov', 1],
+			['2026-12', 'Dec', 2],
+		])
 	})
 })

@@ -116,3 +116,27 @@ export function timelineByMonth(entries: TimelineEntry[], category: TimelineCate
 	}
 	return months
 }
+
+/** A month of the year in the month rail */
+export interface TimelineRailMonth {
+	/** 'YYYY-MM' */
+	key: string
+	/** Short name, like 'Dec' */
+	label: string
+	count: number
+}
+
+/**
+ * Every month of the year, oldest first, with how many entries each has
+ *
+ * @param months the months with entries
+ * @param year the year shown
+ */
+export function timelineRail(months: TimelineMonth[], year: number): TimelineRailMonth[] {
+	const counts = new Map(months.map((month) => [month.key, month.entries.length]))
+	return Array.from({ length: 12 }, (_, index) => {
+		const key = `${year}-${String(index + 1).padStart(2, '0')}`
+		const label = new Date(`${key}-01T12:00:00`).toLocaleDateString(getCanonicalLocale(), { month: 'short' })
+		return { key, label, count: counts.get(key) ?? 0 }
+	})
+}

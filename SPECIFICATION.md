@@ -1226,7 +1226,8 @@ and what was written while a request was confidential are for HR alone (ยง5.7, ย
 The year is the one the events happened in, from the contract start's on. Each event
 reads as one sentence. A filter shows one area at a time: absences, sickness (sick
 leave and its categories, `sickness` on the request events), vacation days, contract
-or the rest of the profile.
+or the rest of the profile. A rail of the year's months, with their counts, jumps to a month
+and shows the one being read; it is left out when the dialog is narrow.
 
 ### 6.5 Employees as JSON (HR)
 
