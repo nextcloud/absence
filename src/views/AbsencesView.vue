@@ -31,7 +31,7 @@
 				</NcButton>
 				<NcButton :href="exportUrl ?? undefined" :disabled="!exportUrl" :title="exportUrl ? undefined : t('absence', 'Pick a year to export')">
 					<template #icon>
-						<DownloadOutline :size="20" />
+						<NcIconSvgWrapper :svg="download" :size="20" />
 					</template>
 					{{ t('absence', 'Export current view') }}
 				</NcButton>
@@ -158,11 +158,10 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import CalendarSearchOutline from 'vue-material-design-icons/CalendarSearchOutline.vue'
 import ClipboardPlusOutline from 'vue-material-design-icons/ClipboardPlusOutline.vue'
-import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import LeaveImportDialog from '../components/LeaveImportDialog.vue'
 import RequestListItem from '../components/RequestListItem.vue'
 import SkeletonList from '../components/SkeletonList.vue'
-import { upload } from '../icons/materialSymbols.ts'
+import { download, upload } from '../icons/materialSymbols.ts'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'

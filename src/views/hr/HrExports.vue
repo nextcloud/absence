@@ -54,7 +54,7 @@
 					:href="requestsUrl ?? undefined"
 					:disabled="!requestsUrl">
 					<template #icon>
-						<DownloadOutline :size="20" />
+						<NcIconSvgWrapper :svg="download" :size="20" />
 					</template>
 					{{ t('absence', 'Download requests CSV') }}
 				</NcButton>
@@ -82,7 +82,7 @@
 				</div>
 				<NcButton class="dl" variant="primary" :href="balancesUrl">
 					<template #icon>
-						<DownloadOutline :size="20" />
+						<NcIconSvgWrapper :svg="download" :size="20" />
 					</template>
 					{{ t('absence', 'Download balances CSV') }}
 				</NcButton>
@@ -99,11 +99,12 @@ import { t } from '@nextcloud/l10n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import FileDelimitedOutline from 'vue-material-design-icons/FileDelimitedOutline.vue'
 import ScaleBalance from 'vue-material-design-icons/ScaleBalance.vue'
 import PeopleFilters from '../../components/PeopleFilters.vue'
+import { download } from '../../icons/materialSymbols.ts'
 import api from '../../services/api.ts'
 import { useLeaveTypesStore } from '../../stores/leaveTypes.ts'
 import { toIso } from '../../utils/dates.ts'

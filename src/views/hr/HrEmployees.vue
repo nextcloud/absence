@@ -33,7 +33,7 @@
 				</NcButton>
 				<NcButton :href="exportUrl">
 					<template #icon>
-						<DownloadOutline :size="20" />
+						<NcIconSvgWrapper :svg="download" :size="20" />
 					</template>
 					{{ t('absence', 'Export') }}
 				</NcButton>
@@ -262,6 +262,7 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcChip from '@nextcloud/vue/components/NcChip'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcIconSvgWrapper from '@nextcloud/vue/components/NcIconSvgWrapper'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
@@ -269,7 +270,6 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import BellRingOutline from 'vue-material-design-icons/BellRingOutline.vue'
 import CodeBraces from 'vue-material-design-icons/CodeBraces.vue'
-import DownloadOutline from 'vue-material-design-icons/DownloadOutline.vue'
 import Magnify from 'vue-material-design-icons/Magnify.vue'
 import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
@@ -277,6 +277,7 @@ import EmployeeEditDialog from '../../components/EmployeeEditDialog.vue'
 import EmployeesJsonDialog from '../../components/EmployeesJsonDialog.vue'
 import RegionReminderDialog from '../../components/RegionReminderDialog.vue'
 import SkeletonList from '../../components/SkeletonList.vue'
+import { download } from '../../icons/materialSymbols.ts'
 import api from '../../services/api.ts'
 import { useSessionStore } from '../../stores/session.ts'
 import { balanceTone } from '../../utils/balance.ts'
