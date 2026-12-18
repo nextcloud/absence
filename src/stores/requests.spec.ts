@@ -59,7 +59,7 @@ describe('requests store', () => {
 		api.getSession.mockResolvedValue({ uid: 'alice' })
 		api.createRequest.mockResolvedValueOnce({ id: 4, status: 'PENDING' })
 		await store.createRequest({} as RequestCreateData)
-		expect(showSuccess).toHaveBeenLastCalledWith('On its way ✈️')
+		expect(showSuccess).toHaveBeenLastCalledWith('On its way')
 
 		api.createRequest.mockResolvedValueOnce({ id: 5, status: 'APPROVED' })
 		await store.createRequest({} as RequestCreateData)

@@ -126,6 +126,7 @@
 </template>
 
 <script setup lang="ts">
+import type { Component } from 'vue'
 import type { UserRef } from '../types/index.ts'
 import type { NoteChoice } from '../utils/sickReport.ts'
 
@@ -141,8 +142,10 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import ClockOutline from 'vue-material-design-icons/ClockOutline.vue'
 import Close from 'vue-material-design-icons/Close.vue'
 import Paperclip from 'vue-material-design-icons/Paperclip.vue'
+import Stethoscope from 'vue-material-design-icons/Stethoscope.vue'
 import RadioTiles from './RadioTiles.vue'
 import { useOwnWorkingDays } from '../composables/useOwnWorkingDays.ts'
 import api from '../services/api.ts'
@@ -181,9 +184,9 @@ const message = ref('')
 const note = ref<File | null>(null)
 // Picked by the person, not preselected: the note is required, they say when it comes
 const noteChoice = ref<NoteChoice | null>(null)
-const noteOptions: { value: NoteChoice, label: string, emoji: string, hint: string }[] = [
-	{ value: 'now', label: t('absence', 'I already have my doctor\'s note'), emoji: '🧑‍⚕️', hint: t('absence', 'Add the file now') },
-	{ value: 'later', label: t('absence', 'I will provide it later'), emoji: '⏳', hint: t('absence', 'You get a reminder after a day') },
+const noteOptions: { value: NoteChoice, label: string, icon: Component, hint: string }[] = [
+	{ value: 'now', label: t('absence', 'I already have my doctor\'s note'), icon: Stethoscope, hint: t('absence', 'Add the file now') },
+	{ value: 'later', label: t('absence', 'I will provide it later'), icon: ClockOutline, hint: t('absence', 'You get a reminder after a day') },
 ]
 const submitting = ref(false)
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')

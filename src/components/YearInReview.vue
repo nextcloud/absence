@@ -9,7 +9,7 @@
 <template>
 	<section v-if="stats" class="yir">
 		<header class="yir__head">
-			<span class="yir__spark" aria-hidden="true">✨</span>
+			<CreationOutline :size="20" class="yir__spark" />
 			<h3 class="yir__title">
 				{{ t('absence', 'Your year so far ({year})', { year }) }}
 			</h3>
@@ -38,6 +38,7 @@
 <script setup lang="ts">
 import { n, t } from '@nextcloud/l10n'
 import { computed } from 'vue'
+import CreationOutline from 'vue-material-design-icons/CreationOutline.vue'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
 import { usedByMonth } from '../utils/balance.ts'

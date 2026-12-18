@@ -133,7 +133,9 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
+import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import ArrowRight from 'vue-material-design-icons/ArrowRight.vue'
+import SproutOutline from 'vue-material-design-icons/SproutOutline.vue'
 import RadioTiles from './RadioTiles.vue'
 import SkeletonList from './SkeletonList.vue'
 import api from '../services/api.ts'
@@ -168,13 +170,13 @@ const year = computed(() => Number(yearChoice.value))
 const choices = computed(() => [
 	{
 		value: 'new' as const,
-		emoji: '🌱',
+		icon: SproutOutline,
 		label: t('absence', 'New employees only'),
 		hint: t('absence', 'Everyone keeps the days they have. People who join from now on start with {days}.', { days: formatNumber(props.change.to) }),
 	},
 	{
 		value: 'everyone' as const,
-		emoji: '👥',
+		icon: AccountGroupOutline,
 		label: t('absence', 'Everyone, adjusted to their contract'),
 		hint: t('absence', 'Days follow the new default for each person\'s working days. Months outside their contract this year go in as an adjustment.'),
 	},

@@ -58,7 +58,7 @@
 					<template v-if="detail.disability">
 						<dt>{{ t('absence', 'Disability') }}</dt>
 						<dd>
-							<span aria-hidden="true">♿</span>
+							<Wheelchair :size="16" class="sidebar__inline-icon" />
 							{{ t('absence', 'Disability-related, visible to HR only') }}
 						</dd>
 					</template>
@@ -281,6 +281,7 @@ import CommentOutline from 'vue-material-design-icons/CommentOutline.vue'
 import History from 'vue-material-design-icons/History.vue'
 import InformationOutline from 'vue-material-design-icons/InformationOutline.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
+import Wheelchair from 'vue-material-design-icons/Wheelchair.vue'
 import CoveragePanel from './CoveragePanel.vue'
 import EmployeeName from './EmployeeName.vue'
 import LeaveTypeChip from './LeaveTypeChip.vue'
@@ -706,5 +707,10 @@ async function postComment() {
 		justify-content: flex-end;
 		gap: 8px;
 	}
+}
+
+.sidebar__inline-icon {
+	display: inline-flex;
+	vertical-align: middle;
 }
 </style>

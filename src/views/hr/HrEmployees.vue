@@ -73,7 +73,11 @@
 					v-for="option in filters"
 					:key="option.id"
 					:value="option.id"
-					:label="`${option.label} · ${formatNumber(option.count)}`" />
+					:label="`${option.label} · ${formatNumber(option.count)}`">
+					<template v-if="option.warning" #icon>
+						<AlertOutline :size="20" />
+					</template>
+				</NcRadioGroupButton>
 			</NcRadioGroup>
 		</div>
 
@@ -268,6 +272,7 @@ import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
+import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
 import BellRingOutline from 'vue-material-design-icons/BellRingOutline.vue'
 import CodeBraces from 'vue-material-design-icons/CodeBraces.vue'
 import Magnify from 'vue-material-design-icons/Magnify.vue'
@@ -294,6 +299,7 @@ interface FilterOption {
 	id: EmployeeFilterId
 	label: string
 	count: number
+	warning?: boolean
 }
 
 /** Rows shown at first: the whole company on most installs */
@@ -324,13 +330,13 @@ const startReload = latestOnly()
 const withoutRegion = computed(() => rows.value.filter((row) => row.missing.includes('region')).length)
 
 const filters = computed<FilterOption[]>(() => {
-	const chip = (id: EmployeeFilterId, label: string) => ({ id, label, count: rows.value.filter(employeeFilters[id]).length })
+	const chip = (id: EmployeeFilterId, label: string, warning = false) => ({ id, label, warning, count: rows.value.filter(employeeFilters[id]).length })
 	const disabled = chip('disabled', t('absence', 'Account disabled'))
 	return [
 		chip('all', t('absence', 'All')),
-		chip('missing', `⚠️ ${t('absence', 'Missing data')}`),
-		chip('missingContract', `⚠️ ${t('absence', 'Missing contract data')}`),
-		chip('missingVacation', `⚠️ ${t('absence', 'Missing vacation days')}`),
+		chip('missing', t('absence', 'Missing data'), true),
+		chip('missingContract', t('absence', 'Missing contract data'), true),
+		chip('missingVacation', t('absence', 'Missing vacation days'), true),
 		chip('partTime', t('absence', 'Part-time')),
 		chip('startsOrLeaves', t('absence', 'Starts or leaves in {year}', { year: year.value })),
 		...(disabled.count > 0 ? [disabled] : []),

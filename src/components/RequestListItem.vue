@@ -24,7 +24,7 @@
 				</template>
 				<template v-if="showStatus || othersOff" #indicator>
 					<span v-if="othersOff" class="rli__clash" :title="othersOff.title">
-						<span aria-hidden="true">⚠️</span>
+						<AlertOutline :size="16" />
 						{{ othersOff.label }}
 					</span>
 					<StatusChip v-if="showStatus" :status="leaveTypesStore.displayStatus(request)" />
@@ -40,6 +40,7 @@ import type { LeaveRequest } from '../types/index.ts'
 import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
 import NcListItem from '@nextcloud/vue/components/NcListItem'
+import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
 import StatusChip from './StatusChip.vue'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { formatDateTime, formatRange } from '../utils/dates.ts'

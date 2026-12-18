@@ -140,7 +140,7 @@
 			<NcEmptyContent
 				v-if="!rows.length"
 				:name="t('absence', 'No absences this month')"
-				:description="t('absence', 'A calm, well-staffed month. ☀️')">
+				:description="t('absence', 'A calm, well-staffed month.')">
 				<template #icon>
 					<CalendarBlankOutline :size="20" />
 				</template>

@@ -15,7 +15,8 @@
 					class="attachments__link"
 					target="_blank"
 					rel="noreferrer noopener">
-					📎 {{ a.name }}
+					<Paperclip :size="16" />
+					{{ a.name }}
 				</a>
 				<span class="attachments__meta">{{ formatSize(a.size) }}</span>
 				<NcButton

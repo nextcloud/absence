@@ -54,7 +54,7 @@
 						}">
 						<span class="profile-calendar__number">{{ day.day }}</span>
 						<template v-if="day.inMonth">
-							<span v-if="day.holiday" class="profile-calendar__holiday" :title="day.holiday">🎉<span class="profile-calendar__label"> {{ day.holiday }}</span></span>
+							<span v-if="day.holiday" class="profile-calendar__holiday" :title="day.holiday"><PartyPopper :size="14" /><span class="profile-calendar__label"> {{ day.holiday }}</span></span>
 							<span v-else-if="day.nonWorking" class="profile-calendar__note profile-calendar__label">{{ t('absence', 'Non-working day') }}</span>
 							<template v-for="item in day.leave" :key="item.id">
 								<AbsenceDetailsPopover
@@ -92,7 +92,7 @@
 												class="profile-calendar__chip profile-calendar__chip--covering"
 												:title="coveringFor(period)"
 												:aria-label="coveringFor(period)">
-												🤝<span class="profile-calendar__label"> {{ period.displayName }}</span>
+												<HandshakeOutline :size="14" /><span class="profile-calendar__label"> {{ period.displayName }}</span>
 											</button>
 										</template>
 									</AbsenceDetailsPopover>
@@ -110,8 +110,8 @@
 
 		<p class="profile-calendar__legend">
 			<span><i class="profile-calendar__swatch" />{{ t('absence', 'Non-working day') }}</span>
-			<span>🎉 {{ t('absence', 'Public holiday') }}</span>
-			<span v-if="covering.length > 0">🤝 {{ t('absence', 'Covering for a colleague') }}</span>
+			<span><PartyPopper :size="16" /> {{ t('absence', 'Public holiday') }}</span>
+			<span v-if="covering.length > 0"><HandshakeOutline :size="16" /> {{ t('absence', 'Covering for a colleague') }}</span>
 		</p>
 		<p v-if="!loading && empty" class="profile-calendar__empty">
 			{{ t('absence', 'No absences in {month}', { month: monthName }) }}
@@ -137,6 +137,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
+import HandshakeOutline from 'vue-material-design-icons/HandshakeOutline.vue'
+import PartyPopper from 'vue-material-design-icons/PartyPopper.vue'
 import AbsenceDetailsPopover from './AbsenceDetailsPopover.vue'
 import api from '../services/api.ts'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
