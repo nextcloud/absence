@@ -44,7 +44,8 @@
 
 			<section v-if="escalated.length" class="group">
 				<h3 class="group__title">
-					{{ t('absence', 'With HR') }} ⏫
+					{{ t('absence', 'With HR') }}
+					<ArrowUpBoldCircleOutline :size="20" />
 				</h3>
 				<TransitionGroup tag="ul" name="rli" class="list">
 					<RequestListItem
@@ -60,7 +61,7 @@
 			<NcEmptyContent
 				v-if="!teamQueue.length && !escalated.length"
 				:name="t('absence', 'All caught up')"
-				:description="t('absence', 'No requests waiting for approval. ✨')">
+				:description="t('absence', 'No requests waiting for approval.')">
 				<template #icon>
 					<CheckAll :size="20" />
 				</template>
@@ -78,6 +79,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
+import ArrowUpBoldCircleOutline from 'vue-material-design-icons/ArrowUpBoldCircleOutline.vue'
 import CheckAll from 'vue-material-design-icons/CheckAll.vue'
 import RequestListItem from '../components/RequestListItem.vue'
 import SkeletonList from '../components/SkeletonList.vue'

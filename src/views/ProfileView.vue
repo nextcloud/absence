@@ -43,7 +43,11 @@
 						</template>
 						<template v-if="profile.contacts">
 							·
-							<a :href="contactsUrl" target="_blank" rel="noopener noreferrer">{{ t('absence', 'See team relations') }} ↗</a>
+							<a
+								:href="contactsUrl"
+								class="profile__external-link"
+								target="_blank"
+								rel="noopener noreferrer">{{ t('absence', 'See team relations') }} <OpenInNew :size="14" class="profile__external" /></a>
 						</template>
 					</p>
 				</div>
@@ -71,7 +75,11 @@
 			<!-- One's own only, with where to change it: on someone else's it is noise -->
 			<p v-if="profile && profile.self && profile.timezone" class="profile__sub">
 				{{ t('absence', 'Time zone: {zone}', { zone: profile.timezone }) }}
-				· <a :href="settingsUrl" target="_blank" rel="noopener noreferrer">{{ t('absence', 'Change') }} ↗</a>
+				· <a
+					:href="settingsUrl"
+					class="profile__external-link"
+					target="_blank"
+					rel="noopener noreferrer">{{ t('absence', 'Change') }} <OpenInNew :size="14" class="profile__external" /></a>
 			</p>
 		</header>
 
@@ -250,6 +258,7 @@ import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import CalendarPlusOutline from 'vue-material-design-icons/CalendarPlusOutline.vue'
+import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import PlusMinusVariant from 'vue-material-design-icons/PlusMinusVariant.vue'
 import TimelineClockOutline from 'vue-material-design-icons/TimelineClockOutline.vue'
@@ -498,5 +507,15 @@ function onRegionSaved(code: string): void {
 		flex-direction: column;
 		gap: 6px;
 	}
+}
+
+// The external-link arrow stays on the line of its link
+.profile__external-link {
+	white-space: nowrap;
+}
+
+.profile__external {
+	display: inline-flex;
+	vertical-align: middle;
 }
 </style>

@@ -7,7 +7,7 @@
 	<span class="status-chip">
 		<NcChip :variant="meta.variant" :text="meta.label" noClose>
 			<template #icon>
-				<span aria-hidden="true">{{ meta.icon }}</span>
+				<component :is="meta.icon" :size="18" />
 			</template>
 		</NcChip>
 	</span>

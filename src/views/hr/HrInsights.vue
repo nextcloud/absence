@@ -146,7 +146,7 @@
 					</tbody>
 				</table>
 				<p v-else class="muted">
-					{{ t('absence', 'No sick leave recorded this year. 🎉') }}
+					{{ t('absence', 'No sick leave recorded this year.') }}
 				</p>
 			</section>
 

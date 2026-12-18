@@ -5,7 +5,8 @@
 <template>
 	<ol v-if="history.length" class="timeline">
 		<li v-for="ev in history" :key="ev.id" class="timeline__item">
-			<span class="timeline__marker" aria-hidden="true">{{ requestEventMeta(ev.eventType).icon }}</span>
+			<span class="timeline__marker" aria-hidden="true"><component :is="requestEventMeta(ev.eventType).icon" :size="16" />
+			</span>
 			<div class="timeline__body">
 				<div class="timeline__head">
 					<strong>{{ requestEventMeta(ev.eventType).label }}</strong>

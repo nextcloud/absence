@@ -20,20 +20,23 @@
 				:checked="modelValue === option.value"
 				:required="required"
 				@change="emit('update:modelValue', option.value)">
-			<span class="radio-tiles__emoji" aria-hidden="true">{{ option.emoji }}</span>
+			<component :is="option.icon" :size="32" class="radio-tiles__icon" />
 			<span class="radio-tiles__label">{{ option.label }}</span>
 			<span v-if="option.hint" class="radio-tiles__hint">{{ option.hint }}</span>
-			<span v-if="modelValue === option.value" class="radio-tiles__check" aria-hidden="true">✓</span>
+			<Check v-if="modelValue === option.value" :size="16" class="radio-tiles__check" />
 		</label>
 	</div>
 </template>
 
 <script setup lang="ts" generic="T extends string">
+import type { Component } from 'vue'
+
+import Check from 'vue-material-design-icons/Check.vue'
 defineProps<{
 	modelValue: T | null
 	/** The radios' name, one per group on the page */
 	name: string
-	options: { value: T, label: string, emoji: string, hint?: string }[]
+	options: { value: T, label: string, icon: Component, hint?: string }[]
 	required?: boolean
 }>()
 
@@ -84,7 +87,7 @@ const emit = defineEmits<{
 		}
 	}
 
-	&__emoji {
+	&__icon {
 		font-size: 44px;
 		line-height: 1.2;
 		margin-bottom: 4px;

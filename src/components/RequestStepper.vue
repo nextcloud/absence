@@ -11,7 +11,9 @@
 			:key="i"
 			class="stepper__step"
 			:class="[`stepper__step--${step.state}`, `stepper__step--${step.tone}`]">
-			<span class="stepper__dot" aria-hidden="true">{{ step.icon }}</span>
+			<span class="stepper__dot" aria-hidden="true">
+				<component :is="step.icon" :size="16" />
+			</span>
 			<span class="stepper__label">{{ step.label }}</span>
 			<span v-if="i < steps.length - 1" class="stepper__bar" aria-hidden="true" />
 		</li>
@@ -19,16 +21,25 @@
 </template>
 
 <script setup lang="ts">
+import type { Component } from 'vue'
 import type { RequestStatus } from '../types/index.ts'
 
 import { t } from '@nextcloud/l10n'
 import { computed } from 'vue'
+import CalendarPlusOutline from 'vue-material-design-icons/CalendarPlusOutline.vue'
+import Cancel from 'vue-material-design-icons/Cancel.vue'
+import CheckCircleOutline from 'vue-material-design-icons/CheckCircleOutline.vue'
+import CircleSmall from 'vue-material-design-icons/CircleSmall.vue'
+import ClockOutline from 'vue-material-design-icons/ClockOutline.vue'
+import EyeOutline from 'vue-material-design-icons/EyeOutline.vue'
+import HandBackLeftOutline from 'vue-material-design-icons/HandBackLeftOutline.vue'
+import UndoVariant from 'vue-material-design-icons/UndoVariant.vue'
 
 interface Step {
 	label: string
 	state: 'done' | 'current' | 'future'
 	tone: 'default' | 'success' | 'error' | 'muted'
-	icon: string
+	icon: Component
 }
 
 const props = defineProps<{
@@ -37,31 +48,31 @@ const props = defineProps<{
 
 const steps = computed<Step[]>(() => {
 	const s = props.status
-	const requested: Step = { label: t('absence', 'Requested'), state: 'done', tone: 'default', icon: '📝' }
+	const requested: Step = { label: t('absence', 'Requested'), state: 'done', tone: 'default', icon: CalendarPlusOutline }
 
 	let review: Step
 	if (['PENDING', 'ESCALATED', 'WITHDRAWAL_PENDING'].includes(s)) {
-		review = { label: s === 'ESCALATED' ? t('absence', 'With HR') : t('absence', 'In review'), state: 'current', tone: 'default', icon: '⏳' }
+		review = { label: s === 'ESCALATED' ? t('absence', 'With HR') : t('absence', 'In review'), state: 'current', tone: 'default', icon: ClockOutline }
 	} else {
-		review = { label: t('absence', 'Reviewed'), state: 'done', tone: 'default', icon: '👀' }
+		review = { label: t('absence', 'Reviewed'), state: 'done', tone: 'default', icon: EyeOutline }
 	}
 
 	let outcome: Step
 	switch (s) {
 		case 'APPROVED':
-			outcome = { label: t('absence', 'Approved'), state: 'done', tone: 'success', icon: '✅' }
+			outcome = { label: t('absence', 'Approved'), state: 'done', tone: 'success', icon: CheckCircleOutline }
 			break
 		case 'REJECTED':
-			outcome = { label: t('absence', 'Declined'), state: 'done', tone: 'error', icon: '✋' }
+			outcome = { label: t('absence', 'Declined'), state: 'done', tone: 'error', icon: HandBackLeftOutline }
 			break
 		case 'CANCELLED':
-			outcome = { label: t('absence', 'Cancelled'), state: 'done', tone: 'muted', icon: '🚫' }
+			outcome = { label: t('absence', 'Cancelled'), state: 'done', tone: 'muted', icon: Cancel }
 			break
 		case 'WITHDRAWAL_PENDING':
-			outcome = { label: t('absence', 'Withdrawing'), state: 'current', tone: 'default', icon: '↩️' }
+			outcome = { label: t('absence', 'Withdrawing'), state: 'current', tone: 'default', icon: UndoVariant }
 			break
 		default:
-			outcome = { label: t('absence', 'Approval'), state: 'future', tone: 'default', icon: '•' }
+			outcome = { label: t('absence', 'Approval'), state: 'future', tone: 'default', icon: CircleSmall }
 	}
 
 	return [requested, review, outcome]

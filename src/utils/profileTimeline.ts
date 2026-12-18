@@ -5,30 +5,17 @@
  * Kinds and months of someone's timeline (`ProfileTimelineDialog`, §6.4a).
  */
 import type { Component } from 'vue'
-import type { RequestEventType, TimelineEntry } from '../types/index.ts'
+import type { TimelineEntry } from '../types/index.ts'
 
 import { getCanonicalLocale, n, t } from '@nextcloud/l10n'
 import AccountSupervisorOutline from 'vue-material-design-icons/AccountSupervisorOutline.vue'
-import ArrowUpBoldCircleOutline from 'vue-material-design-icons/ArrowUpBoldCircleOutline.vue'
 import BriefcaseOutline from 'vue-material-design-icons/BriefcaseOutline.vue'
-import CalendarCheckOutline from 'vue-material-design-icons/CalendarCheckOutline.vue'
 import CalendarEditOutline from 'vue-material-design-icons/CalendarEditOutline.vue'
-import CalendarPlusOutline from 'vue-material-design-icons/CalendarPlusOutline.vue'
 import CalendarSync from 'vue-material-design-icons/CalendarSync.vue'
-import Cancel from 'vue-material-design-icons/Cancel.vue'
 import CircleSmall from 'vue-material-design-icons/CircleSmall.vue'
-import CommentOutline from 'vue-material-design-icons/CommentOutline.vue'
-import HandBackLeftOutline from 'vue-material-design-icons/HandBackLeftOutline.vue'
 import MapMarkerOutline from 'vue-material-design-icons/MapMarkerOutline.vue'
 import MinusCircleOutline from 'vue-material-design-icons/MinusCircleOutline.vue'
-import PalmTree from 'vue-material-design-icons/PalmTree.vue'
-import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import PlusCircleOutline from 'vue-material-design-icons/PlusCircleOutline.vue'
-import Thermometer from 'vue-material-design-icons/Thermometer.vue'
-import TrayArrowDown from 'vue-material-design-icons/TrayArrowDown.vue'
-import UndoVariant from 'vue-material-design-icons/UndoVariant.vue'
-import Wheelchair from 'vue-material-design-icons/Wheelchair.vue'
-import WrenchOutline from 'vue-material-design-icons/WrenchOutline.vue'
 import { formatRange } from './dates.ts'
 import { formatNumber } from './locale.ts'
 import { describeProfileChange } from './profileHistory.ts'
@@ -40,25 +27,6 @@ const profileIcons: Record<string, Component> = {
 	manager: AccountSupervisorOutline,
 	carryover: CalendarSync,
 	entitlement: CalendarEditOutline,
-}
-
-const requestIcons: Partial<Record<RequestEventType, Component>> = {
-	request_created: CalendarPlusOutline,
-	request_imported: TrayArrowDown,
-	request_updated: PencilOutline,
-	request_edited_superseding: PencilOutline,
-	request_hr_edited: WrenchOutline,
-	request_sick_rescheduled: Thermometer,
-	disability_changed: Wheelchair,
-	withdrawal_requested: UndoVariant,
-	request_cancelled: Cancel,
-	request_restored: PalmTree,
-	withdrawal_approved: UndoVariant,
-	request_approved: CalendarCheckOutline,
-	request_rejected: HandBackLeftOutline,
-	withdrawal_rejected: HandBackLeftOutline,
-	request_escalated: ArrowUpBoldCircleOutline,
-	comment_added: CommentOutline,
 }
 
 /** The entries of one month, newest first */
@@ -113,7 +81,7 @@ export function timelineIcon(entry: TimelineEntry): Component {
 	if (entry.kind === 'vacation') {
 		return entry.newValue < entry.oldValue ? MinusCircleOutline : PlusCircleOutline
 	}
-	return requestIcons[entry.eventType] ?? CircleSmall
+	return requestEventMeta(entry.eventType).icon
 }
 
 /**
