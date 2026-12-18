@@ -21,12 +21,14 @@ use OCA\Absence\Exception\ValidationException;
 use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PersonalDefaultsService;
 use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\ProfileService;
 use OCA\Absence\Service\RequestService;
 use OCA\Absence\Service\SessionService;
+use OCA\Absence\Service\TimelineService;
 use OCA\DAV\CalDAV\Schedule\Plugin;
 use OCA\DAV\Db\PropertyMapper;
 use OCP\AppFramework\Http;
@@ -361,7 +363,8 @@ class EmployeeContractTest extends TestCase {
 	private function profileController(string $uid): ProfileController {
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
 		return new ProfileController('absence', Server::get(IRequest::class), $uid, Server::get(ProfileService::class), $this->service,
-			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(PresenceService::class));
+			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(PresenceService::class),
+			Server::get(TimelineService::class), Server::get(ClockService::class), Server::get(EntitlementValidator::class));
 	}
 
 	private function configController(string $uid): ConfigController {

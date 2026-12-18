@@ -1192,7 +1192,10 @@ availability counts no working days after it and disabling their account takes
 them out of both. Every change goes to the person's
 history (`absence_emp_history`, with the values before and after and the author)
 and to the admin audit log, and so does a carry-over rule of their own (§6.2); the region code people set themselves (§7.2) and every
-change of their manager (§2.1) go to the same history. When an account is deleted,
+change of their manager (§2.1) go to the same history, and so does every change of their
+vacation days someone made by hand (base days, carry-over, adjustment, §6.1), with
+the year, the leave type and the days before and after; the rollover and the
+carry-over expiry stay in the entitlement history alone. When an account is deleted,
 its uid in other people's manager changes becomes `null`, shown as a deleted account. The weekdays drive the working-days prefill (§7.1); the percentage is
 not used for leave yet.
 
@@ -1208,6 +1211,20 @@ The annual allowance is **not** derived from the contract: HR sets each person's
 for the year (`absence_entitlements`, §5.5). The same percentage can mean shorter days
 on all five weekdays, with the full allowance, or fewer weekdays with fewer days, and
 interns, countries and individual agreements differ again.
+
+### 6.4a Timeline
+
+The profile shows its history as *Profile history*, with a *Timeline* button next to
+it. The timeline lists everything that happened to the person in a year, newest
+first and month by month (`GET /api/v1/profiles/{uid}/timeline?year=`): the changes
+of their profile, every change of their vacation days (by HR, the rollover or the
+expiry) and every step of their leave requests. Each part keeps the rules of the
+place it comes from: the person, their manager and HR may open it; the profile
+changes are for the person and HR (§6.4); the notes of the adjustments and the free
+text of the requests are for HR (§3.7, §6.1); confidential leave, the disability flag
+and what was written while a request was confidential are for HR alone (§5.7, §5.8).
+The year is the one the events happened in, from the contract start's on. A filter
+keeps the kinds of event wanted, offering only those the year has, with their count.
 
 ### 6.5 Employees as JSON (HR)
 
@@ -2847,6 +2864,10 @@ mobile-tuned views.
 ## 21. Implementation notes (deltas from the original design)
 
 Recorded during the build so the spec matches the code:
+- **Vacation days in the profile history** (§6.4, §6.4a): changes of someone's
+  vacation days only read in the entitlement history, apart from their contract and
+  carry-over rule. A change made by hand now also goes to the profile history, and
+  the timeline puts the profile, the vacation days and the leave of a year together.
 
 - **Manager resolution** uses `OCP\IUser::getManagerUids()` (§2.1). The originally
   proposed `IAccountManager::PROPERTY_MANAGER` does not exist in NC 34 — the manager
