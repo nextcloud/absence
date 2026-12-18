@@ -36,6 +36,7 @@
 			{{ t('absence', 'Adjustments so far: {total} · leaving the field empty changes nothing', { total: signed(currentAdjustment) }) }}
 		</p>
 		<!-- The figure HR end up with, so a change is checked before it is saved -->
+		<NextYearEstimate v-if="nextYear" :estimate="nextYear" />
 		<p v-if="outcome" class="edit__outcome" aria-live="polite">
 			<CalendarCheckOutline :size="20" />
 			{{ n('absence', 'Once saved: {days} day in {year}, {left} left', 'Once saved: {days} days in {year}, {left} left', outcome.entitlement, { days: fmt(outcome.entitlement), year: String(year), left: fmt(outcome.available) }) }}
@@ -90,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, Contract, EntitlementEvent, EntitlementField, ProRataSuggestion } from '../types/index.ts'
+import type { BalanceRow, Contract, EntitlementEvent, EntitlementField, NextYearEstimate as NextYearEstimateData, ProRataSuggestion } from '../types/index.ts'
 import type { EntitlementForm } from '../utils/entitlement.ts'
 
 import { showError } from '@nextcloud/dialogs'
@@ -101,6 +102,7 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import CalendarCheckOutline from 'vue-material-design-icons/CalendarCheckOutline.vue'
 import Undo from 'vue-material-design-icons/Undo.vue'
+import NextYearEstimate from './NextYearEstimate.vue'
 import api from '../services/api.ts'
 import { formatDate, formatDateTime } from '../utils/dates.ts'
 import { entitlementOutcome, entitlementPayload, proRataAdjustment } from '../utils/entitlement.ts'
@@ -132,6 +134,8 @@ const currentAdjustment = ref(props.row.manualAdjustment || 0)
 const history = ref<EntitlementEvent[]>([])
 const historyLoading = ref(false)
 const suggestion = ref<ProRataSuggestion | null>(null)
+// What the saved figures give the next year; the editor remounts after a save
+const nextYear = ref<NextYearEstimateData | null>(null)
 
 // Taken as an adjustment, so the base stays what the following years start from
 const proRataDelta = computed(() => {
@@ -187,8 +191,23 @@ onMounted(async () => {
 		// The values of the balance row stay in the form.
 	}
 	loadProRata()
+	loadNextYear()
 	await loadHistory()
 })
+
+/**
+ * The estimate of the next year, for vacation in the running year only
+ */
+async function loadNextYear(): Promise<void> {
+	if (props.row.typeKey !== 'annual' || props.year !== new Date().getFullYear()) {
+		return
+	}
+	try {
+		nextYear.value = await api.nextYearEstimate(props.uid)
+	} catch {
+		// A side note: the editor works without it
+	}
+}
 
 let proRataTimer: ReturnType<typeof setTimeout> | undefined
 // The pro rata follows the contract while it is edited, before it is saved

@@ -610,6 +610,36 @@ class EntitlementService {
 	}
 
 	/**
+	 * What the next year would give someone's vacation if nothing else changed
+	 * (§6.2a): the base the rollover continues and what it would carry over from
+	 * what is left of the running year, under the rule of the next year. Null
+	 * when the contract does not reach into the next year or the account is
+	 * disabled, as the rollover gives them nothing either.
+	 *
+	 * @return array{year: int, baseDays: float, carryOverDays: float, days: float}|null
+	 */
+	public function estimateNextYear(string $employeeUid): ?array {
+		$typeId = $this->annualTypeId();
+		$year = $this->clock->serverYear();
+		$nextYear = $year + 1;
+		if ($typeId === null || !$this->balanceService->isEmployedIn($employeeUid, $nextYear) || $this->employees->isDisabled($employeeUid)) {
+			return null;
+		}
+		$base = $this->config->getDefaultEntitlement();
+		foreach ([$year, $nextYear] as $y) {
+			foreach ($this->entitlementMapper->findForEmployee($employeeUid, $y) as $ent) {
+				if ($ent->getTypeId() === $typeId) {
+					$base = $ent->getBaseDays();
+				}
+			}
+		}
+		$carry = $this->balanceService->isEmployedIn($employeeUid, $year)
+			? $this->carryOverFrom($this->balanceService->getBalancesForEmployees([$employeeUid], $year)[$employeeUid] ?? [], $typeId, $this->balanceService->carryOverRule($employeeUid, $nextYear))
+			: 0.0;
+		return ['year' => $nextYear, 'baseDays' => $base, 'carryOverDays' => $carry, 'days' => $base + $carry];
+	}
+
+	/**
 	 * Recompute what someone carried into the running year after something in the
 	 * year before changed: its days, an adjustment or its leave (§6.2). Only once
 	 * the rollover job carried into the running year, and like it: with the rule
