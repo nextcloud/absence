@@ -65,3 +65,49 @@ export function contractDiff<T extends PeriodPattern>(before: T[], after: T[]): 
 export function patternSince(from: string, start: string | null): string | null {
 	return from === start ? null : from
 }
+
+/**
+ * Where the oldest working pattern starts once HR changes the start date: it
+ * follows the start date while it starts on it, or has no date yet.
+ *
+ * @param from the start of the oldest pattern, null when it has none
+ * @param before the start date before the change
+ * @param after the start date after the change
+ */
+export function followStartDate(from: string | null, before: string | null, after: string | null): string | null {
+	return from === null || from === before ? after : from
+}
+
+/**
+ * Why the working patterns HR entered do not follow on from each other (§6.4),
+ * or null when they do: with a start date the first one starts on it, every
+ * one has its own date and none starts after the end date.
+ *
+ * @param start the start date, null when HR entered none
+ * @param end the end date, null when HR entered none
+ * @param froms the start of each pattern, in any order, null when it has none
+ */
+export function continuityError(start: string | null, end: string | null, froms: (string | null)[]): string | null {
+	if (froms.length === 0) {
+		return null
+	}
+	if (start === null) {
+		return t('absence', 'Set the start date: the first working pattern starts on it')
+	}
+	if (froms.some((from) => from === null)) {
+		return t('absence', 'Each working pattern needs a date')
+	}
+	const sorted = [...froms as string[]].sort()
+	if (sorted[0] !== start) {
+		return t('absence', 'The first working pattern starts on the start date, {date}', { date: start })
+	}
+	const twice = sorted.find((from, index) => from === sorted[index - 1])
+	if (twice !== undefined) {
+		return t('absence', 'Two working patterns start on {date}', { date: twice })
+	}
+	const last = sorted[sorted.length - 1]!
+	if (end !== null && last > end) {
+		return t('absence', 'A working pattern starts after the end date: {date}', { date: last })
+	}
+	return null
+}
