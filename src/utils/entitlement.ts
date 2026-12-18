@@ -65,3 +65,33 @@ export function proRataAdjustment(proRataDays: number, baseDays: number, adjustm
 	const sameWay = cut < 0 ? Math.min(adjustment, 0) : Math.max(adjustment, 0)
 	return Math.abs(sameWay) >= Math.abs(cut) ? 0 : cut - sameWay
 }
+
+/** What the year gives and leaves once the typed change is saved */
+export interface EntitlementOutcome {
+	entitlement: number
+	available: number
+}
+
+/**
+ * What the year gives and what is left once the typed base days and
+ * adjustment are saved. Both add to the figures shown, which already hold the
+ * stored base days and adjustments.
+ *
+ * @param form the fields as typed
+ * @param storedBaseDays the base days before the dialog opened
+ * @param entitlement what the year gives now, null for types that count against nothing
+ * @param available what is left now
+ * @return null when nothing that changes the figures is typed in, or it is not a number
+ */
+export function entitlementOutcome(form: EntitlementForm, storedBaseDays: number, entitlement: number | null, available: number | null): EntitlementOutcome | null {
+	if (entitlement === null || available === null) {
+		return null
+	}
+	const baseDays = String(form.baseDays).trim() === '' ? storedBaseDays : Number(form.baseDays)
+	const delta = String(form.adjustmentDelta).trim() === '' ? 0 : Number(form.adjustmentDelta)
+	const change = (baseDays - storedBaseDays) + delta
+	if (!Number.isFinite(change) || change === 0) {
+		return null
+	}
+	return { entitlement: entitlement + change, available: available + change }
+}

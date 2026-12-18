@@ -35,6 +35,11 @@
 		<p class="edit__hint">
 			{{ t('absence', 'Adjustments so far: {total} · leaving the field empty changes nothing', { total: signed(currentAdjustment) }) }}
 		</p>
+		<!-- The figure HR end up with, so a change is checked before it is saved -->
+		<p v-if="outcome" class="edit__outcome" aria-live="polite">
+			<CalendarCheckOutline :size="20" />
+			{{ n('absence', 'Once saved: {days} day in {year}, {left} left', 'Once saved: {days} days in {year}, {left} left', outcome.entitlement, { days: fmt(outcome.entitlement), year: String(year), left: fmt(outcome.available) }) }}
+		</p>
 		<NcTextField
 			:modelValue="form.adjustmentNote"
 			:label="t('absence', 'Adjustment note')"
@@ -64,6 +69,17 @@
 						<span v-if="ev.note" class="log__note">{{ ev.note }}</span>
 						<span class="log__meta">{{ ev.actorUid === 'system' ? t('absence', 'Automatically') : (ev.actorName || ev.actorUid || t('absence', 'An administrator')) }} · {{ formatDateTime(ev.createdAt) }}</span>
 					</div>
+					<NcButton
+						v-if="ev.field === 'manual_adjustment' && ev.delta !== 0"
+						variant="tertiary"
+						size="small"
+						class="log__revert"
+						@click="revert(ev)">
+						<template #icon>
+							<Undo :size="20" />
+						</template>
+						{{ t('absence', 'Revert') }}
+					</NcButton>
 				</li>
 			</ol>
 			<p v-else class="log__empty">
@@ -83,9 +99,11 @@ import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
+import CalendarCheckOutline from 'vue-material-design-icons/CalendarCheckOutline.vue'
+import Undo from 'vue-material-design-icons/Undo.vue'
 import api from '../services/api.ts'
-import { formatDateTime } from '../utils/dates.ts'
-import { entitlementPayload, proRataAdjustment } from '../utils/entitlement.ts'
+import { formatDate, formatDateTime } from '../utils/dates.ts'
+import { entitlementOutcome, entitlementPayload, proRataAdjustment } from '../utils/entitlement.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { formatNumber } from '../utils/locale.ts'
 
@@ -246,6 +264,20 @@ function fieldLabel(field: EntitlementField): string {
 	}[field] || field
 }
 
+const outcome = computed(() => entitlementOutcome(form, storedBaseDays.value, props.row.entitlement, props.row.available))
+
+/**
+ * Fills in the adjustment that takes an earlier one back, saved with the rest.
+ *
+ * @param ev the adjustment to take back
+ */
+function revert(ev: EntitlementEvent) {
+	form.adjustmentDelta = -ev.delta
+	form.adjustmentNote = ev.note
+		? t('absence', 'Revert of {date}: {note}', { date: formatDate(ev.createdAt?.slice(0, 10)), note: ev.note })
+		: t('absence', 'Revert of {date}', { date: formatDate(ev.createdAt?.slice(0, 10)) })
+}
+
 // Something to save: other base days, or an adjustment typed in
 const dirty = computed(() => Number(form.baseDays) !== storedBaseDays.value || String(form.adjustmentDelta).trim() !== '')
 
@@ -301,6 +333,14 @@ defineExpose({ dirty, save, valid })
 	display: flex;
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline) * 2);
+
+	&__outcome {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--default-grid-baseline) * 2);
+		margin: 0;
+		font-weight: bold;
+	}
 
 	&__prorata {
 		display: flex;
@@ -372,8 +412,13 @@ defineExpose({ dirty, save, valid })
 
 	&__body {
 		display: flex;
+		flex: 1 1 auto;
 		flex-direction: column;
 		gap: 1px;
+	}
+
+	&__revert {
+		flex: 0 0 auto;
 	}
 
 	&__note {

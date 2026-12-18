@@ -5,7 +5,7 @@ import type { EntitlementForm } from './entitlement.ts'
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 import { describe, expect, it } from 'vitest'
-import { entitlementPayload, proRataAdjustment } from './entitlement.ts'
+import { entitlementOutcome, entitlementPayload, proRataAdjustment } from './entitlement.ts'
 
 const form = (values: Partial<EntitlementForm>): EntitlementForm => ({ baseDays: '30', adjustmentDelta: '', adjustmentNote: '', ...values })
 
@@ -64,5 +64,27 @@ describe('proRataAdjustment', () => {
 	it('adds days when the base is below what the contract gives', () => {
 		expect(proRataAdjustment(30, 24, 0)).toBe(6)
 		expect(proRataAdjustment(30, 24, -2)).toBe(6)
+	})
+})
+
+describe('entitlementOutcome', () => {
+	const form = (baseDays: string | number, adjustmentDelta: string | number): EntitlementForm => ({ baseDays, adjustmentDelta, adjustmentNote: '' })
+
+	it('adds the adjustment to what the year gives and leaves', () => {
+		expect(entitlementOutcome(form(30, -2), 30, 30, 24)).toEqual({ entitlement: 28, available: 22 })
+	})
+
+	it('adds a change of the base days too', () => {
+		expect(entitlementOutcome(form(25, 1), 30, 32, 32)).toEqual({ entitlement: 28, available: 28 })
+	})
+
+	it('says nothing while nothing changes the figures', () => {
+		expect(entitlementOutcome(form(30, ''), 30, 30, 24)).toBeNull()
+		expect(entitlementOutcome(form(28, 2), 30, 30, 24)).toBeNull()
+		expect(entitlementOutcome(form(30, 'x'), 30, 30, 24)).toBeNull()
+	})
+
+	it('says nothing for a type that counts against nothing', () => {
+		expect(entitlementOutcome(form(30, 2), 30, null, null)).toBeNull()
 	})
 })

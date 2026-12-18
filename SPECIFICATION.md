@@ -972,6 +972,10 @@ statutory entitlement for employees with a recognised disability. Rules:
 ### 6.1 Entitlement management (HR)
 
 - HR sets `base_days` per employee per year per counting type via the HR area.
+- The editor shows what the year gives and leaves once the typed base days and
+  adjustment are saved. Each adjustment in the entitlement history (§3.7b) has a
+  Revert that fills in the opposite adjustment, with a note naming the one it
+  takes back, saved like any other.
 - Bulk actions: set a default entitlement for a whole group/all employees for a
   given year (admin default in settings, §11, used to seed). All or nothing, and
   recorded in each employee's entitlement history (§3.7b) with the HR user as actor.
