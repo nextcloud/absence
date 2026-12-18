@@ -181,6 +181,7 @@ class AccessMatrixTest extends TestCase {
 			'import#leave' => [$hr, ['json' => '[]', 'dryRun' => true]],
 
 			'profile#show' => [$viewers, ['uid' => '{owner}']],
+			'profile#timeline' => [$viewers, ['uid' => '{owner}']],
 			'profile#updateContract' => [$hr, ['uid' => '{owner}', 'start' => '2020-01-01']],
 			'profile#updateCarryOver' => [$hr, ['uid' => '{owner}', 'policy' => 'unlimited']],
 			'profile#updateRegion' => [$hr, ['uid' => '{owner}', 'code' => 'DE-BY']],

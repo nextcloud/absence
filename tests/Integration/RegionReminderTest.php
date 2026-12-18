@@ -15,12 +15,14 @@ use OCA\Absence\Controller\EmployeeController;
 use OCA\Absence\Controller\ProfileController;
 use OCA\Absence\Notification\Notifier;
 use OCA\Absence\Service\BatchChangeService;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\ConfigService;
 use OCA\Absence\Service\CoverageService;
 use OCA\Absence\Service\EmployeeDirectory;
 use OCA\Absence\Service\EmployeeJsonService;
 use OCA\Absence\Service\EmployeeListService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\HolidayService;
 use OCA\Absence\Service\NotificationService;
 use OCA\Absence\Service\PermissionService;
@@ -29,6 +31,7 @@ use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\ProfileService;
 use OCA\Absence\Service\RegionReminderService;
 use OCA\Absence\Service\SessionService;
+use OCA\Absence\Service\TimelineService;
 use OCA\Absence\Tests\Integration\Fixtures\RecordingNotifications;
 use OCP\AppFramework\Http;
 use OCP\Collaboration\Collaborators\ISearch;
@@ -201,7 +204,8 @@ class RegionReminderTest extends TestCase {
 	private function profileController(string $uid): ProfileController {
 		Server::get(IUserSession::class)->setUser(Server::get(IUserManager::class)->get($uid));
 		return new ProfileController('absence', Server::get(IRequest::class), $uid, Server::get(ProfileService::class), Server::get(EmployeeService::class),
-			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(PresenceService::class));
+			Server::get(PermissionService::class), Server::get(LoggerInterface::class), Server::get(IFactory::class)->get('absence'), Server::get(PresenceService::class),
+			Server::get(TimelineService::class), Server::get(ClockService::class), Server::get(EntitlementValidator::class));
 	}
 
 	private function configController(string $uid): ConfigController {

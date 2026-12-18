@@ -458,6 +458,63 @@ namespace OCA\Absence;
  *     actorName: ?string,
  * }
  *
+ * @psalm-type AbsenceProfileEntitlementFigure = array{
+ *     year: int,
+ *     typeId: int,
+ *     typeLabel: string,
+ *     figure: 'base_days'|'carry_over_days'|'manual_adjustment',
+ *     days: float,
+ * }
+ *
+ * @psalm-type AbsenceProfileEntitlementChange = array{
+ *     field: 'entitlement',
+ *     actor: ?string,
+ *     before: AbsenceProfileEntitlementFigure,
+ *     after: AbsenceProfileEntitlementFigure,
+ *     createdAt: string,
+ *     actorName: ?string,
+ * }
+ *
+ * @psalm-type AbsenceProfileChange = AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange|AbsenceProfileCarryOverChange|AbsenceProfileEntitlementChange
+ *
+ * @psalm-type AbsenceTimelineProfileEntry = array{
+ *     kind: 'profile',
+ *     createdAt: string,
+ *     actor: ?string,
+ *     actorName: ?string,
+ *     change: AbsenceProfileChange,
+ * }
+ *
+ * @psalm-type AbsenceTimelineVacationEntry = array{
+ *     kind: 'vacation',
+ *     createdAt: string,
+ *     actor: ?string,
+ *     actorName: ?string,
+ *     year: int,
+ *     typeId: int,
+ *     typeLabel: string,
+ *     figure: 'base_days'|'carry_over_days'|'manual_adjustment',
+ *     oldValue: float,
+ *     newValue: float,
+ *     note: ?string,
+ * }
+ *
+ * @psalm-type AbsenceTimelineRequestEntry = array{
+ *     kind: 'request',
+ *     createdAt: string,
+ *     actor: ?string,
+ *     actorName: ?string,
+ *     requestId: int,
+ *     eventType: string,
+ *     typeLabel: string,
+ *     sickness: bool,
+ *     startDate: string,
+ *     endDate: string,
+ *     detail: ?string,
+ * }
+ *
+ * @psalm-type AbsenceTimelineEntry = AbsenceTimelineProfileEntry|AbsenceTimelineVacationEntry|AbsenceTimelineRequestEntry
+ *
  * @psalm-type AbsenceRegionSuggestion = array{
  *     code: string,
  *     from: 'locale'|'timezone'|'both',
@@ -486,7 +543,7 @@ namespace OCA\Absence;
  *     carryOver: AbsenceProfileCarryOver,
  *     sick: ?array{year: int, days: float, times: int},
  *     nextLeave: ?array{id: int, startDate: string, endDate: string, workingDays: float},
- *     history: ?list<AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange|AbsenceProfileCarryOverChange>,
+ *     history: ?list<AbsenceProfileChange>,
  * }
  *
  * @psalm-type AbsenceEmployeeRow = array{

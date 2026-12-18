@@ -210,11 +210,19 @@
 			</section>
 
 			<section v-if="profile.history" class="profile__card">
-				<h3>{{ t('absence', 'History') }}</h3>
+				<div class="profile__card-head">
+					<h3>{{ t('absence', 'Profile history') }}</h3>
+					<NcButton variant="secondary" @click="timelineOpen = true">
+						<template #icon>
+							<TimelineClockOutline :size="20" />
+						</template>
+						{{ t('absence', 'Timeline') }}
+					</NcButton>
+				</div>
 				<ul v-if="profile.history.length" class="profile__history">
 					<li v-for="(change, index) in profile.history" :key="index">
 						<span class="profile__note">{{ formatDate(change.createdAt.slice(0, 10)) }} · {{ change.actorName || (change.field === 'manager' ? t('absence', 'System') : t('absence', 'Import')) }}</span>
-						{{ describe(change) }}
+						{{ describeProfileChange(change) }}
 					</li>
 				</ul>
 				<p v-else class="profile__note">
@@ -222,11 +230,18 @@
 				</p>
 			</section>
 		</div>
+
+		<ProfileTimelineDialog
+			v-if="timelineOpen && profile"
+			:uid="profileUid"
+			:displayName="profile.displayName"
+			:firstYear="profile.contract.start ? Number(profile.contract.start.slice(0, 4)) : null"
+			@close="timelineOpen = false" />
 	</div>
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, NextYearEstimate as NextYearEstimateData, Profile, ProfileChange } from '../types/index.ts'
+import type { BalanceRow, ContractPeriod, LeaveRequest, NextYearEstimate as NextYearEstimateData, Profile } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
@@ -237,11 +252,13 @@ import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import CalendarPlusOutline from 'vue-material-design-icons/CalendarPlusOutline.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
 import PlusMinusVariant from 'vue-material-design-icons/PlusMinusVariant.vue'
+import TimelineClockOutline from 'vue-material-design-icons/TimelineClockOutline.vue'
 import AdjustDaysDialog from '../components/AdjustDaysDialog.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import EmployeeEditDialog from '../components/EmployeeEditDialog.vue'
 import NextYearEstimate from '../components/NextYearEstimate.vue'
 import ProfileCalendar from '../components/ProfileCalendar.vue'
+import ProfileTimelineDialog from '../components/ProfileTimelineDialog.vue'
 import RegionCodeField from '../components/RegionCodeField.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 import StatusPrivacySwitch from '../components/StatusPrivacySwitch.vue'
@@ -257,9 +274,8 @@ import { displayNameOf } from '../utils/displayName.ts'
 import { isForbidden, serverMessage } from '../utils/errors.ts'
 import { openRecordKey } from '../utils/injectionKeys.ts'
 import { latestOnly } from '../utils/latest.ts'
-import { namesOrNobody } from '../utils/people.ts'
+import { describeProfileChange, weekdayNames } from '../utils/profileHistory.ts'
 import { regionFlag } from '../utils/regions.ts'
-import { dayNames, inWeekOrder } from '../utils/weekdays.ts'
 
 const props = defineProps<{
 	/** Someone else's profile; the viewer's own without it */
@@ -288,6 +304,8 @@ const refusedName = ref<string | null>(null)
 // HR's editor for this person is open
 const editing = ref(false)
 const adjusting = ref(false)
+// The timeline of this person is open
+const timelineOpen = ref(false)
 const year = new Date().getFullYear()
 
 const contactsUrl = computed(() => generateUrl('/apps/contacts/u/{uid}', { uid: profileUid.value }))
@@ -310,6 +328,7 @@ watch(profileUid, (uid) => {
 	// The editor belongs to the previous person: saving it would write to this one
 	editing.value = false
 	requestsStore.openedProfileOf(uid)
+	timelineOpen.value = false
 	load()
 })
 
@@ -375,43 +394,6 @@ async function load(quiet = false): Promise<void> {
 }
 
 /**
- * The short names of a working pattern's days
- *
- * @param weekdays ISO weekdays, Mon=1
- */
-function weekdayNames(weekdays: number[]): string {
-	const names = dayNames()
-	return inWeekOrder(weekdays).map((day) => names[day - 1]).join(', ')
-}
-
-/**
- * One line of the history, in words
- *
- * @param change the change to the contract, the carry-over rule, the region code or the manager
- */
-function describe(change: ProfileChange): string {
-	if (change.field === 'manager') {
-		return t('absence', 'Manager {before} → {after}', { before: namesOrNobody(change.before), after: namesOrNobody(change.after) }, undefined, { escape: false, sanitize: false })
-	}
-	if (change.field === 'carryover') {
-		const rule = (value: CarryOverOverride | null) => (value ? describeCarryOverRule(value) : t('absence', 'company setting'))
-		return t('absence', 'Carry-over: {before} → {after}', { before: rule(change.before), after: rule(change.after) })
-	}
-	if (change.field === 'region') {
-		return t('absence', 'Region code {before} → {after}', { before: change.before || t('absence', 'none'), after: change.after || t('absence', 'none') })
-	}
-	const latest = change.after.periods.at(-1)
-	if (!latest) {
-		return t('absence', 'Contract changed')
-	}
-	const days = weekdayNames(latest.weekdays)
-	const date = formatDate(latest.from)
-	return latest.percent === null
-		? t('absence', 'Contract: {days} from {date}', { days, date })
-		: t('absence', 'Contract: {days}, {percent}% from {date}', { days, percent: latest.percent, date })
-}
-
-/**
  * A region code was saved, by the person or by HR: the holidays follow, and
  * the session too when it is one's own
  *
@@ -469,6 +451,18 @@ function onRegionSaved(code: string): void {
 			margin: 0 0 10px;
 			font-size: var(--default-font-size);
 			font-weight: 600;
+		}
+	}
+
+	&__card-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 10px;
+
+		h3 {
+			margin: 0;
 		}
 	}
 

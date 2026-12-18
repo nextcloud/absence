@@ -30,6 +30,8 @@ class EmployeeChange extends Entity {
 	public const REGION = 'region';
 	public const MANAGER = 'manager';
 	public const CARRYOVER = 'carryover';
+	/** A change of someone's vacation days of a year: base, carry-over or adjustment */
+	public const ENTITLEMENT = 'entitlement';
 
 	protected string $employeeUid = '';
 	protected ?string $actorUid = null;
