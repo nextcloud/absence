@@ -32,4 +32,9 @@ const meta = computed(() => statusMeta(props.status))
 	display: inline-flex;
 	vertical-align: middle;
 }
+
+// The emoji fills its square: without room it touches the rounded start of the chip
+.status-chip :deep(.nc-chip__icon) {
+	margin-inline-start: calc(var(--default-grid-baseline) * 1.5);
+}
 </style>
