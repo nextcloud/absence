@@ -86,7 +86,7 @@ class RequestService {
 	/** HR records long leave too (parental leave); the coverage view reads this much. */
 	private const MAX_HR_SPAN_DAYS = 3660;
 	/** History entry for a change of the disability flag, shown to HR only (§5.8) */
-	private const EVENT_DISABILITY = 'disability_changed';
+	public const EVENT_DISABILITY = 'disability_changed';
 
 	public function __construct(
 		private LeaveRequestMapper $requestMapper,

@@ -10,10 +10,13 @@ declare(strict_types=1);
 namespace OCA\Absence\Controller;
 
 use OCA\Absence\ResponseDefinitions;
+use OCA\Absence\Service\ClockService;
 use OCA\Absence\Service\EmployeeService;
+use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\PermissionService;
 use OCA\Absence\Service\PresenceService;
 use OCA\Absence\Service\ProfileService;
+use OCA\Absence\Service\TimelineService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -29,6 +32,7 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type AbsenceError from ResponseDefinitions
  * @psalm-import-type AbsenceProfile from ResponseDefinitions
  * @psalm-import-type AbsenceProfileCarryOver from ResponseDefinitions
+ * @psalm-import-type AbsenceTimelineEntry from ResponseDefinitions
  */
 class ProfileController extends OCSController {
 	use ApiControllerTrait;
@@ -43,6 +47,9 @@ class ProfileController extends OCSController {
 		private LoggerInterface $logger,
 		private IL10N $l,
 		private PresenceService $presence,
+		private TimelineService $timelines,
+		private ClockService $clock,
+		private EntitlementValidator $validator,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -68,6 +75,36 @@ class ProfileController extends OCSController {
 	#[ApiRoute(verb: 'GET', url: '/api/v1/profiles/{uid}')]
 	public function show(string $uid): DataResponse {
 		return $this->handle(fn () => $this->profiles->get((string)$this->userId, $uid));
+	}
+
+	/**
+	 * Everything that happened to someone in a year
+	 *
+	 * The person themselves, their manager and HR: the changes of their vacation
+	 * days and of their leave, newest first, and for the person and HR the
+	 * changes of their profile. Notes and free text are for HR.
+	 *
+	 * @param string $uid The person
+	 * @param ?int $year The year the events happened in, the current one when left out
+	 * @return DataResponse<Http::STATUS_OK, list<AbsenceTimelineEntry>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The events, newest first
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 60, period: 60)]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/profiles/{uid}/timeline')]
+	public function timeline(string $uid, ?int $year = null): DataResponse {
+		return $this->handle(function () use ($uid, $year): array {
+			$year ??= (int)substr($this->clock->userToday(), 0, 4);
+			$this->validator->assertYear($year);
+			return $this->timelines->forEmployee((string)$this->userId, $uid, $year);
+		});
 	}
 
 	/**

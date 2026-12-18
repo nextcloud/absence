@@ -194,7 +194,15 @@
 			</section>
 
 			<section v-if="profile.history" class="profile__card">
-				<h3>{{ t('absence', 'History') }}</h3>
+				<div class="profile__card-head">
+					<h3>{{ t('absence', 'Profile history') }}</h3>
+					<NcButton variant="secondary" @click="timelineOpen = true">
+						<template #icon>
+							<TimelineClockOutline :size="20" />
+						</template>
+						{{ t('absence', 'Timeline') }}
+					</NcButton>
+				</div>
 				<ul v-if="profile.history.length" class="profile__history">
 					<li v-for="(change, index) in profile.history" :key="index">
 						<span class="profile__note">{{ formatDate(change.createdAt.slice(0, 10)) }} · {{ change.actorName || (change.field === 'manager' ? t('absence', 'System') : t('absence', 'Import')) }}</span>
@@ -206,6 +214,13 @@
 				</p>
 			</section>
 		</div>
+
+		<ProfileTimelineDialog
+			v-if="timelineOpen && profile"
+			:uid="profileUid"
+			:displayName="profile.displayName"
+			:firstYear="profile.contract.start ? Number(profile.contract.start.slice(0, 4)) : null"
+			@close="timelineOpen = false" />
 	</div>
 </template>
 
@@ -220,9 +235,11 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import CalendarPlusOutline from 'vue-material-design-icons/CalendarPlusOutline.vue'
 import PencilOutline from 'vue-material-design-icons/PencilOutline.vue'
+import TimelineClockOutline from 'vue-material-design-icons/TimelineClockOutline.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import EmployeeEditDialog from '../components/EmployeeEditDialog.vue'
 import ProfileCalendar from '../components/ProfileCalendar.vue'
+import ProfileTimelineDialog from '../components/ProfileTimelineDialog.vue'
 import RegionCodeField from '../components/RegionCodeField.vue'
 import SkeletonList from '../components/SkeletonList.vue'
 import StatusPrivacySwitch from '../components/StatusPrivacySwitch.vue'
@@ -264,6 +281,8 @@ const error = ref<string | null>(null)
 const refusedName = ref<string | null>(null)
 // HR's editor for this person is open
 const editing = ref(false)
+// The timeline of this person is open
+const timelineOpen = ref(false)
 const year = new Date().getFullYear()
 
 const contactsUrl = computed(() => generateUrl('/apps/contacts/u/{uid}', { uid: profileUid.value }))
@@ -285,6 +304,7 @@ const since = computed(() => (current.value && profile.value ? patternSince(curr
 watch(profileUid, () => {
 	// The editor belongs to the previous person: saving it would write to this one
 	editing.value = false
+	timelineOpen.value = false
 	load()
 })
 
@@ -403,6 +423,18 @@ function onRegionSaved(code: string): void {
 			margin: 0 0 10px;
 			font-size: var(--default-font-size);
 			font-weight: 600;
+		}
+	}
+
+	&__card-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 10px;
+
+		h3 {
+			margin: 0;
 		}
 	}
 

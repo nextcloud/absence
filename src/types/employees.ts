@@ -5,6 +5,7 @@
 
 import type { BalanceRow } from './balances.ts'
 import type { UserRef } from './common.ts'
+import type { RequestEventType } from './requests.ts'
 import type { CarryOverPolicy } from './settings.ts'
 
 /** A working pattern from a date on, from EmployeeService (psalm type Period). */
@@ -296,3 +297,43 @@ export interface RegionReminder {
 export interface RegionReminderData {
 	dryRun?: boolean
 }
+
+/** The fields every entry of a timeline has. */
+interface TimelineEntryBase {
+	/** ISO 8601 date and time */
+	createdAt: string
+	/** 'system' for the rollover and the jobs, null for an import. */
+	actor: string | null
+	actorName: string | null
+}
+
+export interface TimelineProfileEntry extends TimelineEntryBase {
+	kind: 'profile'
+	change: ProfileChange
+}
+
+export interface TimelineVacationEntry extends TimelineEntryBase {
+	kind: 'vacation'
+	/** The vacation year the figure belongs to. */
+	year: number
+	typeId: number
+	typeLabel: string
+	figure: ProfileEntitlementFigure['figure']
+	oldValue: number
+	newValue: number
+	/** For HR only. */
+	note: string | null
+}
+
+export interface TimelineRequestEntry extends TimelineEntryBase {
+	kind: 'request'
+	requestId: number
+	eventType: RequestEventType
+	typeLabel: string
+	startDate: string
+	endDate: string
+	detail: string | null
+}
+
+/** One entry of GET /ocs/v2.php/apps/absence/api/v1/profiles/{uid}/timeline, newest first. */
+export type TimelineEntry = TimelineProfileEntry | TimelineVacationEntry | TimelineRequestEntry

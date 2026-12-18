@@ -79,6 +79,7 @@ import type {
 	SickLeaveParams,
 	SickLeaveReport,
 	SickToday,
+	TimelineEntry,
 	Trends,
 	TrendsParams,
 	UserRef,
@@ -146,6 +147,7 @@ export default {
 
 	// Profiles (§6.4): the person, their manager and HR read, HR edits the contract and the carry-over rule
 	getProfile: (uid: string) => ocsGet<Profile>(`/profiles/${user(uid)}`),
+	getTimeline: (uid: string, year: number) => ocsGet<TimelineEntry[]>(`/profiles/${user(uid)}/timeline`, { year }),
 	updateContract: (uid: string, contract: ContractUpdateData) => ocsPut<Contract>(`/profiles/${user(uid)}/contract`, contract),
 	// HR overrides the company carry-over setting for one person (§6.2); policy null goes back to it
 	updateCarryOver: (uid: string, rule: CarryOverUpdateData) => ocsPut<ProfileCarryOver>(`/profiles/${user(uid)}/carryover`, rule),
