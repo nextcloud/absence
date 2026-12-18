@@ -507,6 +507,7 @@ namespace OCA\Absence;
  *     requestId: int,
  *     eventType: string,
  *     typeLabel: string,
+ *     sickness: bool,
  *     startDate: string,
  *     endDate: string,
  *     detail: ?string,

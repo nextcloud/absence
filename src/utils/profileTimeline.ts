@@ -6,17 +6,11 @@
  */
 import type { TimelineEntry } from '../types/index.ts'
 
-import { getCanonicalLocale, t } from '@nextcloud/l10n'
-import { figureLabel } from './profileHistory.ts'
+import { getCanonicalLocale, n, t } from '@nextcloud/l10n'
+import { formatRange } from './dates.ts'
+import { formatNumber } from './locale.ts'
+import { describeProfileChange } from './profileHistory.ts'
 import { requestEventMeta } from './requestEvents.ts'
-
-/** A kind of entry one can filter the timeline by */
-export interface TimelineTypeOption {
-	id: string
-	label: string
-	icon: string
-	count: number
-}
 
 /** The entries of one month, newest first */
 export interface TimelineMonth {
@@ -26,62 +20,89 @@ export interface TimelineMonth {
 	entries: TimelineEntry[]
 }
 
+/** What HR filter the timeline by */
+export type TimelineCategory = 'absences' | 'sickness' | 'days' | 'contract' | 'profile'
+
+/** The filters, in the order they are offered */
+export function timelineCategories(): { id: TimelineCategory, label: string }[] {
+	return [
+		{ id: 'absences', label: t('absence', 'Absences') },
+		{ id: 'sickness', label: t('absence', 'Sickness') },
+		{ id: 'days', label: t('absence', 'Vacation days') },
+		{ id: 'contract', label: t('absence', 'Contract') },
+		{ id: 'profile', label: t('absence', 'Profile') },
+	]
+}
+
 /**
- * What kind of event an entry is: the profile field, the figure of the
- * vacation days, or the event of the request
+ * The filter an entry falls under
  *
  * @param entry the entry
  */
-export function timelineType(entry: TimelineEntry): string {
+export function timelineCategory(entry: TimelineEntry): TimelineCategory {
 	if (entry.kind === 'profile') {
-		return entry.change.field
+		if (entry.change.field === 'entitlement') {
+			return 'days'
+		}
+		return entry.change.field === 'contract' ? 'contract' : 'profile'
 	}
-	return entry.kind === 'vacation' ? entry.figure : entry.eventType
+	if (entry.kind === 'vacation') {
+		return 'days'
+	}
+	return entry.sickness ? 'sickness' : 'absences'
 }
 
 /**
- * The label and icon of a kind of event
+ * The icon of an entry
  *
- * @param type a profile field, a vacation figure or a request event type
+ * @param entry the entry
  */
-export function timelineTypeMeta(type: string): { label: string, icon: string } {
-	switch (type) {
-		case 'contract': return { label: t('absence', 'Contract'), icon: '🗂️' }
-		case 'region': return { label: t('absence', 'Public holiday region'), icon: '📍' }
-		case 'manager': return { label: t('absence', 'Manager'), icon: '👥' }
-		case 'carryover': return { label: t('absence', 'Carry-over rule'), icon: '🔁' }
-		case 'base_days': return { label: figureLabel(type), icon: '📅' }
-		case 'carry_over_days': return { label: figureLabel(type), icon: '⏩' }
-		case 'manual_adjustment': return { label: figureLabel(type), icon: '➕' }
-		default: return requestEventMeta(type as Parameters<typeof requestEventMeta>[0])
+export function timelineIcon(entry: TimelineEntry): string {
+	if (entry.kind === 'profile') {
+		const icons: Record<string, string> = { contract: '🗂️', region: '📍', manager: '👥', carryover: '🔁', entitlement: '📅' }
+		return icons[entry.change.field] ?? '•'
 	}
+	if (entry.kind === 'vacation') {
+		return entry.newValue < entry.oldValue ? '➖' : '➕'
+	}
+	return requestEventMeta(entry.eventType).icon
 }
 
 /**
- * The kinds of event the entries have, with how many of each, by label
+ * What happened, as one sentence
  *
- * @param entries the timeline
+ * @param entry the entry
  */
-export function timelineTypeOptions(entries: TimelineEntry[]): TimelineTypeOption[] {
-	const counts = new Map<string, number>()
-	for (const entry of entries) {
-		const type = timelineType(entry)
-		counts.set(type, (counts.get(type) ?? 0) + 1)
+export function timelineSentence(entry: TimelineEntry): string {
+	const options = { escape: false, sanitize: false }
+	if (entry.kind === 'profile') {
+		return describeProfileChange(entry.change)
 	}
-	return [...counts].map(([id, count]) => ({ id, count, ...timelineTypeMeta(id) }))
-		.sort((a, b) => a.label.localeCompare(b.label, getCanonicalLocale()))
+	if (entry.kind === 'vacation') {
+		const values = { year: String(entry.year), before: formatNumber(entry.oldValue), after: formatNumber(entry.newValue) }
+		switch (entry.figure) {
+			case 'base_days': return n('absence', 'Base days of {year} changed from {before} to {after} day', 'Base days of {year} changed from {before} to {after} days', entry.newValue, values, options)
+			case 'carry_over_days': return n('absence', 'Carry-over into {year} changed from {before} to {after} day', 'Carry-over into {year} changed from {before} to {after} days', entry.newValue, values, options)
+			default: return n('absence', 'Adjusted {year} from {before} to {after} day', 'Adjusted {year} from {before} to {after} days', entry.newValue, values, options)
+		}
+	}
+	return t('absence', '{event}: {type}, {dates}', {
+		event: requestEventMeta(entry.eventType).label,
+		type: entry.typeLabel || t('absence', 'Leave'),
+		dates: formatRange(entry.startDate, entry.endDate),
+	}, undefined, options)
 }
 
 /**
- * The entries of the chosen kinds, month by month, newest first
+ * The entries of a category, month by month, newest first
  *
  * @param entries the timeline, newest first
- * @param types the kinds to keep, all of them when empty
+ * @param category the category to keep, all of them when null
  */
-export function timelineByMonth(entries: TimelineEntry[], types: string[]): TimelineMonth[] {
+export function timelineByMonth(entries: TimelineEntry[], category: TimelineCategory | null): TimelineMonth[] {
 	const months: TimelineMonth[] = []
 	for (const entry of entries) {
-		if (types.length && !types.includes(timelineType(entry))) {
+		if (category !== null && timelineCategory(entry) !== category) {
 			continue
 		}
 		const key = entry.createdAt.slice(0, 7)
