@@ -423,24 +423,26 @@ class LeaveRequestMapper extends QBMapper {
 
 	/**
 	 * Requests for a set of employees overlapping a range, restricted to statuses.
-	 * Used for coverage / who's-off calendar.
+	 * Used for coverage / who's-off calendar. Any number of employees: they are
+	 * queried in chunks, one statement each.
 	 *
 	 * @param string[] $employeeUids
 	 * @param string[] $statuses
 	 * @return LeaveRequest[]
 	 */
 	public function findForEmployeesInRange(array $employeeUids, string $start, string $end, array $statuses): array {
-		if ($employeeUids === []) {
-			return [];
+		$requests = [];
+		foreach (array_chunk(array_values(array_unique($employeeUids)), self::IN_CHUNK) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->in('employee_uid', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)))
+				->andWhere($qb->expr()->in('status', $qb->createNamedParameter($statuses, IQueryBuilder::PARAM_STR_ARRAY)))
+				->andWhere($qb->expr()->lte('start_date', $qb->createNamedParameter($end)))
+				->andWhere($qb->expr()->gte('end_date', $qb->createNamedParameter($start)));
+			array_push($requests, ...$this->findEntities($qb));
 		}
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('*')
-			->from($this->getTableName())
-			->where($qb->expr()->in('employee_uid', $qb->createNamedParameter($employeeUids, IQueryBuilder::PARAM_STR_ARRAY)))
-			->andWhere($qb->expr()->in('status', $qb->createNamedParameter($statuses, IQueryBuilder::PARAM_STR_ARRAY)))
-			->andWhere($qb->expr()->lte('start_date', $qb->createNamedParameter($end)))
-			->andWhere($qb->expr()->gte('end_date', $qb->createNamedParameter($start)));
-		return $this->findEntities($qb);
+		return $requests;
 	}
 
 	/**
