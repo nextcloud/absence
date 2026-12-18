@@ -30,7 +30,17 @@ class ProRataService {
 	 * @return array{days: float, fullDays: float, months: int, daysPerWeek: float}
 	 */
 	public function suggest(string $uid, int $year): array {
-		return self::compute($this->config->getDefaultEntitlement(), $year, $this->employees->getContract($uid));
+		return $this->suggestFor($year, $this->employees->getContract($uid));
+	}
+
+	/**
+	 * The same for a contract not saved yet, as HR edit it.
+	 *
+	 * @param Contract $contract
+	 * @return array{days: float, fullDays: float, months: int, daysPerWeek: float}
+	 */
+	public function suggestFor(int $year, array $contract): array {
+		return self::compute($this->config->getDefaultEntitlement(), $year, $contract);
 	}
 
 	/**

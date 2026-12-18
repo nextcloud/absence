@@ -201,6 +201,8 @@ export default {
 	applyDefaultEntitlement: (from: number, to: number, year: number, uids: string[]) => ocsPost<EntitlementBulkResult>('/entitlements/apply-default', { from, to, year, uids }),
 	// What the contract would give for the year, for HR to take over or not.
 	proRataEntitlement: (employeeUid: string, year: number) => ocsGet<ProRataSuggestion>('/entitlements/pro-rata', { employeeUid, year }),
+	// The same for a contract HR are editing and have not saved yet
+	proRataForContract: (year: number, contract: ContractUpdateData) => ocsPost<ProRataSuggestion>('/entitlements/pro-rata', { year, ...contract }),
 	// Who changed an entitlement, which figure, from what to what, and why.
 	entitlementHistory: (id: number) => ocsGet<EntitlementEvent[]>(`/entitlements/${id}/history`),
 	// Past leave as approved, HR-recorded leave; with dryRun only the review.

@@ -154,6 +154,8 @@ const props = defineProps<{
 	suggestion?: RegionSuggestion | null
 	/** The code the person asked for, waiting for HR; empty or left out when none */
 	proposedCode?: string
+	/** A confirmed code waits for the editor's Save instead of being saved at once */
+	deferred?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -187,6 +189,9 @@ interface DialogButton {
 }
 
 const code = ref(props.savedCode)
+// The code confirmed in the dialog: saved at once, or kept until the editor's Save
+const confirmed = ref(props.savedCode)
+const dirty = computed(() => confirmed.value !== props.savedCode)
 const knownCodes = ref<string[]>([])
 // What a changed code would change, shown before saving it
 const change = ref<RegionChange | null>(null)
@@ -250,11 +255,12 @@ const workingWeekdays = computed(() => parseWeekdays(props.uid ? '1,2,3,4,5' : s
 
 const changeButtons = computed<DialogButton[]>(() => [
 	{ label: t('absence', 'Cancel'), callback: () => {} },
-	{ label: needsHr.value ? t('absence', 'Ask HR') : t('absence', 'Change region'), variant: 'primary', callback: () => storeCode() },
+	{ label: needsHr.value ? t('absence', 'Ask HR') : (props.deferred ? t('absence', 'Use this region') : t('absence', 'Change region')), variant: 'primary', callback: () => storeCode() },
 ])
 
 watch(() => props.savedCode, (saved) => {
 	code.value = saved
+	confirmed.value = saved
 })
 
 onMounted(async () => {
@@ -308,6 +314,8 @@ function pick(item: RegionPickerItem | null) {
  */
 async function pickCode(picked: string) {
 	if (picked === props.savedCode) {
+		code.value = picked
+		confirmed.value = picked
 		return
 	}
 	code.value = picked
@@ -333,7 +341,7 @@ async function pickCode(picked: string) {
 function onDialogClosed() {
 	change.value = null
 	if (!saving.value) {
-		code.value = props.savedCode
+		code.value = confirmed.value
 	}
 }
 
@@ -360,6 +368,10 @@ function storeCode() {
 	if (!parsed) {
 		return
 	}
+	if (props.deferred) {
+		confirmed.value = code.value
+		return
+	}
 	saving.value = true
 	saveCode(parsed)
 		.then(({ saved, proposed }) => {
@@ -368,6 +380,7 @@ function storeCode() {
 		})
 		.catch((e: unknown) => {
 			code.value = props.savedCode
+			confirmed.value = props.savedCode
 			showError(serverMessage(e) || t('absence', 'Could not save the region code'))
 		})
 		.finally(() => {
@@ -413,6 +426,24 @@ function withdraw() {
 			saving.value = false
 		})
 }
+
+/**
+ * Saves the confirmed code, for the editor's Save.
+ *
+ * @throws {Error} when it could not be saved, after saying why
+ */
+async function save(): Promise<string> {
+	const parsed = parseRegionCode(confirmed.value)
+	try {
+		const { saved } = await saveCode(parsed ?? { country: '', region: '' })
+		return saved
+	} catch (e) {
+		showError(serverMessage(e) || t('absence', 'Could not save the region code'))
+		throw e
+	}
+}
+
+defineExpose({ dirty, save })
 </script>
 
 <style scoped lang="scss">

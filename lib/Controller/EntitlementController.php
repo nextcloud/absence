@@ -10,6 +10,7 @@ namespace OCA\Absence\Controller;
 
 use OCA\Absence\Db\EntitlementEvent;
 use OCA\Absence\ResponseDefinitions;
+use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\PermissionService;
@@ -47,6 +48,7 @@ class EntitlementController extends OCSController {
 		private LoggerInterface $logger,
 		private IUserManager $userManager,
 		private EntitlementValidator $validator,
+		private EmployeeService $employees,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -282,6 +284,37 @@ class EntitlementController extends OCSController {
 			$this->permission->assertHr((string)$this->userId);
 			$this->validator->assertYear($year);
 			return $this->proRata->suggest($employeeUid, $year);
+		});
+	}
+
+	/**
+	 * What a contract being edited would give for a year (HR)
+	 *
+	 * The same figure as the pro rata, for the start, end and working days HR
+	 * have entered but not saved yet (§6.6).
+	 *
+	 * @param int $year The year
+	 * @param ?string $start The contract start, YYYY-MM-DD
+	 * @param ?string $end The contract end, YYYY-MM-DD
+	 * @param list<array{from: string, weekdays: list<int>, percent: ?int}> $periods The working patterns
+	 * @return DataResponse<Http::STATUS_OK, AbsenceProRata, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_CONFLICT|Http::STATUS_UNPROCESSABLE_ENTITY|Http::STATUS_INTERNAL_SERVER_ERROR, AbsenceError, array{}>
+	 *
+	 * 200: The suggestion
+	 * 400: The request is not valid
+	 * 403: Not allowed
+	 * 404: Not found
+	 * 409: In conflict with the current state
+	 * 422: A value is not valid
+	 * 500: Something unexpected went wrong
+	 */
+	#[NoAdminRequired]
+	#[UserRateLimit(limit: 120, period: 60)]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/entitlements/pro-rata')]
+	public function proRataFor(int $year, ?string $start = null, ?string $end = null, array $periods = []): DataResponse {
+		return $this->handle(function () use ($year, $start, $end, $periods) {
+			$this->permission->assertHr((string)$this->userId);
+			$this->validator->assertYear($year);
+			return $this->proRata->suggestFor($year, $this->employees->validate($start, $end, $periods));
 		});
 	}
 
