@@ -83,29 +83,32 @@
 
 				<template v-if="session.isHr">
 					<NcAppNavigationCaption headingId="absence-navigation-hr" isHeading :name="t('absence', 'HR')" />
+					<!-- What HR do most, as big as the requests above -->
+					<NcAppNavigationNew :text="t('absence', 'Record absence')" @click="openRecord()">
+						<template #icon>
+							<ClipboardPlusOutline :size="20" />
+						</template>
+					</NcAppNavigationNew>
+					<NcAppNavigationNew
+						class="navigation__employees"
+						variant="secondary"
+						:text="t('absence', 'Employees')"
+						:aria-current="route.name === 'hr-employees' ? 'page' : undefined"
+						@click="router.push({ name: 'hr-employees' })">
+						<template #icon>
+							<span v-if="sessionStore.missingData > 0" class="missing-data" :title="missingDataLabel">
+								<AlertOutline :size="20" />
+								<span class="hidden-visually">{{ missingDataLabel }}</span>
+							</span>
+							<CardAccountDetailsOutline v-else :size="20" />
+						</template>
+					</NcAppNavigationNew>
 					<NcAppNavigationList aria-labelledby="absence-navigation-hr">
 						<NavigationApprovals :count="approvalsCount" />
-						<NcAppNavigationItem :name="t('absence', 'Record absence')" @click="openRecord()">
-							<template #icon>
-								<ClipboardPlusOutline :size="20" />
-							</template>
-						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Absences')" :to="{ name: 'hr-absences' }">
 							<template #icon="{ active }">
 								<CalendarSearch v-if="active" :size="20" />
 								<CalendarSearchOutline v-else :size="20" />
-							</template>
-						</NcAppNavigationItem>
-						<NcAppNavigationItem :name="t('absence', 'Employees')" :to="{ name: 'hr-employees' }">
-							<template #icon="{ active }">
-								<CardAccountDetails v-if="active" :size="20" />
-								<CardAccountDetailsOutline v-else :size="20" />
-							</template>
-							<template v-if="sessionStore.missingData > 0" #counter>
-								<span class="missing-data" :title="missingDataLabel">
-									<AlertOutline :size="16" />
-									<span class="hidden-visually">{{ missingDataLabel }}</span>
-								</span>
 							</template>
 						</NcAppNavigationItem>
 						<NcAppNavigationItem :name="t('absence', 'Batch changes')" :to="{ name: 'hr-batch' }">
@@ -219,7 +222,7 @@ import type { LeaveRequest, UserRef } from './types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import NcAppContent from '@nextcloud/vue/components/NcAppContent'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
@@ -244,7 +247,6 @@ import CalendarMonth from 'vue-material-design-icons/CalendarMonth.vue'
 import CalendarMonthOutline from 'vue-material-design-icons/CalendarMonthOutline.vue'
 import CalendarSearch from 'vue-material-design-icons/CalendarSearch.vue'
 import CalendarSearchOutline from 'vue-material-design-icons/CalendarSearchOutline.vue'
-import CardAccountDetails from 'vue-material-design-icons/CardAccountDetails.vue'
 import CardAccountDetailsOutline from 'vue-material-design-icons/CardAccountDetailsOutline.vue'
 import ChartBox from 'vue-material-design-icons/ChartBox.vue'
 import ChartBoxOutline from 'vue-material-design-icons/ChartBoxOutline.vue'
@@ -283,6 +285,7 @@ provide(openRecordKey, (employee?: UserRef) => window.dispatchEvent(new CustomEv
 provide(openSickRecordKey, () => openSickReport(true))
 
 const route = useRoute()
+const router = useRouter()
 
 const showDialog = ref(false)
 const editRequest = ref<LeaveRequest | null>(null)
