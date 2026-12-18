@@ -151,6 +151,8 @@ class AccessMatrixTest extends TestCase {
 			'entitlement#proRata' => [$hr, ['employeeUid' => '{owner}', 'year' => 2028]],
 			'entitlement#proRataFor' => [$hr, ['year' => 2028, 'start' => '2028-03-01', 'periods' => [['from' => '2028-03-01', 'weekdays' => [1, 2, 3], 'percent' => null]]]],
 			'entitlement#history' => [$hr, ['id' => '{entitlement}']],
+			// the manager adjusts their report, nobody their own days
+			'entitlement#adjust' => [[self::MANAGER, self::HR], ['uid' => '{owner}', 'year' => 2028, 'typeId' => '{type}', 'days' => 1.0, 'note' => 'itest']],
 
 			'coverage#index' => [self::LOGGED_IN, $from],
 			'calendar#index' => [self::LOGGED_IN, $from],

@@ -461,6 +461,7 @@ namespace OCA\Absence;
  *     displayName: string,
  *     self: bool,
  *     canEditContract: bool,
+ *     canAdjust: bool,
  *     manager: ?AbsenceUserRef,
  *     timezone: string,
  *     contacts: bool,

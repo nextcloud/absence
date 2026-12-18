@@ -1081,6 +1081,17 @@ asked for in the app: a list of compensatory days says what they make up for.
   `request_imported` history event (§3.7) and the import as a whole one
   `leave_imported` server-log entry (§11) with the actor and the counts.
 
+### 6.1a Adjustments by the manager
+
+A manager adjusts the days of their own reports for a year, for example for a trade
+fair weekend worked by sales people: *Adjust days* on the person's profile adds whole
+days to the year's adjustments, or takes some away, with a required reason
+(`POST /api/v1/employees/{uid}/adjustments`, HR and the person's manager). It goes to
+the entitlement history (§3.7b) like an adjustment of the editor. Base days,
+carry-over and the contract stay HR's, and nobody adjusts their own days. HR adjust
+in the employee editor (§6.1), so the profile offers the button to managers only
+(`canAdjust`).
+
 ### 6.2 Carry-over (year rollover)
 
 - A background job (or HR-triggered action) at year start computes carry-over into

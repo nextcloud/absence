@@ -166,6 +166,8 @@ export interface Profile {
 	self: boolean
 	/** True for HR. */
 	canEditContract: boolean
+	/** The viewer is their manager and may adjust their days for a year (§6.1a). */
+	canAdjust: boolean
 	manager: UserRef | null
 	/** IANA timezone from the person's Nextcloud settings, '' when unset. */
 	timezone: string
