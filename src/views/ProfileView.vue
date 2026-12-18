@@ -198,7 +198,7 @@
 				<ul v-if="profile.history.length" class="profile__history">
 					<li v-for="(change, index) in profile.history" :key="index">
 						<span class="profile__note">{{ formatDate(change.createdAt.slice(0, 10)) }} · {{ change.actorName || (change.field === 'manager' ? t('absence', 'System') : t('absence', 'Import')) }}</span>
-						{{ describe(change) }}
+						{{ describeProfileChange(change) }}
 					</li>
 				</ul>
 				<p v-else class="profile__note">
@@ -210,7 +210,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, CarryOverOverride, ContractPeriod, LeaveRequest, Profile, ProfileChange } from '../types/index.ts'
+import type { BalanceRow, ContractPeriod, LeaveRequest, Profile } from '../types/index.ts'
 
 import { n, t } from '@nextcloud/l10n'
 import { generateUrl } from '@nextcloud/router'
@@ -237,9 +237,8 @@ import { displayNameOf } from '../utils/displayName.ts'
 import { isForbidden, serverMessage } from '../utils/errors.ts'
 import { openRecordKey } from '../utils/injectionKeys.ts'
 import { latestOnly } from '../utils/latest.ts'
-import { namesOrNobody } from '../utils/people.ts'
+import { describeProfileChange, weekdayNames } from '../utils/profileHistory.ts'
 import { regionFlag } from '../utils/regions.ts'
-import { dayNames, inWeekOrder } from '../utils/weekdays.ts'
 
 const props = defineProps<{
 	/** Someone else's profile; the viewer's own without it */
@@ -344,43 +343,6 @@ async function load(quiet = false): Promise<void> {
 		}
 		error.value = serverMessage(e) || t('absence', 'Could not load this profile')
 	}
-}
-
-/**
- * The short names of a working pattern's days
- *
- * @param weekdays ISO weekdays, Mon=1
- */
-function weekdayNames(weekdays: number[]): string {
-	const names = dayNames()
-	return inWeekOrder(weekdays).map((day) => names[day - 1]).join(', ')
-}
-
-/**
- * One line of the history, in words
- *
- * @param change the change to the contract, the carry-over rule, the region code or the manager
- */
-function describe(change: ProfileChange): string {
-	if (change.field === 'manager') {
-		return t('absence', 'Manager {before} → {after}', { before: namesOrNobody(change.before), after: namesOrNobody(change.after) }, undefined, { escape: false, sanitize: false })
-	}
-	if (change.field === 'carryover') {
-		const rule = (value: CarryOverOverride | null) => (value ? describeCarryOverRule(value) : t('absence', 'company setting'))
-		return t('absence', 'Carry-over: {before} → {after}', { before: rule(change.before), after: rule(change.after) })
-	}
-	if (change.field === 'region') {
-		return t('absence', 'Region code {before} → {after}', { before: change.before || t('absence', 'none'), after: change.after || t('absence', 'none') })
-	}
-	const latest = change.after.periods.at(-1)
-	if (!latest) {
-		return t('absence', 'Contract changed')
-	}
-	const days = weekdayNames(latest.weekdays)
-	const date = formatDate(latest.from)
-	return latest.percent === null
-		? t('absence', 'Contract: {days} from {date}', { days, date })
-		: t('absence', 'Contract: {days}, {percent}% from {date}', { days, percent: latest.percent, date })
 }
 
 /**

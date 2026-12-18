@@ -39,7 +39,8 @@ use OCP\IL10N;
  * @psalm-import-type CarryOverPolicy from ConfigService
  * @psalm-type CarryOverOverrideValues = array{policy: CarryOverPolicy, cap: ?float, expiry: string}
  * @psalm-type CarryOverOverride = array{policy: CarryOverPolicy, cap: ?float, expiry: string, from: int}
- * @psalm-type Change = array{field: 'contract', actor: ?string, before: Contract, after: Contract, createdAt: string}|array{field: 'region', actor: ?string, before: string, after: string, createdAt: string}|array{field: 'manager', actor: ?string, before: list<?string>, after: list<?string>, createdAt: string}|array{field: 'carryover', actor: ?string, before: ?CarryOverOverride, after: ?CarryOverOverride, createdAt: string}
+ * @psalm-type Change = array{field: 'contract', actor: ?string, before: Contract, after: Contract, createdAt: string}|array{field: 'region', actor: ?string, before: string, after: string, createdAt: string}|array{field: 'manager', actor: ?string, before: list<?string>, after: list<?string>, createdAt: string}|array{field: 'carryover', actor: ?string, before: ?CarryOverOverride, after: ?CarryOverOverride, createdAt: string}|array{field: 'entitlement', actor: ?string, before: EntitlementFigure, after: EntitlementFigure, createdAt: string}
+ * @psalm-type EntitlementFigure = array{year: int, typeId: int, figure: 'base_days'|'carry_over_days'|'manual_adjustment', days: float}
  */
 class EmployeeService {
 	use TTransactional;
@@ -510,11 +511,12 @@ class EmployeeService {
 	/**
 	 * The detail of a change is stored as JSON: its shape follows the field, a
 	 * contract, a region code, the manager uids (null for a deleted account) or a
-	 * carry-over rule (null for the company setting).
+	 * carry-over rule (null for the company setting) or vacation days.
 	 *
+	 * @param ?array{0: \DateTime, 1: \DateTime} $between all changes between two instants, else the latest 100
 	 * @return list<Change>
 	 */
-	public function history(string $uid): array {
+	public function history(string $uid, ?array $between = null): array {
 		return array_map(static function (EmployeeChange $change): array {
 			$detail = json_decode($change->getDetail(), true, 512, JSON_THROW_ON_ERROR);
 			/** @var Change $entry */
@@ -526,7 +528,7 @@ class EmployeeService {
 				'createdAt' => $change->getCreatedAt()->format(\DateTimeInterface::ATOM),
 			];
 			return $entry;
-		}, $this->history->findForEmployee($uid));
+		}, $between === null ? $this->history->findForEmployee($uid) : $this->history->findForEmployeeBetween($uid, ...$between));
 	}
 
 	/**
@@ -593,6 +595,23 @@ class EmployeeService {
 	 */
 	private function describePeriod(ContractPeriod $period): array {
 		return ['from' => $period->getValidFrom(), 'weekdays' => $period->getWeekdayList(), 'percent' => $period->getPercent()];
+	}
+
+	/**
+	 * Keeps a change of someone's vacation days in their history, next to the
+	 * contract and the carry-over rule: one entry per figure, like the
+	 * entitlement's own history (§6.1).
+	 *
+	 * @param 'base_days'|'carry_over_days'|'manual_adjustment' $figure
+	 */
+	public function recordEntitlementChange(string $uid, ?string $actor, int $year, int $typeId, string $figure, float $before, float $after): void {
+		$this->record(
+			$uid,
+			EmployeeChange::ENTITLEMENT,
+			['year' => $year, 'typeId' => $typeId, 'figure' => $figure, 'days' => round($before, 1)],
+			['year' => $year, 'typeId' => $typeId, 'figure' => $figure, 'days' => round($after, 1)],
+			$actor,
+		);
 	}
 
 	private function record(string $uid, string $field, mixed $before, mixed $after, ?string $actor): void {

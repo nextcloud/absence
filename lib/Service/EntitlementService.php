@@ -790,6 +790,11 @@ class EntitlementService {
 				$event->setNote($note !== '' ? $note : null);
 				$event->setCreatedAt($this->clock->now());
 				$written[] = $this->eventMapper->insert($event);
+				// What someone changed by hand also reads in the profile history;
+				// the rollover and the expiry stay in the vacation history alone.
+				if ($actorUid !== EntitlementEvent::ACTOR_SYSTEM) {
+					$this->employeeService->recordEntitlementChange($ent->getEmployeeUid(), $actorUid, $ent->getYear(), $ent->getTypeId(), $field, $oldValue, $newValue);
+				}
 			} catch (\Throwable $e) {
 				$this->logger->warning('Absence: could not record entitlement history', ['exception' => $e]);
 			}

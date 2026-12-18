@@ -34,10 +34,8 @@ use OCP\IUserManager;
  * @psalm-import-type Contract from EmployeeService
  * @psalm-import-type AbsenceProfile from ResponseDefinitions
  * @psalm-import-type AbsenceProfileCarryOver from ResponseDefinitions
- * @psalm-import-type AbsenceProfileCarryOverChange from ResponseDefinitions
- * @psalm-import-type AbsenceProfileContractChange from ResponseDefinitions
- * @psalm-import-type AbsenceProfileManagerChange from ResponseDefinitions
- * @psalm-import-type AbsenceProfileRegionChange from ResponseDefinitions
+ * @psalm-import-type AbsenceProfileChange from ResponseDefinitions
+ * @psalm-import-type EntitlementFigure from EmployeeService
  * @psalm-import-type AbsenceUserRef from ResponseDefinitions
  */
 class ProfileService {
@@ -179,10 +177,12 @@ class ProfileService {
 	/**
 	 * The history with names for its uids. A manager change lists the managers
 	 * before and after as people; a deleted account among them has an empty uid.
+	 * A change of vacation days names its leave type.
 	 *
-	 * @return list<AbsenceProfileContractChange|AbsenceProfileRegionChange|AbsenceProfileManagerChange|AbsenceProfileCarryOverChange>
+	 * @param ?array{0: \DateTime, 1: \DateTime} $between all changes between two instants, else the latest 100
+	 * @return list<AbsenceProfileChange>
 	 */
-	private function history(string $uid): array {
+	public function history(string $uid, ?array $between = null): array {
 		$names = [];
 		$name = function (string $uid) use (&$names): string {
 			return $names[$uid] ??= $this->displayName($uid);
@@ -192,8 +192,14 @@ class ProfileService {
 			'uid' => $uid ?? '',
 			'displayName' => $uid === null ? $this->l->t('Deleted account') : $name($uid),
 		], $uids);
+		$labels = null;
+		/** @var \Closure(EntitlementFigure): array{year: int, typeId: int, typeLabel: string, figure: 'base_days'|'carry_over_days'|'manual_adjustment', days: float} $figure */
+		$figure = function (array $figure) use (&$labels): array {
+			$labels ??= array_column(array_map(static fn (LeaveType $type): array => [$type->getId(), $type->getLabel()], $this->types->findAll()), 1, 0);
+			return [...$figure, 'typeLabel' => (string)($labels[$figure['typeId']] ?? '')];
+		};
 		// psalm merges the shapes of a union, so each field is spelled out
-		return array_map(static function (array $change) use ($name, $people): array {
+		return array_map(static function (array $change) use ($name, $people, $figure): array {
 			$actor = $change['actor'];
 			$actorName = $actor === null ? null : $name($actor);
 			if ($change['field'] === EmployeeChange::MANAGER) {
@@ -211,13 +217,24 @@ class ProfileService {
 				/** @var array{field: 'carryover', actor: ?string, before: ?CarryOverOverride, after: ?CarryOverOverride, createdAt: string} $change */
 				return [...$change, 'actorName' => $actorName];
 			}
+			if ($change['field'] === EmployeeChange::ENTITLEMENT) {
+				/** @var array{field: 'entitlement', actor: ?string, before: EntitlementFigure, after: EntitlementFigure, createdAt: string} $change */
+				return [
+					'field' => $change['field'],
+					'actor' => $actor,
+					'before' => $figure($change['before']),
+					'after' => $figure($change['after']),
+					'createdAt' => $change['createdAt'],
+					'actorName' => $actorName,
+				];
+			}
 			if ($change['field'] === EmployeeChange::REGION) {
 				/** @var array{field: 'region', actor: ?string, before: string, after: string, createdAt: string} $change */
 				return [...$change, 'actorName' => $actorName];
 			}
 			/** @var array{field: 'contract', actor: ?string, before: Contract, after: Contract, createdAt: string} $change */
 			return [...$change, 'actorName' => $actorName];
-		}, $this->employees->history($uid));
+		}, $this->employees->history($uid, $between));
 	}
 
 	private function displayName(string $uid): string {

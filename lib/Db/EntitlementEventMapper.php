@@ -59,6 +59,21 @@ class EntitlementEventMapper extends QBMapper {
 	}
 
 	/**
+	 * Everything changed between two instants, the end excluded.
+	 *
+	 * @return list<EntitlementEvent> newest first
+	 */
+	public function findForEmployeeBetween(string $uid, \DateTime $from, \DateTime $to): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')->from($this->getTableName())
+			->where($qb->expr()->eq('employee_uid', $qb->createNamedParameter($uid)))
+			->andWhere($qb->expr()->gte('created_at', $qb->createNamedParameter($from, IQueryBuilder::PARAM_DATETIME_MUTABLE)))
+			->andWhere($qb->expr()->lt('created_at', $qb->createNamedParameter($to, IQueryBuilder::PARAM_DATETIME_MUTABLE)))
+			->orderBy('created_at', 'DESC')->addOrderBy('id', 'DESC');
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * The entitlements of a year whose carry-over was changed by anyone other
 	 * than the given actor. A change without an actor, as occ records it, is
 	 * one of them.

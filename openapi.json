@@ -2293,20 +2293,7 @@
                         "type": "array",
                         "nullable": true,
                         "items": {
-                            "anyOf": [
-                                {
-                                    "$ref": "#/components/schemas/ProfileContractChange"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ProfileRegionChange"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ProfileManagerChange"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ProfileCarryOverChange"
-                                }
-                            ]
+                            "$ref": "#/components/schemas/ProfileChange"
                         }
                     }
                 }
@@ -2382,6 +2369,25 @@
                     }
                 }
             },
+            "ProfileChange": {
+                "anyOf": [
+                    {
+                        "$ref": "#/components/schemas/ProfileContractChange"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ProfileRegionChange"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ProfileManagerChange"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ProfileCarryOverChange"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ProfileEntitlementChange"
+                    }
+                ]
+            },
             "ProfileContractChange": {
                 "type": "object",
                 "required": [
@@ -2415,6 +2421,77 @@
                     "actorName": {
                         "type": "string",
                         "nullable": true
+                    }
+                }
+            },
+            "ProfileEntitlementChange": {
+                "type": "object",
+                "required": [
+                    "field",
+                    "actor",
+                    "before",
+                    "after",
+                    "createdAt",
+                    "actorName"
+                ],
+                "properties": {
+                    "field": {
+                        "type": "string",
+                        "enum": [
+                            "entitlement"
+                        ]
+                    },
+                    "actor": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "before": {
+                        "$ref": "#/components/schemas/ProfileEntitlementFigure"
+                    },
+                    "after": {
+                        "$ref": "#/components/schemas/ProfileEntitlementFigure"
+                    },
+                    "createdAt": {
+                        "type": "string"
+                    },
+                    "actorName": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                }
+            },
+            "ProfileEntitlementFigure": {
+                "type": "object",
+                "required": [
+                    "year",
+                    "typeId",
+                    "typeLabel",
+                    "figure",
+                    "days"
+                ],
+                "properties": {
+                    "year": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "typeId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "typeLabel": {
+                        "type": "string"
+                    },
+                    "figure": {
+                        "type": "string",
+                        "enum": [
+                            "base_days",
+                            "carry_over_days",
+                            "manual_adjustment"
+                        ]
+                    },
+                    "days": {
+                        "type": "number",
+                        "format": "double"
                     }
                 }
             },

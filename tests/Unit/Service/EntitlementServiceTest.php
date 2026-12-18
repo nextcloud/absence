@@ -47,6 +47,7 @@ class EntitlementServiceTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private IEventDispatcher&MockObject $dispatcher;
 	private ActivityPublisher&MockObject $activity;
+	private EmployeeService&MockObject $employees;
 	private EntitlementService $service;
 
 	protected function setUp(): void {
@@ -67,6 +68,7 @@ class EntitlementServiceTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->dispatcher = $this->createMock(IEventDispatcher::class);
 		$this->activity = $this->createMock(ActivityPublisher::class);
+		$this->employees = $this->createMock(EmployeeService::class);
 		$this->service = new EntitlementService(
 			$this->entitlementMapper,
 			$this->eventMapper,
@@ -87,7 +89,7 @@ class EntitlementServiceTest extends TestCase {
 			$this->l10nMock(),
 			$this->logger,
 			new AuditLog($this->createMock(IDBConnection::class), $this->dispatcher),
-			$this->createMock(EmployeeService::class),
+			$this->employees,
 		);
 	}
 
@@ -198,6 +200,25 @@ class EntitlementServiceTest extends TestCase {
 		self::assertSame('Wedding', $recorded[0]->getNote());
 		self::assertSame('hr', $recorded[0]->getActorUid());
 		self::assertSame('bob', $recorded[0]->getEmployeeUid());
+	}
+
+	public function testAnAdjustmentAlsoGoesToTheProfileHistory(): void {
+		$ent = $this->priorEntitlement(28.0);
+		$ent->setManualAdjustment(1.0);
+		$this->entitlementMapper->method('find')->with(1)->willReturn($ent);
+		$this->entitlementMapper->method('update')->willReturnArgument(0);
+
+		$this->employees->expects($this->once())->method('recordEntitlementChange')
+			->with('bob', 'hr', 2026, 1, EntitlementEvent::FIELD_MANUAL_ADJUSTMENT, 1.0, 3.0);
+
+		$this->service->update('hr', 1, ['manualAdjustment' => 3.0, 'adjustmentNote' => 'Conference']);
+	}
+
+	public function testTheRolloverStaysOutOfTheProfileHistory(): void {
+		$this->config->method('getCarryOverPolicy')->willReturn(ConfigService::CARRYOVER_UNLIMITED);
+		$this->employees->expects($this->never())->method('recordEntitlementChange');
+
+		$this->rollOverBob($this->priorEntitlement(5.0), 2.0);
 	}
 
 	public function testTheNoteOfACorrectionGoesToTheHistoryAndTheActivity(): void {

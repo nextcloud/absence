@@ -155,8 +155,24 @@ export interface ProfileCarryOverChange extends ProfileChangeBase {
 	after: CarryOverOverride | null
 }
 
-/** One entry of someone's contract, carry-over rule, region code and manager history, from ProfileService::history(). */
-export type ProfileChange = ProfileContractChange | ProfileRegionChange | ProfileManagerChange | ProfileCarryOverChange
+/** One figure of someone's vacation days of a year, as a change left it. */
+export interface ProfileEntitlementFigure {
+	year: number
+	typeId: number
+	/** '' once the leave type is gone. */
+	typeLabel: string
+	figure: 'base_days' | 'carry_over_days' | 'manual_adjustment'
+	days: number
+}
+
+export interface ProfileEntitlementChange extends ProfileChangeBase {
+	field: 'entitlement'
+	before: ProfileEntitlementFigure
+	after: ProfileEntitlementFigure
+}
+
+/** One entry of someone's contract, carry-over rule, region code, manager and vacation days history, from ProfileService::history(). */
+export type ProfileChange = ProfileContractChange | ProfileRegionChange | ProfileManagerChange | ProfileCarryOverChange | ProfileEntitlementChange
 
 /** GET /ocs/v2.php/apps/absence/api/v1/profiles/{uid}, from ProfileService::get(). Served to the person, their manager and HR. */
 export interface Profile {
