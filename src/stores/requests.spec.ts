@@ -104,4 +104,24 @@ describe('requests store', () => {
 		expect(store.selectedId).toBeNull()
 		expect(store.focusSidebar).toBe(false)
 	})
+
+	it('closes the sidebar when a profile of somebody else opens', () => {
+		const store = useRequestsStore()
+		store.select(7)
+		store.shows('robin')
+
+		store.openedProfileOf('robin')
+		expect(store.selectedId).toBe(7)
+
+		store.openedProfileOf('sam')
+		expect(store.selectedId).toBeNull()
+	})
+
+	it('keeps a sidebar that has not loaded its request yet', () => {
+		const store = useRequestsStore()
+		store.select(7)
+
+		store.openedProfileOf('sam')
+		expect(store.selectedId).toBe(7)
+	})
 })
