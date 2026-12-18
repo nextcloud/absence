@@ -59,6 +59,29 @@ class RequestEventMapper extends QBMapper {
 	}
 
 	/**
+	 * The events of the requests written between two instants, the end excluded.
+	 *
+	 * @param list<int> $requestIds
+	 * @return list<RequestEvent> oldest first
+	 */
+	public function findForRequestsBetween(array $requestIds, \DateTime $from, \DateTime $to): array {
+		$events = [];
+		// Oracle accepts at most 1000 values in one IN() list
+		foreach (array_chunk($requestIds, 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->in('request_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)))
+				->andWhere($qb->expr()->gte('created_at', $qb->createNamedParameter($from, IQueryBuilder::PARAM_DATETIME_MUTABLE)))
+				->andWhere($qb->expr()->lt('created_at', $qb->createNamedParameter($to, IQueryBuilder::PARAM_DATETIME_MUTABLE)))
+				->orderBy('created_at', 'ASC')
+				->addOrderBy('id', 'ASC');
+			array_push($events, ...$this->findEntities($qb));
+		}
+		return $events;
+	}
+
+	/**
 	 * @param list<int> $requestIds
 	 */
 	public function deleteForRequests(array $requestIds): void {
