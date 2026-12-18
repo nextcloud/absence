@@ -38,6 +38,9 @@ use Psr\Log\LoggerInterface;
  * @psalm-import-type AbsenceSickToday from ResponseDefinitions
  */
 class SickLeaveService {
+	/** Sick leave that ended longer ago than this no longer tells the manager the person is back */
+	private const BACK_WITHIN_DAYS = 60;
+
 	public function __construct(
 		private LeaveRequestMapper $requests,
 		private LeaveTypeMapper $types,
@@ -220,7 +223,8 @@ class SickLeaveService {
 	}
 
 	/**
-	 * Once a day: the manager hears who is expected back today, and the manager
+	 * Once a day: the manager hears who is expected back today, on their first
+	 * working day after the sick leave with no other leave, and the manager
 	 * and HR are asked about open-ended sick leave nobody confirmed for a while.
 	 * $daysSinceLastRun lets a run after a missed day still ask what fell due in
 	 * between, once.
@@ -230,11 +234,19 @@ class SickLeaveService {
 			static fn (LeaveType $type): int => (int)$type->getId(),
 			array_values(array_filter($this->types->findAll(), RequestService::isSickLeave(...))),
 		);
-		$yesterday = (new \DateTimeImmutable($this->clock->serverToday()))->modify('-1 day')->format('Y-m-d');
-		foreach ($this->requests->findApprovedEndingOn($yesterday, $sickTypeIds) as $request) {
-			// Already back to back with more leave: nobody is expected yet
-			$today = $this->clock->serverToday();
-			if ($this->requests->findOverlapping($request->getEmployeeUid(), $today, $today) !== []) {
+		$today = $this->clock->serverToday();
+		$since = (new \DateTimeImmutable($today))->modify('-' . self::BACK_WITHIN_DAYS . ' days')->format('Y-m-d');
+		$yesterday = (new \DateTimeImmutable($today))->modify('-1 day')->format('Y-m-d');
+		/** @var array<string, LeaveRequest> $lastEnded the sick leave of each person that ended last */
+		$lastEnded = [];
+		foreach ($this->requests->findApprovedEndingBetween($since, $yesterday, $sickTypeIds) as $request) {
+			$uid = $request->getEmployeeUid();
+			if (!isset($lastEnded[$uid]) || $request->getEndDate() > $lastEnded[$uid]->getEndDate()) {
+				$lastEnded[$uid] = $request;
+			}
+		}
+		foreach ($lastEnded as $request) {
+			if ($this->firstDayBack($request, $today) !== $today) {
 				continue;
 			}
 			$manager = $this->toTell($request, null, withHr: false);
@@ -333,6 +345,29 @@ class SickLeaveService {
 			throw new ConflictException($this->l->t('This sick leave is no longer in force.'));
 		}
 		return [$request, $type];
+	}
+
+	/**
+	 * The first working day after the sick leave that the person has no other
+	 * leave on, up to $until; null when there is none until then.
+	 */
+	private function firstDayBack(LeaveRequest $request, string $until): ?string {
+		$uid = $request->getEmployeeUid();
+		$after = (new \DateTimeImmutable($request->getEndDate()))->modify('+1 day')->format('Y-m-d');
+		$off = [];
+		foreach ($this->requests->findOverlapping($uid, $after, $until) as $leave) {
+			$day = new \DateTimeImmutable(max($after, $leave->getStartDate()));
+			$last = new \DateTimeImmutable(min($until, $leave->getEndDate()));
+			for (; $day <= $last; $day = $day->modify('+1 day')) {
+				$off[$day->format('Y-m-d')] = true;
+			}
+		}
+		foreach ($this->workingDays->days($uid, $after, $until) as $day) {
+			if (!isset($off[$day])) {
+				return $day;
+			}
+		}
+		return null;
 	}
 
 	/** The working days of the sick leave if it ended on $end; at least one, which the person was off. */

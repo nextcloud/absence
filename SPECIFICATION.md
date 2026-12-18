@@ -813,6 +813,12 @@ employees — sick leave is the canonical example (`employee_requestable = false
   months reach `sick_alert_weeks` weeks (6 by default, 0 = never), once a year
   per person (`sick_alerted_on`, user config). In some countries a
   return-to-work talk is due then.
+- **Expected back.** The line manager (HR when there is none) hears "… is
+  expected back today" on the person's first working day after the sick leave
+  that no other leave covers: not on a weekend, a public holiday or a day off of
+  their contract, and not while more sick leave, vacation or a request waiting
+  for a decision follows. Sick leave followed by more sick leave tells once, at
+  the end of the last. Sick leave that ended over 60 days ago tells nobody.
 - **HR records it on the employee's behalf.** A `create` call may include an
   `employeeUid`; only HR may set it. The `PermissionService` rejects (403) any attempt
   by a non-HR user to record on behalf of someone else, or to create a

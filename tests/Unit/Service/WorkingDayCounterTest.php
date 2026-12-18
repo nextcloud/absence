@@ -48,4 +48,8 @@ class WorkingDayCounterTest extends TestCase {
 	public function testCountsTheWorkingDaysOfThePerson(?array $contract, string $start, string $end, int $expected): void {
 		self::assertSame($expected, $this->counter($contract)->count('emp', $start, $end));
 	}
+
+	public function testListsTheWorkingDaysInOrder(): void {
+		self::assertSame(['2026-12-07', '2026-12-09', '2026-12-10', '2026-12-11'], $this->counter(null)->days('emp', '2026-12-07', '2026-12-13'));
+	}
 }
