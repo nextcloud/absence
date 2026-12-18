@@ -16,6 +16,7 @@ use OCA\Absence\Db\EntitlementEventMapper;
 use OCA\Absence\Db\EntitlementMapper;
 use OCA\Absence\Db\LeaveRequest;
 use OCA\Absence\Db\LeaveRequestMapper;
+use OCA\Absence\Db\LeaveType;
 use OCA\Absence\Db\LeaveTypeMapper;
 use OCA\Absence\Db\RequestEventMapper;
 use OCA\Absence\Exception\ForbiddenException;
@@ -62,8 +63,11 @@ class TimelineService {
 		$between = [new \DateTime(sprintf('%04d-01-01 00:00:00', $year)), new \DateTime(sprintf('%04d-01-01 00:00:00', $year + 1))];
 		$hrOnly = $this->types->hrOnlyTypeIds();
 		$labels = [];
+		$sick = [];
 		foreach ($this->types->findAll() as $type) {
 			$labels[(int)$type->getId()] = $type->getLabel();
+			// Sick leave and its categories, for the Sickness filter
+			$sick[(int)$type->getId()] = $type->getKey() === LeaveType::SICK_KEY || $type->getParentKey() === LeaveType::SICK_KEY;
 		}
 		$names = [];
 		$name = function (?string $actor) use (&$names): ?string {
@@ -138,6 +142,7 @@ class TimelineService {
 				'requestId' => (int)$request->getId(),
 				'eventType' => $event->getEventType(),
 				'typeLabel' => $labels[$request->getTypeId()] ?? '',
+				'sickness' => $sick[$request->getTypeId()] ?? false,
 				'startDate' => substr($request->getStartDate(), 0, 10),
 				'endDate' => substr($request->getEndDate(), 0, 10),
 				// Reasons, notes and comments are for HR alone (§3.7)

@@ -1194,8 +1194,10 @@ place it comes from: the person, their manager and HR may open it; the profile
 changes are for the person and HR (§6.4); the notes of the adjustments and the free
 text of the requests are for HR (§3.7, §6.1); confidential leave, the disability flag
 and what was written while a request was confidential are for HR alone (§5.7, §5.8).
-The year is the one the events happened in, from the contract start's on. A filter
-keeps the kinds of event wanted, offering only those the year has, with their count.
+The year is the one the events happened in, from the contract start's on. Each event
+reads as one sentence. A filter shows one area at a time: absences, sickness (sick
+leave and its categories, `sickness` on the request events), vacation days, contract
+or the rest of the profile.
 
 ### 6.5 Employees as JSON (HR)
 

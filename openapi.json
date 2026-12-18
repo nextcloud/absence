@@ -3823,6 +3823,7 @@
                     "requestId",
                     "eventType",
                     "typeLabel",
+                    "sickness",
                     "startDate",
                     "endDate",
                     "detail"
@@ -3854,6 +3855,9 @@
                     },
                     "typeLabel": {
                         "type": "string"
+                    },
+                    "sickness": {
+                        "type": "boolean"
                     },
                     "startDate": {
                         "type": "string"

@@ -330,6 +330,8 @@ export interface TimelineRequestEntry extends TimelineEntryBase {
 	requestId: number
 	eventType: RequestEventType
 	typeLabel: string
+	/** Sick leave or one of its categories */
+	sickness: boolean
 	startDate: string
 	endDate: string
 	detail: string | null
