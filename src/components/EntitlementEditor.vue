@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<div class="edit">
+	<form ref="formEl" class="edit" @submit.prevent>
 		<!-- The rollover copies the base, so a one-off change made there would come back every year -->
 		<NcNoteCard type="info">
 			{{ t('absence', 'Base days are the yearly default: every year from {next} starts with them. To change {year} only, like a pro rata or a one-off correction, use an adjustment instead.', { next: String(year + 1), year: String(year) }) }}
@@ -39,15 +39,8 @@
 			:modelValue="form.adjustmentNote"
 			:label="t('absence', 'Adjustment note')"
 			:placeholder="t('absence', 'Why is this being adjusted?')"
+			:required="String(form.adjustmentDelta).trim() !== ''"
 			@update:modelValue="form.adjustmentNote = String($event)" />
-		<div class="edit__actions">
-			<NcButton variant="tertiary" @click="$emit('cancel')">
-				{{ t('absence', 'Cancel') }}
-			</NcButton>
-			<NcButton variant="primary" :disabled="saving" @click="save">
-				{{ t('absence', 'Save') }}
-			</NcButton>
-		</div>
 
 		<!-- Why this allowance is what it is. The note HR is made to write when
 		     adjusting used to be stored and shown to nobody; this is where it
@@ -77,16 +70,16 @@
 				{{ t('absence', 'No changes recorded yet.') }}
 			</p>
 		</section>
-	</div>
+	</form>
 </template>
 
 <script setup lang="ts">
-import type { BalanceRow, EntitlementEvent, EntitlementField, ProRataSuggestion } from '../types/index.ts'
+import type { BalanceRow, Contract, EntitlementEvent, EntitlementField, ProRataSuggestion } from '../types/index.ts'
 import type { EntitlementForm } from '../utils/entitlement.ts'
 
-import { showError, showSuccess } from '@nextcloud/dialogs'
+import { showError } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
@@ -111,14 +104,10 @@ const props = defineProps<{
 	/** The balance row of the leave type to edit */
 	row: BalanceRow
 	year: number
+	/** The contract as HR are editing it, null while it is the saved one */
+	contract?: Contract | null
 }>()
 
-const emit = defineEmits<{
-	cancel: []
-	saved: []
-}>()
-
-const saving = ref(false)
 const form = reactive<EntitlementEditorForm>({ baseDays: props.row.baseDays, adjustmentDelta: '', adjustmentNote: '', entitlementId: props.row.entitlementId })
 const storedBaseDays = ref(props.row.baseDays)
 const currentAdjustment = ref(props.row.manualAdjustment || 0)
@@ -179,14 +168,34 @@ onMounted(async () => {
 	} catch {
 		// The values of the balance row stay in the form.
 	}
-	if (props.row.typeKey === 'annual') {
-		// A hint only: the editor works without it.
-		api.proRataEntitlement(props.uid, props.year).then((answer) => {
-			suggestion.value = answer
-		}).catch(() => {})
-	}
+	loadProRata()
 	await loadHistory()
 })
+
+let proRataTimer: ReturnType<typeof setTimeout> | undefined
+// The pro rata follows the contract while it is edited, before it is saved
+watch(() => props.contract, () => {
+	clearTimeout(proRataTimer)
+	proRataTimer = setTimeout(loadProRata, 300)
+}, { deep: true })
+
+/**
+ * What the contract gives, the edited one when there is one. A hint only: the
+ * editor works without it, and a contract still being typed may not give one.
+ */
+function loadProRata() {
+	if (props.row.typeKey !== 'annual') {
+		return
+	}
+	const contract = props.contract
+	;(contract ? api.proRataForContract(props.year, contract) : api.proRataEntitlement(props.uid, props.year))
+		.then((answer) => {
+			if (contract === props.contract) {
+				suggestion.value = answer
+			}
+		})
+		.catch(() => {})
+}
 
 /**
  * @param v a day count, null or undefined for none
@@ -237,16 +246,22 @@ function fieldLabel(field: EntitlementField): string {
 	}[field] || field
 }
 
+// Something to save: other base days, or an adjustment typed in
+const dirty = computed(() => Number(form.baseDays) !== storedBaseDays.value || String(form.adjustmentDelta).trim() !== '')
+
 /**
- * Updates the stored entitlement, or creates it when there is none yet.
+ * Updates the stored entitlement, or creates it when there is none yet. The
+ * dialog's Save calls it when something changed.
+ *
+ * @throws {Error} when it could not be saved, after saying why
  */
-async function save() {
+async function save(): Promise<void> {
 	const data = entitlementPayload(form, storedBaseDays.value)
 	if (data === null) {
-		showError(t('absence', 'Enter the base days and the adjustment as whole numbers.'))
-		return
+		const message = t('absence', 'Enter the base days and the adjustment as whole numbers.')
+		showError(message)
+		throw new Error(message)
 	}
-	saving.value = true
 	try {
 		if (form.entitlementId) {
 			await api.updateEntitlement(form.entitlementId, data)
@@ -258,14 +273,27 @@ async function save() {
 				...data,
 			})
 		}
-		showSuccess(t('absence', 'Entitlement updated'))
-		emit('saved')
+		// Saved: a second Save must not add the adjustment again
+		storedBaseDays.value = Number(form.baseDays)
+		currentAdjustment.value += data.adjustmentDelta ?? 0
+		form.adjustmentDelta = ''
+		form.adjustmentNote = ''
 	} catch (e) {
 		showError(serverMessage(e) || t('absence', 'Could not update entitlement'))
-	} finally {
-		saving.value = false
+		throw e
 	}
 }
+
+const formEl = useTemplateRef<HTMLFormElement>('formEl')
+
+/**
+ * Lets the browser check the fields and point at the first one that is wrong.
+ */
+function valid(): boolean {
+	return formEl.value?.reportValidity() ?? true
+}
+
+defineExpose({ dirty, save, valid })
 </script>
 
 <style scoped lang="scss">
@@ -273,13 +301,6 @@ async function save() {
 	display: flex;
 	flex-direction: column;
 	gap: calc(var(--default-grid-baseline) * 2);
-
-	&__actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: calc(var(--default-grid-baseline) * 2);
-		margin-top: calc(var(--default-grid-baseline) * 2);
-	}
 
 	&__prorata {
 		display: flex;

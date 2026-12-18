@@ -149,6 +149,7 @@ class AccessMatrixTest extends TestCase {
 			'entitlement#defaultPreview' => [[self::HR, self::ADMIN], ['from' => 987.0, 'to' => 986.0, 'year' => $year]],
 			'entitlement#applyDefault' => [[self::HR, self::ADMIN], ['from' => 987.0, 'to' => 986.0, 'year' => $year, 'uids' => []]],
 			'entitlement#proRata' => [$hr, ['employeeUid' => '{owner}', 'year' => 2028]],
+			'entitlement#proRataFor' => [$hr, ['year' => 2028, 'start' => '2028-03-01', 'periods' => [['from' => '2028-03-01', 'weekdays' => [1, 2, 3], 'percent' => null]]]],
 			'entitlement#history' => [$hr, ['id' => '{entitlement}']],
 
 			'coverage#index' => [self::LOGGED_IN, $from],
@@ -431,6 +432,7 @@ class AccessMatrixTest extends TestCase {
 			'employee#index' => ['employee#index', ['year' => 99999]],
 			'entitlement#index' => ['entitlement#index', ['employeeUid' => '{owner}', 'year' => 1999]],
 			'entitlement#proRata' => ['entitlement#proRata', ['employeeUid' => '{owner}', 'year' => 2101]],
+			'entitlement#proRataFor' => ['entitlement#proRataFor', ['year' => 2028, 'start' => '2028-02-30']],
 			'holiday#index' => ['holiday#index', ['year' => 99999]],
 			'holiday#applying' => ['holiday#applying', ['code' => self::HOLIDAY_REGION, 'from' => 'x'] + $march],
 			'report#balances' => ['report#balances', ['year' => 99999]],

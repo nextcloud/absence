@@ -1303,7 +1303,9 @@ everyone at an event, a new region for a team.
 
 The entitlement editor suggests, for the annual type, what the contract (§6.4)
 would give for the year (`GET /api/v1/entitlements/pro-rata?employeeUid&year`, HR
-only, `ProRataService`):
+only, `ProRataService`). While HR edit the contract in the same dialog, the figure
+follows the dates and working days typed in before they are saved
+(`POST /api/v1/entitlements/pro-rata` with the year and the contract, HR only):
 
 - The default entitlement (§12) is what a full year at full time gives.
 - A month counts when the person is employed on its 15th (start and end date;
@@ -1976,7 +1978,10 @@ The HR area (visible only to HR-group members) provides:
    the profile: one dialog with the region code (the same picker as the person's,
    suggestion included, §7.2), the contract (§6.4), the year's days of each counting
    type with the pro rata figure and history (§6.1, §6.6) and the carry-over rule
-   (§6.2). Each part saves on its own; the profile's cards only show them. *Edit as
+   (§6.2). One Save at the bottom stores every part that changed, the contract
+   before the days; a part that fails says why and keeps what was typed, and
+   closing with unsaved changes asks first. Approving or declining a requested
+   region is saved at once. The profile's cards only show them. *Edit as
    JSON* edits everybody's region code, dates and contract at once (§6.5). Managers
    are not edited here: the header links to the org chart in Contacts when it is
    enabled. The server answers in a fixed number of queries whatever the headcount

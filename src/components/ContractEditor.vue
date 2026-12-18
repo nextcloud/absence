@@ -7,7 +7,7 @@
   - keeps the pattern it had.
 -->
 <template>
-	<form class="contract-editor" @submit.prevent="save">
+	<form ref="formEl" class="contract-editor" @submit.prevent>
 		<div class="contract-editor__dates">
 			<NcDateTimePickerNative
 				:modelValue="toDate(start)"
@@ -81,9 +81,6 @@
 				</template>
 				{{ t('absence', 'Add a change') }}
 			</NcButton>
-			<NcButton type="submit" variant="primary" :disabled="saving || problem !== null">
-				{{ t('absence', 'Save') }}
-			</NcButton>
 		</div>
 	</form>
 </template>
@@ -91,9 +88,9 @@
 <script setup lang="ts">
 import type { Contract } from '../types/index.ts'
 
-import { showError, showSuccess } from '@nextcloud/dialogs'
+import { showError } from '@nextcloud/dialogs'
 import { t } from '@nextcloud/l10n'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
@@ -118,7 +115,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	saved: [contract: Contract]
+	/** The contract as edited, for figures that follow it before it is saved */
+	'update:draft': [contract: Contract]
 }>()
 
 let nextKey = 0
@@ -142,6 +140,21 @@ watch(start, (after, before) => {
 
 const problem = computed(() => continuityError(start.value, end.value, periods.value.map((period) => period.from)))
 
+// What saving sends, oldest pattern first like the stored contract
+const draft = computed<Contract>(() => ({
+	start: start.value,
+	end: end.value,
+	periods: periods.value.map((period) => ({
+		from: period.from ?? '',
+		weekdays: period.weekdays,
+		percent: period.percent === '' ? null : Number(period.percent),
+	})).reverse(),
+}))
+const saved = ref(JSON.stringify(draft.value))
+const dirty = computed(() => JSON.stringify(draft.value) !== saved.value)
+
+watch(draft, (contract) => emit('update:draft', contract))
+
 const order = weekOrder()
 // In the order of the user's week
 const weekdays = [
@@ -153,8 +166,6 @@ const weekdays = [
 	{ iso: 6, short: t('absence', 'Sat'), label: t('absence', 'Saturday') },
 	{ iso: 7, short: t('absence', 'Sun'), label: t('absence', 'Sunday') },
 ].sort((a, b) => order.indexOf(a.iso) - order.indexOf(b.iso))
-
-const saving = ref(false)
 
 /**
  * @param iso 'YYYY-MM-DD', or null for no date
@@ -195,28 +206,32 @@ function addPeriod() {
 }
 
 /**
- * Saves the dates and the patterns, which replace the stored contract.
+ * Saves the dates and the patterns, which replace the stored contract. The
+ * dialog's Save calls it when the contract changed.
+ *
+ * @throws {Error} when it could not be saved, after saying why
  */
-async function save() {
-	saving.value = true
+async function save(): Promise<Contract> {
 	try {
-		const contract = await api.updateContract(props.uid, {
-			start: start.value,
-			end: end.value,
-			periods: periods.value.map((period) => ({
-				from: period.from,
-				weekdays: period.weekdays,
-				percent: period.percent === '' ? null : Number(period.percent),
-			})),
-		})
-		emit('saved', contract)
-		showSuccess(t('absence', 'Contract saved'))
+		const contract = await api.updateContract(props.uid, draft.value)
+		saved.value = JSON.stringify(draft.value)
+		return contract
 	} catch (e) {
 		showError(serverMessage(e) || t('absence', 'Could not save the contract'))
-	} finally {
-		saving.value = false
+		throw e
 	}
 }
+
+const formEl = useTemplateRef<HTMLFormElement>('formEl')
+
+/**
+ * Lets the browser check the fields and point at the first one that is wrong.
+ */
+function valid(): boolean {
+	return formEl.value?.reportValidity() ?? true
+}
+
+defineExpose({ dirty, problem, save, valid })
 </script>
 
 <style scoped lang="scss">

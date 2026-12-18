@@ -10,6 +10,7 @@ namespace OCA\Absence\Tests\Unit\Controller;
 
 use OCA\Absence\Controller\EntitlementController;
 use OCA\Absence\Db\EntitlementEvent;
+use OCA\Absence\Service\EmployeeService;
 use OCA\Absence\Service\EntitlementService;
 use OCA\Absence\Service\EntitlementValidator;
 use OCA\Absence\Service\PermissionService;
@@ -53,6 +54,7 @@ class EntitlementControllerTest extends TestCase {
 			$this->createMock(LoggerInterface::class),
 			$userManager,
 			$this->createMock(EntitlementValidator::class),
+			$this->createMock(EmployeeService::class),
 		);
 
 		$history = $controller->history(7)->getData();
