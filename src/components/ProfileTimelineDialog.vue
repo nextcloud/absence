@@ -64,7 +64,9 @@
 								:details="formatDateTime(entry.createdAt)"
 								:bold="false">
 								<template #icon>
-									<span class="profile-timeline__icon" aria-hidden="true">{{ timelineIcon(entry) }}</span>
+									<span class="profile-timeline__icon" aria-hidden="true">
+										<component :is="timelineIcon(entry)" :size="20" />
+									</span>
 								</template>
 								<template #subname>
 									{{ byline(entry) }}
@@ -304,7 +306,7 @@ function byline(entry: TimelineEntry): string {
 		height: var(--default-clickable-area);
 		border-radius: 50%;
 		background: var(--color-background-hover);
-		font-size: 20px;
+		color: var(--color-text-maxcontrast);
 	}
 }
 </style>
