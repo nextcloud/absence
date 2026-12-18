@@ -428,6 +428,7 @@ async function load() {
 	}
 	try {
 		detail.value = await api.getRequest(requestsStore.selectedId)
+		requestsStore.shows(detail.value.employeeUid)
 	} catch {
 		showError(t('absence', 'Could not load the request'))
 		emit('close')

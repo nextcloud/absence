@@ -229,6 +229,7 @@ import StatusPrivacySwitch from '../components/StatusPrivacySwitch.vue'
 import VacationHistory from '../components/VacationHistory.vue'
 import VacationOverview from '../components/VacationOverview.vue'
 import api from '../services/api.ts'
+import { useRequestsStore } from '../stores/requests.ts'
 import { useSessionStore } from '../stores/session.ts'
 import { describeCarryOverRule } from '../utils/carryOver.ts'
 import { patternSince } from '../utils/contract.ts'
@@ -247,6 +248,7 @@ const props = defineProps<{
 }>()
 
 const sessionStore = useSessionStore()
+const requestsStore = useRequestsStore()
 const openRecordForm = inject(openRecordKey)
 
 /** Whose profile this is */
@@ -283,13 +285,15 @@ const current = computed<ContractPeriod | null>(() => {
 /** When today's working pattern began, null when that is the start date */
 const since = computed(() => (current.value && profile.value ? patternSince(current.value.from, profile.value.contract.start) : null))
 
-watch(profileUid, () => {
+watch(profileUid, (uid) => {
 	// The editor belongs to the previous person: saving it would write to this one
 	editing.value = false
+	requestsStore.openedProfileOf(uid)
 	load()
 })
 
 onMounted(() => {
+	requestsStore.openedProfileOf(profileUid.value)
 	load()
 	// A recorded absence changes the balance shown here
 	window.addEventListener('absence:refresh', reload)

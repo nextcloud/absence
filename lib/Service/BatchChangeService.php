@@ -54,7 +54,7 @@ class BatchChangeService {
 		if (count($lines) > self::LINES_LIMIT) {
 			throw new ValidationException($this->l->t('At most %d names at once', [self::LINES_LIMIT]));
 		}
-		$names = $this->directory->displayNames();
+		$names = $this->directory->activeDisplayNames();
 		$words = array_map(NameMatcher::words(...), $names);
 		$matches = [];
 		foreach ($lines as $line) {

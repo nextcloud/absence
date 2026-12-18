@@ -103,6 +103,18 @@ class BatchChangeTest extends TestCase {
 		self::assertLessThan(1.0, $close['candidates'][0]['score']);
 	}
 
+	public function testDisabledAccountsAreNotMatched(): void {
+		Server::get(IUserManager::class)->get(self::JOINER)->setEnabled(false);
+		Server::get(EmployeeDirectory::class)->forgetDisabled();
+
+		$matches = $this->service->match([self::JOINER, 'Robin Quill']);
+
+		self::assertSame([
+			[self::JOINER, []],
+			['Robin Quill', [self::ROBIN]],
+		], array_map(static fn (array $match): array => [$match['line'], array_column($match['candidates'], 'uid')], $matches));
+	}
+
 	public function testAnAdjustmentAddsToWhatEachPersonHas(): void {
 		$year = $this->year();
 		Server::get(EntitlementService::class)->setForEmployee(self::HR, self::ROBIN, $year, $this->annualTypeId(), ['adjustmentDelta' => 3.0, 'adjustmentNote' => 'Weekend release']);

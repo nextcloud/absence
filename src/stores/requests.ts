@@ -24,6 +24,8 @@ export const useRequestsStore = defineStore('requests', () => {
 	const balance = ref<{ balances: BalanceRow[] }>({ balances: [] })
 	const loading = ref(false)
 	const selectedId = ref<number | null>(null)
+	// Whose request the sidebar shows, once it has loaded it
+	const selectedEmployee = ref<string | null>(null)
 	// Whether the sidebar takes the keyboard focus once the selected request shows
 	const focusSidebar = ref(false)
 
@@ -113,7 +115,27 @@ export const useRequestsStore = defineStore('requests', () => {
 	 */
 	function select(id: number | null, focus = false): void {
 		selectedId.value = id
+		selectedEmployee.value = null
 		focusSidebar.value = id !== null && focus
+	}
+
+	/**
+	 * @param uid whose request the sidebar shows, once it has loaded it
+	 */
+	function shows(uid: string): void {
+		selectedEmployee.value = uid
+	}
+
+	/**
+	 * Closes the sidebar when it shows somebody else's request than the profile
+	 * just opened, so it does not read as part of that profile.
+	 *
+	 * @param uid whose profile opened
+	 */
+	function openedProfileOf(uid: string): void {
+		if (selectedId.value !== null && selectedEmployee.value !== null && selectedEmployee.value !== uid) {
+			select(null)
+		}
 	}
 
 	return {
@@ -130,5 +152,7 @@ export const useRequestsStore = defineStore('requests', () => {
 		approveRequest,
 		rejectRequest,
 		select,
+		shows,
+		openedProfileOf,
 	}
 })
