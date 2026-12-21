@@ -13,7 +13,7 @@
 			class="radio-tiles__tile"
 			:class="{ 'radio-tiles__tile--checked': modelValue === option.value }">
 			<input
-				class="hidden-visually"
+				class="radio-tiles__input"
 				type="radio"
 				:name="name"
 				:value="option.value"
@@ -52,6 +52,18 @@ const emit = defineEmits<{
 	justify-content: center;
 	gap: 32px;
 	margin-block: 8px;
+
+	// Hidden inside its tile: core's .hidden-visually sits 10000px up, and
+	// focusing it on click scrolled the dialog back to the top
+	&__input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		opacity: 0;
+		pointer-events: none;
+	}
 
 	&__tile {
 		position: relative;
