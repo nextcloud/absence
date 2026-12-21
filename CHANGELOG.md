@@ -7,6 +7,37 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 1.0.0-rc.5 – 2026-12-21
+
+### Added
+* feat(contract): keep working patterns following on from the start date by @skjnldsv in [#470](https://github.com/nextcloud/absence/pull/470)
+* feat(profile): vacation changes in the profile history, and a timeline per year by @skjnldsv in [#471](https://github.com/nextcloud/absence/pull/471)
+* feat(navigation): big Record absence and Employees buttons for HR by @skjnldsv in [#472](https://github.com/nextcloud/absence/pull/472)
+* feat(employees): one Save for the whole employee editor by @skjnldsv in [#473](https://github.com/nextcloud/absence/pull/473)
+* feat(employees): show the outcome of an adjustment and let HR revert one by @skjnldsv in [#474](https://github.com/nextcloud/absence/pull/474)
+* feat(profile): let managers adjust their reports' days by @skjnldsv in [#475](https://github.com/nextcloud/absence/pull/475)
+* feat(profile): show next year's estimated vacation days and carry-over by @skjnldsv in [#476](https://github.com/nextcloud/absence/pull/476)
+* feat(profile): calmer timeline with one sentence per event and HR filters by @skjnldsv in [#479](https://github.com/nextcloud/absence/pull/479)
+
+### Changed
+* feat(ui): fill the active navigation icons by @AndyScherzinger in [#464](https://github.com/nextcloud/absence/pull/464)
+* feat(ui): use the Material Symbols download icon by @AndyScherzinger in [#465](https://github.com/nextcloud/absence/pull/465)
+* fix(ui): material design icons instead of emojis by @skjnldsv in [#480](https://github.com/nextcloud/absence/pull/480)
+
+### Fixed
+* fix: skip disabled accounts in batch changes, close the sidebar on another profile by @skjnldsv in [#469](https://github.com/nextcloud/absence/pull/469)
+* fix(ui): give the status chip's emoji room at the start by @skjnldsv in [#478](https://github.com/nextcloud/absence/pull/478)
+* fix(sick-leave): keep the dialog in place when picking a tile by @skjnldsv in [#487](https://github.com/nextcloud/absence/pull/487)
+
+### Other
+* Bump sass from 1.108.2 to 1.109.0
+* Bump semver from 7.8.5 to 7.8.6
+* Bump vimeo/psalm from 7.25.1 to 7.32.0
+* Bump vite from 8.4.1 to 8.4.2
+* Bump vue-tsc from 3.3.14 to 3.4.1
+* Bump webdav from 5.11.0 to 5.12.0
+* Update nextcloud/ocp
+
 ## 1.0.0-rc.4 – 2026-12-17
 
 ### Added
