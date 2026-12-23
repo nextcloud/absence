@@ -651,6 +651,11 @@ HR can change it via the HR edit path.
   **Only one edit may be in flight per approved request:** while a superseding
   request is non-terminal, further edit attempts on the original are rejected
   (409) — otherwise two edits could both be approved and overlap.
+- **Approved request — only who covers changes:** when the edit keeps the type,
+  the dates, the working days and the reason, it changes the replacements in
+  place and the leave stays `APPROVED`: nothing the manager decided changes.
+  Whoever stops covering and whoever starts are told. Refused (409) while an edit
+  is in flight, like any other edit.
 - **Approved request — withdraw:** employee requests withdrawal → status
   `WITHDRAWAL_PENDING`; manager/HR must approve the withdrawal. On approval →
   `CANCELLED` (balance restored); on rejection → back to `APPROVED`.

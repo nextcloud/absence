@@ -2360,6 +2360,52 @@ class RequestServiceTest extends TestCase {
 		self::assertSame('', $edit->getReason());
 	}
 
+	public function testChangingOnlyWhoCoversApprovedLeaveKeepsItApproved(): void {
+		$original = $this->pendingOwnRequest();
+		$original->setStatus(LeaveRequest::STATUS_APPROVED);
+		$original->setReason('Family wedding abroad.');
+		$this->covering[5] = [Replacement::covering('kim', '2026-02-10', '2026-02-12')];
+		$this->decidable($original);
+		$this->permission->method('isHr')->willReturn(false);
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, true));
+		$this->requestMapper->method('findBySupersedesId')->willReturn([]);
+		$this->requestMapper->expects(self::never())->method('insert');
+		$this->requestMapper->expects(self::once())->method('update')->willReturnArgument(0);
+		$this->notifications->expects(self::once())->method('notifyReplacementCancelled')
+			->with(self::anything(), self::callback(static fn (array $released): bool => array_map(static fn (Replacement $r): string => $r->getReplacementUid(), $released) === ['kim']));
+		$this->notifications->expects(self::once())->method('notifyReplacementAssigned')
+			->with(self::anything(), self::callback(static fn (array $assigned): bool => array_map(static fn (Replacement $r): string => $r->getReplacementUid(), $assigned) === ['lou']));
+
+		// What the edit dialog sends: everything as approved, another replacement
+		$edited = $this->service->update('emp', 5, [
+			'startDate' => '2026-02-10',
+			'endDate' => '2026-02-12',
+			'workingDays' => 3.0,
+			'reason' => 'Family wedding abroad.',
+			'replacements' => [['uid' => 'lou']],
+		]);
+
+		self::assertSame(LeaveRequest::STATUS_APPROVED, $edited->getStatus());
+		self::assertSame([['lou', '2026-02-10', '2026-02-12']], $this->savedCovering[5]);
+	}
+
+	public function testChangingTheDatesAndWhoCoversApprovedLeaveStillNeedsApproval(): void {
+		$original = $this->pendingOwnRequest();
+		$original->setStatus(LeaveRequest::STATUS_APPROVED);
+		$this->covering[5] = [Replacement::covering('kim', '2026-02-10', '2026-02-12')];
+		$this->decidable($original);
+		$this->permission->method('isHr')->willReturn(false);
+		$this->leaveTypeMapper->method('find')->willReturn($this->type(1, true));
+		$this->requestMapper->method('findBySupersedesId')->willReturn([]);
+		$this->requestMapper->method('findOverlapping')->willReturn([]);
+		$this->requestMapper->expects(self::once())->method('insert')->willReturnArgument(0);
+
+		$start = date('Y-m-d', strtotime('+30 days'));
+		$edit = $this->service->update('emp', 5, ['startDate' => $start, 'endDate' => $start, 'workingDays' => 1.0, 'replacements' => [['uid' => 'lou']]]);
+
+		self::assertSame(5, $edit->getSupersedesId());
+	}
+
 	/** `emp` reports their own sick leave from $daysAgo days ago to today, with self-reporting on or off. */
 	private function reportSick(int $daysAgo, ?string $managerUid = 'boss', bool $allowed = true, bool $open = false, int $endDaysAgo = 0): LeaveRequest {
 		$sick = $this->type(3, false);
