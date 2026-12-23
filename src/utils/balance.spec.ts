@@ -5,7 +5,7 @@
 import type { BalanceRow } from '../types/index.ts'
 
 import { describe, expect, it } from 'vitest'
-import { balanceTone, ringFigures, usedByMonth } from './balance.ts'
+import { balanceTone, ringFigures, usedByMonth, usedInYear } from './balance.ts'
 
 type Figures = Pick<BalanceRow, 'entitlement' | 'used' | 'pending' | 'remaining' | 'available'>
 
@@ -79,5 +79,21 @@ describe('usedByMonth', () => {
 
 	it('counts nothing for rows without months', () => {
 		expect(usedByMonth([row(2026, 'annual', undefined)], 2026, () => true)).toEqual(months({}))
+	})
+})
+
+describe('usedInYear', () => {
+	const row = (year: number, typeKey: string, used: number, usedByMonth: number[]): BalanceRow => ({ year, typeKey, used, usedByMonth } as BalanceRow)
+
+	it('counts the used days the balance charges to the year, not the months the leave falls in', () => {
+		// Leave from 29 Dec 2025 to 2 Jan 2026 charged to 2025: its January days are in 2026's months, not in its used days
+		const rows = [
+			row(2026, 'annual', 26, [3, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 14]),
+			row(2026, 'sick', 4, [4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+			row(2025, 'annual', 30, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30]),
+		]
+
+		expect(usedInYear(rows, 2026, (r) => r.typeKey !== 'sick')).toBe(26)
+		expect(usedByMonth(rows, 2026, (r) => r.typeKey !== 'sick').reduce((sum, days) => sum + days, 0)).toBe(27)
 	})
 })
