@@ -343,6 +343,8 @@ function goToday() {
 </script>
 
 <style scoped lang="scss">
+$holiday-stripes: repeating-linear-gradient(-45deg, var(--color-primary-element) 0 2px, var(--color-primary-element-light) 2px 7px);
+
 $name-w: 180px;
 // Below this width per day the day area scrolls sideways instead of shrinking
 $day-min-w: 24px;
@@ -469,8 +471,9 @@ $day-min-w: 24px;
 		bottom: 0;
 
 		&--weekend { background: var(--color-background-dark); }
-		// After the weekend so a holiday on a weekend day still shows as one
-		&--holiday { background: var(--color-primary-element-light); }
+		// After the weekend so a holiday on a weekend day still shows as one.
+		// Stripes of the primary colour: the light fill alone is too faint in dark mode.
+		&--holiday { background: $holiday-stripes; }
 	}
 
 	&__today {
@@ -574,7 +577,7 @@ $day-min-w: 24px;
 		height: 14px;
 		border-radius: var(--border-radius-small);
 
-		&--holiday { background: var(--color-primary-element-light); }
+		&--holiday { background: $holiday-stripes; }
 
 		&--pending {
 			background: repeating-linear-gradient(45deg, var(--color-text-maxcontrast), var(--color-text-maxcontrast) 3px, transparent 3px, transparent 6px);
