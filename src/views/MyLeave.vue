@@ -60,22 +60,37 @@
 		</section>
 
 		<section class="requests">
-			<h3 class="requests__title">
-				{{ t('absence', 'Requests') }}
-			</h3>
+			<div class="requests__head">
+				<h3 class="requests__title">
+					{{ t('absence', 'Requests') }}
+				</h3>
+				<NcRadioGroup
+					v-if="cancelledCount"
+					class="requests__view"
+					:modelValue="view"
+					:label="t('absence', 'Show')"
+					hideLabel
+					@update:modelValue="view = $event === 'cancelled' ? 'cancelled' : 'active'">
+					<NcRadioGroupButton value="active" :label="`${t('absence', 'Active')} · ${formatNumber(activeCount)}`" />
+					<NcRadioGroupButton value="cancelled" :label="`${t('absence', 'Cancelled')} · ${formatNumber(cancelledCount)}`" />
+				</NcRadioGroup>
+			</div>
 			<SkeletonList v-if="requestsStore.loading" :rows="4" />
 			<TransitionGroup
-				v-else-if="requestsStore.requests.length"
+				v-else-if="shown.length"
 				tag="ul"
 				name="rli"
 				class="requests__list">
 				<RequestListItem
-					v-for="r in requestsStore.requests"
+					v-for="r in shown"
 					:key="r.id"
 					:request="r"
 					:active="requestsStore.selectedId === r.id"
 					@select="requestsStore.select($event)" />
 			</TransitionGroup>
+			<p v-else-if="cancelledCount" class="requests__hidden">
+				{{ t('absence', 'Nothing in force: your requests are all cancelled.') }}
+			</p>
 			<NcEmptyContent
 				v-else
 				:name="t('absence', 'No leave requests yet')"
@@ -102,12 +117,15 @@
 
 <script setup lang="ts">
 import type { BalanceRow, LeaveRequest } from '../types/index.ts'
+import type { RequestListView } from '../utils/requestList.ts'
 
 import { showSuccess } from '@nextcloud/dialogs'
 import { n, t } from '@nextcloud/l10n'
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
+import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import BalanceCard from '../components/BalanceCard.vue'
 import BarChart from '../components/BarChart.vue'
@@ -123,7 +141,8 @@ import { usedByMonth } from '../utils/balance.ts'
 import { celebratedIds } from '../utils/celebrations.ts'
 import { formatCountdown, formatDate, formatRange, toIso } from '../utils/dates.ts'
 import { openNewKey } from '../utils/injectionKeys.ts'
-import { locale } from '../utils/locale.ts'
+import { formatNumber, locale } from '../utils/locale.ts'
+import { shownRequests } from '../utils/requestList.ts'
 import { isSickLeaveType } from '../utils/sickFollowUp.ts'
 
 const requestsStore = useRequestsStore()
@@ -170,6 +189,19 @@ const backFrom = ref<LeaveRequest | null>(null)
 let clock: ReturnType<typeof setInterval> | undefined
 
 const year = computed(() => new Date(now.value).getFullYear())
+
+// Cancelled requests are clutter most of the time: they get a view of their own
+const chosenView = ref<RequestListView>('active')
+const cancelledCount = computed(() => shownRequests(requestsStore.requests, 'cancelled').length)
+const activeCount = computed(() => requestsStore.requests.length - cancelledCount.value)
+// Back to the requests in force once nothing cancelled is left to show
+const view = computed<RequestListView>({
+	get: () => (cancelledCount.value ? chosenView.value : 'active'),
+	set: (value) => {
+		chosenView.value = value
+	},
+})
+const shown = computed(() => shownRequests(requestsStore.requests, view.value))
 
 const rings = computed(() => requestsStore.balance.balances.filter((b) => b.year === year.value && b.countsAgainstBalance))
 
@@ -435,9 +467,27 @@ function celebrateNewApprovals(): void {
 }
 
 .requests {
+	&__head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-block-end: 12px;
+	}
+
 	&__title {
-		margin: 0 0 12px;
+		margin: 0;
 		font-size: var(--default-font-size);
+	}
+
+	&__hidden {
+		color: var(--color-text-maxcontrast);
+	}
+
+	// The count stays next to its label
+	&__view {
+		white-space: nowrap;
 	}
 
 	&__list {
