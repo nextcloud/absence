@@ -1500,6 +1500,9 @@ admins' to fill, so they remind nobody.
   - The manager is only on the timeline. Team coverage (the request dialog's
     overlap note and its threshold) counts the team the manager decides for, the
     same people the manager's review counts, so the manager is not part of it.
+  - **No overlap note on sick leave.** Reporting or editing sick leave (or one of
+    its categories) shows nothing about who else is off: nobody picks when to be
+    ill, and a warning that the team would be thin only discourages reporting it.
   - **Each person's public holidays are shaded on their row** (§7.2), from the region
     code they set, so a team spread over several regions reads correctly. Whoever
     sees a person on the timeline sees these days, and so can tell where that

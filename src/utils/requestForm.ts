@@ -7,6 +7,7 @@ import type { ReplacementDraft } from './replacements.ts'
 
 import { t } from '@nextcloud/l10n'
 import { replacementsFit } from './replacements.ts'
+import { isSickLeaveType } from './sickFollowUp.ts'
 
 /**
  * The balance a request draws on: its type in the year the leave starts. The
@@ -109,6 +110,22 @@ export function canSubmitRequest(form: RequestFormState): boolean {
 export function colleaguesOff(coverage: Pick<Coverage, 'events'> | null, uid: string | null, requestId: number | null): string[] {
 	const others = (coverage?.events ?? []).filter((ev) => ev.employeeUid !== uid && ev.requestId !== requestId)
 	return [...new Set(others.map((ev) => ev.displayName))]
+}
+
+/**
+ * Whether the request form shows who of the team is off. Only for one's own
+ * leave: the coverage endpoint answers for the requester's team. Never for
+ * sick leave: nobody chooses when to be ill, and a note that the team is thin
+ * would only put people off reporting it.
+ *
+ * @param form what the form is for
+ * @param form.hrMode whether HR records it for an employee
+ * @param form.subjectUid whose leave it is
+ * @param form.uid the requester
+ * @param form.type the picked leave type, null before one is picked
+ */
+export function showsTeamCoverage(form: { hrMode: boolean, subjectUid: string | null, uid: string | null, type: { key?: string, parentKey?: string | null } | null }): boolean {
+	return !form.hrMode && form.subjectUid === form.uid && !isSickLeaveType(form.type)
 }
 
 /**
