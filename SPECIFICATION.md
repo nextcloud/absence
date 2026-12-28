@@ -2467,15 +2467,17 @@ NcContent(app-name="absence")
   keep their chip. The list asks for this with `decision` (§14). Opening one reveals the request **progress
   stepper** and **coverage panel** (§8) in the sidebar with a conflict warning when the
   threshold is met. **Approve** is the primary `NcButton` and **Decline** a secondary
-  one; Decline unfolds the reason box below them and moves the focus into it (a reason
-  is required), and only its final **Decline request** button is red (`error`). A
-  successful approve updates the list quietly (no toast or confetti). After a decision
-  made on this page the sidebar moves on to the next request waiting: the one after it
-  in the list, else the one before it, with the keyboard focus on its heading, so a
-  queue is decided without going back to the list. With none left the sidebar closes,
-  the list shows its empty state and the focus goes to the page title. A decision made
-  anywhere else (a profile opened from a notification, *Absences*) closes the sidebar
-  and refreshes the open lists, as before.
+  one. They lead the Details tab, below the short-notice warning and above the stepper
+  and the facts, so they are in view without scrolling on a small display; *Edit* and
+  *Cancel* stay below the facts. Decline unfolds the reason box below them and moves the
+  focus into it (a reason is required), and only its final **Decline request** button is
+  red (`error`). A successful approve updates the list quietly (no toast or confetti).
+  After a decision made on this page the sidebar moves on to the next request waiting:
+  the one after it in the list, else the one before it, with the keyboard focus on its
+  heading, so a queue is decided without going back to the list. With none left the
+  sidebar closes, the list shows its empty state and the focus goes to the page title. A
+  decision made anywhere else (a profile opened from a notification, *Absences*) closes
+  the sidebar and refreshes the open lists, as before.
 - **Team / Who's off** — a **Gantt-style month timeline** (`TeamTimeline`, §15.7):
   a sticky avatar rail with continuous rounded leave **pills** (colored by type, hatched
   while pending), shading of the weekend of the viewer's locale, each person's public holidays, a "today" line, month navigation + a "Today" jump,
