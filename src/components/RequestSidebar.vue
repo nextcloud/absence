@@ -26,7 +26,11 @@
 				<NcNoteCard v-if="detail.managerAway" type="info">
 					{{ t('absence', '{name} is away until {date} and will look at this request when back.', { name: detail.managerAway.name, date: formatDate(detail.managerAway.until) }, undefined, { escape: false, sanitize: false }) }}
 				</NcNoteCard>
-				<RequestStepper v-if="!recorded" :status="detail.status" class="section__stepper" />
+				<NcStepper
+					v-if="progress"
+					:steps="progress.steps"
+					:modelValue="progress.current"
+					:ariaLabel="t('absence', 'Request progress')" />
 				<dl class="facts">
 					<dt>{{ t('absence', 'Employee') }}</dt>
 					<dd class="facts__decided">
@@ -271,6 +275,7 @@ import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcStepper from '@nextcloud/vue/components/NcStepper'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import AccountGroupOutline from 'vue-material-design-icons/AccountGroupOutline.vue'
 import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
@@ -288,7 +293,6 @@ import LeaveTypeChip from './LeaveTypeChip.vue'
 import RequestAttachments from './RequestAttachments.vue'
 import RequestComments from './RequestComments.vue'
 import RequestHistory from './RequestHistory.vue'
-import RequestStepper from './RequestStepper.vue'
 import SickFollowUp from './SickFollowUp.vue'
 import StatusChip from './StatusChip.vue'
 import api from '../services/api.ts'
@@ -299,6 +303,7 @@ import { canOpenProfileOf } from '../utils/access.ts'
 import { formatDate, formatDateTime, formatRange, toIso } from '../utils/dates.ts'
 import { serverMessage } from '../utils/errors.ts'
 import { canCancel, cancelLabel, cancelOutcome, cancelQuestion, canEditStatus, isDecidable, isHrOverride, isModifiable, isTakenLeaveOfOwn } from '../utils/requestActions.ts'
+import { requestSteps } from '../utils/requestSteps.ts'
 
 const emit = defineEmits<{
 	close: []
@@ -379,6 +384,8 @@ const withheld = computed(() => detail.value?.typeId === null)
 
 /** Leave HR booked without an approval: there are no steps to show */
 const recorded = computed(() => detail.value !== null && leaveTypesStore.displayStatus(detail.value) === 'RECORDED')
+// Leave HR recorded never went through a review: no progress to show
+const progress = computed(() => (detail.value && !recorded.value ? requestSteps(detail.value.status) : null))
 
 const decidable = computed(() => detail.value !== null && isDecidable(detail.value.status))
 
