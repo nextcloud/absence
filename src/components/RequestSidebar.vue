@@ -26,6 +26,41 @@
 				<NcNoteCard v-if="detail.managerAway" type="info">
 					{{ t('absence', '{name} is away until {date} and will look at this request when back.', { name: detail.managerAway.name, date: formatDate(detail.managerAway.until) }, undefined, { escape: false, sanitize: false }) }}
 				</NcNoteCard>
+				<!-- Above the facts: below them the buttons are off the screen on small displays -->
+				<div v-if="detail.canDecide && decidable" class="decision">
+					<NcButton variant="primary" :disabled="busy" @click="approve">
+						<template #icon>
+							<Check :size="20" />
+						</template>
+						{{ decideLabelApprove }}
+					</NcButton>
+					<NcButton
+						ref="declineButton"
+						variant="secondary"
+						:disabled="busy"
+						:aria-expanded="rejecting ? 'true' : 'false'"
+						@click="startReject">
+						<template #icon>
+							<Close :size="20" />
+						</template>
+						{{ decideLabelReject }}
+					</NcButton>
+				</div>
+				<div v-if="rejecting" class="reject">
+					<NcTextArea
+						ref="rejectField"
+						v-model="rejectComment"
+						:label="t('absence', 'Reason for declining')"
+						rows="2" />
+					<div class="reject__actions">
+						<NcButton variant="tertiary" @click="stopReject">
+							{{ t('absence', 'Back') }}
+						</NcButton>
+						<NcButton variant="error" :disabled="rejectComment.trim() === '' || busy" @click="reject">
+							{{ t('absence', 'Decline request') }}
+						</NcButton>
+					</div>
+				</div>
 				<RequestStepper v-if="!recorded" :status="detail.status" class="section__stepper" />
 				<dl class="facts">
 					<dt>{{ t('absence', 'Employee') }}</dt>
@@ -149,48 +184,27 @@
 
 				<SickFollowUp :request="detail" @changed="onSickFollowUp" />
 
-				<div class="actions">
-					<template v-if="detail.canDecide && decidable">
-						<NcButton variant="primary" :disabled="busy" @click="approve">
-							<template #icon>
-								<Check :size="20" />
-							</template>
-							{{ decideLabelApprove }}
-						</NcButton>
-						<NcButton
-							ref="declineButton"
-							variant="secondary"
-							:disabled="busy"
-							:aria-expanded="rejecting ? 'true' : 'false'"
-							@click="startReject">
-							<template #icon>
-								<Close :size="20" />
-							</template>
-							{{ decideLabelReject }}
-						</NcButton>
-					</template>
-					<template v-if="detail.canModify && modifiable">
-						<NcButton
-							v-if="canEdit"
-							variant="secondary"
-							:disabled="busy"
-							@click="$emit('edit', detail)">
-							<template #icon>
-								<PencilOutline :size="20" />
-							</template>
-							{{ t('absence', 'Edit') }}
-						</NcButton>
-						<NcButton
-							v-if="canCancel(detail.status, hrOverride)"
-							variant="tertiary"
-							:disabled="busy"
-							@click="startCancel">
-							<template #icon>
-								<CancelIcon :size="20" />
-							</template>
-							{{ cancelText }}
-						</NcButton>
-					</template>
+				<div v-if="detail.canModify && modifiable" class="actions">
+					<NcButton
+						v-if="canEdit"
+						variant="secondary"
+						:disabled="busy"
+						@click="$emit('edit', detail)">
+						<template #icon>
+							<PencilOutline :size="20" />
+						</template>
+						{{ t('absence', 'Edit') }}
+					</NcButton>
+					<NcButton
+						v-if="canCancel(detail.status, hrOverride)"
+						variant="tertiary"
+						:disabled="busy"
+						@click="startCancel">
+						<template #icon>
+							<CancelIcon :size="20" />
+						</template>
+						{{ cancelText }}
+					</NcButton>
 				</div>
 				<p v-if="takenLeave" class="taken-note">
 					{{ t('absence', 'This leave is over. Ask HR if it needs a change.') }}
@@ -199,22 +213,6 @@
 				<p v-if="cancelDone" class="outcome" role="status">
 					{{ cancelDone }}
 				</p>
-
-				<div v-if="rejecting" class="reject">
-					<NcTextArea
-						ref="rejectField"
-						v-model="rejectComment"
-						:label="t('absence', 'Reason for declining')"
-						rows="2" />
-					<div class="reject__actions">
-						<NcButton variant="tertiary" @click="stopReject">
-							{{ t('absence', 'Back') }}
-						</NcButton>
-						<NcButton variant="error" :disabled="rejectComment.trim() === '' || busy" @click="reject">
-							{{ t('absence', 'Decline request') }}
-						</NcButton>
-					</div>
-				</div>
 			</div>
 		</NcAppSidebarTab>
 
@@ -323,8 +321,7 @@ const sidebar = useTemplateRef<InstanceType<typeof NcAppSidebar>>('sidebar')
 const declineButton = useTemplateRef<InstanceType<typeof NcButton>>('declineButton')
 const rejectField = useTemplateRef<InstanceType<typeof NcTextArea>>('rejectField')
 
-// The reason box opens below the buttons, out of the way of the eye: the focus
-// goes into it, whether Decline was pressed here or in a notification.
+// The focus follows into the reason box, which opens below the buttons
 watch(rejecting, async (open) => {
 	if (open) {
 		await nextTick()
@@ -678,6 +675,19 @@ async function postComment() {
 	&__year {
 		color: var(--color-text-maxcontrast);
 		font-variant-numeric: tabular-nums;
+	}
+}
+
+.decision {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-block-end: calc(var(--default-grid-baseline) * 2);
+
+	// Two equal halves, one per row when the labels are too long
+	> * {
+		flex: 1 1 0;
+		min-width: fit-content;
 	}
 }
 
