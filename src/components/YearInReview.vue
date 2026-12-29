@@ -36,12 +36,14 @@
 </template>
 
 <script setup lang="ts">
+import type { BalanceRow } from '../types/index.ts'
+
 import { n, t } from '@nextcloud/l10n'
 import { computed } from 'vue'
 import CreationOutline from 'vue-material-design-icons/CreationOutline.vue'
 import { useLeaveTypesStore } from '../stores/leaveTypes.ts'
 import { useRequestsStore } from '../stores/requests.ts'
-import { usedByMonth } from '../utils/balance.ts'
+import { usedByMonth, usedInYear } from '../utils/balance.ts'
 import { formatNumber, locale } from '../utils/locale.ts'
 
 const props = defineProps<{
@@ -80,8 +82,10 @@ const stats = computed<YearStats | null>(() => {
 		return null
 	}
 	// The days taken in each month of the year, leave over a New Year split by its dates
-	const months = usedByMonth(requestsStore.balance.balances, props.year, (row) => row.countsAgainstBalance && row.typeKey !== 'sick')
-	const days = months.reduce((sum, month) => sum + month, 0)
+	const counted = (row: BalanceRow) => row.countsAgainstBalance && row.typeKey !== 'sick'
+	// The months show when the leave was taken; the total is what the balance rings count, so the two figures agree
+	const months = usedByMonth(requestsStore.balance.balances, props.year, counted)
+	const days = usedInYear(requestsStore.balance.balances, props.year, counted)
 	const longest = Math.max(...mine.map((r) => r.workingDays))
 	let favouriteMonth: string | null = null
 	const peak = Math.max(...months)

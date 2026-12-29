@@ -67,3 +67,16 @@ export function usedByMonth(rows: BalanceRow[], year: number, matches: (row: Bal
 	}
 	return months
 }
+
+/**
+ * The used days of the matching balance rows of a year, as the balance rings
+ * count them: leave over New Year counts in the year its balance charges, not
+ * in the months it falls in like {@link usedByMonth}.
+ *
+ * @param rows the balance rows, of every year
+ * @param year the year
+ * @param matches which rows to count
+ */
+export function usedInYear(rows: BalanceRow[], year: number, matches: (row: BalanceRow) => boolean): number {
+	return rows.filter((row) => row.year === year && matches(row)).reduce((sum, row) => sum + row.used, 0)
+}
