@@ -1034,6 +1034,9 @@ class RequestService {
 			return $this->editInPlace($actorUid, $request, $data);
 		}
 		if ($status === LeaveRequest::STATUS_APPROVED) {
+			if ($this->changesOnlyReplacements($request, $data)) {
+				return $this->changeReplacements($actorUid, $request, $data);
+			}
 			return $this->createSuperseding($actorUid, $request, $data);
 		}
 		throw new ConflictException($this->l->t('This request can no longer be edited.'));
@@ -1086,6 +1089,64 @@ class RequestService {
 			$affected = [$request->getEmployeeUid()];
 		}
 		$this->activity->publish(ActivityPublisher::SUBJECT_UPDATED, $this->activityParams($request), $affected, $request);
+		$this->audit('request_updated', $request, ['actor' => $actorUid, 'detail' => $this->describeChanges($before, $request, false), 'hrDetail' => $this->describeChanges($before, $request, true)], $before);
+		return $request;
+	}
+
+	/**
+	 * Whether an edit of approved leave only changes who covers it: the type,
+	 * the dates, the working days and the reason are what was approved (§5.3).
+	 *
+	 * @param array<string,mixed> $data
+	 */
+	private function changesOnlyReplacements(LeaveRequest $request, #[\SensitiveParameter] array $data): bool {
+		if (!array_key_exists('replacements', $data) && !array_key_exists('replacementUid', $data)) {
+			return false;
+		}
+		if (isset($data['typeId']) && (int)$data['typeId'] !== $request->getTypeId()) {
+			return false;
+		}
+		foreach (['startDate' => $request->getStartDate(), 'endDate' => $request->getEndDate()] as $key => $value) {
+			if (isset($data[$key]) && $this->normaliseDate((string)$data[$key]) !== $value) {
+				return false;
+			}
+		}
+		if (isset($data['workingDays']) && abs((float)$data['workingDays'] - $request->getWorkingDays()) > 0.001) {
+			return false;
+		}
+		return !array_key_exists('reason', $data) || trim((string)$data['reason']) === trim((string)$request->getReason());
+	}
+
+	/**
+	 * Changes who covers approved leave, in place: nothing the manager decided
+	 * changes, so it needs no new decision (§5.3). Whoever stops covering and
+	 * whoever starts are told.
+	 *
+	 * @param array<string,mixed> $data
+	 */
+	private function changeReplacements(string $actorUid, LeaveRequest $request, #[\SensitiveParameter] array $data): LeaveRequest {
+		// Same rule as any other edit: an edit in flight would bring its own replacements
+		$this->assertNoPendingEdit($request);
+		$was = $this->replacements->forRequest((int)$request->getId());
+		$replacements = $this->replacements->plan($request->getEmployeeUid(), $this->editedType($request, $data), $request->getStartDate(), $request->getEndDate(), $this->replacements->wanted($was, $data));
+		$before = $this->snapshot($request);
+
+		$request = $this->withEmployeeLock($request->getEmployeeUid(), fn (): LeaveRequest => $this->atomic(function () use ($request, $replacements): LeaveRequest {
+			$request = $this->freshForTransition((int)$request->getId(), [LeaveRequest::STATUS_APPROVED], $request->getUpdatedAt());
+			$this->assertNoPendingEdit($request);
+			$request->setUpdatedAt($this->clock->now());
+			$this->replacements->save((int)$request->getId(), $replacements);
+			return $this->requestMapper->update($request);
+		}, $this->db));
+
+		$now = $replacements;
+		$uids = static fn (array $list): array => array_map(static fn (Replacement $r): string => $r->getReplacementUid(), $list);
+		$released = array_values(array_filter($was, static fn (Replacement $r): bool => !in_array($r->getReplacementUid(), $uids($now), true)));
+		$assigned = array_values(array_filter($now, static fn (Replacement $r): bool => !in_array($r->getReplacementUid(), $uids($was), true)));
+		if ($released !== []) {
+			$this->notifications->notifyReplacementCancelled($request, $released);
+		}
+		$this->notifications->notifyReplacementAssigned($request, $assigned);
 		$this->audit('request_updated', $request, ['actor' => $actorUid, 'detail' => $this->describeChanges($before, $request, false), 'hrDetail' => $this->describeChanges($before, $request, true)], $before);
 		return $request;
 	}
