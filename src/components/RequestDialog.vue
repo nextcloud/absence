@@ -249,7 +249,7 @@ import { categoriesOf, parentType, topLevelTypes } from '../utils/leaveTypeGroup
 import { formatNumber } from '../utils/locale.ts'
 import { namesAndMore, pickedUser, userOption } from '../utils/people.ts'
 import { defaultLeaveType, estimateMismatch, isStoredRange, prefilledWorkingDays } from '../utils/prefill.ts'
-import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, reasonPlaceholder, wouldGoNegative } from '../utils/requestForm.ts'
+import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, reasonPlaceholder, showsTeamCoverage, wouldGoNegative } from '../utils/requestForm.ts'
 import { offeredLeaveTypes, requestChanges, requestCreation } from '../utils/requestPayload.ts'
 import { crossesNewYear, shareAcrossNewYear } from '../utils/yearSplit.ts'
 
@@ -541,12 +541,15 @@ const goesNegative = computed<boolean>(() => wouldGoNegative(balanceRow.value, c
 const availablePct = computed(() => balanceRow.value ? availablePercent(balanceRow.value, projected.value ?? 0) : 0)
 
 /**
- * The coverage endpoint answers for *my* team, so the warning only means
- * something when the leave is my own. HR recording an absence for someone
- * else would otherwise be shown their own colleagues, which is worse than
- * showing nothing.
+ * Only for my own leave: HR recording an absence for someone else would
+ * otherwise be shown their own colleagues. Never for sick leave.
  */
-const coverageApplies = computed(() => !props.hrMode && subjectUid.value === sessionStore.session.uid)
+const coverageApplies = computed(() => showsTeamCoverage({
+	hrMode: props.hrMode,
+	subjectUid: subjectUid.value,
+	uid: sessionStore.session.uid,
+	type: selectedType.value,
+}))
 
 const coverage = useTeamCoverage(startIso, endIso, coverageApplies)
 

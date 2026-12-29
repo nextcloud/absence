@@ -5,7 +5,7 @@
 import type { BalanceRow, CoverageEvent } from '../types/index.ts'
 
 import { describe, expect, it, vi } from 'vitest'
-import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, reasonPlaceholder, wouldGoNegative } from './requestForm.ts'
+import { availablePercent, balanceRowFor, canSubmitRequest, colleaguesOff, coverageTight, projectedAvailable, reasonPlaceholder, showsTeamCoverage, wouldGoNegative } from './requestForm.ts'
 
 vi.mock('@nextcloud/l10n', () => ({ t: (app: string, text: string) => text }))
 
@@ -108,6 +108,24 @@ describe('colleaguesOff', () => {
 
 	it('names nobody before the coverage loaded', () => {
 		expect(colleaguesOff(null, 'robin', null)).toEqual([])
+	})
+})
+
+describe('showsTeamCoverage', () => {
+	const own = { hrMode: false, subjectUid: 'alice', uid: 'alice' }
+
+	it('shows who is off for one\'s own leave', () => {
+		expect(showsTeamCoverage({ ...own, type: { key: 'annual', parentKey: null } })).toBe(true)
+	})
+
+	it('never for sick leave or one of its categories', () => {
+		expect(showsTeamCoverage({ ...own, type: { key: 'sick', parentKey: null } })).toBe(false)
+		expect(showsTeamCoverage({ ...own, type: { key: 'doctors_note', parentKey: 'sick' } })).toBe(false)
+	})
+
+	it('never when HR records it or it is somebody else\'s', () => {
+		expect(showsTeamCoverage({ ...own, hrMode: true, type: { key: 'annual' } })).toBe(false)
+		expect(showsTeamCoverage({ ...own, subjectUid: 'bob', type: { key: 'annual' } })).toBe(false)
 	})
 })
 
